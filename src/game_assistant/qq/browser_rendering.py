@@ -27,6 +27,36 @@ UPLOAD_TARGET_BYTES = 256 * 1024
 PAGE_WIDTH = 720
 PAGE_MAX_HEIGHT = 1440
 MAX_PAGES = 100
+MIB = 1024 * 1024
+# A long-lived browser is replaced between renders before the service reaches
+# its memory ceiling (both 2026-11 and 2026-12 outages followed days of uptime).
+RECYCLE_AGE_SECONDS = 24 * 3600
+RECYCLE_MEMORY_RATIO = .85
+RECYCLE_MEMORY_MIN_AGE_SECONDS = 3600
+
+
+def _cgroup_dir():
+    """This process's cgroup v2 directory, or None outside Linux cgroup v2."""
+    try:
+        for line in Path('/proc/self/cgroup').read_text().splitlines():
+            if line.startswith('0::'):
+                path = Path('/sys/fs/cgroup') / line[3:].strip().lstrip('/')
+                return path if path.is_dir() else None
+    except OSError:
+        pass
+    return None
+
+
+def _cgroup_value(directory, name, key=None):
+    """One integer from a cgroup file (or one key of memory.stat); 'max' and errors are None."""
+    try:
+        text = (directory / name).read_text()
+    except OSError:
+        return None
+    if key is not None:
+        text = next((line.split()[1] for line in text.splitlines() if line.split()[:1] == [key]), '')
+    text = text.strip()
+    return int(text) if text.isdigit() else None
 
 
 def validate_snapshot(value):
@@ -122,6 +152,7 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
         self._memo={}
         self._a_context=self._a_page=self._a_session=None
         self._a_build=None;self._a_images={};self._a_forbidden=[]
+        self._launched_at=None
 
     async def _bounded_close(self, operation):
         task=asyncio.create_task(operation)
@@ -137,7 +168,7 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
         # Own Playwright driver process only. Killing its browser descendants is
         # a final bounded fault cleanup, never a user's installed browser/profile.
         runtime,browser=self._playwright,self._browser
-        self._playwright=self._browser=None
+        self._playwright=self._browser=None;self._launched_at=None
         self._a_context=self._a_page=self._a_session=None
         self._a_build=None;self._a_images={}
         browser_closed=browser is None or await self._bounded_close(browser.close())
@@ -265,6 +296,7 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
             if sys.platform=='linux':options['chromium_sandbox']=True
             if self.executable_path:options['executable_path']=self.executable_path
             self._browser=await self._playwright.chromium.launch(**options)
+            self._launched_at=time.monotonic()
         except Exception:raise RenderingUnavailable('qq_browser_runtime_unavailable') from None
 
     def cache_key(self, scope, result):
@@ -387,6 +419,46 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
                 return png
         finally:
             if context is not None and not await self._bounded_close(context.close()):await self._recycle()
+
+    def memory_report(self):
+        """Whole MiB and hours only: the service cgroup, this process and its browser descendants."""
+        report={}
+        group=_cgroup_dir()
+        if group is not None:
+            for key,name,stat in (('cgroup_mb','memory.current',None),('anon_mb','memory.stat','anon'),
+                                  ('swap_mb','memory.swap.current',None),('high_mb','memory.high',None)):
+                value=_cgroup_value(group,name,stat)
+                if value is not None:report[key]=value//MIB
+        try:
+            import psutil
+            own=psutil.Process()
+            report['api_rss_mb']=own.memory_info().rss//MIB
+            total=0
+            for child in own.children(recursive=True):
+                try:total+=child.memory_info().rss
+                except psutil.Error:pass
+            report['children_rss_mb']=total//MIB
+        except Exception:
+            pass
+        if self._launched_at is not None:report['browser_age_h']=round((time.monotonic()-self._launched_at)/3600,1)
+        return report
+
+    def recycle_due(self, report=None):
+        """'age' or 'memory' when the running browser should be replaced; None otherwise."""
+        if self._browser is None or self._launched_at is None:return None
+        age=time.monotonic()-self._launched_at
+        if age>=RECYCLE_AGE_SECONDS:return 'age'
+        # Resident plus swapped memory (page cache is reclaimable and does not count);
+        # a fresh browser is not replaced again for memory within the first hour.
+        report=self.memory_report() if report is None else report
+        used,high=(report.get('anon_mb') or 0)+(report.get('swap_mb') or 0),report.get('high_mb')
+        if high and age>=RECYCLE_MEMORY_MIN_AGE_SECONDS and used>=high*RECYCLE_MEMORY_RATIO:return 'memory'
+        return None
+
+    async def refresh_browser(self):
+        """Replace the browser with a warmed one. Callers hold the render queue lock."""
+        await self._recycle()
+        return await self.prewarm()
 
     async def aclose(self):
         await self._recycle()

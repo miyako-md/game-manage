@@ -644,8 +644,13 @@ class QqQueryService:
         timing['total_ms']=elapsed_ms(started)
         timing['result']=('image' if isinstance(png,bytes) else str(png) if isinstance(png,RenderingUnavailable)
                           else timing.get('result','qq_render_unavailable'))
+        # A fallback is logged where journald keeps it, with the service's memory at that moment.
+        failed=timing['result']!='image'
+        if failed and (reporter:=getattr(getattr(self.render_queue,'renderer',None),'memory_report',None)) is not None:
+            try:timing.update({key:value for key,value in reporter().items() if key not in timing})
+            except Exception:pass
         self.last_timing=dict(timing)
-        logger.info('QQ render timing: %s',' '.join(f'{key}={value}' for key,value in timing.items()))
+        logger.log(logging.WARNING if failed else logging.INFO,'QQ render timing: %s',' '.join(f'{key}={value}' for key,value in timing.items()))
         if user_id is not None:
             try:
                 principal=self.bindings.resolve_qq_identity(identity)

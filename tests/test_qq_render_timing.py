@@ -1,6 +1,7 @@
 """Phase timings, browser warm-up and page-only cleanup; numbers and fixed codes only."""
 import asyncio
 import logging
+import time
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -218,3 +219,100 @@ async def test_render_queue_pauses_deferred_asset_work_while_rendering():
         await queue.aclose()
     assert seen == [False] and cache._idle.is_set()
     await cache.aclose()
+
+
+async def test_a_fallback_timing_is_a_warning_with_memory_numbers(caplog):
+    caplog.set_level(logging.INFO)
+    query = CachedQuery()
+    query.add('nte', 'tajiduo', 'PRIVATE-ACCOUNT', {'account': {'nickname': 'PRIVATE-NAME'}, 'roles': {'entries': [{'id': '1003', 'name': '早雾'}]}})
+    class Queue:
+        renderer = SimpleNamespace(invalidate_account=lambda *args: None, memory_report=lambda: {'anon_mb': 612, 'swap_mb': 240})
+        image = True
+        async def render(self, scope, result, **kwargs):
+            if self.image:
+                return RenderedImage(b'png')
+            RENDER_TIMING.get()['result'] = 'qq_render_timeout'
+            return None
+    queue = Queue()
+    api = service(query, queue=queue)
+    assert (await api.query_reply(IDENTITY, 'summary', 'nte', image_requested=True, budget_seconds=5))['image']
+    queue.image = False
+    assert 'image' not in await api.query_reply(IDENTITY, 'summary', 'nte', image_requested=True, budget_seconds=5)
+    records = [record for record in caplog.records if record.getMessage().startswith('QQ render timing: ')]
+    assert [record.levelno for record in records] == [logging.INFO, logging.WARNING]
+    assert 'anon_mb' not in records[0].getMessage()
+    assert 'result=qq_render_timeout' in records[1].getMessage() and 'anon_mb=612 swap_mb=240' in records[1].getMessage()
+    assert 'PRIVATE' not in caplog.text and '早雾' not in caplog.text
+
+
+class UpkeepRenderer:
+    def __init__(self, reason='age', error=None):
+        self.reason, self.error, self.refreshed = reason, error, 0
+    def memory_report(self):
+        return {'anon_mb': 700, 'swap_mb': 120, 'note': 'C:/private'}
+    def recycle_due(self, report):
+        return self.reason
+    async def refresh_browser(self):
+        self.refreshed += 1
+        if self.error is not None:
+            raise self.error
+        return True
+    async def prewarm(self):
+        return True
+
+
+async def test_upkeep_replaces_the_browser_only_between_quiet_renders(caplog):
+    caplog.set_level(logging.INFO)
+    renderer = UpkeepRenderer()
+    queue = RenderQueue(renderer)
+    try:
+        queue.pending = 1
+        assert await queue.maintain_once() is None
+        queue.pending, queue.last_render = 0, time.monotonic()
+        assert await queue.maintain_once() is None and renderer.refreshed == 0
+        queue.last_render = time.monotonic() - 300
+        assert await queue.maintain_once(health=True) == 'age' and renderer.refreshed == 1
+        renderer.reason = None
+        assert await queue.maintain_once() is None and renderer.refreshed == 1
+    finally:
+        await queue.aclose()
+    assert 'QQ render health: anon_mb=700 swap_mb=120' in caplog.text
+    assert 'QQ render browser recycle: reason=age anon_mb=700 swap_mb=120' in caplog.text
+    assert 'private' not in caplog.text
+    assert all(record.levelno == logging.WARNING for record in caplog.records if record.getMessage().startswith('QQ render'))
+
+
+async def test_upkeep_waits_for_a_render_in_flight_and_logs_failures_by_code(caplog):
+    events = []
+    class Renderer(UpkeepRenderer):
+        async def render_summary_async(self, *args, **kwargs):
+            events.append('render-start')
+            await asyncio.sleep(.05)
+            events.append('render-end')
+            return RenderedImage(b'png')
+        async def refresh_browser(self):
+            events.append('refresh')
+            return await super().refresh_browser()
+    renderer = Renderer(error=RuntimeError('C:/private/crash'))
+    queue = RenderQueue(renderer)
+    try:
+        render = asyncio.create_task(queue.render(SCOPE, QueryResult({}, None, 'ok', None), budget_seconds=1))
+        await asyncio.sleep(0)
+        assert await queue.maintain_once() is None  # a render is in flight
+        assert await render == b'png'
+        queue.last_render = 0
+        assert await queue.maintain_once() == 'age'
+    finally:
+        await queue.aclose()
+    assert events == ['render-start', 'render-end', 'refresh']
+    assert 'QQ render browser recycle failed: qq_render_exception' in caplog.text and 'crash' not in caplog.text
+
+
+async def test_prewarm_starts_upkeep_and_close_cancels_it():
+    queue = RenderQueue(UpkeepRenderer())
+    await queue.prewarm()
+    upkeep = queue._maintenance
+    assert upkeep is not None and not upkeep.done()
+    await asyncio.wait_for(queue.aclose(), 2)
+    assert upkeep.done()
+    assert RenderQueue(SimpleNamespace(prewarm=lambda: None))._maintenance is None

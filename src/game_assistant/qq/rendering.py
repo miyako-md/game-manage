@@ -150,6 +150,12 @@ class SummaryRenderer:
             raise RenderingUnavailable('qq_image_cjk_font_unavailable') from None
 
 
+def numeric_fields(report):
+    """Log form for fixed-key numeric reports; anything else is dropped."""
+    return ' '.join(f'{key}={value}' for key, value in (report or {}).items()
+                    if isinstance(key, str) and key.isidentifier() and type(value) in (int, float))
+
+
 class RenderQueue:
     """One worker, up to ten admitted requests, with strict caller deadlines.
 
@@ -163,6 +169,13 @@ the HTTP request never starts a second render concurrently.
         self.lock = asyncio.Semaphore(1)
         self.tasks = set()
         self._prewarm = None
+        self._maintenance = None
+        self.last_render = None
+        # Browser upkeep between renders: check cadence, quiet period and health log interval.
+        self.maintenance_seconds = 600
+        self.recycle_idle_seconds = 120
+        self.health_seconds = 6 * 3600
+        self.recycle_timeout = 20
 
     async def render(self, scope, result, *, budget_seconds):
         timing = RENDER_TIMING.get()
@@ -202,6 +215,9 @@ the HTTP request never starts a second render concurrently.
                     except Exception:
                         fallback('qq_render_exception')
                         return None
+                    finally:
+                        # Only work that reached the renderer counts toward the upkeep quiet period.
+                        self.last_render = time.monotonic()
             finally:
                 self.pending -= 1
         task = asyncio.create_task(work())
@@ -238,10 +254,58 @@ the HTTP request never starts a second render concurrently.
         task = self._prewarm = asyncio.create_task(work())
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
+        if self._maintenance is None and hasattr(self.renderer, 'recycle_due'):
+            self._maintenance = asyncio.create_task(self._maintain())
         return task
+
+    async def _maintain(self):
+        health_due = time.monotonic()
+        while True:
+            await asyncio.sleep(self.maintenance_seconds)
+            health = time.monotonic() >= health_due
+            if health:
+                health_due = time.monotonic() + self.health_seconds
+            try:
+                await self.maintain_once(health=health)
+            except Exception:
+                logger.warning('QQ render upkeep failed')
+
+    async def maintain_once(self, *, health=False):
+        """Log memory and replace an aged or oversized browser while no render is near.
+
+        Returns the recycle reason, or None when nothing was replaced.
+        """
+        reporter = getattr(self.renderer, 'memory_report', None)
+        report = reporter() if reporter is not None else {}
+        if health:
+            logger.warning('QQ render health: %s', numeric_fields(report))
+        recent = self.last_render is not None and time.monotonic() - self.last_render < self.recycle_idle_seconds
+        if self.pending or recent or self.lock.locked():
+            return None
+        reason = self.renderer.recycle_due(report)
+        if reason not in ('age', 'memory'):
+            return None
+        async with self.lock:
+            # A render admitted meanwhile goes first; the next check retries.
+            if self.pending:
+                return None
+            logger.warning('QQ render browser recycle: reason=%s %s', reason, numeric_fields(report))
+            try:
+                await asyncio.wait_for(self.renderer.refresh_browser(), self.recycle_timeout)
+            except RenderingUnavailable as error:
+                code = error.args[0] if len(error.args) == 1 and type(error.args[0]) is str else None
+                logger.warning('QQ render browser recycle failed: %s', code if code in RENDER_DIAGNOSTIC_CODES else 'qq_render_unavailable')
+            except asyncio.TimeoutError:
+                logger.warning('QQ render browser recycle failed: qq_render_timeout')
+            except Exception:
+                logger.warning('QQ render browser recycle failed: qq_render_exception')
+        return reason
 
     async def aclose(self):
         # A start-up warm-up must not hold shutdown for its whole timeout.
+        if self._maintenance is not None:
+            self._maintenance.cancel()
+            await asyncio.gather(self._maintenance, return_exceptions=True)
         if self._prewarm is not None:
             self._prewarm.cancel()
         if self.tasks:

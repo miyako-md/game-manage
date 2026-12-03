@@ -524,3 +524,49 @@ def test_notice_snapshot_carries_the_help_group_game_and_rejects_anything_else()
     for bad in ({'game':'all'},{'game':'lol'},{'tone':'red'}):
         broken=dict(snap,display_data=dict(snap['display_data'],sections=[dict(snap['display_data']['sections'][0],**bad)]))
         with pytest.raises(RenderingUnavailable):validate_snapshot(broken)
+
+
+def test_an_aged_or_oversized_browser_is_due_for_recycling():
+    renderer = BrowserRenderer(template='a')
+    assert renderer.recycle_due({'anon_mb': 900, 'high_mb': 896}) is None  # no browser running
+    renderer._browser = object()
+    renderer._launched_at = time.monotonic() - 25 * 3600
+    assert renderer.recycle_due({}) == 'age'
+    renderer._launched_at = time.monotonic() - 2 * 3600
+    assert renderer.recycle_due({'anon_mb': 700, 'swap_mb': 100, 'high_mb': 896}) == 'memory'
+    # Page cache is reclaimable: only resident plus swapped memory counts.
+    assert renderer.recycle_due({'cgroup_mb': 890, 'anon_mb': 500, 'swap_mb': 0, 'high_mb': 896}) is None
+    assert renderer.recycle_due({'anon_mb': 900}) is None  # no ceiling configured or readable
+    renderer._launched_at = time.monotonic() - 1800
+    assert renderer.recycle_due({'anon_mb': 900, 'high_mb': 896}) is None  # fresh browser: no memory churn
+
+
+def test_memory_report_reads_whole_mib_from_the_service_cgroup(tmp_path, monkeypatch):
+    import game_assistant.qq.browser_rendering as module
+    mib = 1024 * 1024
+    (tmp_path / 'memory.current').write_text(f'{700 * mib}\n')
+    (tmp_path / 'memory.stat').write_text(f'anon {450 * mib + 5}\nfile {200 * mib}\n')
+    (tmp_path / 'memory.swap.current').write_text(f'{40 * mib}\n')
+    (tmp_path / 'memory.high').write_text('max\n')
+    monkeypatch.setattr(module, '_cgroup_dir', lambda: tmp_path)
+    renderer = BrowserRenderer(template='a')
+    report = renderer.memory_report()
+    assert (report['cgroup_mb'], report['anon_mb'], report['swap_mb']) == (700, 450, 40)
+    assert 'high_mb' not in report and 'browser_age_h' not in report
+    assert {'api_rss_mb', 'children_rss_mb'} <= set(report)
+    assert all(type(value) in (int, float) for value in report.values())
+    monkeypatch.setattr(module, '_cgroup_dir', lambda: None)
+    assert not {'cgroup_mb', 'anon_mb', 'swap_mb', 'high_mb'} & set(renderer.memory_report())
+
+
+async def test_refresh_browser_closes_then_warms_a_new_one():
+    renderer = BrowserRenderer(template='a')
+    events = []
+    async def recycle():
+        events.append('recycle')
+    async def prewarm():
+        events.append('prewarm')
+        return True
+    renderer._recycle, renderer.prewarm = recycle, prewarm
+    assert await renderer.refresh_browser() is True
+    assert events == ['recycle', 'prewarm']
