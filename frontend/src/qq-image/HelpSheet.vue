@@ -7,7 +7,7 @@ const props = defineProps({ data: { type: Object, required: true }, variant: { t
 const GAMES = { wuthering_waves: '鸣潮', nte: '异环', endfield: '终末地' }
 const SLOTS = { 游戏: '换成 鸣潮 / 异环 / 终末地', 精确名称: '写角色全名', 实际绑定码: '写网站生成的绑定码' }
 const SECTION_SUBTITLES = {
-  绑定与账号: '初次使用请先绑定网站账号',
+  绑定与账号: '初次使用请在群里 @机器人 发送「绑定 绑定码」',
   总览与角色: '查看总览面板、角色列表、详情与攻略',
   资源与进度: '查询探索进度、成长记录与刷新缓存',
   抽卡: '查看各游戏抽卡与寻访记录',

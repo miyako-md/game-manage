@@ -1,0 +1,320 @@
+"""Group bot notices: store, generator rules, scheduler slot and pull routes."""
+import asyncio
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from game_assistant.bot_notices import BotNoticeGenerator, enabled
+from game_assistant.config import Settings
+from game_assistant.scoped_reminders import ReminderStore
+
+BJ = timezone(timedelta(hours=8))
+NOW = datetime(2026, 12, 6, 12, 0, tzinfo=BJ)
+
+
+def iso(stamp):
+    return stamp.isoformat()
+
+
+def event(name, start, end, category='限时活动'):
+    return {'name':name,'category':category,'start_at':iso(start) if start else None,'end_at':iso(end) if end else None}
+
+
+class Public:
+    def __init__(self, events=None, news=None, games=('wuthering_waves',)):
+        self.sources = list(games)
+        self.data = {('wuthering_waves','events'):events,('wuthering_waves','news'):news}
+
+    def read(self, game, capability):
+        return SimpleNamespace(payload=self.data.get((game, capability)))
+
+
+@pytest.fixture
+def store():
+    value = ReminderStore(':memory:')
+    yield value
+    value.close()
+
+
+def generator(store, public, now=NOW, **settings):
+    clock = [now]
+    result = BotNoticeGenerator(store, public, Settings(qq_app_id='onebot:10000', **settings), clock=lambda:clock[0])
+    result.now = clock
+    return result
+
+
+def queued(store, now=NOW):
+    return store.pending(50, now)
+
+
+# ---- store ----
+
+def test_store_expires_counts_attempts_acks_idempotently_and_purges(store):
+    first = store.enqueue(now=NOW, dedupe_key='a', kind='announcement', game_id='nte', text='A', card=None, expires_at=NOW+timedelta(hours=1))
+    assert store.enqueue(now=NOW, dedupe_key='a', kind='announcement', game_id='nte', text='again', card=None, expires_at=NOW+timedelta(hours=9)) is None
+    late = store.enqueue(now=NOW, dedupe_key='b', kind='announcement', game_id='nte', text='B', card='events', expires_at=NOW+timedelta(minutes=5))
+    rows = store.pending(10, NOW)
+    assert [(row['id'], row['text'], row['attempts']) for row in rows] == [(first, 'A', 1), (late, 'B', 1)]
+    assert [row['attempts'] for row in store.pending(10, NOW)] == [2, 2]
+    # Expired before being sent: never pulled again, still acknowledgeable.
+    assert [row['id'] for row in store.pending(10, NOW+timedelta(minutes=10))] == [first]
+    assert store.db.execute('SELECT status FROM bot_notices WHERE id=?', (late,)).fetchone()[0] == 'expired'
+    assert store.ack(first, NOW) and store.ack(first, NOW+timedelta(minutes=1)) and store.ack(late, NOW)
+    assert not store.ack(999, NOW)
+    row = store.db.execute('SELECT status,sent_at FROM bot_notices WHERE id=?', (first,)).fetchone()
+    assert row['status'] == 'sent' and row['sent_at'] == NOW.timestamp()
+    assert store.pending(10, NOW) == []
+    keep = store.enqueue(now=NOW+timedelta(days=29), dedupe_key='c', kind='announcement', game_id='nte', text='C', card=None, expires_at=NOW+timedelta(days=40))
+    assert store.purge(NOW+timedelta(days=31)) == 2
+    assert [row[0] for row in store.db.execute('SELECT id FROM bot_notices')] == [keep]
+
+
+def test_seen_items_and_notice_share_one_transaction(store):
+    with pytest.raises(AttributeError):
+        store.enqueue(now=NOW, seen=[('nte','event_ending','k')], dedupe_key='x', kind='event_ending', game_id='nte', text='t', card=None, expires_at=None)
+    assert store.notice_seen('nte', 'event_ending') == set()
+
+
+# ---- generator: activity ending ----
+
+@pytest.mark.parametrize('left,bucket', [
+    (timedelta(hours=72), '3 天'), (timedelta(hours=72, seconds=1), None), (timedelta(hours=24, seconds=1), '3 天'),
+    (timedelta(hours=24), '24 小时'), (timedelta(seconds=1), '24 小时'), (timedelta(0), None), (-timedelta(minutes=1), None),
+])
+def test_ending_bucket_boundaries(store, left, bucket):
+    gen = generator(store, Public(events=[event('深塔', NOW-timedelta(days=5), NOW+left)]))
+    gen.run()
+    rows = queued(store)
+    if bucket is None:
+        assert rows == []
+    else:
+        assert len(rows) == 1 and rows[0]['kind'] == 'event_ending' and rows[0]['card'] is None
+        assert rows[0]['text'].startswith('【鸣潮】活动还剩不到 '+bucket)
+
+
+def test_first_seen_under_24h_sends_only_the_24h_notice_and_each_bucket_once(store):
+    end = NOW+timedelta(hours=30)
+    gen = generator(store, Public(events=[event('深塔', NOW-timedelta(days=5), end), event('晚到', NOW-timedelta(days=1), NOW+timedelta(hours=10))]))
+    gen.run()
+    texts = sorted(row['text'] for row in queued(store))
+    assert texts[0].startswith('【鸣潮】活动还剩不到 24 小时') and '「晚到」12-06 22:00 结束' in texts[0] and '深塔' not in texts[0]
+    assert texts[1].startswith('【鸣潮】活动还剩不到 3 天') and '「深塔」12-07 18:00 结束' in texts[1]
+    gen.run()
+    assert len(queued(store)) == 2
+    gen.now[0] = NOW+timedelta(hours=7)
+    gen.run()
+    rows = queued(store, gen.now[0])
+    assert [row['text'].splitlines()[1] for row in rows if '深塔' in row['text']] == ['「深塔」12-07 18:00 结束', '「深塔」12-07 18:00 结束']
+    assert len(rows) == 2  # the first 24 h notice expired after 6 h; 深塔 got its 24 h notice
+
+
+def test_ending_activities_of_one_run_are_merged_and_expire_by_cap_or_end(store):
+    events = [event(f'活动{i}', NOW-timedelta(days=1), NOW+timedelta(hours=2+i)) for i in range(12)]
+    generator(store, Public(events=events)).run()
+    rows = queued(store)
+    assert len(rows) == 1
+    lines = rows[0]['text'].splitlines()
+    assert lines[1] == '「活动0」12-06 14:00 结束' and len(lines) == 12 and '等共 12 项' in lines[-1]
+    assert rows[0]['expires_at'] == (NOW+timedelta(hours=6)).timestamp()
+
+
+def test_unknown_precision_unstarted_and_invalid_activities_are_skipped(store):
+    events = [
+        {'name':'只有日期','start_at':iso(NOW-timedelta(days=1)),'end_at':'2026-12-07','end_precision':'day'},
+        {'name':'相对时间','start_at':None,'end_at':iso(NOW+timedelta(hours=5)),'start_precision':'relative'},
+        event('未开始', NOW+timedelta(hours=1), NOW+timedelta(hours=5)),
+        event('颠倒', NOW+timedelta(hours=6), NOW+timedelta(hours=5)),
+    ]
+    generator(store, Public(events=events)).run()
+    rows = queued(store)
+    # The relative start is unknown, not in the future: its explicit end is still reminded.
+    assert len(rows) == 1 and rows[0]['text'].splitlines()[1:] == ['「相对时间」12-06 17:00 结束']
+
+
+def test_naive_and_utc_times_are_read_as_beijing_instants(store):
+    events = [{'name':'无时区','start_at':'2026-12-01T10:00:00','end_at':'2026-12-06T20:00:00'},
+              {'name':'UTC','start_at':'2026-12-01T00:00:00Z','end_at':'2026-12-06T20:00:00Z'}]
+    generator(store, Public(events=events)).run()
+    rows = queued(store)
+    # Naive source times are Beijing; 20:00 UTC is 04:00 the next Beijing day.
+    assert len(rows) == 1
+    assert rows[0]['text'].splitlines()[1:] == ['「无时区」12-06 20:00 结束', '「UTC」12-07 04:00 结束']
+
+
+# ---- generator: activity started ----
+
+def test_started_baseline_then_new_activities_merged_with_events_card(store):
+    events = [event('老活动', NOW-timedelta(days=2), NOW+timedelta(days=10)),
+              event('下半卡池', NOW+timedelta(hours=1), NOW+timedelta(days=20), '角色唤取')]
+    public = Public(events=events)
+    gen = generator(store, public)
+    gen.run()
+    assert queued(store) == []  # baseline: what already started is not news
+    gen.now[0] = NOW+timedelta(hours=2)
+    public.data[('wuthering_waves','events')] = events+[event('新活动', NOW+timedelta(hours=1, minutes=30), NOW+timedelta(days=7))]
+    gen.run()
+    rows = queued(store, gen.now[0])
+    assert len(rows) == 1 and rows[0]['kind'] == 'event_started' and rows[0]['card'] == 'events'
+    assert rows[0]['text'].splitlines() == ['【鸣潮】新活动和卡池开始', '「下半卡池」角色唤取 12-06 13:00 – 12-26 12:00',
+                                            '「新活动」限时活动 12-06 13:30 – 12-13 12:00']
+    assert rows[0]['expires_at'] == (NOW+timedelta(hours=25, minutes=30)).timestamp()
+    gen.run()
+    assert len(queued(store, gen.now[0])) == 1
+
+
+def test_started_long_ago_but_first_seen_now_is_not_pushed(store):
+    gen = generator(store, Public(events=[]))
+    gen.run()
+    gen.public.data[('wuthering_waves','events')] = [event('补录', NOW-timedelta(days=3), NOW+timedelta(days=3))]
+    gen.run()
+    assert [row['kind'] for row in queued(store)] == ['event_ending']
+    assert any(key.startswith('event_start:') for key in store.notice_seen('wuthering_waves', 'event_started'))
+
+
+def test_missing_snapshot_skips_and_takes_no_baseline(store):
+    gen = generator(store, Public(events=None, news=None))
+    assert gen.run() == 0
+    assert store.notice_seen('wuthering_waves', 'event_started') == set()
+    assert store.notice_seen('wuthering_waves', 'announcement') == set()
+    class Broken(Public):
+        def read(self, game, capability):raise RuntimeError('source')
+    assert generator(store, Broken()).run() == 0
+
+
+def test_only_onebot_bots_enable_notices():
+    assert enabled(Settings(qq_app_id='onebot:10000'))
+    assert not enabled(Settings(qq_app_id='102000000')) and not enabled(Settings())
+
+
+# ---- generator: announcements ----
+
+def news(title, published=NOW-timedelta(hours=1), ident=None, url=None):
+    return {'title':title,'published_at':iso(published) if published else None,'id':ident or title,'url':url}
+
+
+def test_announcement_baseline_keywords_dedupe_and_links(store):
+    public = Public(news=[news('2.8 版本更新说明')])
+    gen = generator(store, public, qq_dashboard_urls_approved=True)
+    gen.run()
+    assert queued(store) == []
+    public.data[('wuthering_waves','news')] = [news('2.8 版本更新说明'), news('3.0 前瞻特别节目', url='https://example.com/a?id=1'),
+        news('周末摄影大赛'), news('停服维护公告 12345678', published=None), news('旧卡池回顾', published=NOW-timedelta(days=3))]
+    gen.run()
+    rows = queued(store)
+    assert [row['text'] for row in rows] == [
+        '【鸣潮】重要公告\n《3.0 前瞻特别节目》 12-06 11:00\nhttps://example.com/a?id=1',
+        '【鸣潮】重要公告\n《停服维护公告 ***》']
+    assert rows[0]['expires_at'] == (NOW+timedelta(hours=47)).timestamp() and rows[1]['expires_at'] == (NOW+timedelta(hours=48)).timestamp()
+    gen.run()
+    assert len(queued(store)) == 2
+
+
+def test_announcement_links_are_masked_unless_approved(store):
+    public = Public(news=[])
+    gen = generator(store, public)
+    gen.run()
+    public.data[('wuthering_waves','news')] = [news('新角色卡池', url='https://example.com/x')]
+    gen.run()
+    assert queued(store)[0]['text'].splitlines()[-1] == '[链接未启用]'
+
+
+@pytest.mark.parametrize('title,hit', [('「某」角色唤取开启', True), ('限定寻访', True), ('新版本内容', True), ('更新维护预告', True),
+                                       ('社区活动公告', False), ('同人征集', False)])
+def test_keyword_match(title, hit):
+    from game_assistant.bot_notices import keyword_hit
+    assert keyword_hit(title) is hit
+
+
+# ---- scheduler ----
+
+async def test_scheduler_queues_notices_every_300_seconds_only_for_onebot(tmp_path):
+    from tests.test_account_queries import query_fixture
+    from game_assistant.scheduler import AccountPollingScheduler, BOT_NOTICES_KEY
+    accounts, scope, snapshots, query = await query_fixture(tmp_path)
+    reminders = SimpleNamespace(store=ReminderStore(tmp_path/'reminders.db'))
+    public = SimpleNamespace(sources=[], provider=lambda game:'public_sources')
+    (tmp_path/'off').mkdir()
+    (tmp_path/'on').mkdir()
+    off = AccountPollingScheduler(accounts, query, Settings(qq_app_id='102000000'), tmp_path/'off', public=public, reminders=reminders)
+    assert off.bot_notices is None
+    polling = AccountPollingScheduler(accounts, query, Settings(qq_app_id='onebot:10000'), tmp_path/'on', public=public, reminders=reminders)
+    assert polling.bot_notices is not None
+    clock = [1000.0]
+    runs = []
+    polling.bot_notices = SimpleNamespace(run=lambda:runs.append(clock[0]))
+    polling.clock = lambda:clock[0]
+    polling.start(periodic=False)
+    try:
+        for now in (1000.0, 1100.0, 1299.0, 1300.0, 1500.0, 1600.0):
+            clock[0] = now
+            await polling.tick()
+            await polling.drain()
+        assert runs == [1000.0, 1300.0, 1600.0] and polling._due[BOT_NOTICES_KEY] == 1900.0
+    finally:
+        await polling.shutdown()
+        reminders.store.close()
+
+
+async def test_generator_failure_is_logged_not_raised(tmp_path, caplog):
+    from tests.test_account_queries import query_fixture
+    from game_assistant.scheduler import AccountPollingScheduler
+    accounts, scope, snapshots, query = await query_fixture(tmp_path)
+    reminders = SimpleNamespace(store=ReminderStore(':memory:'))
+    polling = AccountPollingScheduler(accounts, query, Settings(qq_app_id='onebot:10000'), tmp_path,
+                                      public=SimpleNamespace(sources=[]), reminders=reminders)
+    def broken():raise RuntimeError('secret detail')
+    polling.bot_notices = SimpleNamespace(run=broken)
+    await polling._run_bot_notices()
+    assert 'bot_notice_generation_failed' in caplog.text and 'secret detail' not in caplog.text
+    reminders.store.close()
+
+
+# ---- pull routes ----
+
+@pytest.fixture
+def cloud(tmp_path):
+    from game_assistant.cloud_app import create_cloud_app
+    from tests.test_account_queries import cloud_settings
+    app = create_cloud_app(cloud_settings(tmp_path, qq_app_id='onebot:10000', qq_service_token='fixture-service-secret'), start_scheduler=False)
+    with TestClient(app, base_url='https://cloud.example', client=('127.0.0.1', 1234)) as client:
+        yield app, client
+
+
+AUTH = {'Authorization':'Bearer fixture-service-secret'}
+
+
+def test_notice_routes_need_service_auth_and_render_cards_once_per_game(cloud):
+    app, client = cloud
+    store = app.state.reminders.store
+    now = datetime.now(timezone.utc)
+    for key, card, game in (('a', 'events', 'nte'), ('b', None, 'nte'), ('c', 'events', 'nte'), ('d', 'events', 'endfield')):
+        store.enqueue(now=now, dedupe_key=key, kind='event_started', game_id=game, text='text '+key, card=card, expires_at=now+timedelta(hours=1))
+    store.enqueue(now=now-timedelta(hours=2), dedupe_key='old', kind='announcement', game_id='nte', text='old', card=None, expires_at=now-timedelta(hours=1))
+    renders = []
+    async def reply(identity, command, game, **options):
+        renders.append((identity.app_id, command, game, options))
+        if game == 'endfield':raise RuntimeError('renderer')
+        return {'text':'card text','image':'aW1n'}
+    app.state.qq_query.query_reply = reply
+    assert client.get('/internal/qq/notices/pending').status_code == 401
+    original = client._transport.app
+    async def remote(scope, receive, send):
+        scope['client'] = ('192.0.2.1', 1234)
+        await original(scope, receive, send)
+    client._transport.app = remote
+    assert client.get('/internal/qq/notices/pending', headers=AUTH).status_code == 401
+    client._transport.app = original
+    assert client.get('/internal/qq/notices/pending?limit=0', headers=AUTH).status_code == 422
+    notices = client.get('/internal/qq/notices/pending?limit=10', headers=AUTH).json()['notices']
+    assert [(n['text'], n.get('image')) for n in notices] == [('text a','aW1n'),('text b',None),('text c','aW1n'),('text d',None)]
+    assert renders == [('onebot:10000','events','nte',dict(image_requested=True,budget_seconds=8)),
+                       ('onebot:10000','events','endfield',dict(image_requested=True,budget_seconds=8))]
+    first = notices[0]['id']
+    assert client.post(f'/internal/qq/notices/{first}/ack').status_code == 401
+    assert client.post(f'/internal/qq/notices/{first}/ack', headers=AUTH).json() == {'ok':True}
+    assert client.post(f'/internal/qq/notices/{first}/ack', headers=AUTH).json() == {'ok':True}
+    assert client.post('/internal/qq/notices/99999/ack', headers=AUTH).status_code == 404
+    again = client.get('/internal/qq/notices/pending', headers=AUTH).json()['notices']
+    assert [n['text'] for n in again] == ['text b','text c','text d'] and again[0]['attempts'] == 2

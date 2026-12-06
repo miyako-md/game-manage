@@ -157,6 +157,21 @@ def parse_command(content):
     return Command('help')
 
 
+HELP_WORDS = ('帮助','help','?')
+
+
+def command_matched(content, command):
+    """False when parse_command fell back to help for input it did not recognize.
+
+    A wake-word message (for example AstrBot's "/" prefix) that is none of these
+    commands belongs to another bot plugin, so it must not get our help reply."""
+    if command.command!='help' or command.game is not None or command.page!=1:
+        return True
+    if not isinstance(content, str) or len(content)>512:
+        return False
+    return re.sub(r'<@!?\d+>', '', content).strip().lstrip('/').strip() in HELP_WORDS
+
+
 LINK = re.compile(r'(?:https?://|www\.)[^\s<>]+', re.I)
 # ASCII lookbehind: \w would also treat Chinese text as part of the name, so 官网example.com stayed a link.
 DOMAIN = re.compile(r'(?<![A-Za-z0-9_@])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[^\s<>]*)?', re.I)

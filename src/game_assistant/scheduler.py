@@ -12,6 +12,7 @@ from game_assistant.models import Capability, FetchResult
 
 logger = logging.getLogger(__name__)
 GUIDE_KEY = ('guides', 'daily')
+BOT_NOTICES_KEY = ('bot_notices', 'tick')
 
 INTERVAL_ATTRS = {
     Capability.STAMINA: "stamina_seconds",
@@ -174,6 +175,11 @@ class AccountPollingScheduler:
         self.guides = getattr(public_tools, 'guides', None)
         self._daily = False
         self.reminders = reminders
+        # Group bot notices read only collected public snapshots; OneBot bots only.
+        from game_assistant import bot_notices
+        store = getattr(reminders, 'store', None)
+        self.bot_notices = (bot_notices.BotNoticeGenerator(store, public, settings)
+                            if public is not None and store is not None and bot_notices.enabled(settings) else None)
         self.lease = _SchedulerLease(root)
         self._global = asyncio.Semaphore(settings.cloud_poll_concurrency)
         self._providers = {}
@@ -450,6 +456,13 @@ class AccountPollingScheduler:
         finally:
             self._due[GUIDE_KEY] = self.clock() + 60
 
+    async def _run_bot_notices(self):
+        # Local snapshot/SQLite reads only: no provider slot, never waits for upstream polls.
+        try:
+            self.bot_notices.run()
+        except Exception:
+            logger.warning('bot_notice_generation_failed')
+
     async def tick(self):
         from game_assistant.accounts.models import AccountScope
         from game_assistant.accounts.store import AccountNotFoundError
@@ -477,6 +490,10 @@ class AccountPollingScheduler:
                 key = ('public', game)
                 if self.clock() >= self._due.get(key, 0):
                     self._queue(key, lambda game=game: self._poll_public(game))
+        if self.bot_notices and self.clock() >= self._due.get(BOT_NOTICES_KEY, 0):
+            from game_assistant.bot_notices import INTERVAL_SECONDS
+            self._due[BOT_NOTICES_KEY] = self.clock() + INTERVAL_SECONDS
+            self._queue(BOT_NOTICES_KEY, self._run_bot_notices)
         if self.guides and self._daily and GUIDE_KEY not in self._pending and self.clock() >= self._due.get(GUIDE_KEY, 0):
             # The slot is checked once a minute, not on every five-second tick.
             self._due[GUIDE_KEY] = self.clock() + 60

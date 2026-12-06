@@ -1,8 +1,13 @@
-"""Verified QQ transport identity, deliberately distinct from numeric QQ IDs."""
+"""Verified QQ transport identity supplied only by a trusted bot ingress."""
 from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class QqIdentity:
+    """app_id names the bot: the official AppID, or ``onebot:<bot QQ number>``.
+
+    group_openid / sender_openid are opaque strings: official openids, or for
+    OneBot the group number and the sender's QQ number. Replies still mask long
+    numbers (``safe_text``), so stored QQ numbers are never echoed to a group."""
     app_id: str
     scene: str
     group_openid: str | None

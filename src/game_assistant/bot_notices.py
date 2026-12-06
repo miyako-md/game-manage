@@ -1,0 +1,214 @@
+"""Group bot notices from already collected public snapshots (no upstream I/O).
+
+Run by ``AccountPollingScheduler`` every five minutes, only when the QQ bot is a
+OneBot account (``qq_app_id`` starts with ``onebot:``). It reads
+``CloudPublicQuery.read(game, 'events' | 'news')`` and queues notices in
+``ReminderStore.bot_notices`` for the bot plugin to pull:
+
+* ``event_ending``: an activity ends within 72 h (and more than 24 h) or within
+  24 h; one message per game and bucket per run. No baseline: an activity that
+  already ends soon when first seen is still reminded (only its 24 h bucket if
+  less than 24 h remain).
+* ``event_started``: an activity with an explicit start has started and is not
+  over, and was not already started when the game was first seen (baseline).
+* ``announcement``: a news item first seen after the baseline whose title
+  contains one of ``ANNOUNCEMENT_KEYWORDS``.
+
+Defaults are code constants on purpose: older releases reject unknown TOML keys,
+so no configuration key is added.
+"""
+from datetime import datetime, timedelta, timezone
+import hashlib
+import logging
+
+from .qq.commands import GAME_NAMES, safe_text
+from .qq.event_views import day, endpoint, moment, normalized
+from .qq.presentation import BEIJING
+
+logger = logging.getLogger(__name__)
+
+INTERVAL_SECONDS = 300
+# (bucket, upper bound hours, lower bound hours, longest time a pulled message stays valid)
+ENDING_BUCKETS = (('24h', 24, 0, 6), ('72h', 72, 24, 12))
+STARTED_VALID_HOURS = 24
+ANNOUNCEMENT_VALID_HOURS = 48
+ANNOUNCEMENT_KEYWORDS = {
+    '版本更新/前瞻': ('版本更新', '版本内容', '前瞻', '更新说明', '新版本'),
+    '停服维护': ('停服', '维护'),
+    '新角色/新卡池': ('唤取', '寻访', '卡池', '限定', '新角色'),
+}
+POOL_WORDS = ('唤取', '寻访', '卡池', '调频', '限定')
+MAX_LINES = 10
+BASELINE = '__baseline__'
+
+
+def enabled(settings):
+    return str(getattr(settings, 'qq_app_id', '') or '').startswith('onebot:')
+
+
+def _md5(value):
+    return hashlib.md5(value.encode('utf-8')).hexdigest()
+
+
+def _clock():
+    return datetime.now(timezone.utc)
+
+
+def _when(stamp):
+    return stamp.astimezone(BEIJING).strftime('%m-%d %H:%M')
+
+
+def _name(item):
+    return str(item.get('display_title') or item.get('name') or item.get('title') or '')[:60]
+
+
+def _lines(lines):
+    if len(lines) <= MAX_LINES:
+        return lines
+    return lines[:MAX_LINES] + [f'……等共 {len(lines)} 项，发送「活动」查看全部。']
+
+
+def keyword_hit(title):
+    return any(word in title for words in ANNOUNCEMENT_KEYWORDS.values() for word in words)
+
+
+class BotNoticeGenerator:
+    def __init__(self, store, public, settings, clock=None):
+        self.store, self.public, self.settings = store, public, settings
+        self.clock = clock or _clock
+
+    def _safe(self, text):
+        return safe_text(text, urls_approved=bool(getattr(self.settings, 'qq_dashboard_urls_approved', False)))
+
+    def _read(self, game, capability):
+        try:
+            snapshot = self.public.read(game, capability)
+        except Exception:
+            logger.warning('bot_notice_snapshot_unavailable game=%s capability=%s', game, capability)
+            return None
+        return getattr(snapshot, 'payload', None)
+
+    def run(self):
+        now = self.clock().astimezone(timezone.utc)
+        queued = 0
+        for game in getattr(self.public, 'sources', ()):
+            if game not in GAME_NAMES:
+                continue
+            events = self._read(game, 'events')
+            if events is not None:
+                entries = normalized(events)
+                queued += self._ending(game, entries, now)
+                queued += self._started(game, entries, now)
+            news = self._read(game, 'news')
+            if news is not None:
+                queued += self._announcements(game, news, now)
+        self.store.purge(now)
+        return queued
+
+    def _queue(self, *, now, seen, dedupe_key, kind, game, text, card, expires_at):
+        return 1 if self.store.enqueue(now=now, seen=seen, dedupe_key=dedupe_key, kind=kind, game_id=game,
+                                       text=self._safe(text), card=card, expires_at=expires_at) else 0
+
+    def _ending(self, game, entries, now):
+        seen = self.store.notice_seen(game, 'event_ending')
+        buckets = {}
+        for item in entries:
+            start, end = endpoint(item, 'start'), endpoint(item, 'end')
+            name = _name(item)
+            if end is None or not name or (start is not None and (start >= end or start > now)):
+                continue
+            left = (end - now).total_seconds()
+            for bucket, upper, lower, valid in ENDING_BUCKETS:
+                if lower * 3600 < left <= upper * 3600:
+                    key = f'event_end:{game}:{_md5(name + "|" + end.isoformat())[:12]}:{bucket}'
+                    if key not in seen:
+                        buckets.setdefault(bucket, []).append((end, name, key, min(end, now + timedelta(hours=valid))))
+                    break
+        queued = 0
+        for bucket, upper, _, _ in ENDING_BUCKETS:
+            items = sorted(buckets.get(bucket, ()))
+            if not items:
+                continue
+            keys = sorted(key for _, _, key, _ in items)
+            title = f'【{GAME_NAMES[game]}】活动还剩不到 ' + ('24 小时' if bucket == '24h' else '3 天')
+            lines = _lines([f'「{name}」{_when(end)} 结束' for end, name, _, _ in items])
+            queued += self._queue(now=now, seen=[(game, 'event_ending', key) for key in keys],
+                dedupe_key=f'event_end:{game}:{bucket}:{_md5("|".join(keys))[:12]}', kind='event_ending', game=game,
+                text='\n'.join([title, *lines]), card=None, expires_at=max(expiry for *_, expiry in items))
+        return queued
+
+    def _started(self, game, entries, now):
+        seen = self.store.notice_seen(game, 'event_started')
+        started = []
+        for item in entries:
+            start, end = endpoint(item, 'start'), endpoint(item, 'end')
+            name = _name(item)
+            if start is None or end is None or not name or start >= end or start > now:
+                continue
+            category = str(item.get('category') or '')
+            key = f'event_start:{game}:{_md5(name + "|" + category + "|" + start.isoformat())[:12]}'
+            if key not in seen:
+                started.append((start, end, name, category, key))
+        if BASELINE not in seen:
+            # First snapshot for this game: what has already started is old news.
+            # Activities that start later are still announced when they start.
+            self.store.enqueue(now=now, seen=[(game, 'event_started', BASELINE)] +
+                               [(game, 'event_started', key) for *_, key in started])
+            return 0
+        current = [entry for entry in started if entry[1] > now]
+        fresh = [entry for entry in current if min(entry[0] + timedelta(hours=STARTED_VALID_HOURS), entry[1]) > now]
+        seen_now = [(game, 'event_started', key) for *_, key in started]
+        if not fresh:
+            if seen_now:
+                self.store.enqueue(now=now, seen=seen_now)
+            return 0
+        fresh.sort()
+        pools = [any(word in name + category for word in POOL_WORDS) for _, _, name, category, _ in fresh]
+        label = '新卡池开始' if all(pools) else '新活动开始' if not any(pools) else '新活动和卡池开始'
+        lines = _lines([f'「{name}」' + (category + ' ' if category else '') + f'{_when(start)} – {_when(end)}'
+                        for start, end, name, category, _ in fresh])
+        keys = sorted(key for *_, key in fresh)
+        return self._queue(now=now, seen=seen_now, dedupe_key=f'event_start:{game}:{_md5("|".join(keys))[:12]}',
+            kind='event_started', game=game, text='\n'.join([f'【{GAME_NAMES[game]}】{label}', *lines]), card='events',
+            expires_at=max(min(start + timedelta(hours=STARTED_VALID_HOURS), end) for start, end, *_ in fresh))
+
+    @staticmethod
+    def _published(value):
+        stamp = moment(value)
+        if stamp is not None:
+            return stamp
+        date = day(value)
+        return datetime(date.year, date.month, date.day, tzinfo=BEIJING) if date is not None else None
+
+    def _announcements(self, game, payload, now):
+        rows = [row for row in payload if isinstance(row, dict)] if isinstance(payload, list) else []
+        seen = self.store.notice_seen(game, 'announcement')
+        fresh = []
+        for row in rows:
+            title = str(row.get('title') or '').strip()
+            if not title:
+                continue
+            identity = str(row.get('id') or row.get('url') or (title + '|' + str(row.get('published_at') or '')))
+            key = f'notice:{game}:{_md5(identity)}'
+            if key not in seen:
+                seen.add(key)
+                fresh.append((key, title, row))
+        if BASELINE not in seen:
+            self.store.enqueue(now=now, seen=[(game, 'announcement', BASELINE)] +
+                               [(game, 'announcement', key) for key, *_ in fresh])
+            return 0
+        queued = 0
+        for key, title, row in fresh:
+            item = [(game, 'announcement', key)]
+            published = self._published(row.get('published_at'))
+            expires_at = (published or now) + timedelta(hours=ANNOUNCEMENT_VALID_HOURS)
+            if not keyword_hit(title) or expires_at <= now:
+                self.store.enqueue(now=now, seen=item)
+                continue
+            lines = [f'【{GAME_NAMES[game]}】重要公告', f'《{title[:80]}》' + (f' {_when(published)}' if published else '')]
+            url = row.get('url')
+            if isinstance(url, str) and url.startswith(('https://', 'http://')):
+                lines.append(url)
+            queued += self._queue(now=now, seen=item, dedupe_key=key, kind='announcement', game=game,
+                                  text='\n'.join(lines), card=None, expires_at=expires_at)
+        return queued

@@ -721,4 +721,7 @@ def install_qq_query_routes(app, *, app_id, dashboard_url='', urls_approved=Fals
             image_requested=image_requested,budget_seconds=body.render_budget_seconds,role_name=body.role_name,page=body.page,retired=body.retired)
     app.add_api_route('/internal/qq/query',query,methods=['POST'])
     allow_cloud_route(app,'/internal/qq/query',{'POST'},access='service')
+    # Raw-text entry for a forwarding bot plugin: parsing and binding stay in the cloud.
+    from .message_routes import install_qq_message_routes
+    install_qq_message_routes(app,service,app_id=app_id)
     return service
