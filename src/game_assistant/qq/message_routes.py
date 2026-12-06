@@ -1,0 +1,60 @@
+"""Raw QQ message entry for a forwarding bot plugin (OneBot via AstrBot).
+
+The plugin only forwards the text after @bot / the wake prefix. Command parsing,
+binding redemption, group policy and the fixed Chinese replies all stay here,
+so there is exactly one parser. ``matched`` tells the plugin whether the text
+was one of our commands: a "/" wake message that is not (another plugin's
+command) must not be answered with help.
+"""
+from fastapi import HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from .bindings import QqBindingError
+from .commands import command_matched, parse_command
+from .internal_routes import IdentityBody
+from .replies import BINDING_ERRORS, BINDING_SUCCESS, GROUP_POLICY_ERRORS
+
+
+class MessageBody(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    identity: IdentityBody
+    message_id: str = Field(min_length=1, max_length=256)
+    content: str = Field(max_length=512)
+    image_requested: bool = False
+    render_budget_seconds: float = Field(default=0, ge=0, le=10, allow_inf_nan=False)
+
+
+async def handle_message(app, service, body, *, app_id):
+    if body.identity.app_id!=app_id:raise HTTPException(400,'qq_app_mismatch')
+    identity=body.identity.identity()
+    command=parse_command(body.content)
+    matched=command_matched(body.content,command)
+    if command.command=='binding':
+        try:
+            result=app.state.qq_bindings.redeem_link_code(identity,command.code,body.message_id)
+        except QqBindingError as error:
+            if error.code in BINDING_ERRORS:return {'text':BINDING_ERRORS[error.code],'matched':True}
+            raise
+        if not isinstance(result,dict) or result.get('status')!='linked':
+            raise HTTPException(500,'qq_binding_response_invalid')
+        return {'text':BINDING_SUCCESS,'matched':True}
+    groups=getattr(app.state,'qq_group_settings',None)
+    try:
+        image_requested=groups.consume(identity,command.game,command.command,body.image_requested) if groups else body.image_requested
+    except HTTPException as error:
+        if error.detail in GROUP_POLICY_ERRORS:return {'text':GROUP_POLICY_ERRORS[error.detail],'matched':matched}
+        raise
+    response=await service.query_reply(identity,command.command,command.game,image_requested=image_requested,
+        budget_seconds=body.render_budget_seconds,role_name=command.role_name,page=command.page,retired=command.retired)
+    return {**response,'matched':matched}
+
+
+def install_qq_message_routes(app, service, *, app_id):
+    from game_assistant.cloud_app import allow_cloud_route
+
+    async def message(body:MessageBody,request:Request):
+        if not getattr(request.state,'service_principal',False):raise HTTPException(401,'service_auth_required')
+        return await handle_message(app,service,body,app_id=app_id)
+
+    app.add_api_route('/internal/qq/message',message,methods=['POST'])
+    allow_cloud_route(app,'/internal/qq/message',{'POST'},access='service')

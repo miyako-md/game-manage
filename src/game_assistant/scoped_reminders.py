@@ -32,6 +32,16 @@ class ReminderStore:
             CREATE TABLE IF NOT EXISTS qq_group_limits(
                 app_id TEXT, group_openid TEXT, window INTEGER, count INTEGER,
                 PRIMARY KEY(app_id,group_openid));
+            CREATE TABLE IF NOT EXISTS bot_notices(
+                id INTEGER PRIMARY KEY, dedupe_key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
+                game_id TEXT NOT NULL, text TEXT NOT NULL, card TEXT,
+                created_at REAL NOT NULL, expires_at REAL NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending', sent_at REAL,
+                attempts INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS bot_notice_seen(
+                game_id TEXT NOT NULL, kind TEXT NOT NULL, item_key TEXT NOT NULL,
+                first_seen_at REAL NOT NULL,
+                PRIMARY KEY(game_id,kind,item_key));
         ''')
 
     @contextmanager
@@ -101,6 +111,53 @@ class ReminderStore:
             return [dict(row) for row in self.db.execute('SELECT id,title,body,source_read_at,delivered_at FROM reminder_inbox '
                 'WHERE user_id=? AND account_id=? AND role_id=? AND grant_version BETWEEN ? AND ? ORDER BY id DESC LIMIT 100',
                 (*self.scope_key(scope), minimum_version if minimum_version is not None else version, version))]
+
+    # Group bot notices: a shared queue pulled by the bot plugin (no personal rows).
+    # Times are UTC epoch seconds; ``now`` is an aware datetime.
+
+    def notice_seen(self, game_id, kind):
+        with self.lock:
+            return {row[0] for row in self.db.execute(
+                'SELECT item_key FROM bot_notice_seen WHERE game_id=? AND kind=?', (game_id, kind))}
+
+    def enqueue(self, *, now, seen=(), dedupe_key=None, kind=None, game_id=None, text=None, card=None, expires_at=None):
+        """Record seen items and (optionally) one notice in a single transaction.
+
+        ``seen`` is an iterable of (game_id, kind, item_key). A notice is queued
+        only with a dedupe_key; an existing key is kept (INSERT OR IGNORE).
+        Returns the new notice id, or None when nothing new was queued."""
+        stamp = now.timestamp()
+        with self.transaction() as db:
+            db.executemany('INSERT OR IGNORE INTO bot_notice_seen VALUES(?,?,?,?)',
+                           [(*item, stamp) for item in seen])
+            if dedupe_key is None:
+                return None
+            cursor = db.execute('INSERT OR IGNORE INTO bot_notices(dedupe_key,kind,game_id,text,card,created_at,expires_at) '
+                                'VALUES(?,?,?,?,?,?,?)', (dedupe_key, kind, game_id, text, card, stamp, expires_at.timestamp()))
+            return cursor.lastrowid if cursor.rowcount else None
+
+    def pending(self, limit, now):
+        """Expire overdue notices, then return pending ones by id; each pull counts an attempt."""
+        stamp = now.timestamp()
+        with self.transaction() as db:
+            db.execute("UPDATE bot_notices SET status='expired' WHERE status='pending' AND expires_at<=?", (stamp,))
+            rows = [dict(row) for row in db.execute(
+                "SELECT * FROM bot_notices WHERE status='pending' ORDER BY id LIMIT ?", (limit,))]
+            db.executemany('UPDATE bot_notices SET attempts=attempts+1 WHERE id=?', [(row['id'],) for row in rows])
+        for row in rows:
+            row['attempts'] += 1
+        return rows
+
+    def ack(self, notice_id, now):
+        """Idempotent: True for any existing notice (sent again or already expired), False if unknown."""
+        with self.transaction() as db:
+            db.execute("UPDATE bot_notices SET status='sent',sent_at=? WHERE id=? AND status='pending'", (now.timestamp(), notice_id))
+            return db.execute('SELECT 1 FROM bot_notices WHERE id=?', (notice_id,)).fetchone() is not None
+
+    def purge(self, now, older_than=30 * 86400):
+        with self.transaction() as db:
+            return db.execute("DELETE FROM bot_notices WHERE status IN ('sent','expired') AND created_at<?",
+                              (now.timestamp() - older_than,)).rowcount
 
     def close(self):
         with self.lock:

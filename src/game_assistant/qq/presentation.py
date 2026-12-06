@@ -141,7 +141,7 @@ def help_document(game=None):
     sections=[{'title':title,'layout':'help','fields':fields,**({'game':next(iter(owners[title]))} if owners[title]!={None} and len(owners[title])==1 else {})}
               for title,fields in grouped.items()]
     card=document('help',game or 'all',prefix+' · 帮助' if game else '帮助 · 游戏管家',subtitle='游戏前缀：鸣潮、异环、终末地；公共单游戏活动无需绑定',sections=sections,
-        notices=['先登录网站生成绑定码，再发送绑定指令；收到成功回复即完成。','不写游戏名时，活动按已授权的游戏分别显示；近期活动列出即将开始或结束的活动。'])
+        notices=['先登录网站生成绑定码，再在群里 @机器人 发送「绑定 绑定码」；收到成功回复即完成。','不写游戏名时，活动按已授权的游戏分别显示；近期活动列出即将开始或结束的活动。'])
     card['version']=3
     return card
 
