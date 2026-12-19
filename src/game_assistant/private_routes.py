@@ -493,7 +493,7 @@ _declare('private_query','GET',
     '/api/games/{game_id}/snapshot/{capability}','/api/status')
 _declare('private_modify','POST',
     '/api/auth/{game}/sessions','/api/auth/{game}/sms','/api/auth/{game}/login',
-    '/api/nte/gacha/preview','/api/nte/gacha/import','/api/nte/gacha/rules','/api/endfield/blueprints',
+    '/api/nte/gacha/screenshot','/api/nte/gacha/preview','/api/nte/gacha/import','/api/nte/gacha/rules','/api/endfield/blueprints',
     '/api/endfield/skland/connect','/api/endfield/skland/passport','/api/endfield/skland/role','/api/endfield/skland/refresh',
     '/api/wuwa/history/backfill','/api/wuwa/gacha/import','/api/wuwa/gacha/preview','/api/wuwa/gacha/rules','/api/games/{game_id}/refresh')
 _declare('private_modify','PUT','/api/endfield/blueprints/{identity}')
