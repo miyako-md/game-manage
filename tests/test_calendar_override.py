@@ -59,6 +59,7 @@ def test_estimated_feed_upgrades_in_place():
                end_estimated=True, end_precision='estimated')
     source = SimpleNamespace(sources=['endfield'],read=lambda *_:SimpleNamespace(payload=[row]))
     tentative = build_feed(source,'all').decode()
+    assert '2027-01-07 04:00 北京时间' in tentative.replace('\r\n ', '')
     assert 'STATUS:TENTATIVE' in tentative and '预计' in tentative
     row.update(end_estimated=False,end_precision='minute',end_at='2027-01-08T04:00:00+08:00')
     confirmed = build_feed(source,'all').decode()

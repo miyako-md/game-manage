@@ -68,7 +68,7 @@ def build_feed(public, game):
                 lines.extend(['DTSTART;VALUE=DATE:' + first.strftime('%Y%m%d'),
                               'DTEND;VALUE=DATE:' + (last + timedelta(days=1)).strftime('%Y%m%d')])
                 if row.get('end_at'):
-                    lines.append('DESCRIPTION:' + label + '截止 ' + end.astimezone(BJ).strftime('%Y-%m-%d %H:%M 北京时间'))
+                    lines.append('DESCRIPTION:' + label + '截止 ' + end.astimezone(BJ).strftime('%Y-%m-%d %H:%M') + ' 北京时间')
             lines.append('END:VEVENT')
     return ('\r\n'.join(map(_fold, [*lines, 'END:VCALENDAR'])) + '\r\n').encode()
 

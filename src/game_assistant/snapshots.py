@@ -40,22 +40,31 @@ class SnapshotStore:
                 " user_id TEXT NOT NULL, account_id TEXT NOT NULL, role_id TEXT NOT NULL,"
                 " capability TEXT NOT NULL, status TEXT NOT NULL, grant_version INTEGER NOT NULL,"
                 " PRIMARY KEY(user_id, account_id, role_id, capability))")
-            self._conn.execute(
-                "CREATE TABLE IF NOT EXISTS calendar_corrections ("
-                "game TEXT NOT NULL, event_key TEXT NOT NULL, end_at TEXT NOT NULL,"
-                "PRIMARY KEY(game,event_key))")
             self._conn.commit()
+
+    def _has_calendar_corrections(self):
+        return self._conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='calendar_corrections'").fetchone()
 
     def calendar_corrections(self, game):
         with self._lock:
+            if not self._has_calendar_corrections():
+                return {}
             return dict(self._conn.execute(
                 "SELECT event_key,end_at FROM calendar_corrections WHERE game=?", (game,)))
 
     def set_calendar_correction(self, game, key, end):
         with self._lock, self._conn:
             if end is None:
+                if not self._has_calendar_corrections():
+                    return
                 self._conn.execute("DELETE FROM calendar_corrections WHERE game=? AND event_key=?", (game,key))
             else:
+                # Keep local and legacy migration inputs unchanged until an admin writes.
+                self._conn.execute(
+                    "CREATE TABLE IF NOT EXISTS calendar_corrections ("
+                    "game TEXT NOT NULL, event_key TEXT NOT NULL, end_at TEXT NOT NULL,"
+                    "PRIMARY KEY(game,event_key))")
                 self._conn.execute("INSERT OR REPLACE INTO calendar_corrections VALUES(?,?,?)", (game,key,end))
 
     def record_poll(self, game_id: str, capability: str, result: FetchResult,
