@@ -1,4 +1,5 @@
 <script setup>
+import GachaAnalytics from './GachaAnalytics.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { isCloudMode } from '../http-client.js'
 import { fetchedLabel } from '../time.js'
@@ -140,6 +141,7 @@ async function download() {
     </div>
 
     <template v-if="summary">
+      <GachaAnalytics v-if="!imageMode && summary?.analytics" :key="accountId" :data="summary.analytics" rarity="六星" hint="可通过「刷新数据」继续同步。" />
       <p v-if="!pools.length" class="empty eg-card">暂无寻访记录。</p>
       <nav v-else-if="!imageMode" class="eg-pools" aria-label="选择卡池">
         <button v-for="category in categories" :key="category.key" type="button" class="pool-tile" :class="{ active: current?.key === category.key }" :aria-pressed="current?.key === category.key" @click="select(category.key)">

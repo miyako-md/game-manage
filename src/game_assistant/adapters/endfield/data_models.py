@@ -105,3 +105,4 @@ class EndfieldGacha(EndfieldPayload):
     pools: list[EndfieldGachaPool] = []
     errors: list[EndfieldGachaError] = []
     report: dict | None = None
+    analytics: dict | None = None

@@ -1,4 +1,5 @@
 <script setup>
+import GachaAnalytics from './GachaAnalytics.vue'
 import { isCloudMode } from '../http-client.js'
 const cloudMode = isCloudMode()
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -300,6 +301,7 @@ function rarities(pool) {
           <BarChart :items="pullBars" label="各卡池已导入抽数" unit=" 抽" :height="112" />
         </section>
       </div>
+      <GachaAnalytics v-if="!imageMode && archive?.analytics" :key="accountKey" :data="archive.analytics" rarity="五星" hint="可在上方「导入记录」补全。" />
       <WuwaGachaSummary :archive="archive" :image-mode="imageMode" />
       <section class="wuwa-section">
         <h3 class="wuwa-subhead">

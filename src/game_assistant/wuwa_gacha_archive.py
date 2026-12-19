@@ -116,6 +116,63 @@ def normalize_aggregate(document, account, server, source, pool_names):
     return result
 
 
+def _pool_analytics(pool, rows, segments, rule):
+    # Rows are newest first. Track the oldest reachable index from each
+    # position within ONE continuous segment, never joining separate imports.
+    positions = {key: i for i, (key, _) in enumerate(rows)}
+    ends = {}
+    sources = set()
+    for segment in segments:
+        if segment['pool'] != pool['pool']:
+            continue
+        if 'SCREENSHOT_OCR' in segment['warnings']:
+            sources.add('截图或录屏')
+        else:
+            sources.add('官方链接' if segment['source'] == 'official_query' else '文件导入')
+        if segment['warnings'] or not segment['continuity_confirmed']:
+            continue
+        previous = end = None
+        for i in sorted({positions[k] for k in segment['draw_ids'] if k in positions}, reverse=True):
+            if previous != i + 1:
+                end = i
+            ends[i] = max(ends.get(i, i), end)
+            previous = i
+
+    months = Counter(r['time'][:7] for _, r in rows)
+    timestamps = Counter(r['time'] for _, r in rows)
+    mixed = len({datetime.fromisoformat(t).utcoffset() for t in timestamps}) > 1
+    events = []
+    anchor = None
+    for i, (_, row) in enumerate(rows):
+        gold = row['rarity'] == '5'
+        valid = (not mixed and row['rarity'] in ('3', '4', '5')
+                 and row.get('count') in (None, 1, '1')
+                 and (not gold or timestamps[row['time']] == 1))
+        if not valid:
+            anchor = None
+        if gold:
+            if anchor is not None and ends.get(anchor, anchor) >= i:
+                distance = i - anchor
+                if not rule or distance <= rule['hard_pity']:
+                    events[-1]['interval'] = distance
+            events.append(dict(name=row.get('name') or row['resource_id'],
+                               time=row['time'][:19].replace('T', ' '), interval=None, up=None))
+            anchor = i if valid else None
+
+    pity = pool['pity']
+    note = '仅计已导入逐抽。间隔限同一已确认连续片段，排除截图、缺口和先后不明的五星。'
+    if mixed:
+        note += '来源时区混合，按原时间排列，无法确定实际先后。'
+    if rule:
+        note += '保底按自设独立池规则计算。'
+    else:
+        note += '尚未设置独立池保底规则。'
+    return dict(id=pool['pool'], label=pool['name'], source='、'.join(sorted(sources)) or '来源未知',
+                total=pool['total'], coverage='lower_bound', note=note, pity=pity['count'],
+                pity_status=pity['status'], remaining=pity['hard_pity_remaining'], target_remaining=None,
+                events=events, months=dict(months))
+
+
 class ArchiveMixin:
     def _init_archive(self):
         self._previews = {}
@@ -364,6 +421,7 @@ class ArchiveMixin:
         rules={r['pool']:r for r in data['rules']}
         # Segments list their draw keys; sets keep the per-record checks below linear.
         segment_ids={id(s):frozenset(s['draw_ids']) for s in segments}
+        result['analytics'] = dict(updated_at=result['coverage']['imported_at'], timezone='来源时间', pools=[])
         for pool in result['pools']:
             rows=[(k,r) for p,k,r in all_rows if p==pool['pool']]
             rule=rules.get(pool['pool'])
@@ -380,7 +438,7 @@ class ArchiveMixin:
             if segment and segment['warnings']: missing.append('resolve_source_warnings')
             ids=segment_ids[id(segment)] if segment else frozenset()
             selected=[(k,r) for k,r in rows if k in ids]
-            if len({datetime.fromisoformat(r['time']).utcoffset() for _,r in selected})>1:
+            if len({datetime.fromisoformat(r['time']).utcoffset() for _,r in rows})>1:
                 missing.append('source_time_basis_mixed')
             if selected:
                 last=max(i for i,(k,_) in enumerate(rows) if k in ids)
@@ -402,6 +460,7 @@ class ArchiveMixin:
                     else:pity.update(status='exact' if reset else 'lower_bound',count=count,
                         hard_pity_remaining=rule['hard_pity']-count if reset else None)
             pool['pity']=pity
+            result['analytics']['pools'].append(_pool_analytics(pool, rows, segments, rule))
         return result
 
     def export(self, account, server, *, offset=0, limit=20000):

@@ -2,7 +2,13 @@
 
 新环境从[安装和启动](../README.md#第一次运行)开始。继续已有开发，先看下方基线，再按任务选择代码和测试。排查线上故障直接看[云端运维](cloud-operations.md)。
 
-## 最近一次验证
+## P3-C3 分池统计与 P3-C4-A 余额调研
+
+从各游戏抽卡页查看「分池统计」，异环展开「本人逐抽账本」，终末地旧快照需下次刷新。卡池和月份只筛选统计区域，垫抽始终按最新记录。仅使用可信连续区间，未核实版本边界、当期 UP 和继承规则时不显示推算结果。
+
+字段和合成验收样例见 [鸣潮](p3-c3-wuwa.md)、[异环](p3-c3-nte.md)、[终末地](p3-c3-endfield.md)。后续规划见[余额可行性与换算依据](p3-c4-a-balances.md)。[原始交接](p3-c3-handoff.md)保留 P3-C2 基线和后续路线。
+
+## 历史验证 · 2cb929e
 
 2026-12-19，北京时间。应用版本 [2cb929e](https://github.com/miyako-md/game-manage/commit/2cb929e567716b4aad693fc469f0787598108e98) 已部署。验证当时，本地 `main`、远端 `main`、部署分支 `codex/cloud-qq-public`、云端前后端提交一致。[应用 CI](https://github.com/miyako-md/game-manage/actions/runs/50458441799) 的 Python 3.11、3.12 和 Linux 渲染检查通过。下次接手请重新核对版本和健康状态。
 

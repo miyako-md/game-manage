@@ -316,3 +316,77 @@ def test_non_ascii_preview_id_is_a_changed_preview_not_a_crash(tmp_path, preview
     status, message = rejection(lambda: store.import_document('77', document(), preview_id=preview_id))
     assert status == 409
     assert (status, message) == rejection(lambda: store.import_document('77', document(), preview_id='abc'))
+
+
+def test_analytics_same_second_full_ledger_months_duplicates_and_isolation(tmp_path):
+    store = GachaStore(tmp_path / 'analytics.db')
+    doc = document()
+    newest, _, _, oldest = doc['records']
+    doc['records'] += [dict(newest, uid=str(i), timestamp_group_ordinal=i) for i in range(4, 60)]
+    doc['records'].append(dict(oldest, uid='aug', timestamp='2026-08-31 23:59:59',
+                               timestamp_group_ordinal=0, reward_name='测试角色'))
+    newest.update(reward_rank='S', reward_type='character')
+    analytics = commit(store, doc)['summary']['analytics']
+    assert analytics == commit(store, doc)['summary']['analytics']
+    assert analytics['updated_at'].endswith('+00:00')
+    pool, = analytics['pools']
+    assert (pool['total'], pool['coverage']) == (60, 'lower_bound')
+    assert pool['months'] == {'2026-09': 59, '2026-08': 1}
+    assert pool['pity'] == 0 and pool['pity_status'] == 'exact'
+    assert [e['interval'] for e in pool['events']] == [2, 57, None]
+    assert pool['events'][-1]['name'] == '测试角色'
+    assert all(e['up'] is None for e in pool['events'])
+    assert store.summary('88')['analytics']['pools'] == []
+
+
+@pytest.mark.parametrize('gap', ['warning', 'ocr', 'unknown', 'order', 'split', 'omission'])
+def test_analytics_never_bridges_unproven_segments(tmp_path, gap):
+    store = GachaStore(tmp_path / 'gaps.db')
+    doc = document()
+    rows = doc['records']
+    rows[0].update(reward_rank='S', reward_type='character')
+    if gap == 'warning':
+        doc['scan']['pages_seen'] = [1, 3]
+    elif gap == 'ocr':
+        for row in rows:
+            row['uid'] = 'ocr:' + row['uid']
+    elif gap == 'unknown':
+        rows[1]['reward_rank'] = 'future'
+    elif gap == 'order':
+        rows[-1]['timestamp_group_ordinal'] = 4
+    else:
+        rows[-1].update(timestamp='2026-09-01 00:00:00', timestamp_group_ordinal=0)
+        if gap == 'split':
+            commit(store, dict(doc, records=[rows.pop()]))
+        else:
+            extra = dict(rows[1], uid='extra', timestamp='2026-09-02 00:00:00', timestamp_group_ordinal=0)
+            commit(store, dict(doc, records=[extra]))
+    pool, = commit(store, doc)['summary']['analytics']['pools']
+    assert [e['interval'] for e in pool['events']] == [None, None]
+
+
+def test_analytics_arc_and_box_do_not_mix(tmp_path):
+    store = GachaStore(tmp_path / 'arc.db')
+    for pool, source in [('Arc_MiracleBox', 'miracle_box'), ('Gashapon_MysteryBox', 'mystery_box')]:
+        doc = document()
+        doc['banner']['id'] = pool
+        for row in doc['records']:
+            row.update(pool_group_id=pool, source_type=source, result_type='single_pull',
+                       reward_type='arc', quantity=9)
+        result = commit(store, doc)
+    arc, box = result['summary']['analytics']['pools']
+    assert arc['total'] == box['total'] == 4
+    assert [e['interval'] for e in arc['events']] == [1, 1, None]
+    assert box['pity'] is None and not box['events']
+
+
+def test_analytics_distinguishes_zero_from_unknown(tmp_path):
+    for kind, expected in [('points_gift', 0), ('future', None)]:
+        store = GachaStore(tmp_path / f'{kind}.db')
+        doc = document()
+        doc['records'] = [dict(doc['records'][0], result_type=kind)]
+        pool, = commit(store, doc)['summary']['analytics']['pools']
+        assert pool['total'] == expected
+        assert pool['pity'] == expected
+        assert pool['pity_status'] != 'exact'
+        assert pool['coverage'] == ('unknown' if expected is None else 'lower_bound')

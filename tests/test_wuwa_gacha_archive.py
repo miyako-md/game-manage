@@ -355,3 +355,44 @@ def test_own_archive_with_two_rules_for_one_pool_is_refused(ledger):
     assert restored.read('100','S')['total']==0
     commit(restored,dict(archive,rules=[rule,dict(rule)]))
     assert restored.read('100','S')['rules']==[rule]
+
+
+def test_analytics_full_history_segments_months_and_account(ledger):
+    from datetime import datetime, timedelta
+    draws = []
+    for i in range(61):
+        item = row(i, 5 if i in (0, 53, 60) else 3)
+        item['time'] = (datetime(2026, 1, 31, 23, 59, 59) + timedelta(seconds=i)).isoformat()
+        draws.append(item)
+    commit(ledger, doc(draws + [row(1, 5, '2')]), continuity_confirmed=True, latest_confirmed=True)
+    ledger.set_rule('100', 'S', dict(pool='1', hard_pity=80, reset_rarity='5', version='personal-v1',
+                                   sharing='independent', basis='user_configured'))
+    result = ledger.read('100', 'S', limit=1, offset=2)['analytics']
+    first, second = result['pools']
+    assert first['total'] == 61 and first['months'] == {'2026-01': 1, '2026-02': 60}
+    assert first['pity'] == 0 and first['remaining'] == 80
+    assert [e['interval'] for e in first['events']] == [7, 53, None]
+    assert second['events'][0]['interval'] is None and second['pity'] is None
+    assert ledger.read('101', 'S')['analytics']['pools'] == []
+
+
+@pytest.mark.parametrize('problem', ['gap', 'split', 'mixed', 'same_second', 'ocr', 'unconfirmed', 'omission'])
+def test_analytics_excludes_uncertain_distances(ledger, problem):
+    a, b, c = row(1, 5), row(2), row(3, 5)
+    if problem == 'mixed':
+        b['time'] += '+08:00'
+    if problem == 'same_second':
+        b['time'] = c['time']
+    if problem == 'ocr':
+        b['draw_id'] = 'ocr:20260101120002:0'
+    if problem == 'split':
+        commit(ledger, doc([a]), continuity_confirmed=True)
+        commit(ledger, doc([b, c]), continuity_confirmed=True)
+    elif problem == 'omission':
+        commit(ledger, doc([a, c]), continuity_confirmed=True)
+        commit(ledger, doc([b]))
+    else:
+        commit(ledger, doc([a, b, c]), continuity_confirmed=problem != 'unconfirmed',
+               warnings=['SOURCE_GAP'] if problem == 'gap' else [])
+    pool = ledger.read('100', 'S')['analytics']['pools'][0]
+    assert [e['interval'] for e in pool['events']] == [None, None]

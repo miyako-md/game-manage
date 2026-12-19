@@ -9,7 +9,7 @@ import asyncio
 import json
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from game_assistant.adapters.endfield import parse
@@ -21,6 +21,7 @@ from game_assistant.adapters.endfield.endpoints import CHAR_POOL_TYPES
 
 EXPORT_FORMAT = "game-assistant-endfield-gacha"
 HISTORY_LIMIT = 50
+BEIJING = timezone(timedelta(hours=8))
 # 武器池列表读取失败时记在这一行，下次列表读取成功即删除；它没有记录，不会出现在卡池统计里。
 WEAPON_LIST_KEY = "weapon:*"
 
@@ -263,6 +264,7 @@ class EndfieldGachaStore:
             errors = [EndfieldGachaError(key=key, label=label, message=message) for key, label, message in db.execute(
                 "SELECT pool_key, label, last_error FROM pools WHERE role=? AND last_error IS NOT NULL ORDER BY pool_key", (role,))]
             pools = []
+            analytics = {}
             has_pending = False
             for key, kind, label, last_sync_at, scan_pending in meta:
                 breaks = dict(db.execute("SELECT seq_id, permanent FROM breaks WHERE role=? AND pool_key=?",
@@ -271,11 +273,13 @@ class EndfieldGachaStore:
                 has_pending = has_pending or pending is True
                 rows = [json.loads(p) for (p,) in db.execute(
                     "SELECT payload FROM records WHERE role=? AND pool_key=? ORDER BY seq_id", (role, key))]
-                if not rows:
+                if key == WEAPON_LIST_KEY:
                     continue
-                item = _pool_summary(key, kind, label, last_sync_at, rows, breaks)
+                item, draws, history = _pool_details(key, kind, label, last_sync_at, rows, breaks)
                 item.pending = pending
-                pools.append(item)
+                analytics[key] = _pool_analytics(item, draws, history)
+                if rows:
+                    pools.append(item)
         order = list(CHAR_POOL_TYPES)
         pools.sort(key=lambda p: (order.index(p.key) if p.key in order else len(order), -(p.newest_at or 0)))
         from game_assistant.endfield_reports import build_gacha_report
@@ -287,6 +291,12 @@ class EndfieldGachaStore:
         summary = EndfieldGacha(role_id=_public_role(role), total=sum(p.total for p in pools), complete=complete, pools=pools,
                                 errors=errors)
         summary.report = build_gacha_report(summary)
+        keys = [pool.key for pool in pools]
+        summary.analytics = {
+            "timezone": "北京时间（UTC+8）",
+            "updated_at": max((row[3] for row in meta if row[3]), default=None),
+            "pools": [analytics[key] for key in keys] + [item for key, item in analytics.items() if key not in keys],
+        }
         return summary
 
     def records(self, role: str, pool_key: str | None = None, limit: int = 100, offset: int = 0,
@@ -327,6 +337,10 @@ def _public_record(pool_key: str, payload: str) -> dict:
 
 
 def _pool_summary(key, kind, label, last_sync_at, rows, breaks) -> EndfieldGachaPool:
+    return _pool_details(key, kind, label, last_sync_at, rows, breaks)[0]
+
+
+def _pool_details(key, kind, label, last_sync_at, rows, breaks):
     count, exact, free_in_count = 0, False, False
     history: list[EndfieldSixStar] = []
     draws, gifts, unverified = [], 0, 0
@@ -347,7 +361,7 @@ def _pool_summary(key, kind, label, last_sync_at, rows, breaks) -> EndfieldGacha
             if pool_version is not None and version != pool_version:
                 count, exact, free_in_count = 0, False, False
             pool_version = version
-        if row.get("rarity") is None:
+        if row.get("rarity") not in (4, 5, 6):
             # This pull could itself have been a six-star: only later known
             # pulls are a defensible lower bound for the next interval.
             count, exact, free_in_count = 0, False, False
@@ -377,7 +391,52 @@ def _pool_summary(key, kind, label, last_sync_at, rows, breaks) -> EndfieldGacha
         history_limit=HISTORY_LIMIT, history_truncated=len(history)>HISTORY_LIMIT,
         newest_at=max(times, default=None), oldest_at=min(times, default=None),
         gaps=len(breaks), pending=any(not permanent for permanent in breaks.values()), last_sync_at=last_sync_at,
-        banners=_banners(draws))
+        banners=_banners(draws)), draws, history
+
+
+def _beijing_time(timestamp_ms):
+    if not timestamp_ms:
+        return None
+    try:
+        return datetime.fromtimestamp(timestamp_ms // 1000, BEIJING).isoformat(sep=" ")[:19]
+    except (ValueError, OverflowError, OSError, TypeError):
+        return None
+
+
+def _pool_analytics(pool, draws, history):
+    """Use the full uninterrupted intervals before the legacy history cap."""
+    months = {}
+    for row in draws:
+        time = _beijing_time(row.get("gacha_ts"))
+        month = time[:7] if time else "unknown"
+        months[month] = months.get(month, 0) + 1
+    notes = ["仅统计账本已收录记录，官方可查窗口有限"]
+    if pool.pending is not False:
+        notes.append("等待刷新补全" if pool.pending else "旧账本覆盖范围未知")
+    if pool.gaps:
+        notes.append(f"存在 {pool.gaps} 处断档")
+    if pool.unverified_records:
+        notes.append(f"排除 {pool.unverified_records} 条未分类武器记录")
+    if pool.gifts:
+        notes.append(f"排除 {pool.gifts} 份赠品")
+    if pool.unknown_rarity or (pool.kind == "character" and any(row.get("is_free") is not False for row in draws)):
+        notes.append("含免费抽或字段不明的区间不计入均值")
+    notes.append("武器换期重新计数" if pool.kind == "weapon" else "按同类寻访连续记录计数")
+    notes.append("缺少当期 UP 和保底规则依据")
+    incomplete = pool.pending is not False or pool.gaps or pool.unverified_records
+    coverage = ("lower_bound" if draws else "unknown") if incomplete else "exact"
+    return {
+        "id": pool.key, "label": pool.label, "source": "终末地官方寻访记录",
+        "updated_at": pool.last_sync_at, "coverage": coverage, "note": "；".join(notes),
+        "total": pool.total if coverage != "unknown" else None, "months": months,
+        "pity": pool.since_last_six.count, "pity_status": pool.since_last_six.status,
+        "remaining": None, "target_remaining": None,
+        "events": [
+            {"name": item.name or "未知六星", "time": _beijing_time(item.obtained_at),
+             "interval": item.pulls if item.status == "exact" else None, "up": None}
+            for item in reversed(history)
+        ],
+    }
 
 
 def _banners(rows) -> list[EndfieldGachaBanner]:

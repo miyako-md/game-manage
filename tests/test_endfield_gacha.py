@@ -682,3 +682,55 @@ async def test_invalid_weapon_catalog_does_not_report_a_successful_empty_scan(tm
 def test_weapon_catalog_deduplicates_the_same_pool():
     from game_assistant.adapters.endfield import parse
     assert parse.weapon_pools({'list':[{'poolId':'w','poolName':'武库'}]*2}) == [('w','武库')]
+
+
+async def test_analytics_uses_all_ledger_hits_by_beijing_month_and_keeps_seq_order(tmp_path):
+    store = EndfieldGachaStore(tmp_path / "g.sqlite3")
+    rows = history(1, 65, six=range(1, 66))
+    for row in rows:
+        row["seqId"] = str(10**16 + int(row["seqId"]))
+        row["gachaTs"] = "1767196800000"  # 2026-01-01 00:00:00 UTC+8
+    rows[-1].pop("gachaTs")
+    rows[-2]["gachaTs"] = "1767196799999"
+    await sync(store, FakeClient(special=rows))
+    await sync(store, FakeClient(special=rows))
+    summary = store.summary("r1")
+    assert len(summary.pools[0].history) == 50
+    analysis = summary.analytics
+    special, empty = analysis["pools"][:2]
+    assert special["updated_at"] == analysis["updated_at"] == summary.pools[0].last_sync_at
+    assert (special["coverage"], special["total"]) == ("exact", 65)
+    assert special["months"] == {"unknown": 1, "2025-12": 1, "2026-01": 63}
+    assert [event["interval"] for event in special["events"]] == [1] * 64 + [None]
+    assert special["events"][0] == {"name": "干员65", "time": "2026-01-01 00:00:00", "interval": 1, "up": None}
+    assert special["events"][-1]["time"] is None
+    assert (special["pity"], special["pity_status"]) == (0, "exact")
+    assert special["remaining"] is special["target_remaining"] is None
+    assert (empty["coverage"], empty["total"], empty["pity"]) == ("exact", 0, None)
+    assert store.summary("r2").analytics["pools"] == []
+
+
+async def test_analytics_excludes_gaps_free_unknowns_and_weapon_resets(tmp_path):
+    store = EndfieldGachaStore(tmp_path / "g.sqlite3")
+    await sync(store, FakeClient(special=history(1, 5, six={2})))
+    rows = history(90, 100, six={90, 93, 95, 99})
+    rows[-2]["isFree"] = True
+    rows[-5]["rarity"] = 0
+    weapons = weapon_draws(4, 6, six={5}, version=2) + weapon_draws(1, 3, six={1}, version=1)
+    weapons.insert(0, dict(weapons[0], seqId="7", kind="gift_weapon", rarity=6))
+    weapons.append(dict(weapons[-1], seqId="0", kind="unknown"))
+    await sync(store, FakeClient(special=rows, weapons={"weapon_1": ("合成申领", weapons)}))
+    special, weapon = store.summary("r1").analytics["pools"][:2]
+    assert (special["coverage"], special["total"]) == ("lower_bound", 16)
+    assert [event["interval"] for event in special["events"]] == [4, None, None, None, None]
+    assert (weapon["coverage"], weapon["total"]) == ("lower_bound", 6)
+    assert [event["interval"] for event in weapon["events"]] == [None, None]
+    assert (weapon["pity"], weapon["pity_status"]) == (1, "exact")
+
+
+async def test_analytics_unscanned_pool_is_unknown(tmp_path):
+    store = EndfieldGachaStore(tmp_path / "g.sqlite3")
+    await sync(store, FakeClient(special=history(1, 10)), budget=2)
+    first, second = store.summary("r1").analytics["pools"][:2]
+    assert (first["coverage"], first["total"], first["pity_status"]) == ("lower_bound", 5, "lower_bound")
+    assert (second["coverage"], second["total"], second["pity_status"]) == ("unknown", None, "unknown")

@@ -1,4 +1,5 @@
 <script setup>
+import GachaAnalytics from './GachaAnalytics.vue'
 import NteScreenshotImport from './NteScreenshotImport.vue'
 import GachaLinkedFile from './GachaLinkedFile.vue'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
@@ -213,6 +214,7 @@ function pityGauge(item) {
           <details v-if="!screenshotMode" class="source-help"><summary>导入文件说明</summary><p>使用逐抽历史导出文件，或本账本导出的备份。社区出 S 汇总无法导入。</p><p><a href="https://github.com/Golumpa/nte-exporter" target="_blank" rel="noopener noreferrer">nte-exporter 文件格式说明 ↗</a></p></details>
         </div>
       </details>
+      <GachaAnalytics v-if="!imageMode && summary?.analytics" :key="accountId" :data="summary.analytics" rarity="S 级" hint="可在上方「导入逐抽记录」补全。" />
       <div v-if="summary?.pools?.length" class="pool-grid">
         <article v-for="item in summary.pools" :key="item.pool_id" class="pool-card">
           <header class="pool-card-head"><h3>{{ poolLabel(item.pool_id) }}</h3><span v-if="item.pity?.rule_basis === 'user_configured'" class="chip">按用户规则</span><button type="button" v-if="!imageMode && ruleable(item.pool_id)" class="ui-button ghost small-button" @click="selectRule(item.pool_id)">设置此池规则</button></header>

@@ -11,7 +11,9 @@ from pathlib import Path
 
 MAX_RECORDS = 50_000
 MAX_EXPORT_BYTES = 8 * 1024 * 1024 - 4096  # Leave room for import request envelope.
-POOLS = {'Lottery_Permanent', 'Lottery_LimitedCharacter', 'Arc_MiracleBox', 'Gashapon_MysteryBox'}
+POOL_LABELS = {'Lottery_Permanent': '常驻棋盘', 'Lottery_LimitedCharacter': '限定角色棋盘',
+               'Arc_MiracleBox': '弧盘研募', 'Gashapon_MysteryBox': '神秘盲盒'}
+POOLS = set(POOL_LABELS)
 OWN_FORMAT = 'game-assistant-nte-gacha'
 
 
@@ -105,6 +107,96 @@ def _segment_warnings(rows):
     for row in rows:
         groups.setdefault(row['timestamp'], []).append(row['timestamp_group_ordinal'])
     return ['ORDINAL_GAP'] if any(sorted(v) != list(range(len(v))) for v in groups.values()) else []
+
+
+def _pull_kind(row):
+    """Classify once for the ledger, month totals and distance between S resets."""
+    pool, kind = row['pool_group_id'], row['result_type']
+    if kind in ('points_gift', 'chase_reward', 'sleeping_land'):
+        return 'gift'
+    if pool == 'Gashapon_MysteryBox':
+        return 'pull' if row['source_type'] == 'mystery_box' and kind == 'single_pull' else 'unknown'
+    if pool == 'Arc_MiracleBox':
+        target = 'arc'
+        if kind not in ('', 'single_pull') or row['source_type'] != 'miracle_box':
+            return 'unknown'
+    else:
+        target = 'character'
+        if kind != 'dice':
+            return 'unknown'
+        if row['roll_result'] is not None and row['roll_result'] not in range(1, 7):
+            return 'unclassified_pull'
+    if row['reward_type'] not in ('character', 'arc', 'item') or row['reward_rank'] not in ('S', 'A', 'B'):
+        return 'unclassified_pull'
+    return 'reset' if row['reward_rank'] == 'S' and row['reward_type'] == target else 'pull'
+
+
+def _confirmed_spans(rows, segments):
+    # Index ranges within the merged ledger. Never join two partial scans.
+    positions = {row['uid']: i for i, row in enumerate(rows)}
+    ends = {}
+    for segment in segments:
+        if segment['warnings'] or not segment['continuity_confirmed']:
+            continue
+        indices = [positions.get(uid, -1) for uid in segment['record_uids']]
+        start, end = min(indices), max(indices)
+        if start < 0 or end - start + 1 != len(indices):
+            continue
+        if ((start and rows[start - 1]['timestamp'] == rows[start]['timestamp'])
+                or (end + 1 < len(rows) and rows[end + 1]['timestamp'] == rows[end]['timestamp'])):
+            continue
+        if _segment_warnings(rows[start:end + 1]):
+            continue
+        ends[start] = max(end, ends.get(start, -1))
+    return ends
+
+
+def _pool_analytics(pool, rows, kinds, segments, pity):
+    ends = _confirmed_spans(rows, segments)
+    months, events = {}, []
+    span_end = event_end = -1
+    distance = 0
+    for i, (row, kind) in enumerate(zip(rows, kinds)):
+        span_end = max(span_end, ends.get(i, -1))
+        if kind == 'gift':
+            continue
+        if kind in ('unknown', 'unclassified_pull'):
+            event_end = -1
+        if kind == 'unknown':
+            continue
+        month = row['timestamp'][:7]
+        months[month] = months.get(month, 0) + 1
+        distance += 1
+        if kind == 'reset':
+            # Rows run newest first. Freeze reach at the newer S to exclude
+            # later spans that start inside the interval.
+            if i <= event_end:
+                events[-1]['interval'] = distance
+            events.append(dict(name=row['reward_name'] or row['reward_id'],
+                               time=row['timestamp'], interval=None, up=None))
+            event_end, distance = span_end, 0
+    notes = ['仅含已导入的逐抽记录，不含社区汇总。']
+    if pool == 'Gashapon_MysteryBox':
+        notes.append('缺少盲盒轮换和重置规则，仅计明确的单抽。')
+    else:
+        notes.append('仅统计同一已确认连续段内的 S 弧盘间隔。' if pool == 'Arc_MiracleBox'
+                     else '仅统计同一已确认连续段内的 S 角色间隔，赠礼不计抽数。')
+        notes.append('缺少当期 UP 和目标保底依据。')
+    if pity['hard_pity_remaining'] is not None:
+        notes.append('剩余抽数按用户设置的规则计算。')
+    if 'unknown' in kinds or 'unclassified_pull' in kinds:
+        notes.append('部分结果无法判定，相关间隔已排除。')
+    if any(s['warnings'] for s in segments):
+        notes.append('有来源警告的记录段不用于推算间隔。')
+    if pity['status'] != 'exact' and pool != 'Gashapon_MysteryBox':
+        notes.append('请补入覆盖最近一次有效 S 至今的连续流水，并核对最新和连续选项。')
+    sources = {'截图或录屏' if r['uid'].startswith('ocr:') else '逐抽文件' for r in rows}
+    total = sum(months.values())
+    unknown = not total and 'unknown' in kinds
+    return dict(id=pool, label=POOL_LABELS[pool], source='、'.join(sorted(sources)),
+                total=None if unknown else total, coverage='unknown' if unknown else 'lower_bound',
+                note=''.join(notes), pity=pity['count'], pity_status=pity['status'],
+                remaining=pity['hard_pity_remaining'], target_remaining=None, events=events, months=months)
 
 
 def _metadata(document):
@@ -404,11 +496,15 @@ class GachaStore:
     def summary(self, role):
         all_rows = self.records(role, limit=2**31)['records']
         rules = {r['pool_id']: r for r in self.rules(role)['rules']}
-        coverage = [c for b in self._batches(role) for c in b['coverage']]
+        batches = self._batches(role)
+        coverage = [c for b in batches for c in b['coverage']]
+        analytics = dict(updated_at=max((b.get('imported_at', '') for b in batches), default=None),
+                         timezone='源文件时间（时区未知）', pools=[])
         pools = []
         for pool in sorted({r['pool_group_id'] for r in all_rows}):
             rows = [r for r in all_rows if r['pool_group_id'] == pool]
-            candidates = [c for c in coverage if c['pool_id'] == pool and rows[0]['uid'] in c['record_uids']]
+            segments = [c for c in coverage if c['pool_id'] == pool]
+            candidates = [c for c in segments if rows[0]['uid'] in c['record_uids']]
             segment = max(candidates, key=lambda c: c.get('confirmed_at') or c.get('imported_at', '')) if candidates else None
             warnings = list(segment['warnings']) if segment else []
             requirements = []
@@ -435,19 +531,15 @@ class GachaStore:
             if _segment_warnings(segment_rows):
                 requirements.append('resolve_record_order')
             count, reset = 0, False
-            target = 'arc' if pool == 'Arc_MiracleBox' else 'character'
+            kinds = [_pull_kind(r) for r in rows]
             if not requirements:
-                for row in segment_rows:
-                    kind = row['result_type']
-                    if kind in ('points_gift', 'chase_reward', 'sleeping_land'):
+                for kind in kinds[:len(segment_rows)]:
+                    if kind == 'gift':
                         continue
-                    valid_pull = kind == 'dice' if target == 'character' else (kind in ('', 'single_pull') and row['source_type'] == 'miracle_box')
-                    if target == 'character' and row['roll_result'] is not None and row['roll_result'] not in range(1, 7):
-                        valid_pull = False
-                    if not valid_pull or row['reward_type'] not in ('character', 'arc', 'item') or row['reward_rank'] not in ('S', 'A', 'B'):
+                    if kind in ('unknown', 'unclassified_pull'):
                         requirements.append('identify_pull_reward_semantics')
                         break
-                    if row['reward_rank'] == 'S' and row['reward_type'] == target:
+                    if kind == 'reset':
                         reset = True
                         break
                     count += 1
@@ -462,14 +554,11 @@ class GachaStore:
                     requirements.append('rule_record_conflict')
                 else:
                     pity['hard_pity_remaining'] = rule['s_hard_pity'] - count
-            if pool == 'Gashapon_MysteryBox':
-                total_pulls = sum(r['source_type'] == 'mystery_box' and r['result_type'] == 'single_pull' for r in rows)
-            elif target == 'arc':
-                total_pulls = sum(r['source_type'] == 'miracle_box' and r['result_type'] in ('', 'single_pull') for r in rows)
-            else:
-                total_pulls = sum(r['result_type'] == 'dice' for r in rows)
+            stats = _pool_analytics(pool, rows, kinds, segments, pity)
+            analytics['pools'].append(stats)
+            total_pulls = stats['total'] or 0
             pools.append(dict(pool_id=pool, total_records=len(rows), total_pulls=total_pulls, pity=pity, warnings=warnings))
-        return dict(role_id=role, total_records=len(all_rows), pools=pools,
+        return dict(role_id=role, total_records=len(all_rows), pools=pools, analytics=analytics,
                     missing_requirements=[] if all_rows else ['import_pull_history'])
 
     def export(self, role, pool_id=None, *, offset=None, limit=None):
