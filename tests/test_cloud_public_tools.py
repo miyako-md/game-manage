@@ -320,7 +320,8 @@ def test_guide_admin_routes_require_admin_and_csrf(cloud):
     login(client)
     assert client.post('/api/admin/guides/check', json={}).status_code == 403  # no CSRF token
     data = client.get('/api/admin/guides').json()
-    assert set(data) == {'job', 'wuthering_waves', 'tower', 'nte'}
+    assert set(data) == {'job', 'wuthering_waves', 'tower', 'nte', 'discovery'}
+    assert data['discovery'] == {game: {'new_posts': [], 'checked_at': None} for game in ('wuwa', 'endfield')}
     # Without a running scheduler nothing is scheduled; reads stay cache-only.
     assert data['job'] == {'state': 'idle', 'last_run': None, 'next_run_at': None, 'retry_after': 0}
     response = write(client, '/api/admin/guides/check', {})

@@ -2,6 +2,18 @@
 
 新环境从[安装和启动](../README.md#第一次运行)开始。继续已有开发，先看下方基线，再按任务选择代码和测试。排查线上故障直接看[云端运维](cloud-operations.md)。
 
+## P4-A 三款游戏的角色攻略
+
+| 游戏 | 网页入口 | QQ 示例 | 覆盖范围 |
+| --- | --- | --- | --- |
+| [鸣潮](https://game.rekibot.cloud/#/game/wuthering_waves?tab=roles) | 角色 → 公开角色攻略 | 鸣潮 攻略 散华 | 46 个静态条目和 18 个可查社区缓存的形态。未核查的提炼稿单独提示 |
+| [异环](https://game.rekibot.cloud/#/game/nte?tab=guides) | 角色 → 浏览全部攻略 | 异环 攻略 明音 | 24 个基础条目。匹配到妮夏、Exe、曳尔沐的指定新帖时补充阵容与弧盘 |
+| [终末地](https://game.rekibot.cloud/#/game/endfield?tab=operators) | 全员练度 → 查看攻略 | 终末地 攻略 伊冯 | 36 名干员的培养要点、武器和配队。个人匹配使用森空岛档案 |
+
+网页优先展示角色快照中队员较齐的阵容。勾号只表示已记录角色或佩戴装备，未记录不能推断未拥有。QQ 群内查询可见优先推荐的成队组合或装备，其他人可能据此推断部分持有情况，回复不列账号、完整库存或缺少的成员。无绑定仍可查公开攻略。
+
+云端每日按北京时间检查公开来源，管理员也可在攻略更新面板启动检查。新帖、自动提炼、核对日期及适用版本分别展示。核查满 90 天提示复核。新发现的 [鸣潮](https://gachage.win/zh/wuwa/characters/) 和 [终末地](https://gachage.win/zh/endfield/characters/) 图鉴条目作为候选，保留上次成功检查结果。原帖和新攻略需核对后才能用于推荐。攻略索引和配队样例见 [匹配数据](../src/game_assistant/guide-fit.json) 和 [终末地来源目录](../src/game_assistant/endfield_guides.json)。
+
 ## P3-C5 首页、QQ 和卡池截止提醒
 
 [今日总览](https://game.rekibot.cloud/#/)的「抽卡规划」按游戏展示当前可抽、首要目标、预算缺口及倒计时。进入「查看规划」可设置个人站内提醒。详见[首页和提醒用法](p3-c4-b-draw-plan.md#首页和截止提醒)及[QQ 查询与群内可见范围](cloud-qq-interaction.md)。

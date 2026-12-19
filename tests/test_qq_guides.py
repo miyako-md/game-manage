@@ -44,7 +44,6 @@ def test_guide_display_still_rejects_private_fields_and_arbitrary_keys():
     (None,'请发送「鸣潮 攻略 角色名」或「异环 攻略 角色名」查看单个角色攻略；可用角色见网站攻略页。'),
     ('wuthering_waves','请发送「鸣潮 攻略 角色名」查看单个角色攻略；可用角色见网站攻略页。'),
     ('nte','请发送「异环 攻略 角色名」查看单个角色攻略；可用角色见网站攻略页。'),
-    ('endfield','暂未收录可核验的终末地角色攻略；可在 B 站搜索 猫冬MT「终末地攻略合集」。'),
 ])
 def test_bare_guide_is_a_text_notice_instead_of_an_index_image(game,text):
     from game_assistant.qq.cards import card_to_text
@@ -56,7 +55,7 @@ def test_bare_guide_is_a_text_notice_instead_of_an_index_image(game,text):
     with pytest.raises(RenderingUnavailable):validate_snapshot(index)
 
 def test_missing_sources_are_explicit():
-    card,missing=reply('endfield','伊冯',datetime.fromisoformat('2026-10-18T00:00:00+08:00'))
+    card,missing=reply('endfield','未收录测试干员',datetime.fromisoformat('2026-10-18T00:00:00+08:00'))
     assert missing['kind']=='notice' and '暂未收录' in str(card)
 
 def test_guide_missing_source_version_stays_null_instead_of_vnone():
@@ -176,6 +175,33 @@ def test_wuwa_role_without_static_entry_and_a_reviewed_extraction_is_not_marked_
     assert guide['freshness']['mark'] is None and not snapshot['title'].endswith('待校对')
     assert '未经人工核对' not in card_to_text(card)
 
+
+def test_live_matching_requires_exact_registered_source(roster):
+    from game_assistant.wuwa_reviewed_guides import REVIEWED
+    from game_assistant.guide_fit import guide_fit
+    post='1555005846752059392'
+    guide=live('1311','心','导电',post,status='reviewed')
+    guide['fingerprint']=REVIEWED[post]['fingerprint']
+    sources=GuideSources(FakeWuwa({'1311':check('1311','心','导电',[],guide)}))
+    def match(row):
+        return guide_fit('wuthering_waves',row,[dict(name=name) for name in ['心','千咲','穗穗']])
+    card,snapshot=reply('wuthering_waves','心',NOW,sources=sources,match=match)
+    assert '2026-10-01' in card_to_text(card)
+    assert '心 + 千咲 + 穗穗' in guide_of(snapshot)['suggestion']
+    guide['fingerprint']='0'*64
+    assert 'suggestion' not in guide_of(reply('wuthering_waves','心',NOW,sources=sources,match=match)[1])
+
+
+@pytest.mark.parametrize('game',['wuthering_waves','endfield'])
+def test_directory_discoveries_are_not_fabricated_recommendations(game):
+    from types import SimpleNamespace
+    def candidates():
+        return dict(new_posts=[dict(name='新人物')])
+    sources=GuideSources(SimpleNamespace(runner=SimpleNamespace(wuwa_candidates=candidates,endfield_candidates=candidates)))
+    for name in (None,'新人物'):
+        card,snapshot=reply(game,name,NOW,sources=sources)
+        assert snapshot['kind']=='notice' and '待核查' in card_to_text(card)
+
 def test_new_role_draft_needs_a_roster_entry_and_a_stored_extraction(roster):
     for rows in ({},{'1311':check('1311','心','导电',[candidate(NEW_POST)])}):
         _,snapshot=reply('wuthering_waves','心',NOW,sources=GuideSources(FakeWuwa(rows)))
@@ -223,11 +249,75 @@ def test_freshness_is_whitelisted_short_text_only():
         with pytest.raises(RenderingUnavailable):validate_snapshot(copy)
 
 def test_endfield_guide_names_the_external_source_without_a_link():
-    text='暂未收录可核验的终末地角色攻略；可在 B 站搜索 猫冬MT「终末地攻略合集」。'
-    for name in (None,'伊冯'):
-        card,snapshot=reply('endfield',name,NOW,sources=GuideSources(FakeWuwa({}),FakeNte({})))
-        assert snapshot['kind']=='notice' and snapshot['display_data']['notices']==[text]
-        assert text in card_to_text(card) and 'http' not in json.dumps(snapshot['display_data'],ensure_ascii=False)
+    from game_assistant.qq.guides import endfield_catalog
+    card,snapshot=reply('endfield','未收录测试干员',NOW)
+    assert snapshot['kind']=='notice' and '猫冬MT' in card_to_text(card) and '靡弦' in card_to_text(card)
+    assert 'http' not in json.dumps(snapshot['display_data'],ensure_ascii=False)
+    rows=endfield_catalog()
+    assert rows and rows[0]['name'] in card_to_text(reply('endfield',None,NOW)[0])
+    for row in rows:
+        card,snapshot=reply('endfield',row['name'],NOW)
+        assert snapshot['kind']=='guide' and validate_snapshot(snapshot)==snapshot
+        assert '培养要点' in card_to_text(card)
+        assert row['checkedAt'] in card_to_text(card)
+
+
+def test_stale_review_and_discovered_unreviewed_guide():
+    from types import SimpleNamespace
+    card, snapshot = reply('wuthering_waves', '散华', datetime.fromisoformat('2027-04-01T00:00:00+08:00'))
+    assert '待复核' in card_to_text(card) and '待复核' in guide_of(snapshot)['review']
+    source = SimpleNamespace(new_posts=lambda:[dict(role='新角色'),dict(role='黑羽')])
+    for name in ['新角色','黑羽']:
+        card,snapshot=reply('nte',name,NOW,sources=GuideSources(nte=source))
+        assert '待核查' in card_to_text(card)
+        assert validate_snapshot(snapshot)==snapshot
+
+
+@pytest.mark.parametrize('game, provider, name, team, weapon', [
+    ('wuthering_waves','kuro','散华',['安可','散华','维里奈'],'千古洑流'),
+    ('nte','tajiduo','明音',['明音','黑羽','早雾','伊洛伊'],'月的对跖点'),
+    ('endfield','skland','小刻',['诀','提弗洛斯','小刻','梨诺'],'甜美交易'),
+])
+def test_bound_recommendations_only_expose_short_public_choices(monkeypatch,game,provider,name,team,weapon):
+    from types import SimpleNamespace
+    from game_assistant.accounts.models import AccountScope, QueryResult
+    scope = AccountScope('private-user', 'secret-account', 'private-role')
+    accounts = SimpleNamespace(describe=lambda scope: dict(version=1, grant_id='secret-grant'))
+    service = QqQueryService(SimpleNamespace(resolve_qq_identity=lambda identity: SimpleNamespace(user_id=scope.user_id)),
+                             SimpleNamespace(accounts=accounts), None, clock=lambda:NOW)
+    monkeypatch.setattr(service, '_accounts', lambda *args, **kw: [(dict(game=game,provider=provider), scope)])
+    entries=[dict(name=member) for member in [*team, '私有角色']]
+    if game=='wuthering_waves':
+        entries[1]['role_id']='1102'
+        detail=dict(weapon_data=dict(weapon=dict(weapon_name=weapon)))
+        monkeypatch.setattr(service, '_role_detail_snapshot', lambda *args: QueryResult(detail,None,'ok',True))
+    else:
+        entries[0]['weapon']=dict(name=weapon)
+    payload={{'nte':'entries','wuthering_waves':'roles','endfield':'operators'}[game]:entries}
+    monkeypatch.setattr(service, '_snapshot', lambda *args: QueryResult(payload,None,'ok',True))
+    context={}
+    result=service.query(QqIdentity('app','group','group','sender'),'guide',game,role_name=name,image_context=context)
+    assert context['grants']==[(scope,1)] and context['user_id']==scope.user_id
+    snapshot=validate_snapshot(context['render_snapshot'])
+    assert ' + '.join(team) in guide_of(snapshot)['suggestion'] and weapon in result['text']
+    assert all(word not in str(snapshot)+str(result) for word in ('私有角色','private-user','secret-account','private-role','secret-grant'))
+
+@pytest.mark.parametrize('role,post_id,version', [('妮夏',561880,'1.6'), ('Exe',548038,'1.5'), ('曳尔沐',531670,'1.5')])
+def test_nte_discovered_supplement_matches_reviewed_post_only(role,post_id,version):
+    from types import SimpleNamespace
+    from game_assistant.guide_fit import guide_fit
+    post=dict(id=post_id,title='合成样例',version=version,url='https://www.tajiduo.com/',images=5,
+              author='来源',role=role,published_at='2026-11-01')
+    source=GuideSources(nte=SimpleNamespace(new_posts=lambda:[post]))
+    def match(row):
+        return guide_fit('nte', row, [dict(name=name) for name in row['teams'][0]])
+    card,snapshot=reply('nte',role,NOW,sources=source,match=match)
+    guide=guide_of(validate_snapshot(snapshot))
+    assert '优先参考' in guide['suggestion'] and '补充来源' in card_to_text(card)
+    assert next(s for s in guide['sections'] if s['key']=='teams')['sourceId']=='supplement'
+    post['id']+=1
+    assert 'suggestion' not in guide_of(reply('nte',role,NOW,sources=source,match=match)[1])
+
 
 def test_query_service_passes_its_guide_sources_without_bindings():
     class NoBindings:
@@ -253,7 +343,7 @@ def test_install_reads_the_shared_guide_services_only_when_present():
         else:assert service.guides.wuwa is wuwa and service.guides.nte is nte
 
 
-@pytest.mark.parametrize('case',['wuwa_pending','wuwa_draft','nte_changed','endfield'])
+@pytest.mark.parametrize('case',['wuwa_pending','wuwa_draft','nte_changed','endfield','endfield_detail'])
 async def test_real_guide_freshness_renders_clean_images(case,tmp_path,roster):
     from io import BytesIO
     from PIL import Image
@@ -264,7 +354,7 @@ async def test_real_guide_freshness_renders_clean_images(case,tmp_path,roster):
     wuwa=FakeWuwa({'1102':check('1102','散华','冷凝',[candidate(NEW_POST)]),
                    '1311':check('1311','心','导电',[candidate(NEW_POST)],live('1311','心','导电',NEW_POST))})
     nte=FakeNte({491439:{'fetched_at':'2026-10-21T22:00:00+00:00','summary_changed':True,'stale':False,'error':False}},images=12)
-    game,name={'wuwa_pending':('wuthering_waves','散华'),'wuwa_draft':('wuthering_waves','心'),'nte_changed':('nte','安魂曲'),'endfield':('endfield',None)}[case]
+    game,name={'wuwa_pending':('wuthering_waves','散华'),'wuwa_draft':('wuthering_waves','心'),'nte_changed':('nte','安魂曲'),'endfield':('endfield',None),'endfield_detail':('endfield','小刻')}[case]
     renderer=BrowserRenderer(template='a',executable_path=executable,font_path=font,dist_path=os.environ.get('QQ_RENDER_TEST_DIST',''))
     out=Path(os.environ.get('QQ_GUIDE_RENDER_OUT') or tmp_path);out.mkdir(parents=True,exist_ok=True)
     try:

@@ -1,13 +1,15 @@
 """Public guide catalogs plus a cache-only overlay of the shared guide checks; no account or upstream access."""
+from datetime import date
 from functools import lru_cache
 import json
 from pathlib import Path
 import sqlite3
+from urllib.parse import urlsplit
 from . import render_snapshot as shared
 from . import presentation as view
 from .assets import safe_public_url
 
-ENDFIELD_TEXT='暂未收录可核验的终末地角色攻略；可在 B 站搜索 猫冬MT「终末地攻略合集」。'
+ENDFIELD_TEXT='暂未收录这名干员的攻略。可在 B 站搜索猫冬MT「终末地攻略合集」或靡弦「全角色一图流」。'
 DRAFT_MARK='自动提炼·待校对'
 WUWA_TITLES={'weapons':'武器推荐','teams':'配队推荐','echo_sets':'声骸配装','echo_stats':'声骸词条','skill_priority':'技能加点优先级'}
 # The extractor keeps at most this many image references of a post.
@@ -20,6 +22,61 @@ CACHE_ERRORS=(AttributeError,KeyError,TypeError,ValueError,sqlite3.Error)
 @lru_cache(maxsize=1)
 def catalog():
     return json.loads(Path(__file__).with_name('role_guides.json').read_text(encoding='utf-8'))
+
+
+def source_name(url):
+    return {'shouyou.3dmgame.com':'3DM 手游', 'www.xiaoheihe.cn':'小黑盒',
+            'gachage.win':'Gachage', 'www.taptap.cn':'TapTap', 'nteguide.com':'NTE Guide'}.get(urlsplit(url).hostname, '社区原帖')
+
+
+@lru_cache(maxsize=1)
+def endfield_catalog():
+    from .public_asset_catalog import CATALOG
+    roles = CATALOG['games']['endfield']['role']
+    rows = json.loads((Path(__file__).parents[1]/'endfield_guides.json').read_text(encoding='utf-8'))['guides']
+    result = []
+    for row in rows:
+        sources = [dict(id='main', author=row['source'], title=row['name']+' · 培养参考',
+                        version=None if row['version']=='未确认' else row['version'], url=row['url'])]
+        if row.get('teamUrl') and row['teamUrl'] != row['url']:
+            sources.append(dict(id='team', author=row.get('teamSource') or source_name(row['teamUrl']),
+                                title='阵容参考', version=row.get('teamVersion'), url=row['teamUrl']))
+        sections = [dict(key='advice', title='培养要点', text=row['advice'], sourceId='main')]
+        if row['weapons']:
+            sections.append(dict(key='weapons', title='武器推荐', text='、'.join(row['weapons']), sourceId='main'))
+        if row['teams']:
+            sections.append(dict(key='teams', title='配队推荐', text='；'.join(' + '.join(team) for team in row['teams']),
+                                 sourceId=sources[-1]['id']))
+        image = roles.get(row['name'])
+        result.append({**row, 'game':'endfield', 'sections':sections, 'sources':sources,
+                       **({'image':image, 'asset_hints':[image]} if image else {})})
+    return result
+
+
+def review_line(row, now, mark):
+    if mark:
+        return '自动提炼内容未经人工核对'
+    stamp = row.get('checkedAt') or row.get('reviewed_at') or row.get('partial_reviewed_at')
+    if not stamp and row.get('game') == 'wuthering_waves':
+        stamp = row.get('reviewedAt') or '2026-09-25'
+    label = '部分核查' if row.get('partial_reviewed_at') and not row.get('reviewed_at') else '内容核查'
+    try:
+        age = (now.astimezone(view.BEIJING).date() - date.fromisoformat(stamp[:10])).days
+    except (TypeError, ValueError):
+        return '核查日期未确认'
+    update = '来源更新 '+row['updatedAt']+' · ' if row.get('updatedAt') else ''
+    return update+label+' '+stamp[:10]+(' · 已满 90 天，待复核' if age >= 90 else '')
+
+
+def recommendation(fit,game):
+    if not fit:
+        return ''
+    parts = []
+    if fit.get('team'):
+        parts.append(' + '.join(fit['team']))
+    if fit.get('weapon'):
+        parts.append(('弧盘 ' if game=='nte' else '武器 ')+fit['weapon'])
+    return '优先参考 · '+' / '.join(parts) if parts else ''
 
 class GuideSources:
     """The shared guide services, read only through their synchronous cache methods.
@@ -47,6 +104,47 @@ class GuideSources:
         except CACHE_ERRORS:return None
         images=cached.get('images') if isinstance(cached,dict) else None
         return {**status,'image_count':len(images) if isinstance(images,list) else None}
+
+    def nte_post(self, names):
+        try:
+            return next((post for post in self.nte.new_posts() if post.get('role') in names), None)
+        except CACHE_ERRORS:
+            return None
+
+    def discovered(self, name):
+        from game_assistant.nte_guides_catalog import guide_catalog
+        try:
+            post = self.nte_post([name])
+            if not post or shared.display_text(name) != name:
+                return None
+            catalog = guide_catalog([post])
+            row = next((g for g in catalog['guides'] if g.get('discovered') and g['name']==name), None)
+            if not row:
+                return None
+            sections = [{**s, 'sourceId':'supplement' if row.get('supplement_url') and s.get('items') else row['source_id'],
+                         'text':'\n'.join(s.get('items') or [])}
+                        for s in row['sections']]
+            sources = [s for s in catalog['sources'] if s['id']==row['source_id']]
+            if row.get('supplement_url'):
+                sources.append(dict(id='supplement',title='补充资料',author=source_name(row['supplement_url']),
+                                    version=None,url=row['supplement_url']))
+            if row.get('weapon_url'):
+                sources.append(dict(id='disc',title='弧盘补充资料',author=source_name(row['weapon_url']),
+                                    version=None,url=row['weapon_url']))
+                for section in sections:
+                    if section['key']=='weapons':
+                        section['sourceId']='disc'
+            return {**row, 'game':'nte', 'sections':sections, 'sources':sources}
+        except CACHE_ERRORS:
+            return None
+
+    def candidates(self, game):
+        try:
+            runner=self.wuwa.runner
+            result=runner.wuwa_candidates() if game=='wuthering_waves' else runner.endfield_candidates()
+            return [p['name'] for p in result['new_posts'] if isinstance(p.get('name'),str)]
+        except CACHE_ERRORS:
+            return []
 
 def _pending(character_id,state):
     from game_assistant.guide_jobs import pending_candidate
@@ -148,43 +246,75 @@ def _draft(name,sources):
     role=matches[0];state=sources.wuwa_state(role.get('character_id'))
     if state is None or not _usable(state.get('active_guide'),role.get('character_id')):return None
     base={'id':str(role['character_id']),'name':str(role['name']),'game':'wuthering_waves','attribute':str(role.get('attribute') or '')}
-    return (*_wuwa_overlay(base,state,draft=True),_reviewed(state['active_guide']))
+    return (*_wuwa_overlay(base,state,draft=True),state['active_guide'])
 
-def reply(game,name,now,page=1,sources=None):
+def reply(game,name,now,page=1,sources=None,match=None):
     command=(view.GAME_NAMES[game]+' ' if game else '')+'攻略'+(' '+name if name else '')
     rows=[g for current,items in catalog()['guides'].items() if game is None or current==game for g in items]
+    if game=='endfield':
+        rows=endfield_catalog()
     title=(view.GAME_NAMES[game]+' ' if game else '')+'角色攻略'
     if name is not None:
         found=[g for g in rows if name in (g['name'],g['name']+'·'+(g.get('attribute') or g.get('element') or ''),*g.get('aliases',[]))]
-        overlay=mark=None
+        if not found and game=='nte' and sources and (candidate:=sources.discovered(name)):
+            found=[candidate]
+        overlay=mark=post=live=None
         if len(found)==1:
             row=found[0]
             if sources is not None and row.get('game')=='wuthering_waves':
                 state=sources.wuwa_state(row['id'])
                 overlay=_wuwa_overlay(row,state,draft=False) if state is not None else None
+                live=state.get('active_guide') if state else None
             elif sources is not None and row.get('game')=='nte':
+                post=sources.nte_post([row['name'], *row.get('aliases',[])])
                 state=sources.nte_state(row.get('source_id'))
                 overlay=_nte_overlay(row,state) if state is not None else None
             guide,lines=overlay or (_guide(row),[])
+            if post and not row.get('discovered'):
+                lines.append('塔吉多发现新攻略，待核查。可在网站查看原帖。')
         elif not found and game=='wuthering_waves':
             overlay=_draft(name,sources)
             # A fully reviewed extraction (e.g. a registered fingerprint) is not a draft.
-            if overlay:guide,lines,reviewed=overlay;mark=None if reviewed else DRAFT_MARK
+            if overlay:guide,lines,live=overlay;mark=None if _reviewed(live) else DRAFT_MARK
         if len(found)==1 or overlay:
             if lines or mark:guide['freshness']={'mark':mark,'lines':lines}
+            base = _guide(found[0]) if found else {}
+            static = guide['sections'] == base.get('sections') and guide['sources'] == base.get('sources')
+            reviewed_row = found[0] if static else {}
+            if not static and _reviewed(live):
+                from game_assistant.wuwa_reviewed_guides import REVIEWED
+                entry = REVIEWED.get(str(live.get('sourceId')))
+                if entry and entry['character_id']==str(guide['id']) and entry['fingerprint']==live.get('fingerprint'):
+                    reviewed_row = {**guide, 'reviewedAt':entry['reviewedAt']}
+            review = review_line(reviewed_row,now,mark)
+            if static and found[0].get('gap_note'):
+                review += ' · '+view.text(found[0]['gap_note'],95)
+            elif not any(s.get('text') for s in guide['sections']):
+                review += ' · 文字摘要待补全，请查看原图'
+            guide['review'] = review
+            reviewed = reviewed_row and (reviewed_row.get('status')!='original_only' or reviewed_row.get('partial_reviewed_at'))
+            suggestion = recommendation(match(reviewed_row),game) if reviewed and match and not mark else ''
+            if suggestion:
+                guide['suggestion'] = suggestion
+            versions = list(dict.fromkeys((s.get('author') or s.get('title') or '社区')+' '+('V'+s['version'].lstrip('vV') if s.get('version') else '版本未确认') for s in guide['sources']))
             heading=title+' · '+guide['name']+(' · '+mark if mark else '')
             card=view.document('detail',game,heading,sections=[{'title':s['title'],'fields':[view.field('建议',s.get('text') or s.get('note') or '暂无已核验文字摘要，请查看来源原图。')]} for s in guide['sections']],
-                               notices=([mark+'：内容由原帖自动提炼，未经人工核对。'] if mark else [])+lines)
+                               subtitle=suggestion, footer=view.text('来源 · '+' / '.join(versions),160), notices=[review]+lines)
             return card,shared.snapshot('guide',game,{'guide':guide},now,page,heading,command)
         if len(found)>1:
             text='角色名对应多个形态，请使用：'+'、'.join(g['name']+'·'+(g.get('attribute') or g.get('element') or '') for g in found)
+        elif game in ('wuthering_waves','endfield') and sources and name in sources.candidates(game):
+            text='已发现该角色的新攻略，摘要待核查。请前往网站查看来源。'
         elif game=='endfield':text=ENDFIELD_TEXT
+        elif game=='nte' and sources and sources.nte_post([name]):
+            text='已发现该角色的新攻略，摘要待核查。请前往网站查看社区原帖。'
         else:text='当前项目尚未收录可核验的'+(view.GAME_NAMES.get(game,'')+'角色攻略。')
         card=view.message(game,title,text)
         return card,shared.notice_snapshot(card,now,page,command=command)
     # No index image: a bare 攻略 points to the named form and the website list.
-    text=(ENDFIELD_TEXT if game=='endfield' else
+    text=('发送「终末地 攻略 干员名」查看培养建议。已收录 '+str(len(rows))+' 名干员 · '+'、'.join(row['name'] for row in rows) if game=='endfield' else
           '请发送「'+(view.GAME_NAMES[game]+' 攻略 角色名」' if game else '鸣潮 攻略 角色名」或「异环 攻略 角色名」')+'查看单个角色攻略；可用角色见网站攻略页。')
+    if game in ('wuthering_waves','endfield') and sources and (candidates:=sources.candidates(game)):
+        text=f'新发现 {len(candidates)} 篇攻略待核查。'+text
     card=view.message(game,title,text)
-    # 终末地 keeps its guide-status notice; an unbound query never reads a roster.
     return card,shared.notice_snapshot(card,now,page,command=command)

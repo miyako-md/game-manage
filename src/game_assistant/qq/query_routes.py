@@ -166,6 +166,43 @@ class QqQueryService:
         if not names:return snapshot
         return QueryResult({**snapshot.payload,'owned_role_names':sorted(names)},snapshot.fetched_at,snapshot.state,snapshot.complete)
 
+    def _guide_match(self, identity, guide, context):
+        """Return only public guide choices, never the roster itself."""
+        if self.query_service is None:
+            return None
+        from game_assistant.guide_fit import guide_fit
+        game = guide['game']
+        try:
+            principal = self.bindings.resolve_qq_identity(identity)
+            for row, scope in self._accounts(principal, game, metadata_only=True):
+                if row['provider'] == 'hypergryph':
+                    continue
+                snapshot = self._snapshot(row, scope, 'roles', None)
+                if not snapshot or snapshot.state not in ('ok', 'success'):
+                    continue
+                entries = view.role_entries(game, snapshot.payload, row['provider'])
+                if game == 'endfield':
+                    entries = [dict(entry) for entry in entries]
+                    matches = [e for e in entries if e.get('name') == guide.get('name')]
+                    if len(matches) == 1:
+                        detail = self._endfield_operator_snapshot(scope, matches[0].get('id'))
+                        if detail and detail.state == 'ok' and detail.payload.get('weapon'):
+                            matches[0]['weapon'] = detail.payload['weapon']
+                if game == 'wuthering_waves':
+                    entries = [dict(entry) for entry in entries]
+                    for entry in entries:
+                        if str(entry.get('role_id')) == str(guide['id']):
+                            detail = self._role_detail_snapshot(scope, entry['role_id'])
+                            if detail:
+                                entry['weapon_data'] = detail.payload.get('weapon_data')
+                fit = guide_fit(game, guide, entries)
+                if fit and context is not None:
+                    self._capture_scope(context, scope)
+                    context.update(user_id=principal.user_id, binding_revision=self._binding_revision(identity))
+                return fit
+        except (QqBindingError, AccountNotFoundError, CredentialStoreError, PermissionError, ValueError):
+            return None
+
     def _draw_plan(self, selected, game, context):
         from game_assistant.draw_plans import PROVIDERS, read_scoped_plan, summarize_plan
         scope = next((scope for row, scope in selected if row['provider'] == PROVIDERS[game]), None)
@@ -417,7 +454,8 @@ class QqQueryService:
             return reply(card)
         if command=='guide':
             from .guides import reply as guide_reply
-            card,snapshot=guide_reply(game,role_name,self.clock(),page,sources=self.guides)
+            card,snapshot=guide_reply(game,role_name,self.clock(),page,sources=self.guides,
+                                      match=lambda row:self._guide_match(identity,row,context))
             if context is not None:context['render_snapshot']=snapshot
             self._capture_snapshot(context,None,'guides',QueryResult(snapshot['display_data'],None,'ok',None))
             return reply(card)

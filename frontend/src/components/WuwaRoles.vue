@@ -44,6 +44,10 @@ function reset() {
 }
 const request = useWuwaRequest(() => props.accountKey, reset)
 const roles = computed(() => list(props.snap?.payload))
+const guideRoles = computed(() => {
+  const weapon = detail.value?.payload?.data?.weapon_data
+  return weapon ? roles.value.map(role => role.role_id === selected.value?.role_id ? { ...role, weapon_data:weapon } : role) : roles.value
+})
 const brokenPictures = ref(new Set())
 const roleImage = role => [...roleArtwork(role), characterIcon(role.role_id)].find(url => url && !brokenPictures.value.has(url))
 function imageFailed(role) { brokenPictures.value = new Set([...brokenPictures.value, roleImage(role)]) }
@@ -241,7 +245,7 @@ function close() {
         <button type="button" :aria-pressed="detailTab === 'panel'" @click="detailTab = 'panel'">角色面板</button>
         <button type="button" :aria-pressed="detailTab === 'guide'" @click="detailTab = 'guide'">培养攻略</button>
       </div>
-      <WuwaGuide v-if="detailTab === 'guide'" :character-id="selected.role_id" :character-name="selected.name" :attribute="selected.attribute || ''" />
+      <WuwaGuide :roles="guideRoles" v-if="detailTab === 'guide'" :character-id="selected.role_id" :character-name="selected.name" :attribute="selected.attribute || ''" />
       <template v-else>
       <p v-if="loading" role="status">正在读取角色详情…</p>
       <p v-if="error" class="wuwa-error" role="alert">

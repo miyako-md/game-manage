@@ -156,6 +156,15 @@ test('guide freshness leads the page and an automatic draft carries its mark ins
  const hinted=viewModel({command:'鸣潮 攻略 示例',snapshot:{kind:'guide',game:'wuthering_waves',as_of:'2026-10-22T08:00:00+08:00',display_data:{guide:{...base,asset_hints:['https://example.invalid/i.png']}}}})
  assert.ok(hinted.panels.filter(p=>p.type==='guide_visual').every(p=>p.plain===false))
 })
+test('Endfield guide cards keep advice plain and put matching and review above cultivation',()=>{
+ configure([],{})
+ const guide={id:'kay',name:'小刻',review:'内容核查 2026-12-20',suggestion:'优先参考 · 提弗洛斯 + 小刻',sources:[{id:'1',title:'攻略',author:'来源',version:null,url:'u'}],sections:[{key:'teams',title:'配队推荐',text:'提弗洛斯 + 小刻',sourceId:'1'}]}
+ const model=viewModel({command:'终末地 攻略 小刻',snapshot:{kind:'guide',game:'endfield',as_of:'2026-12-20T00:00:00+08:00',display_data:{guide}}})
+ assert.deepEqual(model.panels[0].lines.map(line=>line.text),[guide.suggestion,guide.review])
+ assert.equal(model.panels[1].plain,true)
+ assert.ok(model.hero.meta.includes('版本未确认'))
+ assert.equal(model.panels.at(-1).title,'攻略来源')
+})
 test('the Endfield guide notice shows the snapshot text with the source name and no link',()=>{
  configure([],{})
  const text='暂未收录可核验的终末地角色攻略；可在 B 站搜索 猫冬MT「终末地攻略合集」。'

@@ -7,6 +7,17 @@ const Dashboard = await loadVue(new URL('./EndfieldDashboard.vue', import.meta.u
 const flush = async () => { await new Promise(resolve => setImmediate(resolve)); await nextTick() }
 const response = data => ({ ok: true, json: async () => data })
 
+test('the operator tab offers public guides even without a Skland role', async t => {
+  t.mock.method(globalThis, 'fetch', async () => response({ connected: false, roles: [] }))
+  const root = mount(t, Dashboard, { initialSection:'operators' })
+  await flush()
+  assert.doesNotMatch(content(root), /社区攻略摘要/)
+  nodes(root,'button').find(n=>content(n)==='查看攻略').props.onClick()
+  await flush(); await flush()
+  assert.match(content(root), /社区攻略摘要/)
+  assert.match(content(root), /尚无角色快照/)
+})
+
 test('unconnected account offers local connection and all tool tabs', async t => {
   t.mock.method(globalThis, 'fetch', async () => response({ connected: false, roles: [] }))
   const root = mount(t, Dashboard, { snaps: {} })

@@ -104,8 +104,13 @@ def validate_snapshot(value):
             if not isinstance(row,dict) or set(row)!={'payload','fetched_at','state','complete','stale'}:raise RenderingUnavailable('qq_browser_invalid_snapshot')
             if type(row['stale']) is not bool or row['complete'] is not None and type(row['complete']) is not bool or not isinstance(row['state'],str) or row['fetched_at'] is not None and not isinstance(row['fetched_at'],str):raise RenderingUnavailable('qq_browser_invalid_snapshot')
             if panel_payload(game,provider,cap,row['payload'])!=row['payload']:raise RenderingUnavailable('qq_browser_private_field')
-    guide_fields=frozenset('guide key text note sourceId author version url aliases attribute element role status image sources asset_hints freshness mark lines'.split()) if value['kind']=='guide' else frozenset()
+    guide_fields=frozenset('guide key text note sourceId author version url aliases attribute element role status image sources asset_hints freshness mark lines review suggestion'.split()) if value['kind']=='guide' else frozenset()
     if value['kind']=='guide' and not isinstance(value['display_data']['guide'],dict):raise RenderingUnavailable('qq_browser_invalid_snapshot')
+    if value['kind']=='guide':
+        for field in ('review', 'suggestion'):
+            line = value['display_data']['guide'].get(field, '')
+            if not isinstance(line, str) or len(line) > 170:
+                raise RenderingUnavailable('qq_browser_invalid_snapshot')
     if value['kind']=='guide' and 'freshness' in value['display_data']['guide']:
         # Short presentation text only: an optional mark and at most four lines.
         freshness=value['display_data']['guide']['freshness']

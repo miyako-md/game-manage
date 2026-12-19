@@ -184,7 +184,6 @@ const detailName = computed(() => detail.value?.name || operators.value.find(ite
           </article></div>
         </section>
         <section v-if="!imageMode" v-reveal class="ef-card ef-guides" aria-label="外部攻略"><header><div><h2>外部攻略</h2></div><span class="ef-note">{{ ENDFIELD_GUIDE_NOTE }}</span></header>
-          <p class="ef-note">本站暂未收录可核验的终末地角色攻略。</p>
           <ul><li v-for="link in ENDFIELD_GUIDE_LINKS" :key="link.url"><a :href="link.url" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ link.label }} ↗</a></li></ul>
         </section>
       </div>

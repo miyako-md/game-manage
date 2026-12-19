@@ -1,0 +1,1080 @@
+{
+  "guides": [
+    {
+      "id": "kay",
+      "name": "小刻",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 小刻养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/kay/",
+      "teams": [
+        [
+          "诀",
+          "提弗洛斯",
+          "小刻",
+          "梨诺"
+        ]
+      ],
+      "weapons": [
+        "甜美交易",
+        "突击流星"
+      ],
+      "advice": "自然队采用诀的意模式。注意先挂自然附着，再触发小刻的连携技。",
+      "updatedAt": "2026-11-25",
+      "teamUrl": "https://shouyou.3dmgame.com/gl/645588.html",
+      "teamSource": "3DM 手游 · 小刻配队"
+    },
+    {
+      "id": "mimino",
+      "name": "米米诺",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "TapTap · 干员武器适配",
+      "url": "https://www.taptap.cn/moment/877284467390025628",
+      "teams": [
+        [
+          "明河",
+          "米米诺",
+          "诀",
+          "狼卫"
+        ]
+      ],
+      "weapons": [
+        "明日之星"
+      ],
+      "advice": "米米诺负责提供物理增幅，组队时关注能触发连携的控制效果。",
+      "teamUrl": "https://shouyou.3dmgame.com/gl/645601.html",
+      "teamSource": "3DM 手游 · 米米诺配队"
+    },
+    {
+      "id": "argent-flow",
+      "name": "明河",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 明河养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/argent-flow/",
+      "teams": [
+        [
+          "明河",
+          "管理员",
+          "陈千语",
+          "黎风"
+        ],
+        [
+          "明河",
+          "诀",
+          "梨诺",
+          "洁尔佩塔"
+        ]
+      ],
+      "weapons": [
+        "唤月",
+        "聚合工业"
+      ],
+      "advice": "配装可从脉冲式装备组开始，具体部位及混搭见来源。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://www.xiaoheihe.cn/app/bbs/link/196129225",
+      "teamSource": "小黑盒 · 浸蓝测试阵容"
+    },
+    {
+      "id": "si",
+      "name": "祀",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 祀养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/si/",
+      "teams": [
+        [
+          "诀",
+          "祀",
+          "汤汤",
+          "赛希"
+        ],
+        [
+          "卡缪",
+          "莱万汀",
+          "狼卫",
+          "祀"
+        ]
+      ],
+      "weapons": [
+        "玉中身",
+        "悠久传承"
+      ],
+      "advice": "可尝试搭配50式应龙软甲、50式应龙手套、50式应龙信标两件。",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/si/",
+      "updatedAt": "2026-11-05"
+    },
+    {
+      "id": "typhoeus",
+      "name": "提弗洛斯",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 提弗洛斯养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/typhoeus/",
+      "teams": [
+        [
+          "噗切娜",
+          "提弗洛斯",
+          "诀",
+          "梨诺"
+        ],
+        [
+          "噗切娜",
+          "提弗洛斯",
+          "诀",
+          "佩丽卡"
+        ]
+      ],
+      "weapons": [
+        "苦难的尽头",
+        "寒夜幽影"
+      ],
+      "advice": "可尝试搭配险关装甲、险关手甲、险关通信器两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/typhoeus/"
+    },
+    {
+      "id": "purrchena",
+      "name": "噗切娜",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 噗切娜养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/purrchena/",
+      "teams": [
+        [
+          "噗切娜",
+          "诀",
+          "赛希",
+          "佩丽卡"
+        ],
+        [
+          "噗切娜",
+          "艾维文娜",
+          "佩丽卡",
+          "弧光"
+        ]
+      ],
+      "weapons": [
+        "点心时刻",
+        "遥望"
+      ],
+      "advice": "可尝试搭配生物辅助重甲、生物辅助臂甲、生物辅助接驳器·壹型两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/purrchena/"
+    },
+    {
+      "id": "arcane",
+      "name": "诀",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 诀养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/arcane/",
+      "teams": [
+        [
+          "诀",
+          "卡缪",
+          "狼卫",
+          "佩丽卡"
+        ],
+        [
+          "诀",
+          "洁尔佩塔",
+          "卡缪",
+          "梨诺"
+        ]
+      ],
+      "weapons": [
+        "四二式·肃阵",
+        "联结点"
+      ],
+      "advice": "可尝试搭配动火用辅助骨骼、动火用护手、动火用隔温板、生物辅助护板。",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/arcane/",
+      "updatedAt": "2026-11-05"
+    },
+    {
+      "id": "liino",
+      "name": "梨诺",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 梨诺养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/liino/",
+      "teams": [
+        [
+          "诀",
+          "洁尔佩塔",
+          "卡缪",
+          "梨诺"
+        ],
+        [
+          "艾维文娜",
+          "弧光",
+          "佩丽卡",
+          "梨诺"
+        ]
+      ],
+      "weapons": [
+        "曜夜的首演",
+        "黄金时代"
+      ],
+      "advice": "可尝试搭配长息轻护甲、长息手套、长息辅助臂、生物辅助护板。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/liino/"
+    },
+    {
+      "id": "camille",
+      "name": "卡缪",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 卡缪养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/camille/",
+      "teams": [
+        [
+          "诀",
+          "卡缪",
+          "狼卫",
+          "佩丽卡"
+        ],
+        [
+          "诀",
+          "洁尔佩塔",
+          "卡缪",
+          "梨诺"
+        ]
+      ],
+      "weapons": [
+        "镀红祝福",
+        "灯火使命"
+      ],
+      "advice": "可尝试搭配拓荒护服、拓荒纤维手套·壹型、拓荒增量供氧栓·壹型两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/camille/"
+    },
+    {
+      "id": "mi-fu",
+      "name": "弭弗",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 弭弗养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/mi-fu/",
+      "teams": [
+        [
+          "弭弗",
+          "陈千语",
+          "秋栗",
+          "艾尔黛拉"
+        ],
+        [
+          "弭弗",
+          "陈千语",
+          "阿列什",
+          "埃特拉"
+        ]
+      ],
+      "weapons": [
+        "赤缨",
+        "幻想苦痛"
+      ],
+      "advice": "可尝试搭配旧锋装甲、旧锋手甲、旧锋刺刃、点剑定位信标。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/mi-fu/"
+    },
+    {
+      "id": "zhuang-fangyi",
+      "name": "庄方宜",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 庄方宜养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/zhuang-fangyi/",
+      "teams": [
+        [
+          "艾维文娜",
+          "弧光",
+          "佩丽卡",
+          "庄方宜"
+        ],
+        [
+          "佩丽卡",
+          "庄方宜",
+          "安塔尔",
+          "弧光"
+        ]
+      ],
+      "weapons": [
+        "孤舟",
+        "雾中微光"
+      ],
+      "advice": "可尝试搭配壤流轻甲、壤流护手、壤流短棍两件。",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/zhuang-fangyi/",
+      "updatedAt": "2026-11-05"
+    },
+    {
+      "id": "rossi",
+      "name": "洛茜",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 洛茜养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/rossi/",
+      "teams": [
+        [
+          "洁尔佩塔",
+          "洛茜",
+          "佩丽卡",
+          "管理员"
+        ],
+        [
+          "洁尔佩塔",
+          "洛茜",
+          "狼卫",
+          "大潘"
+        ]
+      ],
+      "weapons": [
+        "狼之绯",
+        "扶摇"
+      ],
+      "advice": "可尝试搭配M.I.警用护甲·壹型、M.I.警用手套·壹型、拓荒增量供氧栓两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/rossi/"
+    },
+    {
+      "id": "tangtang",
+      "name": "汤汤",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 汤汤养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/tangtang/",
+      "teams": [
+        [
+          "诀",
+          "洁尔佩塔",
+          "赛希",
+          "汤汤"
+        ],
+        [
+          "诀",
+          "祀",
+          "汤汤",
+          "赛希"
+        ]
+      ],
+      "weapons": [
+        "落草",
+        "望乡"
+      ],
+      "advice": "可尝试搭配碾骨重护甲·贰型、碾骨腕带·壹型、碾骨面具·贰型两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/tangtang/"
+    },
+    {
+      "id": "ardelia",
+      "name": "艾尔黛拉",
+      "aliases": [
+        "小羊"
+      ],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 艾尔黛拉养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/ardelia/",
+      "teams": [
+        [
+          "艾尔黛拉",
+          "秋栗",
+          "陈千语",
+          "管理员"
+        ],
+        [
+          "艾尔黛拉",
+          "佩丽卡",
+          "弧光",
+          "艾维文娜"
+        ]
+      ],
+      "weapons": [
+        "沧溟星梦",
+        "骑士精神"
+      ],
+      "advice": "可尝试搭配长息装甲、长息护手·壹型、长息辅助臂两件。",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/ardelia/",
+      "updatedAt": "2026-11-05"
+    },
+    {
+      "id": "last-rite",
+      "name": "别礼",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 别礼养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/last-rite/",
+      "teams": [
+        [
+          "秋栗",
+          "洁尔佩塔",
+          "别礼",
+          "赛希"
+        ],
+        [
+          "别礼",
+          "艾尔黛拉",
+          "萤石",
+          "赛希"
+        ]
+      ],
+      "weapons": [
+        "赫拉芬格",
+        "探骊"
+      ],
+      "advice": "可尝试搭配轻超域护板、潮涌手甲、悬河供氧栓两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/last-rite/"
+    },
+    {
+      "id": "endministrator",
+      "name": "管理员",
+      "aliases": [
+        "男管理员",
+        "女管理员"
+      ],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 管理员养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/endministrator/",
+      "teams": [
+        [
+          "艾尔黛拉",
+          "秋栗",
+          "陈千语",
+          "管理员"
+        ],
+        [
+          "卡契尔",
+          "陈千语",
+          "秋栗",
+          "管理员"
+        ]
+      ],
+      "weapons": [
+        "宏愿",
+        "显赫声名"
+      ],
+      "advice": "可尝试搭配点剑重装甲、点剑战术手甲、点剑火石两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/endministrator/"
+    },
+    {
+      "id": "gilberta",
+      "name": "洁尔佩塔",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 洁尔佩塔养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/gilberta/",
+      "teams": [
+        [
+          "秋栗",
+          "洁尔佩塔",
+          "别礼",
+          "赛希"
+        ],
+        [
+          "诀",
+          "洁尔佩塔",
+          "卡缪",
+          "梨诺"
+        ]
+      ],
+      "weapons": [
+        "使命必达",
+        "作品：蚀迹"
+      ],
+      "advice": "可尝试搭配长息装甲、长息护手·壹型、长息辅助臂两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/gilberta/"
+    },
+    {
+      "id": "pogranichnik",
+      "name": "骏卫",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 骏卫养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/pogranichnik/",
+      "teams": [
+        [
+          "卡契尔",
+          "陈千语",
+          "骏卫",
+          "大潘"
+        ],
+        [
+          "卡契尔",
+          "黎风",
+          "骏卫",
+          "管理员"
+        ]
+      ],
+      "weapons": [
+        "不知归",
+        "热熔切割器"
+      ],
+      "advice": "可尝试搭配M.I.警用罩衣·贰型、50式应龙护手·壹型、50式应龙短刃两件。",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/pogranichnik/",
+      "updatedAt": "2026-11-05"
+    },
+    {
+      "id": "laevatain",
+      "name": "莱万汀",
+      "aliases": [
+        "42"
+      ],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 莱万汀养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/laevatain/",
+      "teams": [
+        [
+          "安塔尔",
+          "秋栗",
+          "莱万汀",
+          "狼卫"
+        ],
+        [
+          "卡缪",
+          "莱万汀",
+          "狼卫",
+          "祀"
+        ]
+      ],
+      "weapons": [
+        "熔铸火焰",
+        "黯色火炬"
+      ],
+      "advice": "可尝试搭配落潮轻甲、动火用手甲、动火用测温镜两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/laevatain/"
+    },
+    {
+      "id": "lifeng",
+      "name": "黎风",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 黎风养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/lifeng/",
+      "teams": [
+        [
+          "卡契尔",
+          "黎风",
+          "骏卫",
+          "管理员"
+        ],
+        [
+          "大潘",
+          "黎风",
+          "陈千语",
+          "余烬"
+        ]
+      ],
+      "weapons": [
+        "负山",
+        "嵌合正义"
+      ],
+      "advice": "可尝试搭配M.I.警用护甲、轻超域护手、轻超域稳定盘两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/lifeng/"
+    },
+    {
+      "id": "yvonne",
+      "name": "伊冯",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 伊冯养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/yvonne/",
+      "teams": [
+        [
+          "艾尔黛拉",
+          "汤汤",
+          "赛希",
+          "伊冯"
+        ],
+        [
+          "洁尔佩塔",
+          "伊冯",
+          "阿列什",
+          "赛希"
+        ]
+      ],
+      "weapons": [
+        "艺术暴君",
+        "作品：众生"
+      ],
+      "advice": "可尝试搭配M.I.警用罩衣、M.I.警用手环、M.I.警用工具组两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/yvonne/"
+    },
+    {
+      "id": "ember",
+      "name": "余烬",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 余烬养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/ember/",
+      "teams": [
+        [
+          "大潘",
+          "黎风",
+          "陈千语",
+          "余烬"
+        ],
+        [
+          "余烬",
+          "秋栗",
+          "陈千语",
+          "管理员"
+        ]
+      ],
+      "weapons": [
+        "大雷斑",
+        "破碎君王"
+      ],
+      "advice": "可尝试搭配生物辅助重甲、生物辅助臂甲、生物辅助接驳器·壹型两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/ember/"
+    },
+    {
+      "id": "alesh",
+      "name": "阿列什",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 阿列什养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/alesh/",
+      "teams": [
+        [
+          "管理员",
+          "陈千语",
+          "阿列什",
+          "埃特拉"
+        ],
+        [
+          "洁尔佩塔",
+          "伊冯",
+          "阿列什",
+          "赛希"
+        ]
+      ],
+      "weapons": [
+        "逐鳞3.0",
+        "O.B.J.轻芒"
+      ],
+      "advice": "可尝试搭配拓荒护甲、拓荒通信器·壹型两件、长息护手。",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/alesh/",
+      "updatedAt": "2026-11-05"
+    },
+    {
+      "id": "avywenna",
+      "name": "艾维文娜",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 艾维文娜养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/avywenna/",
+      "teams": [
+        [
+          "艾尔黛拉",
+          "佩丽卡",
+          "弧光",
+          "艾维文娜"
+        ],
+        [
+          "艾维文娜",
+          "秋栗",
+          "佩丽卡",
+          "艾尔黛拉"
+        ]
+      ],
+      "weapons": [
+        "J.E.T.",
+        "向心之引"
+      ],
+      "advice": "可尝试搭配碾骨披巾·壹型、碾骨小雕像两件、50式应龙护手·壹型。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/avywenna/"
+    },
+    {
+      "id": "chen-qianyu",
+      "name": "陈千语",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 陈千语养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/chen-qianyu/",
+      "teams": [
+        [
+          "艾尔黛拉",
+          "秋栗",
+          "陈千语",
+          "管理员"
+        ],
+        [
+          "卡契尔",
+          "陈千语",
+          "秋栗",
+          "管理员"
+        ]
+      ],
+      "weapons": [
+        "扶摇",
+        "仰止"
+      ],
+      "advice": "可尝试搭配点剑重装甲、点剑战术手甲、点剑火石两件。",
+      "updatedAt": "2026-11-04",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/chen-qianyu/"
+    },
+    {
+      "id": "da-pan",
+      "name": "大潘",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 大潘养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/da-pan/",
+      "teams": [
+        [
+          "卡契尔",
+          "陈千语",
+          "骏卫",
+          "大潘"
+        ],
+        [
+          "大潘",
+          "陈千语",
+          "秋栗",
+          "艾尔黛拉"
+        ]
+      ],
+      "weapons": [
+        "典范",
+        "破碎君王"
+      ],
+      "advice": "可尝试搭配50式应龙重甲、50式应龙雷达两件、点剑战术手套。",
+      "updatedAt": "2026-11-04",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/da-pan/"
+    },
+    {
+      "id": "arclight",
+      "name": "弧光",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 弧光养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/arclight/",
+      "teams": [
+        [
+          "艾尔黛拉",
+          "佩丽卡",
+          "弧光",
+          "艾维文娜"
+        ],
+        [
+          "艾维文娜",
+          "弧光",
+          "佩丽卡",
+          "梨诺"
+        ]
+      ],
+      "weapons": [
+        "白夜新星",
+        "热熔切割器"
+      ],
+      "advice": "可尝试搭配拓荒护甲·叄型、拓荒耐蚀手套、拓荒增量供氧栓两件。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/arclight/"
+    },
+    {
+      "id": "wulfgard",
+      "name": "狼卫",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 狼卫养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/wulfgard/",
+      "teams": [
+        [
+          "安塔尔",
+          "秋栗",
+          "莱万汀",
+          "狼卫"
+        ],
+        [
+          "诀",
+          "卡缪",
+          "狼卫",
+          "佩丽卡"
+        ]
+      ],
+      "weapons": [
+        "同类相食",
+        "楔子"
+      ],
+      "advice": "可尝试搭配动火用外骨骼、动火用储能匣两件、生物辅助臂甲。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/wulfgard/"
+    },
+    {
+      "id": "perlica",
+      "name": "佩丽卡",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 佩丽卡养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/perlica/",
+      "teams": [
+        [
+          "诀",
+          "卡缪",
+          "狼卫",
+          "佩丽卡"
+        ],
+        [
+          "诀",
+          "洁尔佩塔",
+          "赛希",
+          "佩丽卡"
+        ]
+      ],
+      "weapons": [
+        "遗忘",
+        "爆破单元"
+      ],
+      "advice": "可尝试搭配脉冲式干扰服、脉冲式校准器两件、M.I.警用手环·壹型。",
+      "updatedAt": "2026-11-04",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/perlica/"
+    },
+    {
+      "id": "xaihi",
+      "name": "赛希",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 赛希养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/xaihi/",
+      "teams": [
+        [
+          "秋栗",
+          "洁尔佩塔",
+          "别礼",
+          "赛希"
+        ],
+        [
+          "诀",
+          "洁尔佩塔",
+          "赛希",
+          "佩丽卡"
+        ]
+      ],
+      "weapons": [
+        "骑士精神",
+        "布道自由"
+      ],
+      "advice": "可尝试搭配落潮轻甲、长息护手·壹型、长息蓄电核·壹型两件。",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/xaihi/",
+      "updatedAt": "2026-11-05"
+    },
+    {
+      "id": "snowshine",
+      "name": "昼雪",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 昼雪养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/snowshine/",
+      "teams": [
+        [
+          "洛茜",
+          "余烬",
+          "昼雪",
+          "弭弗"
+        ],
+        [
+          "昼雪",
+          "管理员",
+          "阿列什",
+          "埃特拉"
+        ]
+      ],
+      "weapons": [
+        "昔日精品",
+        "赫拉芬格"
+      ],
+      "advice": "可尝试搭配生物辅助重甲、生物辅助臂甲、生物辅助接驳器·壹型两件。",
+      "updatedAt": "2026-11-04",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/snowshine/"
+    },
+    {
+      "id": "estella",
+      "name": "埃特拉",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 埃特拉养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/estella/",
+      "teams": [
+        [
+          "管理员",
+          "陈千语",
+          "阿列什",
+          "埃特拉"
+        ],
+        [
+          "弭弗",
+          "陈千语",
+          "阿列什",
+          "埃特拉"
+        ]
+      ],
+      "weapons": [
+        "J.E.T.",
+        "O.B.J.尖峰"
+      ],
+      "advice": "可尝试搭配50式应龙轻甲、50式应龙雷达两件、点剑战术手甲。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/estella/"
+    },
+    {
+      "id": "antal",
+      "name": "安塔尔",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 安塔尔养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/antal/",
+      "teams": [
+        [
+          "安塔尔",
+          "秋栗",
+          "莱万汀",
+          "狼卫"
+        ],
+        [
+          "艾维文娜",
+          "弧光",
+          "佩丽卡",
+          "安塔尔"
+        ]
+      ],
+      "weapons": [
+        "爆破单元",
+        "O.B.J.术识"
+      ],
+      "advice": "可尝试搭配天灾防护重甲·壹型、天灾防护滤芯两件、矿场护手·壹型。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/antal/"
+    },
+    {
+      "id": "catcher",
+      "name": "卡契尔",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 卡契尔养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/catcher/",
+      "teams": [
+        [
+          "卡契尔",
+          "陈千语",
+          "秋栗",
+          "管理员"
+        ],
+        [
+          "卡契尔",
+          "陈千语",
+          "骏卫",
+          "大潘"
+        ]
+      ],
+      "weapons": [
+        "昔日精品",
+        "O.B.J.重荷"
+      ],
+      "advice": "可尝试搭配重装信使夹克、重装信使陀螺两件、矿场手甲·壹型。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/catcher/"
+    },
+    {
+      "id": "akekuri",
+      "name": "秋栗",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 秋栗养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/akekuri/",
+      "teams": [
+        [
+          "秋栗",
+          "洁尔佩塔",
+          "别礼",
+          "赛希"
+        ],
+        [
+          "安塔尔",
+          "秋栗",
+          "莱万汀",
+          "狼卫"
+        ]
+      ],
+      "weapons": [
+        "热熔切割器",
+        "O.B.J.轻芒"
+      ],
+      "advice": "可尝试搭配天灾防护重甲·壹型、天灾防护滤芯两件、矿场护手·壹型。",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/akekuri/",
+      "updatedAt": "2026-11-05"
+    },
+    {
+      "id": "fluorite",
+      "name": "萤石",
+      "aliases": [],
+      "version": "未确认",
+      "checkedAt": "2026-12-20",
+      "source": "Gachage · 萤石养成与配装",
+      "url": "https://gachage.win/zh/endfield/characters/fluorite/",
+      "teams": [
+        [
+          "别礼",
+          "艾尔黛拉",
+          "萤石",
+          "赛希"
+        ],
+        [
+          "噗切娜",
+          "提弗洛斯",
+          "萤石",
+          "安塔尔"
+        ]
+      ],
+      "weapons": [
+        "领航者",
+        "作品：众生"
+      ],
+      "advice": "可尝试搭配清波重甲、清波护手、清波竹刃、纾难印章。",
+      "updatedAt": "2026-11-05",
+      "teamUrl": "https://gachage.win/zh/endfield/characters/fluorite/"
+    }
+  ]
+}

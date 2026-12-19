@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getGuideCatalog, getGuideSource, safeGuideUrl } from '../nte-guides-api.js'
 import { displayBeijing } from '../time.js'
 import { friendlyDataError } from '../cloud-display.js'
+import GuideFit from './GuideFit.vue'
 import NteIcon from './NteIcon.vue'
 import NteGuideVisual from './NteGuideVisual.vue'
 import { nteRoleIcon } from '../nte-icons.js'
@@ -22,7 +23,15 @@ let requestId = 0, disposed = false, sourceController = null
 const catalogController = new AbortController()
 const isOwned = guide => ownedGuideRoles('nte',guide,props.roles).length>0
 const guides = computed(() => filterGuides('nte',(catalog.value?.guides || []).filter(guide => !ownedOnly.value || isOwned(guide)),search.value))
-const guide = computed(() => targetId.value ? guideForCharacter('nte',guides.value,targetId.value) : guides.value.find(item => item.id === selected.value) || (!normalizeSearch(search.value) ? guides.value[0] : null))
+const guide = computed(() => {
+  if (!targetId.value) return guides.value.find(item => item.id === selected.value) || (!normalizeSearch(search.value) ? guides.value[0] : null)
+  const known = guideForCharacter('nte',guides.value,targetId.value)
+  if (known) return known
+  // A newly discovered post can predate the next stable ID catalog.
+  const role = props.roles.find(item => entryCharacterId(item) === targetId.value)
+  const hits = guides.value.filter(item => item.discovered && item.name === role?.name)
+  return hits.length === 1 ? hits[0] : null
+})
 const owned = computed(() => guide.value ? ownedGuideRoles('nte',guide.value,props.roles) : [])
 const sourceMeta = computed(() => catalog.value?.sources?.find(item => item.id === guide.value?.source_id))
 const currentImage = computed(() => safeGuideUrl(source.value?.images?.[page.value - 1], true))
@@ -31,7 +40,11 @@ const reviewedCount = computed(() => catalog.value?.guides?.filter(item => item.
 const originalLink = computed(() => safeGuideUrl(sourceMeta.value?.url))
 const date = value => value ? displayBeijing(value) : '未提供'
 // A role found only through the author's new post has no element or position yet.
-const roleMeta = item => item.discovered ? '新帖 · 仅原图' : `${item.element} · ${item.role}`
+const roleMeta = item => item.discovered ? (item.partial_reviewed_at ? '新帖 · 部分核对' : '新帖 · 仅原图') : `${item.element} · ${item.role}`
+const supplementLink = computed(() => {
+  const url = guide.value?.supplement_url
+  return typeof url === 'string' && /^https:\/\/(?:www\.taptap\.cn\/moment\/\d+|shouyou\.3dmgame\.com\/gl\/\d+\.html)$/.test(url) ? url : null
+})
 const newerLink = computed(() => safeGuideUrl(guide.value?.newer_source?.url))
 
 async function loadCatalog() {
@@ -81,14 +94,21 @@ onBeforeUnmount(() => { disposed = true; requestId++; sourceController?.abort();
         <div class="guide-main">
           <button v-for="role in owned" :key="entryCharacterId(role)" type="button" class="ui-button soft small-button" :aria-label="`查看本人${characterLabel('nte',role)}`" @click="emit('role',entryCharacterId(role))">查看本人 {{ characterLabel('nte',role) }} 面板</button>
           <header class="role-heading"><NteIcon :src="nteRoleIcon(guide.name)" :name="guide.name" size="xl" /><div><p class="kicker">{{ roleMeta(guide) }}</p><h3>{{ guide.name }} <span>培养攻略</span></h3></div><span class="version">V{{ sourceMeta?.version || '未知' }} 资料</span></header>
-          <p class="provenance">{{ sourceMeta?.author }}</p>
+          <GuideFit game="nte" :guide="guide" :roles="roles" :source="sourceMeta?.author"
+            :version="sourceMeta?.version ? 'V' + sourceMeta.version : ''"
+            :published="sourceMeta?.published_at ? '原帖发布于 ' + date(sourceMeta.published_at) : ''"
+            :coverage="guide.status === 'reviewed' ? '已核对摘要' : guide.partial_reviewed_at ? '部分核对' : '仅收录原图'"
+            :reviewed="guide.status === 'reviewed' || !!guide.partial_reviewed_at"
+            :checked="guide.reviewed_at || guide.partial_reviewed_at || (guide.status === 'reviewed' ? catalog.reviewed_at : '')"
+            :updated="!!(guide.newer_source || source?.summary_changed)" />
           <details data-render-collapsed><summary>资料详情</summary><p v-if="guide.reviewed_at">摘要核对于 {{ guide.reviewed_at }}</p>
           <p v-if="source?.summary_changed" class="notice warning" role="status">原帖有更新，文字摘要待复核；以下为此前核对内容，请优先查看最新原图。</p>
           <p v-if="sourceError || source?.error" class="notice warning" role="alert">{{ friendlyDataError(sourceError || source.error) }}</p>
           <p v-else-if="sourceLoading" class="source-status" role="status">正在核对原帖与图片…</p>
           <p v-else-if="source?.stale" class="source-status">当前展示旧版缓存资料。</p></details>
           <p v-if="guide.newer_source" class="notice warning" role="status">作者已发布更新版本：<a v-if="newerLink" :href="newerLink" target="_blank" rel="noopener noreferrer">{{ guide.newer_source.title }} ↗</a><span v-else>{{ guide.newer_source.title }}</span>（发布 {{ date(guide.newer_source.published_at) }}，北京时间）；以下摘要仍按旧版原图整理。</p>
-          <p v-if="guide.discovered" class="notice">这是作者新发布的攻略帖，文字推荐尚未整理，请直接查看下方原图（共 {{ guide.pages.length }} 页）。</p>
+          <p v-if="guide.discovered && !guide.partial_reviewed_at" class="notice">这是作者新发布的攻略帖，文字推荐尚未整理，请直接查看下方原图（共 {{ guide.pages.length }} 页）。</p>
+          <p v-else-if="guide.discovered" class="notice">部分文字已核对。{{ guide.gap_note }} <a v-if="supplementLink" :href="supplementLink" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">补充来源 ↗</a> <a v-if="guide.weapon_url === 'https://nteguide.com/zh/guides/nte-1-5-elyms-build-guide/'" :href="guide.weapon_url" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">弧盘出处 ↗</a></p>
           <p v-else-if="guide.status === 'original_only'" class="notice">{{ guide.partial_reviewed_at ? '部分文字已核对，完整推荐待整理。' : '文字推荐待整理。' }}已定位到原图第 {{ guide.pages.join('、') }} 页，可查看该角色的五类配装信息。{{ guide.gap_note }}<span v-if="guide.partial_reviewed_at">部分核对：{{ guide.partial_reviewed_at }}</span></p>
           <div v-if="guide.status === 'reviewed' || guide.sections?.some(section=>section.items.length)" class="advice-grid"><article v-for="(section, index) in guide.sections" :key="section.key" class="advice-card"><header><h4>{{ section.title }}</h4></header><ul v-if="section.items.length"><li v-for="(item, i) in section.items" :key="i"><NteGuideVisual :text="item" :section-key="section.key" :role-name="guide.name" /></li></ul><p v-else class="muted">暂无已整理的文字推荐</p><details v-if="section.note" class="section-note"><summary>适用条件与说明</summary><p>{{ section.note }}</p></details><button type="button" class="text-link" :disabled="sourceLoading || !source || !section.pages.some(n => n <= totalImages)" @click="showPage(section.pages[0])">查看对应原图 · 第 {{ section.pages.join('、') }} 页 ↗</button></article></div>
           <section ref="sourcePanel" class="source-card" aria-label="攻略原图与来源"><header><div><h4>原图与来源</h4><a v-if="originalLink" :href="originalLink" target="_blank" rel="noopener noreferrer">{{ sourceMeta.title }} ↗</a></div><button v-if="canMaintain" type="button" class="ui-button small-button" :disabled="sourceLoading" @click="loadSource(true)">{{ sourceLoading ? '读取中…' : '刷新原帖' }}</button></header>

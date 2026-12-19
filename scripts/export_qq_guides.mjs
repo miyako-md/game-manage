@@ -29,4 +29,5 @@ const target=path.join(root,'src/game_assistant/qq/role_guides.json'),text=JSON.
 const check=process.argv.includes('--check')
 if(!check)await fs.writeFile(target,text)
 else if((await fs.readFile(target,'utf8')).replaceAll('\r\n','\n')!==text){console.error('role_guides.json is stale; run node scripts/export_qq_guides.mjs and review.');process.exit(1)}
-console.log(JSON.stringify({public_guides:Object.fromEntries(Object.entries(guides).map(([game,rows])=>[game,rows.length])),endfield_guide_collected:false,checked:check}))
+const efGuides=JSON.parse(await fs.readFile(path.join(root,'src/game_assistant/endfield_guides.json'),'utf8'))
+console.log(JSON.stringify({public_guides:Object.fromEntries(Object.entries({...guides,endfield:efGuides.guides}).map(([game,rows])=>[game,rows.length])),checked:check}))

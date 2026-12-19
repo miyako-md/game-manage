@@ -47,17 +47,17 @@ invalidate rendering. Optional missing images show placeholders; required font
 or unstable/omitted content fails readiness. The job/fingerprint marker must
 match before a selected complete page is captured.
 
-Public role guides use the project's existing 46 Wuwa and 23 NTE guide entries
-and their reviewed role/equipment/skill icons. `攻略`, `鸣潮 攻略`,
-`异环 角色攻略 角色名` and the other game prefixes are public reads; they do not
-resolve bindings or collect private account data. Missing Endfield guide content
-remains explicitly unavailable while retaining its public role context; the reply
-names 猫冬MT「终末地攻略合集」 on Bilibili as a search hint, without a link.
+Role guides use 46 static WuWa entries, 24 NTE entries and 36 Endfield
+entries, plus source-specific overlays. A named query can match cached
+roles and gear for the current binding. Only positive recommendations from
+the public guides enter the rendered card. Other group members can see
+these choices. Missing bindings, details or matches leave the public guide
+available. No live account requests are made by this command.
 
 On the cloud (cloud accounts enabled) the static catalog stays the base and the QQ
 reply reads the website's guide caches synchronously on every request (no upstream
 request, nothing cached in the process): `GuideUpdates.cached_by_id` for WuWa and
-`GuideService.status`/`cached` for the two NTE posts. A WuWa entry shows the
+`GuideService.status`/`cached` for NTE posts. A WuWa entry shows the
 catalog content unless the stored extraction has all five sections reviewed (the
 website rule), plus 「库街区有新攻略帖，待核查（检查于 …）」 when the preferred new post
 is not among the shown sources. A WuWa role without a catalog entry, resolved by

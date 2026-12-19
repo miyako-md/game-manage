@@ -16,6 +16,21 @@ const catalog = { reviewed_at:'2026-09-26', sources: [
 const source = id => ({ id, images:['https://bbs-upload.tajiduo.com/1.png','https://bbs-upload.tajiduo.com/2.png'], paragraphs:['正文'], fetched_at:'2026-09-26T01:00:00Z', summary_changed:false })
 function api(t, handler) { t.mock.method(globalThis,'fetch',async (url,init) => ({ ok:true,json:async()=>handler(url,init) })) }
 
+test('reviewed parts of newly found guides credit the supplement and reject unsafe links', async t => {
+  const url = 'https://www.taptap.cn/moment/12345'
+  const guides = catalog.guides.map((guide,i)=>({...guide,discovered:true,status:'original_only',
+    partial_reviewed_at:'2026-12-20', gap_note:'部分配队待整理', supplement_url:i ? url+'.example' : url}))
+  api(t,path=>path.endsWith('/guides') ? {...catalog,guides} : source(1))
+  const root=mount(t,Panel,{roles:[]})
+  await flush(); await flush()
+  assert.match(content(root),/部分配队待整理/)
+  assert.doesNotMatch(content(root),/仅原图|文字推荐尚未整理/)
+  assert.ok(nodes(root,'a').some(node=>node.props.href===url))
+  nodes(root,'button').find(n=>n.props['aria-label']==='查看乙攻略').props.onClick()
+  await flush()
+  assert.doesNotMatch(content(root),/补充来源/)
+})
+
 test('public guides show reviewed advice, source version, original pages and owned filtering', async t => {
   api(t, url => url.endsWith('/guides') ? catalog : source(1))
   const root = mount(t, Panel, {roles:[{id:'r',name:'甲'}]}); await flush(); await flush()

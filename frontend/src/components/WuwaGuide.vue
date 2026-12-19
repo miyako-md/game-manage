@@ -2,17 +2,26 @@
 import { computed, ref, watch } from 'vue'
 import { displayWuwaGuide, getWuwaGuide, guideSections, guideSourceUrl, guideUpdatedAt, guideVersion } from '../wuwa-guides.js'
 import { characterIcon, namedIcon } from '../wuwa-icons.js'
+import GuideFit from './GuideFit.vue'
 import WuwaIcon from './WuwaIcon.vue'
 import WuwaGuideVisual from './WuwaGuideVisual.vue'
 import WuwaGuideUpdates from './WuwaGuideUpdates.vue'
 
-const props = defineProps({ characterId: { type: [String, Number], required: true }, characterName: { type: String, default: '' }, attribute: { type: String, default: '' } })
+const props = defineProps({ roles: { type:Array, default:()=>[] }, characterId: { type: [String, Number], required: true }, characterName: { type: String, default: '' }, attribute: { type: String, default: '' } })
 const update = ref(null)
 const original = computed(() => getWuwaGuide(props.characterId))
 const guide = computed(() => displayWuwaGuide(props.characterId, update.value))
 const draft = computed(() => update.value && guide.value !== update.value ? update.value : null)
 watch(() => props.characterId, () => { update.value = null }, { flush: 'sync' })
 const reviewedCount = computed(() => guide.value?.sections.filter(s => s.status === 'reviewed').length || 0)
+const summary = computed(() => {
+  const refs = guide.value?.sources || []
+  return {
+    source: [...new Set(refs.map(r => r.author).filter(Boolean))].join('、'),
+    version: [...new Set(refs.map(guideVersion))].join(' / '),
+    published: refs.map(r => r.publishedAt?.slice(0,10)).filter(Boolean).sort().at(-1),
+  }
+})
 const sourceFor = section => guide.value?.sources.find(s => s.id === section.sourceId)
 const stateLabel = status => ({ reviewed: '已核对原帖', extracted: '自动提炼 · 待核查', partial: '部分资料', pending: '待核验' }[status] || '待核验')
 function receiveGuide(value) {
@@ -31,6 +40,10 @@ function receiveGuide(value) {
     </header>
     <WuwaGuideUpdates :character-id="characterId" :name="original?.name || characterName" :attribute="original?.attribute || attribute" :sources="guide?.sources || []" @guide="receiveGuide" />
     <template v-if="guide">
+      <GuideFit game="wuthering_waves" :guide="guide" :roles="roles" :source="summary.source" :version="summary.version"
+        :published="summary.published ? '最近来源发布于 ' + summary.published : ''"
+        :coverage="`${reviewedCount}/5 项已核对`" :updated="!!draft" :reviewed="reviewedCount > 0"
+        :checked="guide.reviewedAt || (guide.fetchedAt ? '' : guideUpdatedAt)" />
       <details class="guide-sources" data-render-collapsed><summary>资料详情</summary><p class="wuwa-meta">{{ guide.reviewedAt ? `资料核查于 ${guide.reviewedAt}` : guide.fetchedAt ? '原帖自动提炼，尚未人工核查' : `资料核查于 ${guideUpdatedAt}` }} · {{ reviewedCount }}/5 项已核对原帖</p><p v-if="guide.extractionNote" class="guide-note">{{ guide.extractionNote }}</p></details>
       <div class="guide-grid">
         <article v-for="(section, index) in guide.sections" :key="section.key" class="guide-card" :class="{ 'guide-incomplete': section.status !== 'reviewed' }">

@@ -1,5 +1,5 @@
-"""Cloud daily guide check: every WuWa role, the tower when due, then the NTE sources
-and the NTE guide author's post list (new guides are reported, never extracted).
+"""Cloud daily guide check: WuWa roles and tower, NTE posts and Endfield guide index.
+NTE and Endfield discoveries are reported, never automatically approved.
 
 One run per Beijing-time slot. Runs are persisted in guide_runs next to the guide
 caches, so a restart never repeats a started slot. The job only reuses the existing
@@ -88,7 +88,10 @@ def slot_time(check_time, now):
 
 
 class GuideJob:
-    def __init__(self, updates, tower, nte, *, sleep=asyncio.sleep, now=None, pause=PAUSE, budget=EXTRACT_BUDGET):
+    def __init__(self, updates, tower, nte, *, sleep=asyncio.sleep, now=None, pause=PAUSE, budget=EXTRACT_BUDGET,
+                 endfield_check=None, wuwa_check=None):
+        self.wuwa_check = wuwa_check
+        self.endfield_check = endfield_check
         self.updates, self.tower, self.nte = updates, tower, nte
         self.path = updates.path
         self.sleep, self.pause, self.budget = sleep, pause, budget
@@ -98,7 +101,32 @@ class GuideJob:
         with closing(sqlite3.connect(self.path)) as conn:
             conn.execute('CREATE TABLE IF NOT EXISTS guide_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, '
                          'started_at TEXT NOT NULL, finished_at TEXT, outcome TEXT, stop_code TEXT, summary TEXT)')
+            conn.execute('CREATE TABLE IF NOT EXISTS guide_discoveries (game TEXT PRIMARY KEY, '
+                         'checked_at TEXT NOT NULL, candidates TEXT NOT NULL)')
             conn.commit()
+
+    def endfield_candidates(self):
+        return self._candidates('endfield')
+
+    def wuwa_candidates(self):
+        return self._candidates('wuwa')
+
+    def _candidates(self, game):
+        with closing(sqlite3.connect(self.path)) as conn:
+            row = conn.execute('SELECT checked_at,candidates FROM guide_discoveries WHERE game=?', (game,)).fetchone()
+        return dict(checked_at=row[0] if row else None, new_posts=json.loads(row[1]) if row else [])
+
+    async def _discover(self, game, check):
+        try:
+            candidates = await asyncio.wait_for(check(), timeout=15)
+            with closing(sqlite3.connect(self.path)) as conn:
+                conn.execute('INSERT OR REPLACE INTO guide_discoveries VALUES(?,?,?)',
+                             (game, self.now().isoformat(), json.dumps(candidates)))
+                conn.commit()
+            return True
+        except Exception:
+            logger.warning('guide_index_unavailable game=%s', game)
+            return False
 
     def runs(self, limit=2):
         with closing(sqlite3.connect(self.path)) as conn:
@@ -148,11 +176,17 @@ class GuideJob:
             # The tower is the same community API: never asked right after a refusal.
             summary['tower'] = 'skipped' if stop else await self._tower()
             summary['nte_failed'] = await self._nte()
+            if self.endfield_check:
+                summary['endfield_ok'] = await self._discover('endfield', self.endfield_check)
+            if self.wuwa_check:
+                summary['wuwa_index_ok'] = await self._discover('wuwa', self.wuwa_check)
             if stop:
                 outcome = 'stopped'
             elif counts['checked'] == 0 and counts['failed']:
                 outcome = 'failed'
-            elif counts['failed'] or summary['nte_failed'] or summary['tower'] not in ('ok', 'fresh', 'deferred'):
+            elif (counts['failed'] or summary['nte_failed'] or summary.get('endfield_ok') is False
+                  or summary.get('wuwa_index_ok') is False
+                  or summary['tower'] not in ('ok', 'fresh', 'deferred')):
                 outcome = 'partial'
             else:
                 outcome = 'ok'
@@ -266,6 +300,7 @@ class GuideJob:
         author = self.nte.author_posts() if hasattr(self.nte, 'author_posts') else None
         new_posts = self.nte.new_posts() if author else []
         return {'job': {'state': state, 'last_run': self.last_run(), 'next_run_at': next_run_at, 'retry_after': retry_after},
+                'discovery': {'wuwa': self.wuwa_candidates(), 'endfield': self.endfield_candidates()},
                 'wuthering_waves': {'roles_total': len(roles), 'roles_checked': len(checked),
                                     'checked_at_oldest': min(checked) if checked else None, 'pending': pending,
                                     'extraction_failed': extraction_failed, 'failed': failed},

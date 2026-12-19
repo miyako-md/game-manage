@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 
 from .endfield_public import EndfieldPublicService, PublicSourceError
 from .guide_jobs import GuideJob
+from .guide_discovery import check_index, check_wuwa_index
 from .identity.dependencies import require_user
 from .nte_guides import GuideService, GuideSourceError
 from .nte_guides_catalog import guide_catalog
@@ -66,7 +67,8 @@ class CloudPublicTools:
         self.endfield = CloudEndfieldPublicService(path)
         self.maintenance_attempts = {}
         # Daily guide job on the same service instances; cloud_app attaches the scheduler.
-        self.guides = GuideJob(self.wuwa, self.wuwa_tower, self.nte)
+        self.guides = GuideJob(self.wuwa, self.wuwa_tower, self.nte, endfield_check=check_index,
+                               wuwa_check=check_wuwa_index)
         self.check_time = settings.cloud_guide_check_time
         self.scheduler = None
         self.guide_check_last = None
@@ -167,6 +169,10 @@ def install_cloud_public_tools(app, settings):
         tools.maintenance('nte')
         return await tools.read_nte(post_id, force=True)
 
+    @readers.get('/wuwa/guides/discovery')
+    async def wuwa_discovery():
+        return tools.guides.wuwa_candidates()
+
     @readers.get('/wuwa/guides/updates')
     async def wuwa_cached(query: Search = Depends()):
         return {**tools.wuwa.cached(query), 'background': tools.wuwa.background()}
@@ -215,6 +221,10 @@ def install_cloud_public_tools(app, settings):
     @readers.get('/endfield/public')
     async def endfield_public():
         return await tools.read_endfield(tools.endfield.public)
+
+    @readers.get('/endfield/guides')
+    async def endfield_guides():
+        return tools.guides.endfield_candidates()
 
     @writers.post('/endfield/public/refresh')
     async def endfield_refresh():

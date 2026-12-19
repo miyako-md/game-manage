@@ -145,6 +145,23 @@ def partial_sections(guide):
 # Reviewed later than the V1.3 catalog: these entries carry their own check date.
 REVIEWED_DATES = {'明音': '2026-10-28'}
 
+# Supplementary text, independent of the illustration pages. Never attach a
+# role's old recommendations to a replacement post with a matching name.
+SUPPLEMENTS = {
+    (561880, '妮夏', '1.6'): (
+        'https://shouyou.3dmgame.com/gl/646718.html',
+        ['海特洛的安宁'], '输出优先专属弧盘，所列为替代选项。',
+        [['妮夏', '达芙蒂尔', '早雾', '伊洛伊']], '黯星队需暗属性队友。示例从攻略列出的辅助和治疗中各取一人。'),
+    (548038, 'Exe', '1.5'): (
+        'https://www.taptap.cn/moment/875122838418228627',
+        ['虚线彼方', '预备备', '不屈之绵', '焰魂狂飙'], '优先虚线彼方，其余可供过渡。',
+        [['Exe', '黑羽', '早雾', '残虹'], ['Exe', '黑羽', '早雾', '灵可']], '与黑羽配合输出，残虹位可换灵可。'),
+    (531670, '曳尔沐', '1.5'): (
+        'https://www.taptap.cn/moment/867519278344048224',
+        ['静候彩铃'], '光属性辅助路线参考专属弧盘，变轨后再衔接队友输出。',
+        [['曳尔沐', '真红', '明音', '伊洛伊']], '以真红和明音配合输出，伊洛伊承担治疗。'),
+}
+
 
 def guide_catalog(discovered=()):
     """The reviewed catalog; ``discovered`` (GuideService.new_posts) adds newer original posts."""
@@ -181,5 +198,18 @@ def guide_catalog(discovered=()):
         guides.append({'id': post['role'], 'name': post['role'], 'aliases': [], 'element': None, 'role': None,
                        'source_id': post['id'], 'pages': pages, 'status': 'original_only', 'discovered': True,
                        'reviewed_at': None, 'sections': [section(key, pages, note='新帖原图尚未整理文字推荐，请查看原图。') for key in SECTIONS]})
+        extra = SUPPLEMENTS.get((post['id'], post['role'], post['version']))
+        if extra:
+            url, weapons, weapon_note, teams, team_note = extra
+            guide = guides[-1]
+            guide.update(partial_reviewed_at='2026-12-20', supplement_url=url,
+                         gap_note='配队和弧盘参考补充来源，图文可能存在差异。', teams=teams, weapons=weapons)
+            if post['id'] == 531670:
+                guide['weapon_url'] = 'https://nteguide.com/zh/guides/nte-1-5-elyms-build-guide/'
+            for part in guide['sections']:
+                if part['key'] == 'teams':
+                    part.update(items=['、'.join(t) for t in teams], note=team_note)
+                elif part['key'] == 'weapons' and weapons:
+                    part.update(items=['、'.join(weapons)], note=weapon_note)
     return deepcopy({'reviewed_at': REVIEWED_AT, 'guides': guides, 'sources': sources,
                      'new_posts': [dict(post) for post in discovered]})

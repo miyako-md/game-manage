@@ -14,6 +14,7 @@ import EndfieldGachaPanel from './EndfieldGachaPanel.vue'
 import EndfieldGachaSummary from './EndfieldGachaSummary.vue'
 import { gachaView } from '../endfield-gacha-summary.js'
 import EndfieldReports from './EndfieldReports.vue'
+const EndfieldGuides = lazyPage(() => import('./EndfieldGuides.vue'))
 import EndfieldChallenges from './EndfieldChallenges.vue'
 import { challengeReport, retainedChallenge } from '../endfield-challenges.js'
 import AnnouncementList from './AnnouncementList.vue'
@@ -71,6 +72,7 @@ const fallbackNote = computed(() => {
 const status = ref(null), statusBusy = ref(false), statusError = ref('')
 const card = ref(null), cardBusy = ref(false), cardError = ref('')
 const operatorDetail = ref(null), operatorDetailId = ref(''), operatorBusy = ref(false), operatorError = ref(''), operatorStale = ref(false)
+const guidesOpen = ref(false)
 const operatorFetchedAt = ref(null)
 const attendance = ref(null), attendanceBusy = ref(false), attendanceError = ref('')
 const challengeKind = ref('war'), challenge = ref(null), challengeBusy = ref(false), challengeError = ref('')
@@ -448,6 +450,15 @@ const DrawPlanner = lazyPage(() => import('./DrawPlanner.vue'))
         <p v-if="actionError" class="error" role="alert">{{ actionError }}</p><p v-if="actionMessage" class="hint" role="status">{{ actionMessage }}</p>
       </section>
       <EndfieldAuthGuide v-if="cloud && !connected" need="skland" :passport="!!passportSource" :candidates="guideCandidates('skland')" />
+      <section v-if="section === 'operators'" class="cap-card" aria-label="干员培养攻略">
+        <div class="cap-title">
+          干员培养攻略
+          <button class="ui-button small-button" type="button" :aria-expanded="guidesOpen" @click="guidesOpen = !guidesOpen">{{ guidesOpen ? '收起攻略' : '查看攻略' }}</button>
+        </div>
+        <EndfieldGuides v-if="guidesOpen" :key="roleKey + ':' + operatorDetailId" :cloud="cloud"
+          :payload="roleKey ? cardPayload : null" :operator-id="operatorDetailId" :detail="operatorDetail" />
+        <p v-else class="hint">按干员查找配队和武器建议。连接森空岛后可比对已记录的干员。</p>
+      </section>
       <EndfieldLocked v-if="!roleKey && section !== 'overview'" :section="section" :note="!cloud" />
 
       <template v-if="section === 'overview'">

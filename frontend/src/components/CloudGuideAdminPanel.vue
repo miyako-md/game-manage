@@ -75,7 +75,7 @@ onUnmounted(()=>{stopped=true;unsubscribe();clear()})
 <template>
   <section class="cap-card cloud-guide-admin" aria-label="管理员攻略更新">
     <h2>管理员 · 攻略更新</h2>
-    <p>每天北京时间清晨后台检查鸣潮角色攻略、逆境深塔、异环原帖与异环作者的新攻略帖；自动提炼的内容一律标注待校对。</p>
+    <p>每天按北京时间检查鸣潮、异环与终末地的公开攻略来源。新发现的图鉴条目与自动提炼稿均需核查。</p>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
     <template v-if="status">
       <article>
@@ -92,6 +92,14 @@ onUnmounted(()=>{stopped=true;unsubscribe();clear()})
         <p v-if="Array.isArray(wuwa.pending) && !wuwa.pending.length">没有待处理的新帖。</p>
         <details v-if="wuwa.extraction_failed?.length"><summary>提炼失败 · {{ wuwa.extraction_failed.length }} 名</summary><p>{{ wuwa.extraction_failed.map(item=>item.name).join('、') }}</p></details>
         <details v-if="wuwa.failed?.length"><summary>检查失败 · {{ wuwa.failed.length }} 名</summary><p v-for="item in wuwa.failed" :key="item.character_id">{{ item.name }} · {{ item.error_code || '原因未知' }}</p></details>
+      </article>
+      <article v-for="(data,game) in status.discovery" :key="game">
+        <strong>{{ game==='wuwa'?'鸣潮':'终末地' }}图鉴 · {{ data.new_posts.length }} 篇待核对</strong>
+        <p>最近成功检查 {{ time(data.checked_at) }}</p>
+        <p v-for="item in data.new_posts" :key="item.url">
+          {{ item.title }}
+          <a v-if="/^https:\/\/gachage\.win\/zh\/(wuwa|endfield)\/characters\/[a-z0-9-]+\/$/.test(item.url)" :href="item.url" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">查看来源 ↗</a>
+        </p>
       </article>
       <article>
         <strong>逆境深塔</strong>
