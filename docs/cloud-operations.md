@@ -1,8 +1,49 @@
-# 云端部署与恢复准备
+# 云端运行、发布与恢复
 
-状态：用户单独批准后，`https://game.rekibot.cloud` 公网站点已启用，可信 TLS 和访问边界通过；仍处手动刷新试运行。鸣潮、异环真实授权和 Linux QQ 同源查询、真实同机备份恢复均已验证；手机流量人工登录、自动采集、开机策略及 24 小时观察尚未完成，详见[实现验收记录](cloud-implementation-acceptance.md)。域名备案状态来自操作者确认；原 LOLhelper 保持独立，本机单用户入口继续使用 `127.0.0.1:8010`。合成结果不能证明服务器容量。
+## 现有站点（2026-12-19 核对）
 
-## 独立运行与配置
+[游戏管家](https://game.rekibot.cloud) 已启用 HTTPS、多用户、定时采集、QQ 群查询与每日备份。Windows 本机版独立使用 `127.0.0.1:8010`。手机流量登录见文末历史记录，[24 小时基础运行观察](cloud-24h-acceptance-2026-10-14.md) 于 10 月通过。最近一次发布和未验收事项见[文档导航](README.md)。
+
+| 检查对象 | 当前部署 | 容易混淆的地方 |
+| --- | --- | --- |
+| 发布 | `/opt/game-manage-cloud-managed/current` 指向 `releases/<提交号>` | 下方不带 `-managed` 的路径仅是新装示例 |
+| API | `game-manage-cloud-trial.service`，回环端口 8020 | 名称保留 trial，实际服务公网用户 |
+| 更新助手 | `game-manage-updater.service`，跟踪 `codex/cloud-qq-public` | 单独更新 `main` 不会切换当前站点 |
+| QQ | [OneBot 群机器人](cloud-qq-interaction.md) 使用掌机隧道 | 官方客户端服务进程存活不能证明群消息送达 |
+| 夜间备份 | `game-manage-cloud-trial-backup.timer` 触发同名 service | 定时器正常等待时，最近一次任务仍可能失败 |
+
+### 只读核查
+
+在已获访问权限的服务器上运行。核对公网响应的 `ready`、`version.commit`、`version.frontend_commit` 和实际发布目录。健康检查通过后，仍要查各游戏内容和采集时间。
+
+```sh
+curl -fsS https://game.rekibot.cloud/api/health
+readlink -f /opt/game-manage-cloud-managed/current
+systemctl show game-manage-cloud-trial.service -p ActiveState -p NRestarts -p WorkingDirectory
+systemctl is-active game-manage-updater.service game-manage-cloud-trial-proxy.service
+systemctl list-timers game-manage-cloud-trial-backup.timer --all
+systemctl show game-manage-cloud-trial-backup.service -p Result -p ExecMainStatus -p ExecMainExitTimestamp -p ExecStart -p DropInPaths
+```
+
+### 发布和回退
+
+1. 对照 [CI](../.github/workflows/ci.yml) 核对要发布的完整提交号。比较线上版本、主分支和部署分支。当前环境将同一个通过检查的提交快进到部署分支。遇到分叉先查清差异，不强推。
+2. 核对可读备份和独立密钥。管理员通过“系统更新”检查目标并执行。[更新助手](../deploy/cloud/updater-setup.md) 负责拉取、构建、发布前备份和切换。观察任务终态，断线时重查状态，避免重复提交。
+3. 要求任务为 `completed`，前后端和发布目录均匹配目标。核对三款游戏的采集状态、日历版本、代表性活动日期和 QQ 回图。分类规则变化时等历史回补完成，再确认主来源。
+4. 若失败，先查助手状态、当前目录和健康响应，确认是否已经恢复。若需人工恢复，先确认写入是否恢复、有无新增数据和数据库兼容性。保留现有数据，隔离恢复与目标程序匹配的备份后再安排切换。不要直接用旧程序打开新结构。
+
+### 每日备份故障排查（2026-12-19）
+
+12 月 6 日上线 OneBot 后，旧备份任务仍从 10 月发布目录导入代码，无法识别 `reminders.db` 新表。12 月 7 日至 19 日连续失败，返回码 2。12 月 19 日改用已演练的 `ec9cad0` 备份程序，并在 `2cb929e` 发布后再次验证成功。**备份程序独立固定版本，不随网页更新自动切换。**
+
+- 先看有效的 `ExecStart` 和覆盖配置。单看仓库里的 service 模板会漏掉线上覆盖项。按实际运行配置定位身份库和数据根目录，不能靠目录名猜。当前备份集合在 `/var/lib/game-manage-cloud-trial-backups/`。
+- 最近一次服务结果应为 `success`、退出码 0，且时间与最新完整集合一致。核对 `complete.json`、`cloud/manifest.json`、`qq-state.db` 和校验值。`.pending-*` 是未发布的暂存集合，排查时保留。
+- 新增数据文件或修改表结构时，对照 [inventory 和辅助表检查](../scripts/cloud/backup.py)、[定时任务](../scripts/cloud/nightly_backup.py) 和 [恢复校验](../scripts/cloud/restore.py)。先在受限新目录建集，使用集合的 `cloud/` 子目录隔离恢复，单独检查 QQ 状态库。验证后才更换定时任务，复查正式执行结果。不要关闭结构检查来消除报错。
+- 定时任务会执行保留策略。手工触发也会清理超期集合。发布前快照、夜间备份和[异机副本](cloud-local-backup.md)需分别验证。
+
+## 新建实例与配置示例
+
+以下路径、服务名与用户均为示例。已部署环境沿用上方的受管发布流程。
 
 使用独立发布目录 `/opt/game-manage-cloud/releases/<revision>`，`current` 指向已验收版本；不要修改 LOLhelper 的目录、配置、密钥、端口或现有 `sync.rekibot.cloud`/`:8443` Caddy 站点。API 使用 `game-manage-cloud` 用户，QQ 使用 `game-manage-qq` 用户；两个用户没有彼此数据目录写权限。API 只有一个 worker 和一个 OS 锁保护的调度器。QQ 不运行游戏调度器。
 
@@ -18,7 +59,7 @@ python -m game_assistant.cloud_runtime --config /etc/game-manage-cloud/cloud.tom
 
 前端构建工具显式设置 `VITE_SERVICE_MODE=cloud`，成功后只在构建产物 index 添加模式标记。专用静态 helper 只公开实际 dist 文件的精确路径，拒绝符号链接、数据目录和未知 artifact；JSON 仅允许已知图标来源 `game-icons/sources.json` 与不含私密配置的版本标记 `build-info.json`。它不公开配置、密钥、数据库或源码，不使用 catch-all 覆盖运行时账户 API。
 
-管理员可在网页右上角打开“系统更新”，检查官方主分支（main）。执行更新需先安装独立助手，配置和首次接入步骤见[网页更新助手说明](../deploy/cloud/updater-setup.md)。普通网站用户无此入口和接口权限；网站进程不获得写程序目录或启停服务的权限。现有无 Git 发布记录的安装需先经人工建立可核验版本，不会直接改造线上目录。
+管理员可在网页右上角打开“系统更新”，检查受保护配置指定的分支。执行更新需先安装独立助手，配置和首次接入步骤见[网页更新助手说明](../deploy/cloud/updater-setup.md)。普通网站用户无此入口和接口权限；网站进程不获得写程序目录或启停服务的权限。现有无 Git 发布记录的安装需先经人工建立可核验版本，不会直接改造线上目录。
 
 外置 grant 密钥必须是 32 字节随机二进制，Linux 文件 owner 为 API 用户，权限 `0600`，父目录仅授权该用户。例：在已创建、授权的专用密钥目录中使用下面命令；文件独占创建，已有密钥不会覆盖。不要把密钥内容写入配置、日志或报告。
 
@@ -26,11 +67,15 @@ python -m game_assistant.cloud_runtime --config /etc/game-manage-cloud/cloud.tom
 python -c 'import os; f=os.open("/etc/game-manage-cloud/grants.key",os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600); os.write(f,os.urandom(32)); os.close(f)'
 ```
 
-网站初始管理员使用已有 identity 管理 CLI／服务，在专用数据库初始化；密码、验证码、人机验证由操作者处理。QQ AppID、AppSecret、allowlist 和独立服务 token 使用 owner-only 环境文件，参照 `service.env.example` 与 `qq.env.example`，填好后的文件不得提交。API `GA_QQ_SERVICE_TOKEN` 与 QQ `QQ_SERVICE_TOKEN` 必须相同，但不复用游戏授权密钥。网站 Cookie 不能替代 QQ bearer。镜像功能默认关闭；若后续进行受控图片验收，可安装 Ubuntu `fonts-noto-cjk` 并通过 `GA_QQ_IMAGE_FONT_PATH` 指向系统 NotoSansCJK 字体，禁止打包 Windows 字体。真实图片上传和峰值内存尚未验证，不应因此打开生产图片功能。
+网站初始管理员使用已有 identity 管理 CLI／服务，在专用数据库初始化；密码、验证码、人机验证由操作者处理。QQ AppID、AppSecret、allowlist 和独立服务 token 使用 owner-only 环境文件，参照 `service.env.example` 与 `qq.env.example`，填好后的文件不得提交。API `GA_QQ_SERVICE_TOKEN` 与 QQ `QQ_SERVICE_TOKEN` 必须相同，但不复用游戏授权密钥。网站 Cookie 不能替代 QQ bearer。镜像功能默认关闭；若后续进行受控图片验收，可安装 Ubuntu `fonts-noto-cjk` 并通过 `GA_QQ_IMAGE_FONT_PATH` 指向系统 NotoSansCJK 字体，禁止打包 Windows 字体。官方 QQ 上传与 OneBot 插件回图的验收范围不同，按对应通道分别核查。
 
 鸣潮开始登录需要查询服务器的实际出口公网 IP。运营者可在云端 TOML 顶层设置 `wuwa_login_public_ip_url`，默认 `https://api.ipify.org`；当前允许 `https://api64.ipify.org`（IPv4/IPv6）及 `https://checkip.amazonaws.com`。值不带 query（包括 `?format=json`）、fragment 或用户凭据；仅选择服务器已实测可达且返回纯文本有效公网 IP 的来源。HTTPS 证书正常校验，单次超时 10 秒，无自动回退、重试或代入 SSH 地址；无效／私网结果会拒绝初始化。该选项只来自运营者配置，网站登录请求不能指定查询 URL，不改变手机号、极验或短信流程。普通 wheel 安装须在新 release 中重新安装包并核对实际导入版本，不能只改发布目录源码假设已生效。
 
-采集频率（2026-10-21 起）：公共来源，即 B 站官方动态、库街区/塔吉多公告、终末地官网资讯和异环配队推荐，由 `cloud_public_poll_seconds` 控制，默认 21600 秒（每 6 小时一次）；终末地官网另有 6 小时缓存，网页读取不会额外访问官网。私人数据（体力等）仍按 `cloud_private_poll_seconds`（900 秒），不受影响。资讯和日历的“已过期”判断按 2 倍采集周期计，6 小时周期内的数据不会被标为过期。服务器 TOML 若显式写了 `cloud_public_poll_seconds = 600`，须改为 `21600` 或删除该行才生效；API 重启后会立即采集一轮，之后按周期执行。需要立即更新时，管理员在「今日总览」点「采集与回补」：每个游戏立即排一次公共采集（终末地强制刷新官网缓存，B 站回补近 60 天；B 站处于失败退避时跳过 B 站并在进度中注明），同时刷新管理员本人各账号的私人数据；同一游戏已在采集时合并，不重复排队，全站 5 分钟内只能触发一次。
+## 采集周期与手动刷新
+
+公共资讯、日历和异环配队由 `cloud_public_poll_seconds` 控制。[代码](../src/game_assistant/config.py)和[模板](../deploy/cloud/cloud.example.toml)默认 21600 秒，现有站点自 12 月 6 日起显式设为 3600 秒。私人数据默认 900 秒。终末地官网另有缓存。过期判断还考虑各来源间隔、最近成功时间和失败状态。不要用本机版的 10 分钟 B 站周期推算云端。
+
+需要立即更新时，管理员在「今日总览」点「采集与回补」：每个游戏立即排一次公共采集（终末地强制刷新官网缓存，B 站回补近 60 天；B 站处于失败退避时跳过 B 站并在进度中注明），同时刷新管理员本人各账号的私人数据；同一游戏已在采集时合并，不重复排队，全站 5 分钟内只能触发一次。
 
 每日攻略检查（2026-10-22，M9）：调度器键 `('guides','daily')`，北京时间每天 `cloud_guide_check_time`（默认 `"05:30"`，`HH:MM`，启动时校验）后运行一次。顺序：鸣潮全角色（46 个静态条目 + 默认权重表中无静态条目的角色；角色间隔 3 秒；只在首选帖变化时提炼，每轮最多 8 个）→ 深塔（到期才查）→ 异环 2 个收录帖（缓存超过 24 小时才请求）→ 异环攻略作者轩儿Zero 的帖子列表（塔吉多免登录接口 `/bbs/wapi/getUserPostList?uid=10208854&count=20`，24 小时缓存，1 次请求）：标题为“异环角色 | V… <角色>培养攻略一图流”或“异环V…全角色养成一图流”、且帖子 ID 大于目录对应来源的帖子列为新帖（2026-10-28 起）。新帖不自动提炼：目录里没有的角色在攻略页先展示新帖原图（标“新帖 · 仅原图”），已有角色提示“作者已发布更新版本”。使用独立供应者信号量 `kurobbs_public`，不占用私人轮询的全局并发；复用 `public_tools` 上同一组攻略服务实例，与管理员按钮共用锁。运行记录在 `public.wuwa-guides.sqlite3` 的 `guide_runs` 表，重启不重跑当天已开始的时段；API 关停时取消进行中的检查并记为 `stopped`（`stop_code=shutdown`）。库街区 429/403 立即停止鸣潮部分并跳过深塔，日志 `guide_job_stopped code=http:429`；每轮结束一行 `guide_job_finished outcome=ok|partial|stopped|failed checked=… extracted=… failed=…`，不含玩家标识。该键**不要写进服务器 TOML**：默认值即生效，旧版本回滚时会拒绝未知键；确需改时间再显式加一行。
 
@@ -40,7 +85,7 @@ python -c 'import os; f=os.open("/etc/game-manage-cloud/grants.key",os.O_WRONLY|
 
 合并 Caddy 片段到操作者审核的新配置后先运行 `caddy validate --config <reviewed-config>`。只有校验成功、域名解析/TLS 实测及明确切换授权后才 reload；模板不得替换整份服务器配置。`__Host-ga_session`/preauth 为 Secure、HTTPOnly、SameSite=Lax，无 Domain、Path=/，要求真实 HTTPS。HTTP 页面不能作为网站登录验收。
 
-## 在线备份与新目录恢复
+## 在线备份与新目录恢复（示例）
 
 已有 identity CLI 只读取 Settings 键，不能直接读取含 `[runtime]` 的运行配置。使用 `identity-admin.example.toml` 另建操作者配置，确保 cloud_db_path 与运行配置完全相同且为绝对路径，然后执行 `python -m game_assistant.identity.cli --config /etc/game-manage-cloud/identity-admin.toml bootstrap-admin`。管理员口令由终端 getpass 输入；不要交给代理或写入脚本。
 
@@ -55,33 +100,37 @@ python scripts/cloud/restore.py --source /operator-chosen-backup/new-backup-id -
 
 一致性范围是**逐文件在线一致性**，manifest 固定记录 `whole_system_snapshot=false`。不同 SQLite 文件之间没有原子跨库事务；并发撤销／刷新／建分片可能令跨文件状态不同时。工具检测 inventory 变化，但不能证明跨库同一时点。需要最终切换快照时先停止 API 和 QQ／所有写入者，记录停写证据，再备份并恢复演练；工具不因一个命令参数就声称整系统快照。中断的 `.b-*`/`.r-*` 暂存目录不会发布，保留供操作者检查，不自动删除或当成成功重用。
 
-每日备份及保留 7 日、4 周由操作者安排到选定目的地；工具不自动删除旧备份。**数据备份位置、密钥单独备份位置、异机副本、访问权限和恢复联系人必须在生产切换前确定。**同机备份不算灾难恢复验收。密钥不包含在数据备份中，不得丢失或与公网产物一起发布。
+单次 `backup.py` 不清理旧集合。`nightly_backup.py` 保留最近 7 天的集合，并在此前 4 个七天区间内各保留最新一份。同机备份无法覆盖整机丢失。密钥须另行安全保管并验证可恢复性。
 
 ## 合成 HTTPS 与验收
+
+在独立开发副本根目录执行，先按[开发导航](README.md)安装依赖。构建会替换该副本的 `frontend/dist`，不要与正在使用的本机看板共用产物。
 
 以下只操作新建合成目录，账号数据、授权、资讯与日期全部为 fixture；真实社区授权和 QQ 内部发送路径被拒绝，轮询仅允许手动触发本地缓存 adapter，没有周期采集。localhost 证书由已安装的 cryptography 生成，仅 7 天有效且未加入全局信任。浏览器须确认该本机测试证书；公网必须使用正常可信 TLS。为浏览器验收新建 2 用户目录，为 ASGI 负载新建 20 用户目录，不能指向生产数据。
 
 ```powershell
-$env:PYTHONPATH='C:/Zcode/game-manage-cloud-qq/src;C:/Zcode/game-manage/.venv/Lib/site-packages'
-& '.venv/Scripts/python.exe' scripts/cloud/build_frontend.py --frontend frontend
-& '.venv/Scripts/python.exe' scripts/cloud/qa_fixture.py create --destination '.superpowers/sdd/2026-10-12-cloud-qq-dashboard/task12-browser-qa' --frontend-dist frontend/dist --users 2 --port 8446
-& '.venv/Scripts/python.exe' scripts/cloud/qa_fixture.py serve --destination '.superpowers/sdd/2026-10-12-cloud-qq-dashboard/task12-browser-qa'
+$qa = Join-Path '.superpowers' ("qa-" + [guid]::NewGuid().ToString('N'))
+npm --prefix frontend ci
+.\.venv\Scripts\python.exe scripts/cloud/build_frontend.py --frontend frontend
+.\.venv\Scripts\python.exe scripts/cloud/qa_fixture.py create --destination $qa --frontend-dist frontend/dist --users 2 --port 8446
+.\.venv\Scripts\python.exe scripts/cloud/qa_fixture.py serve --destination $qa
 ```
 
 访问 `https://localhost:8446`，合成账号 `qa_user_01`/`qa_user_02`，共用仅测试密码 `Synthetic-test-password-01`。创建命令只显示这些合成登录信息；绝不显示密钥。创建已有目录会拒绝，不要重建覆盖已生成实例。退出服务用 Ctrl+C。
 
-```sh
-python scripts/cloud/qa_fixture.py create --destination <new-ignored-20-user-dir> --users 20 --port 8445
-python scripts/cloud/verify.py --source <new-ignored-20-user-dir> --requests 600 --output <new-result-json>
+```powershell
+$loadQa = Join-Path '.superpowers' ("load-" + [guid]::NewGuid().ToString('N'))
+.\.venv\Scripts\python.exe scripts/cloud/qa_fixture.py create --destination $loadQa --users 20 --port 8445
+.\.venv\Scripts\python.exe scripts/cloud/verify.py --source $loadQa --requests 600 --output "$loadQa.json"
 ```
 
 verify 只接受 synthetic marker；轮流测 20 用户 × 3 游戏缓存查询、真实会话隔离（非本人统一 404）、真实 scheduler 刷新合并。数据均在本地，无真实上游压力。P95 <2 秒、HTTP 错误率 <1% 是初始提议指标；本地 ASGI 延迟不含公网/TLS、真实 QQ、客户端渲染，不能外推 Ubuntu 2 核约 2GB 的容量、图片峰值或 24 小时稳定性。正式负载验收还需分阶段增加并发并记录实际 Linux 内存、写锁、OOM、原 LOLhelper 健康及 QQ 端到端延迟。
 
-发布门槛：Linux 安装／启动／外置密钥解密／关停与重启；完整后端及前端回归；至少两名真实用户、两设备、手机流量验证归属、会话撤销、授权复用和来源日期；真实 QQ 官方沙箱到业务查询；受控图片测试；24 小时资源与原服务观察。上述状态由根任务采集证据，不通过合成工具自动标为完成。
+首次试运行的历史验收清单包括 Linux 安装／启动／外置密钥解密／关停与重启；完整后端及前端回归；至少两名真实用户、两设备、手机流量验证归属、会话撤销、授权复用和来源日期；真实 QQ 官方沙箱到业务查询；受控图片测试；24 小时资源与原服务观察。上述项目需要各自的验收记录，合成测试只覆盖其中一部分。
 
-## 切换与回退
+## 历史切换记录
 
-### 2026-10-13 当前试运行状态
+### 2026-10-13 试运行状态（当时配置）
 
 公网 `https://game.rekibot.cloud` 已启用且用户手机流量登录、鸣潮/异环查询和公共公告/日历显示通过。后端独立 release 为 `e20e18285e3eeb8de0b2ebbe55b899f69d8476c7`，前端保持 `4828931`；旧 LOLhelper 和原 Caddy 站点保持。周期从 01:52:43（UTC+8）启用，单 worker、单 OS 锁、全局/来源并发 1，私人 900 秒、公共 600 秒；终末地公共源自身缓存 4 小时。
 

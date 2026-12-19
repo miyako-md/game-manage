@@ -1,0 +1,67 @@
+# 游戏管家开发导航
+
+新环境从[安装和启动](../README.md#第一次运行)开始。继续已有开发，先看下方基线，再按任务选择代码和测试。排查线上故障直接看[云端运维](cloud-operations.md)。
+
+## 最近一次验证
+
+2026-12-19，北京时间。应用版本 [2cb929e](https://github.com/miyako-md/game-manage/commit/2cb929e567716b4aad693fc469f0787598108e98) 已部署。验证当时，本地 `main`、远端 `main`、部署分支 `codex/cloud-qq-public`、云端前后端提交一致。[应用 CI](https://github.com/miyako-md/game-manage/actions/runs/50458441799) 的 Python 3.11、3.12 和 Linux 渲染检查通过。下次接手请重新核对版本和健康状态。
+
+| 范围 | 最近结果 | 仍需留意 |
+| --- | --- | --- |
+| 公共日历 | 规则 9 回补成功。异环 1.6 共 12 项、鸣潮 3.8 共 14 项、终末地共 19 项 | 数量随公告变化。检查活动名、起止日期和来源，避免只看成功状态 |
+| 私人采集 | 鸣潮、异环各有一个账号因授权过期暂停同步 | 相应账号持有人重新授权后，核对新授权版本的首次采集 |
+| QQ 群 | 已安装插件通过隧道查询三款日历均返回图片，检查过异环回图 | 未在本次验证中向真实群发消息。成员重新绑定、其他插件共存及收图仍需区分模拟测试与群内实测 |
+| 数据保护 | 修复旧备份程序与通知表不兼容。隔离恢复通过，发布后正式集合的 18 个数据库文件通过完整性检查 | 核对下一次定时执行记录。异机副本和独立密钥恢复未在本轮验证 |
+
+## 从哪一层开始改
+
+| 任务 | 代码入口 | 说明 |
+| --- | --- | --- |
+| 本机启动、看板 | [main.py](../src/game_assistant/main.py) · [api.py](../src/game_assistant/api.py) · [LocalApp.vue](../frontend/src/LocalApp.vue) | [Windows 运行管理](local-runtime.md) |
+| 多用户网站 | [cloud_runtime.py](../src/game_assistant/cloud_runtime.py) · [cloud_app.py](../src/game_assistant/cloud_app.py) · [CloudApp.vue](../frontend/src/CloudApp.vue) | [云端运维](cloud-operations.md) · [更新助手安装](../deploy/cloud/updater-setup.md) |
+| 登录、授权、角色隔离 | [auth](../src/game_assistant/auth/) · [accounts](../src/game_assistant/accounts/) · [身份服务](../src/game_assistant/identity/) | [社区登录](community-login.md) · [云端 B 站授权](cloud-bilibili-authorization.md) |
+| 定时采集、缓存 | [scheduler.py](../src/game_assistant/scheduler.py) · [游戏适配器](../src/game_assistant/adapters/) · [snapshots.py](../src/game_assistant/snapshots.py) | 区分公共快照与私人快照。私人读取检查用户、账号、角色和授权版本 |
+| 公告、日历 | [分类](../src/game_assistant/sources/bilibili.py) → [解析](../src/game_assistant/sources/public_content.py) → [合并](../src/game_assistant/sources/public_snapshot.py) → [时间轴](../frontend/src/calendar.js) | [筛选和排查](bilibili-source.md) · [资讯正文](article-news.md) · [版本边界](../src/game_assistant/version_calendar.py) |
+| QQ 查询、渲染、推送 | [消息路由](../src/game_assistant/qq/message_routes.py) · [Vue 图片](../frontend/src/qq-image/) · [通知生成](../src/game_assistant/bot_notices.py) | [OneBot 与指令](cloud-qq-interaction.md) · [图片运行环境](qq-browser-rendering.md) · [公开素材](qq-public-assets.md) |
+| 更新与备份 | [检查和排队](../src/game_assistant/system_update.py) · [更新助手](../src/game_assistant/system_update_worker.py) · [备份和恢复](../scripts/cloud/) | [发布和回退](cloud-operations.md#发布和回退) · [异机备份](cloud-local-backup.md) |
+
+## 按游戏查资料
+
+- **鸣潮**（`wuthering_waves`）　[数据来源](wuwa-data.md) · [抽卡归档](wuwa-gacha-archive.md) · [攻略](wuwa-guides.md) · [扩展能力](wuwa-expansion.md)
+- **异环**（`nte`，适配器目录 `neverness`）　[数据来源](nte-data.md) · [社区抽卡](nte-community-gacha-ui.md) · [逐抽账本](nte-gacha.md) · [攻略](nte-guides.md)
+- **终末地**（`endfield`）　[数据来源](endfield-data.md) · [B 服关联](endfield-bilibili-server.md) · [森空岛与工具箱](endfield-toolbox.md)
+- **共用展示**　[个人评估](personal-assessment.md) · [抽卡素材](gacha-artwork.md) · [前端动效](frontend-motion.md)
+
+## 开发与验证
+
+在仓库根目录用 PowerShell 执行。首次安装参考 [README](../README.md#第一次运行)，锁定依赖需安装 `uv`。按改动范围选用命令。已有开发环境可跳过依赖安装。云端入口需要独立配置和数据目录，测试用临时目录和合成账号。
+
+```powershell
+# 对照当前环境与远端分支，不改变工作区
+git status -sb
+git log -1 --oneline
+git ls-remote origin refs/heads/main refs/heads/codex/cloud-qq-public
+
+# 后端和 QQ 开发依赖，与 CI 的锁文件和可选组一致
+uv sync --locked --extra dev --extra qq --extra qq-render
+
+# 日历、来源和版本合并
+.\.venv\Scripts\python.exe -m pytest -q tests/test_bilibili_source.py tests/test_bilibili_version_notices.py tests/test_cloud_public_sources.py tests/test_public_content.py tests/test_version_calendar.py
+
+# QQ 云端接口、绑定和通知。掌机插件在独立项目中另测
+.\.venv\Scripts\python.exe -m pytest -q tests/test_qq_commands.py tests/test_qq_bindings.py tests/test_qq_onebot_message.py tests/test_bot_notices.py
+
+# 修改表结构、备份或更新逻辑时
+.\.venv\Scripts\python.exe -m pytest -q tests/test_cloud_auxiliary_backup.py tests/test_cloud_scheduled_backup.py tests/test_system_update_worker.py tests/test_system_update_branch_policy.py
+
+# 前端测试与本机构建
+npm --prefix frontend ci
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+完整后端测试用 `.\.venv\Scripts\python.exe -m pytest -q`。云端构建和真实浏览器检查按 [CI](../.github/workflows/ci.yml) 执行。变更数据库时另做隔离恢复演练。发布后在上方记录应用提交、验证日期和未覆盖范围。
+
+## 历史资料
+
+[原始需求和现行范围](需求文档.md) · [早期设计](superpowers/specs/) · [实施计划](superpowers/plans/) · [24 小时观察](cloud-24h-acceptance-2026-10-14.md) · [云端与 QQ 验收](cloud-qq-v3-acceptance.md) · [旧发布包](cloud-unified-release-package.md)。这些资料用于追溯当时的设计和验收。旧机器的绝对路径、分支、试运行参数及当次操作授权不能直接沿用。

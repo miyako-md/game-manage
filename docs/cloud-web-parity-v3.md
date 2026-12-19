@@ -1,5 +1,7 @@
 # 网站 v3 本地一致性矩阵
 
+> 历史记录。下文的状态、路径与操作范围仅对应当时的版本。当前部署和恢复请看[云端运维](cloud-operations.md)，开发入口见[文档导航](README.md)。
+
 基线：只读 C:/Zcode/game-manage，HEAD 9b3f49ea44a0180dc4d5b9764d5ee665a85db86c。实现：C:/Zcode/game-manage-cloud-qq。网站直接复用现有 Vue 组件，没有按 QQ 截图制作总览。
 
 | 模块 | 本地原行为 | 云端对应行为 | 数据来源 | 差异原因与处置 | 验证状态 |
