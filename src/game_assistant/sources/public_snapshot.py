@@ -1,5 +1,6 @@
 """Shared public-source selection for local, website and QQ cached reads."""
 import json
+import re
 from datetime import datetime, timezone
 
 from game_assistant.models import Capability
@@ -17,6 +18,24 @@ def expired(value, interval, now):
         return (now - instant).total_seconds() > 2 * max(interval, 60)
     except (TypeError, ValueError):
         return True
+
+
+def _newer_nte_calendar(rows, version, now):
+    """The native adapter selects released patch notes. Reject mixed or future snapshots."""
+    from game_assistant.event_calendar import BEIJING_TZ
+    def number(value):
+        if isinstance(value, str) and re.fullmatch(r'\d{1,4}\.\d{1,4}', value):
+            return tuple(map(int, value.split('.')))
+
+    if not rows or not number(version):
+        return False
+    meta = rows[0].get('version_metadata') or {}
+    patch = meta.get('id')
+    start = meta.get('start_date') or ''
+    return bool(number(patch) and number(patch) > number(version)
+                and re.fullmatch(r'\d{4}-\d{2}-\d{2}', start)
+                and start <= now.astimezone(BEIJING_TZ).date().isoformat()
+                and all(r.get('version') == patch and not r.get('source_stale') for r in rows))
 
 
 def read_public_snapshot(store, game, capability, settings, bilibili=None, *, now=None, poll_seconds=None):
@@ -74,6 +93,9 @@ def read_public_snapshot(store, game, capability, settings, bilibili=None, *, no
             consecutive_failures=state.get('failures', 0), stale=bool(stale or failed or partial))
         source_statuses['bilibili'] = bili_status
         primary = [{**r, 'source_stale': bool(r.get('source_stale') or stale or failed)} for r in primary]
+        if game == 'nte' and calendar and _newer_nte_calendar(rows, calendar['version'], now):
+            # Don't mix old patch events into the new calendar during backfill.
+            primary = []
         if official:
             if capability == 'news':
                 rows = merge_news(rows, [r for r in primary if r.get('decision') != 'accepted'])

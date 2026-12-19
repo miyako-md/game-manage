@@ -28,6 +28,24 @@ def test_numbered_version_notice_can_contain_web_event_sections(title):
     assert row['decision'] == 'accepted'
 
 
+def test_ingame_draw_limit_does_not_hide_patch_notes_or_excuse_real_giveaways():
+    text = ('《异环》1.6版本「绯愿的终幕曲」更新公告\n更新维护时间：2026年12月17日06:00 - 11:00\n'
+            '● 「零度同行」限时活动\n活动时间：12月25日10:00-1月28日05:59\n'
+            '每个角色活动期间可累计获取抽奖次数上限为10次；')
+    now = datetime(2026, 12, 19, tzinfo=timezone.utc)
+    def classify(body):
+        return classify_dynamic(post(body, published=int(now.timestamp()) - 86400 * 3), UID, now)
+    row = classify(text)
+    assert row['decision'] == 'accepted'
+    assert row['body'] == text
+    cal = calendar_from_posts([row], 'nte', now)
+    assert cal['version'] == '1.6'
+    assert cal['events'][0]['end_at'].startswith('2027-01-28')
+    for extra in ('转发参与抽奖', '一键三连', '中奖名单'):
+        assert classify(text + '\n' + extra)['reason'] == 'lottery'
+    assert classify('12月17日活动，转发获取抽奖次数')['reason'] == 'lottery'
+
+
 def test_version_notice_retains_official_web_and_unknown_events_without_borrowing_dates():
     row = classify_dynamic(post(BODY), UID, NOW)
     result = calendar_from_posts([row], 'wuthering_waves', NOW)

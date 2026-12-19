@@ -10,7 +10,7 @@ from .article_content import article_images
 from game_assistant.event_calendar import BEIJING_TZ as BJ, nearest_year
 
 logger = logging.getLogger(__name__)
-RULE_VERSION = 8
+RULE_VERSION = 9
 REASONS = {'accepted': '有明确日期的游戏内通知', 'video': '视频或转发视频',
            'lottery': '抽奖或开奖', 'promotion': '宣传展示或社区内容',
            'no_date': '正文没有可确认的日期', 'not_ingame': '非游戏内通知',
@@ -115,8 +115,13 @@ def classify_dynamic(item, uid, now):
             evidence.append({'text': match.group(), 'date': date.strftime('%Y-%m-%d' + (' %H:%M' if h else '')), 'year_inferred': not bool(y)})
         except (ValueError, OverflowError):
             continue
+    # Patch notes can describe in-game draws. Keep checking the rest of
+    # the announcement for social giveaways, including its footer.
+    giveaway_text = text
+    if re.search(r'\d+\.\d+\s*版本.*(?:更新公告|内容说明)', headline):
+        giveaway_text = re.sub(r'抽奖次数上限(?:为|是|[：:])?\s*\d+\s*次', '', text)
     if _video(item): reason = 'video'
-    elif re.search(r'抽奖|开奖|中奖|转评赞|一键三连', text): reason = 'lottery'
+    elif re.search(r'抽奖|开奖|中奖|转评赞|一键三连', giveaway_text): reason = 'lottery'
     elif INTEL.search(headline): reason = 'intel'
     elif PROMOTION.search(headline) or (PROMOTION.search(policy_text) and not NOTICE_TITLE.search(headline)): reason = 'promotion'
     elif item.get('type') not in ('DYNAMIC_TYPE_DRAW', 'DYNAMIC_TYPE_WORD', 'DYNAMIC_TYPE_ARTICLE', 'DYNAMIC_TYPE_FORWARD'): reason = 'unsupported'

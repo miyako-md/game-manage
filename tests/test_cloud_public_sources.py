@@ -46,6 +46,23 @@ def qq_events_text(public):
     return QqQueryService(None, None, public).query(QqIdentity('app', 'group', 'g', 's'), 'events', 'wuthering_waves')['text']
 
 
+def test_older_bili_patch_cannot_hide_released_nte_calendar():
+    now = datetime.now(timezone.utc)
+    q, store = query('nte', [{'name': '旧活动', 'version': '1.5', 'source': 'bilibili'}],
+                     status='ok', last_success=now.isoformat())
+    q.bilibili.calendar = lambda game: dict(events=q.bilibili.rows, version='1.5')
+    for version, days, expected in [('1.6', -2, '社区新活动'), ('1.10', -2, '社区新活动'),
+                                    ('1.7', 2, '旧活动'), ('1.4', -2, '旧活动')]:
+        meta = dict(id=version, start_date=(now + timedelta(days=days)).date().isoformat())
+        save(store, 'nte', 'events', [dict(name='社区新活动', version=version,
+             version_metadata=meta)], now.isoformat())
+        result = q.read('nte', 'events')
+        assert [r['name'] for r in result.payload] == [expected]
+        if expected == '社区新活动':
+            assert result.primary_source == 'community'
+            assert result.version_metadata['id'] == version
+
+
 def test_empty_successful_bili_does_not_mask_failed_retained_calendar():
     now = datetime.now(timezone.utc).isoformat()
     q, store = query(status='ok', last_success=now, history_complete=True)
