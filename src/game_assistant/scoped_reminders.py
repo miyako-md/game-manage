@@ -27,6 +27,13 @@ class ReminderStore:
             CREATE TABLE IF NOT EXISTS reminder_inbox(
                 id INTEGER PRIMARY KEY, user_id TEXT, account_id TEXT, role_id TEXT,
                 grant_version INTEGER, title TEXT, body TEXT, source_read_at TEXT, delivered_at TEXT);
+            CREATE TABLE IF NOT EXISTS qq_draw_rules(
+                user_id TEXT, account_id TEXT, role_id TEXT, body TEXT NOT NULL,
+                link_id TEXT, grant_id TEXT, generation INTEGER,
+                PRIMARY KEY(user_id,account_id,role_id));
+            CREATE TABLE IF NOT EXISTS qq_draw_delivery(
+                key TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, deadline REAL NOT NULL,
+                attempted REAL NOT NULL, attempts INTEGER NOT NULL, status TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS qq_group_settings(
                 app_id TEXT, group_openid TEXT, body TEXT NOT NULL,
                 PRIMARY KEY(app_id,group_openid));

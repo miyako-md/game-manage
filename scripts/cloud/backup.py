@@ -94,13 +94,16 @@ def schema_signature(db):
     return tuple(objects), tables, db.execute('PRAGMA user_version').fetchone()[0]
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def auxiliary_schema(kind):
     # Derive the accepted schema from actual runtime constructors in memory,
     # rather than allowing a filename or duplicating an obsolete SQL layout.
-    if kind == 'reminders':
+    if kind in ('reminders', 'reminders_before_private_draw'):
         from game_assistant.scoped_reminders import ReminderStore
         store = ReminderStore(':memory:')
+        if kind == 'reminders_before_private_draw':
+            # Build the exact previous signature on a fresh in-memory store.
+            store.db.executescript('DROP TABLE qq_draw_rules; DROP TABLE qq_draw_delivery;')
     elif kind == 'assessments':
         from game_assistant.assessment_store import AssessmentStore
         store = AssessmentStore(':memory:')
@@ -114,11 +117,15 @@ def auxiliary_schema(kind):
 
 def auxiliary_check(path, identity, kind):
     with closing(connect_readonly(path)) as data, closing(connect_readonly(identity)) as owners:
-        if schema_signature(data) != auxiliary_schema(kind):
+        signature = schema_signature(data)
+        legacy = kind == 'reminders' and signature == auxiliary_schema('reminders_before_private_draw')
+        if not legacy and signature != auxiliary_schema(kind):
             raise OperationError('unsupported_auxiliary_schema')
         # Central auxiliary files are physically shared but every personal row
         # must retain an existing exact user/account/role owner on restoration.
         tables = ('reminder_rules','reminder_delivery','reminder_inbox') if kind == 'reminders' else ('personal_assessment',)
+        if kind == 'reminders' and not legacy:
+            tables += ('qq_draw_rules',)
         for table in tables:
             # Fixed table names only. No SQL/payload supplied by a manifest runs.
             suffix = ',game' if kind == 'assessments' else ''

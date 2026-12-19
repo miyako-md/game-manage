@@ -36,10 +36,6 @@ class PrivateDrawDelivery:
         self.reminders = reminders
         self.store = reminders.store
         self.rules = rules
-        with self.store.transaction() as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS qq_draw_delivery(
-                key TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, deadline REAL NOT NULL,
-                attempted REAL NOT NULL, attempts INTEGER NOT NULL, status TEXT NOT NULL)""")
 
     def reserve(self, key, deadline, stamp):
         # A lost response or ACK is ambiguous. Only explicit transport rejection

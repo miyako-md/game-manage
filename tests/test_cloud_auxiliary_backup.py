@@ -75,6 +75,34 @@ def test_unknown_database_is_still_rejected(tmp_path):
         backup(root,identity,tmp_path/'backup',key)
 
 
+@pytest.mark.parametrize('legacy', [False, True])
+def test_private_draw_backup_versions(tmp_path, legacy):
+    root,identity,key,scope,*_ = populated(tmp_path)
+    with sqlite3.connect(root/'reminders.db') as db:
+        if legacy:
+            db.executescript('DROP TABLE qq_draw_rules; DROP TABLE qq_draw_delivery;')
+        else:
+            db.execute("INSERT INTO qq_draw_rules VALUES(?,?,?,?,?,?,?)",
+                       (*ReminderStore.scope_key(scope), '{}', 'link', 'grant', 1))
+            db.execute("INSERT INTO qq_draw_delivery VALUES('key','receipt',1,0,1,'sent')")
+    backup(root,identity,tmp_path/'backup',key)
+    restore(tmp_path/'backup',tmp_path/'restored',key)
+    store = ReminderStore(tmp_path/'restored/data/reminders.db')
+    try:
+        assert store.db.execute('SELECT count(*) FROM qq_draw_rules').fetchone()[0] == int(not legacy)
+        assert [r[0] for r in store.db.execute('SELECT status FROM qq_draw_delivery')] == ([] if legacy else ['sent'])
+    finally:
+        store.close()
+
+
+def test_private_draw_backup_rejects_unowned_rules(tmp_path):
+    root,identity,key,*_ = populated(tmp_path)
+    with sqlite3.connect(root/'reminders.db') as db:
+        db.execute("INSERT INTO qq_draw_rules VALUES('missing','a','r','{}',NULL,NULL,NULL)")
+    with pytest.raises(OperationError, match='auxiliary_scope_not_found'):
+        backup(root,identity,tmp_path/'backup',key)
+
+
 def test_restore_rechecks_real_auxiliary_schema_even_with_matching_manifest_digest(tmp_path):
     root,identity,key,*_ = populated(tmp_path)
     backup(root,identity,tmp_path/'backup',key)

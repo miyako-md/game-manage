@@ -23,11 +23,6 @@ class QQDrawRules:
     def __init__(self, reminders, identity_store, app_id):
         self.accounts, self.store = reminders.accounts, reminders.store
         self.identity_store, self.app_id = identity_store, app_id
-        with self.store.transaction() as db:
-            db.execute('''CREATE TABLE IF NOT EXISTS qq_draw_rules(
-                user_id TEXT, account_id TEXT, role_id TEXT, body TEXT NOT NULL,
-                link_id TEXT, grant_id TEXT, generation INTEGER,
-                PRIMARY KEY(user_id, account_id, role_id))''')
 
     def _recipient(self, user_id, pinned=None):
         # One QQ account may have linked from several groups. Do not guess
