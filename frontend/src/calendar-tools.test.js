@@ -1,11 +1,42 @@
 import { test } from 'node:test'
+import { browserCalendarBoundary, calendarBoundary, eventStatus } from './calendar.js'
 import assert from 'node:assert/strict'
 import { calendarEventKey, categoryOf, eventCountdown, exportCalendar, alarmTime } from './calendar-tools.js'
 
 const row = { gameId: 'nte', name: '雪停的夜', gameName: '异环', category: '时装折扣', start_date: '2026-12-17', end_at: '2027-01-28T05:59:00+08:00' }
 const now = Date.parse('2027-01-26T21:59:00Z')
+test('estimated deadlines remain tentative in dates, status, countdown and opt-in alarms', () => {
+  const event = {...row,end_precision:'estimated',end_basis:'根据过往周期',end_text:'下版本维护前'}
+  assert.match(browserCalendarBoundary(event,'end'),/预计/)
+  assert.match(calendarBoundary({...event,end_precision:'version_end',end_estimated:true},'end'),/预计/)
+  assert.match(eventStatus(event,now+90000000),/预计/)
+  assert.match(eventCountdown(event,now),/预计/)
+  const exportOne = prefs => exportCalendar([event],{[calendarEventKey(event)]:prefs},now).text.replace(/\r\n /g,'')
+  const plain = exportOne({hours:1})
+  assert.match(plain,/STATUS:TENTATIVE/)
+  assert.match(plain,/SUMMARY:.*预计截止/)
+  assert.match(plain,/DESCRIPTION:.*根据过往周期/)
+  assert.doesNotMatch(plain,/VALARM/)
+  assert.match(exportOne({hours:1,estimateAccepted:event.end_at}),/BEGIN:VALARM[\s\S]*DESCRIPTION:.*预计截止/)
+})
+test('manual and conditional deadlines carry provenance in the calendar', () => {
+  const manual={...row,end_precision:'manual',end_basis:'公告补录'}
+  assert.match(calendarBoundary(manual,'end'),/管理员/)
+  assert.match(exportCalendar([manual],{},now).text,/管理员/)
+  const conditional={...row,end_at:null,end_precision:'version_end',end_text:'下版本维护前'}
+  assert.equal(eventStatus(conditional,now),'条件截止')
+  assert.equal(alarmTime(conditional,1),null)
+  assert.match(exportCalendar([conditional],{},now).text,/下版本维护前/)
+  const linked = {...row,end_precision:'dependent',end_basis:'第三期寻访',end_text:'三轮寻访后'}
+  assert.match(calendarBoundary(linked,'end'),/2027-01-28 05:59 · 关联活动截止/)
+  assert.match(browserCalendarBoundary(linked,'end'),/关联活动截止/)
+})
 test('calendar selection survives reordered snapshots and distinguishes phases', () => {
   assert.equal(calendarEventKey(row),calendarEventKey({...row,id:'changed',source_post_id:'other'}))
+  const open = {...row,end_at:null,end_date:null,end_precision:'version_end'}
+  for (const end_precision of ['estimated','manual','version_end']) {
+    assert.equal(calendarEventKey(open),calendarEventKey({...open,end_precision,end_at:'2027-01-07T04:00:00+08:00'}))
+  }
   assert.notEqual(calendarEventKey(row),calendarEventKey({...row,start_date:'2027-01-02'}))
   assert.equal(categoryOf(row),'商城活动')
   assert.equal(categoryOf({category:'弧盘研募'}),'武器卡池')

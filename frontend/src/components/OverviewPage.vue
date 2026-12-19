@@ -159,7 +159,10 @@ const tasks = computed(() => {
 })
 const urgent = computed(() => nearEvents.value.find(e => !e.stale && !e.upcoming))
 function openEvent(event) { emit('navigate', 'calendar', event.gameId, calendarEventKey(event)) }
-function deadlineText(event) {
+const deadlineSource = event => event.end_precision === 'manual' ? '管理员修正 · ' :
+  event.end_estimated || event.end_precision === 'estimated' ? '预计' : ''
+function deadlineText(event) { return deadlineSource(event) + deadlineTime(event) }
+function deadlineTime(event) {
   if (!event.end_at || event.end_precision === 'day') return calendarBoundary(event,'end',true) + ' 截止'
   const mins = Math.ceil((event.endBoundary - props.now) / 60000)
   return mins < 60 ? `剩余 ${mins} 分钟` : mins < 1440 ? `剩余 ${Math.floor(mins/60)} 小时 ${mins % 60} 分钟` : `${formatTime(event.end_at)} 截止`
@@ -349,7 +352,7 @@ function quickLinks(card) {
         <p v-else class="ov-empty chart-empty">{{ loading ? '加载中…' : `未来 ${range} 天没有活动截止。` }}</p>
         <button v-if="next" class="ov-next" :style="gameVars(next.gameId)" @click="openEvent(next)">
           <RingGauge v-if="elapsed(next) != null" class="ov-next-ring" :value="Math.round(elapsed(next) * 100)" :max="100" label="活动已进行" :size="44" :stroke="5" :color="gameStyle(next.gameId).vivid"><small>{{ Math.round(elapsed(next) * 100) }}%</small></RingGauge>
-          <span class="ov-next-copy"><span class="ov-kicker">最近截止</span><strong>{{ next.name }}</strong><small>{{ next.gameName }} · {{ next.category || '限时活动' }} · {{ next.end_at ? formatTime(next.end_at) : calendarBoundary(next, 'end', true) }} 截止<template v-if="next.stale"> · 待更新</template></small></span>
+          <span class="ov-next-copy"><span class="ov-kicker">最近截止</span><strong>{{ next.name }}</strong><small>{{ next.gameName }} · {{ next.category || '限时活动' }} · {{ deadlineSource(next) }}{{ next.end_at ? formatTime(next.end_at) : calendarBoundary(next, 'end', true) }} 截止<template v-if="next.stale"> · 待更新</template></small></span>
           <span class="ov-next-days"><b>{{ next.remainingDays }}</b><small>{{ next.upcoming ? '天 · 未开始' : '天后结束' }}</small></span>
         </button>
       </section>

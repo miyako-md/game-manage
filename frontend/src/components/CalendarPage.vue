@@ -8,15 +8,18 @@ import VersionCalendarMetadata from './VersionCalendarMetadata.vue'
 import AppIcon from './AppIcon.vue'
 import MenuSelect from './MenuSelect.vue'
 import DonutChart from './DonutChart.vue'
-import { DAY_MS, browserTimeZone, browserCalendarRange, browserCalendarBoundary, collectCalendarEvents, collectVersionCalendars, browserEventGeometry, browserEventStatus, formatBrowserDateTime, browserVersionCalendarRange, safeUrl, shiftBrowserCalendarAnchor } from '../calendar.js'
+import { deadlineLabel, isEstimatedEnd, DAY_MS, browserTimeZone, browserCalendarRange, browserCalendarBoundary, collectCalendarEvents, collectVersionCalendars, browserEventGeometry, browserEventStatus, formatBrowserDateTime, browserVersionCalendarRange, safeUrl, shiftBrowserCalendarAnchor } from '../calendar.js'
 import { gameStyle, gameVars as themeVars } from '../dashboard.js'
 import { prefersReducedMotion, vGlide, vReveal } from '../motion.js'
 import { collectionState, hasFreshPublicFallback } from '../snapshot-state.js'
 import CloudSnapshotStatus from './CloudSnapshotStatus.vue'
+import CalendarOverride from './CalendarOverride.vue'
 import { requestJson } from '../http-client.js'
 import { calendarEventKey, calendarStorageKey, categoryOf, categoryOptions, alarmTime, eventCountdown, exportCalendar } from '../calendar-tools.js'
 
+const emit = defineEmits(['refresh'])
 const props = defineProps({
+  isAdmin: { type:Boolean, default:false },
   games: { type: Array, default: () => [] },
   snapshots: { type: Object, default: () => ({}) },
   loading: { type: Boolean, default: false },
@@ -122,7 +125,8 @@ const events = computed(() => (mode.value === 'version' ? versionCalendars.value
   return {...event, geometry, status}
 }))
 const visibleEvents = computed(() => mode.value === 'version' ? events.value : events.value.filter(event => event.geometry.visible))
-const selected = computed(() => selectedKey.value && events.value.find(event => calendarEventKey(event) === selectedKey.value))
+const selectionKey = event => event.event_key && !event.name?.includes(' · 阶段 ') ? event.gameId + ':' + event.event_key : calendarEventKey(event)
+const selected = computed(() => selectedKey.value && events.value.find(event => selectionKey(event) === selectedKey.value))
 const selectedId = computed(() => selected.value?.id || null)
 const sourceUrl = computed(() => safeUrl(selected.value?.source_url))
 const filteredGames = computed(() => props.games.filter(game => !filter.value || game.game_id === filter.value))
@@ -145,7 +149,7 @@ const gameVars = id => themeVars(id)
 // Counts for the tiles above the board, over every event the current view collects.
 const statusCounts = computed(() => ({
   ongoing: events.value.filter(event => event.status === '进行中').length,
-  soon: events.value.filter(event => event.status === '进行中' && event.geometry.end !== null && event.geometry.end - now.value <= 3 * DAY_MS).length,
+  soon: events.value.filter(event => event.status === '进行中' && !isEstimatedEnd(event) && event.geometry.end !== null && event.geometry.end - now.value <= 3 * DAY_MS).length,
   upcoming: events.value.filter(event => event.status === '未开始').length,
 }))
 const gameSplit = computed(() => filteredGames.value.map(game => ({ label: game.display_name, value: events.value.filter(event => event.gameId === game.game_id).length, color: gameStyle(game.game_id).vivid2 })).filter(part => part.value))
@@ -212,15 +216,18 @@ function download(rows) {
   setTimeout(() => URL.revokeObjectURL(link.href),1000)
   statusMessage.value = '已导出 ' + result.count + ' 项，请导入系统日历。' + (result.count < rows.length ? '已跳过日期异常或未知的活动。' : '')
 }
+const estimateConsent = ref(false)
+watch([selectedKey,() => selected.value?.end_at,() => selected.value?.end_basis], () => { estimateConsent.value = false })
 const reminderOptions = computed(() => [72,24,3,1].filter(hours => alarmTime(selected.value,hours) > now.value)
-  .map(value => ({value,label:'截止前 '+value+' 小时'})))
+  .map(value => ({value,label:(isEstimatedEnd(selected.value) ? '预计截止前 ' : '截止前 ')+value+' 小时'})))
 function setReminder(hours) {
-  changePreference(selected.value,{hours})
+  if (isEstimatedEnd(selected.value) && !estimateConsent.value) return
+  changePreference(selected.value,{hours,estimateAccepted:hours && isEstimatedEnd(selected.value) ? selected.value.end_at : null})
   if (hours) download([selected.value])
 }
 async function selectEvent(event, interaction) {
   selectedTrigger = interaction?.currentTarget ?? null
-  selectedKey.value = calendarEventKey(event)
+  selectedKey.value = selectionKey(event)
   await nextTick()
   const stacked = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1250px)')?.matches
   detailElement.value?.scrollIntoView?.({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: stacked ? 'start' : 'nearest' })
@@ -286,31 +293,41 @@ async function closeDetail() {
         <section v-if="selected" ref="detailElement" class="calendar-detail t-panel" aria-labelledby="calendar-detail-title" tabindex="-1" :style="gameVars(selected.gameId)" @keydown.esc.stop="closeDetail">
           <div class="detail-heading"><div><p class="eyebrow">{{ selected.gameName }} / {{ selected.category }}</p><h2 id="calendar-detail-title">{{ selected.name || '未命名活动' }}</h2></div><button type="button" class="detail-close" aria-label="关闭活动详情" @click="closeDetail"><AppIcon name="close" :size="16" /></button></div>
           <ArtworkImage class="detail-artwork" :candidates="eventArtwork(selected, snapshots)" :retry-key="snapshots[selected.gameId]?.events" :alt="`${selected.name || '活动'}配图`" /><div class="detail-status"><span>{{ selected.status }}</span><span v-if="selected.geometry.reason">{{ selected.geometry.reason }}</span><span v-if="selected.stale" class="calendar-stale">数据可能过期</span></div>
+          <div v-if="deadlineLabel(selected) || selected.end_basis" class="deadline-note" :class="{'estimate-note':isEstimatedEnd(selected)}">
+            <strong>{{ deadlineLabel(selected) || '截止依据' }}</strong>
+            <p v-if="isEstimatedEnd(selected)">时间可能调整，请以官方公告为准。</p>
+            <p v-if="selected.end_basis">{{ selected.end_basis }}</p>
+          </div>
           <p v-if="eventCountdown(selected,now)" class="countdown">{{ eventCountdown(selected,now) }}</p>
           <div class="calendar-actions detail-actions">
             <button type="button" :aria-pressed="!!preference(selected).follow" @click="changePreference(selected,{follow:!preference(selected).follow})">{{ preference(selected).follow ? '已关注' : '关注' }}</button>
             <button type="button" :aria-pressed="!!preference(selected).done" @click="changePreference(selected,{done:!preference(selected).done})">{{ preference(selected).done ? '已完成' : '标为完成' }}</button>
           </div>
           <div v-if="!selected.stale && selected.geometry.kind !== 'invalid' && !preference(selected).done && reminderOptions.length" class="calendar-reminder">
-            <MenuSelect label="活动截止提醒" :model-value="reminderOptions.some(o=>o.value===preference(selected).hours) ? preference(selected).hours : 0" :options="[{value:0,label:'添加日历提醒'},...reminderOptions]" @change="setReminder" />
-            <button v-if="alarmTime(selected,preference(selected).hours) > now" class="text-link" type="button" @click="download([selected])">重新下载</button>
+            <label v-if="isEstimatedEnd(selected)" class="estimate-consent"><input v-model="estimateConsent" type="checkbox" />我了解时间可能变化，仍按预计截止时间提醒</label>
+            <MenuSelect label="活动截止提醒" :disabled="isEstimatedEnd(selected) && !estimateConsent" :model-value="reminderOptions.some(o=>o.value===preference(selected).hours) ? preference(selected).hours : 0" :options="[{value:0,label:'添加日历提醒'},...reminderOptions]" @change="setReminder" />
+            <button v-if="alarmTime(selected,preference(selected).hours) > now && (!isEstimatedEnd(selected) || estimateConsent)" class="text-link" type="button" @click="download([selected])">重新下载</button>
             <small>选择后下载 ICS，导入系统日历生效。修改或取消已导入的提醒请在系统日历操作。</small>
           </div>
           <dl>
             <div><dt>开始时间</dt><dd>{{ browserCalendarBoundary(selected, 'start') }}</dd><small v-if="selected.geometry.approximateStart">仅知开始日期 {{ selected.start_date }}，具体时刻未知</small></div>
-            <div><dt>截止时间</dt><dd>{{ browserCalendarBoundary(selected, 'end') }}</dd><small v-if="selected.end_at && selected.end_precision === 'version_end'">{{ selected.end_text }}，时刻取自下个版本的维护预告</small></div>
+            <div><dt>截止时间</dt><dd>{{ browserCalendarBoundary(selected, 'end') }}</dd>
+              <small v-if="selected.end_at && selected.end_precision === 'version_end' && !isEstimatedEnd(selected) && !selected.end_basis">{{ selected.end_text }}，时刻取自下个版本的维护预告</small>
+              <small v-else-if="selected.end_at && selected.end_text">公告原文：{{ selected.end_text }}</small>
+            </div>
             <div v-if="selected.participation"><dt>参与条件</dt><dd>{{ selected.participation }}</dd></div>
             <div v-if="selected.rewards"><dt>活动奖励</dt><dd>{{ selected.rewards }}</dd></div>
             <div><dt>来源标题</dt><dd>{{ selected.source_name ? selected.source_name + ' · ' : '' }}{{ selected.source_title || '未提供' }}</dd></div>
             <div><dt>数据更新时间</dt><dd>{{ formatBrowserDateTime(selected.fetchedAt) }}</dd></div>
           </dl>
           <p v-if="selected.source_note" class="source-id">{{ selected.source_note }}</p>
+          <CalendarOverride v-if="isAdmin && userScope && selected.event_key" :key="selected.event_key" :event="selected" @saved="emit('refresh')" />
           <a v-if="sourceUrl" :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="source-link">查看原始公告 ↗</a>
         </section>
         <section v-else class="calendar-agenda" aria-labelledby="calendar-agenda-title">
           <h2 id="calendar-agenda-title" ref="agendaElement" tabindex="-1">即将截止</h2>
           <ul v-if="agenda.length" class="agenda-list">
-            <li v-for="event in agenda" :key="event.id"><button type="button" class="agenda-item" :style="gameVars(event.gameId)" @click="selectEvent(event, $event)"><ArtworkImage class="agenda-artwork" :candidates="eventArtwork(event, snapshots)" :retry-key="snapshots[event.gameId]?.events" decorative /><span class="agenda-pill">{{ event.gameName }} · {{ event.status }}</span><strong>{{ event.name || '未命名活动' }}</strong><small>{{ event.status === '未开始' ? `${browserCalendarBoundary(event, 'start')} 开始` : `${browserCalendarBoundary(event, 'end')} 截止` }}</small><AppIcon name="arrow" :size="14" /></button></li>
+            <li v-for="event in agenda" :key="event.id"><button type="button" class="agenda-item" :style="gameVars(event.gameId)" @click="selectEvent(event, $event)"><ArtworkImage class="agenda-artwork" :candidates="eventArtwork(event, snapshots)" :retry-key="snapshots[event.gameId]?.events" decorative /><span class="agenda-pill">{{ event.gameName }} · {{ event.status }}</span><strong>{{ event.name || '未命名活动' }}</strong><small>{{ event.status === '未开始' ? `${browserCalendarBoundary(event, 'start')} 开始` : `${browserCalendarBoundary(event, 'end')}${isEstimatedEnd(event) ? '' : ' 截止'}` }}</small><AppIcon name="arrow" :size="14" /></button></li>
           </ul>
           <p v-else class="agenda-empty">{{ loading ? '加载中…' : '当前范围内没有进行中或即将开始的活动。' }}</p>
         </section>
@@ -326,6 +343,11 @@ async function closeDetail() {
 </template>
 
 <style scoped>
+.deadline-note { margin-bottom:12px; padding:10px 12px; font-size:13px; line-height:1.6; color:var(--text-body); background:var(--surface-soft); border-radius:var(--radius-well); overflow-wrap:anywhere; }
+.deadline-note p { margin:3px 0 0; }
+.deadline-note.estimate-note { background:var(--stale-bg); color:var(--stale-text); border:1px dashed currentColor; }
+.estimate-consent { display:flex; gap:8px; align-items:flex-start; margin-bottom:12px; font-size:13px; line-height:1.6; }
+.estimate-consent input { width:16px; height:16px; margin-top:3px; flex:none; }
 .calendar-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:0 20px 14px; }
 .calendar-actions > button { color:var(--text-body); background:var(--surface-soft); border:1px solid var(--border); border-radius:var(--radius-well); font-size:13px; padding:8px 12px; min-height:36px; }
 .calendar-actions > button[aria-pressed=true] { color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--card-bg)); border-color:var(--accent); }

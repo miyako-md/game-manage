@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import GameIcon from './GameIcon.vue'
 import ArtworkImage from './ArtworkImage.vue'
 import { eventArtwork } from '../event-artwork.js'
-import { beijingDayStart, eventGeometry, eventStatus, browserDayStart, browserEventGeometry, browserEventStatus, browserCalendarPosition } from '../calendar.js'
+import { deadlineLabel, isEstimatedEnd, beijingDayStart, eventGeometry, eventStatus, browserDayStart, browserEventGeometry, browserEventStatus, browserCalendarPosition } from '../calendar.js'
 import { presentationGroups, activityBoundaryDays } from '../calendar-presentation.js'
 import { useCalendarPan } from '../calendar-pan.js'
 import { createCalendarDefaultPosition } from '../calendar-position.js'
@@ -37,7 +37,7 @@ const events = computed(() => props.events.map(event => {
   if (geometry.kind==='range' && status==='进行中' && props.range) {
     const start=Math.max(geometry.start,props.range.start), end=Math.min(geometry.end,props.range.end)
     if (end>start) elapsed=Math.min(100,Math.max(0,(position(props.asOf)-position(start))/(position(end)-position(start))*100))
-    remainingDays=Math.max(0,Math.ceil((geometry.end-props.asOf)/86400000))
+    if (!isEstimatedEnd(event)) remainingDays=Math.max(0,Math.ceil((geometry.end-props.asOf)/86400000))
   }
   return {...event,geometry,status,elapsed,remainingDays}
 }))
@@ -48,7 +48,9 @@ const invalid = computed(() => props.showUnplaced ? events.value.filter(event =>
 const groupVars = id => gameVars(id)
 const barStyle = event => ({left:event.geometry.left+'%',width:event.geometry.kind==='range' ? event.geometry.width+'%' : undefined})
 function stateLabel(event) {
-  if (props.mode !== 'image' && event.calendarBadge) return event.calendarBadge + ' · ' + event.status
+  const badge = props.mode !== 'image' ? event.calendarBadge : ''
+  const label = deadlineLabel(event)
+  if (label || badge) return [badge, event.status, label && !event.status.includes(label) && event.status !== '预计已结束' && label].filter(Boolean).join(' · ')
   const state=event.status==='更新后开放' && event.start_precision!=='relative' ? '时刻待定' : event.status
   return state + (event.start_estimated ? ' · 预计' : event.geometry.approximateStart && ['未开始','进行中'].includes(state) ? ' · 时刻未知' : '')
 }
@@ -77,7 +79,7 @@ function selectEvent(event, interaction) { if (props.mode!=='image') emit('selec
                 <div class="grid-backdrop" aria-hidden="true"><div v-for="day in range.days" :key="day.timestamp" :class="{ weekend: day.weekend, 'today-column': day.timestamp === today }" /></div>
                 <div v-if="todayVisible" class="today-line" :style="{ left: `${todayPosition}%` }" aria-hidden="true" />
                 <div v-for="event in group.events" :key="event.id" class="event-lane" data-render-block>
-                  <component :is="mode === 'image' ? 'article' : 'button'" :type="mode === 'image' ? undefined : 'button'" class="timeline-event" :class="{ 'is-point': event.geometry.kind === 'point', 'is-short': event.geometry.kind === 'range' && event.geometry.width < 30, 'label-left': event.geometry.left >= 50, 'is-ended': event.status === '已结束', 'clipped-start': event.geometry.clippedStart, 'clipped-end': event.geometry.clippedEnd, 'is-selected': selectedId === event.id }" :style="barStyle(event)" :title="eventDescription(event)" :aria-label="`查看活动详情：${event.name || '未命名活动'}`" :aria-pressed="mode === 'image' ? undefined : selectedId === event.id" @click="selectEvent(event, $event)">
+                  <component :is="mode === 'image' ? 'article' : 'button'" :type="mode === 'image' ? undefined : 'button'" class="timeline-event" :class="{ 'is-point': event.geometry.kind === 'point', 'is-short': event.geometry.kind === 'range' && event.geometry.width < 30, 'label-left': event.geometry.left >= 50, 'is-ended': ['已结束','预计已结束'].includes(event.status), 'estimated-end': isEstimatedEnd(event), 'clipped-start': event.geometry.clippedStart, 'clipped-end': event.geometry.clippedEnd, 'is-selected': selectedId === event.id }" :style="barStyle(event)" :title="eventDescription(event)" :aria-label="`查看活动详情：${event.name || '未命名活动'}`" :aria-pressed="mode === 'image' ? undefined : selectedId === event.id" @click="selectEvent(event, $event)">
                     <ArtworkImage v-if="mode !== 'image' && event.geometry.kind === 'range'" class="event-artwork" :candidates="eventArtwork(event, snapshots)" :retry-key="snapshots[event.gameId]?.events" decorative /><template v-if="event.geometry.kind === 'range'"><i v-if="event.elapsed != null" class="event-elapsed" :style="{width:`${event.elapsed}%`}" aria-hidden="true" /><span class="event-summary"><span class="event-heading"><span class="event-bar-title">{{ event.geometry.clippedStart ? '‹ ' : '' }}{{ event.name || '未命名活动' }}{{ event.geometry.clippedEnd ? ' ›' : '' }}</span><small class="event-category">{{ event.category }}</small><small class="event-status">{{ stateLabel(event) }}</small><small v-if="event.remainingDays != null" class="event-remaining" :class="{urgent:event.remainingDays<=3}">剩 {{ event.remainingDays }} 天</small></span></span></template>
                     <template v-else><span class="point-diamond" aria-hidden="true" /><span class="point-label" :class="{ 'point-label-left': event.geometry.left >= 50 }"><ArtworkImage v-if="mode !== 'image'" class="point-artwork" :candidates="eventArtwork(event, snapshots)" :retry-key="snapshots[event.gameId]?.events" decorative /><span class="event-heading"><strong>{{ event.name || '未命名活动' }}</strong><small class="event-category">{{ event.category }}</small><small class="event-status">{{ stateLabel(event) }}</small></span></span></template>
                   </component>
@@ -153,6 +155,8 @@ function selectEvent(event, interaction) { if (props.mode!=='image') emit('selec
 .event-status { color: var(--game-accent); }
 .timeline-event.clipped-start { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .timeline-event.clipped-end { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.timeline-event.estimated-end:not(.is-point)::after { content:''; position:absolute; inset:1px; z-index:3; pointer-events:none; border:2px dashed #ffd992; border-radius:inherit; }
+.timeline-event.estimated-end .point-diamond { border:2px dashed var(--stale-text); }
 .timeline-event.is-selected { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 2; }
 .timeline-event.is-point { width: 16px; transform: translateX(-50%); padding: 0; background: transparent; border: 0; box-shadow: none; overflow: visible; justify-content: center; }
 .point-diamond { position:absolute; left:3px; top:16px; display:block; height:10px; width:10px; border-radius:2px; background:var(--game-vivid, var(--game-accent)); transform:translateY(-50%) rotate(45deg); border:2px solid var(--card-bg); box-shadow:0 0 0 1px var(--game-vivid, var(--game-accent)); }

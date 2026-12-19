@@ -70,6 +70,17 @@ test('auth errors pause refill warnings and link to credentials; deadlines carry
   assert.match(navigation[1][2],/阶段奖励/)
 })
 
+test('estimated and admin deadlines stay labelled in all overview reminders', t => {
+  for (const [precision,label] of [['estimated','预计'],['manual','管理员修正']]) {
+    const row = {name:'奖池',start_at:'2026-10-17 08:00',end_at:'2026-10-17 13:00',
+      end_estimated:precision==='estimated',end_precision:precision}
+    const root = mount(t,Overview,{games:[wuwa],now,snapshots:{wuthering_waves:{events:{payload:[row]}}}})
+    for (const cls of ['urgent-event','event-card-end','ov-next']) {
+      assert.ok(content(byClass(root,cls)[0]).includes(label),cls)
+    }
+  }
+})
+
 test('completed calendar events stay readable but no longer count toward pending deadlines', t => {
   const data = storage(t)
   const event = {name:'已领取',category:'签到',start_at:'2026-10-17 08:00',end_at:'2026-10-17 13:00'}

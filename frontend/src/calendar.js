@@ -133,11 +133,28 @@ export function browserVersionCalendarRange(events = [], asOf = Date.now()) {
   })
   return dates.length ? browserCalendarDaysRange(browserDayStart(Math.min(...dates)),addBrowserDays(browserDayStart(Math.max(...dates)),1)) : null
 }
+export function isEstimatedEnd(event) {
+  return !!event.end_estimated || event.end_precision === 'estimated'
+}
+
+export function deadlineLabel(event) {
+  if (isEstimatedEnd(event)) return '预计截止'
+  if (event.end_precision === 'manual') return '管理员设置'
+  if (event.end_at && event.end_precision === 'dependent') return '关联活动截止'
+  if (!event.end_at && !event.end_date && ['version_end','relative','dependent','conditional'].includes(event.end_precision)) return '条件截止'
+  return ''
+}
+
+function formattedTime(event, side, time) {
+  const label = side === 'end' && deadlineLabel(event)
+  return label ? time + ' · ' + label : time
+}
+
 export function browserCalendarBoundary(event, side, compact = false) {
   const exact = event[side+'_at'], precision = event[side+'_precision']
   if (exact && browserDateOnly(event,side)) return calendarBoundary({...event,[side+'_at']:null,[side+'_date']:event[side+'_date'] || exact.slice(0,10)},side,compact)
-  return exact && !['day','relative','unknown','dependent'].includes(precision) && !(side === 'end' && event.permanent === true && precision === 'permanent')
-    ? formatBrowserDateTime(exact) : calendarBoundary(event,side,compact)
+  return exact && (side === 'end' && event.end_basis || !['day','relative','unknown','dependent'].includes(precision)) && !(side === 'end' && event.permanent === true && precision === 'permanent')
+    ? formattedTime(event,side,formatBrowserDateTime(exact)) : calendarBoundary(event,side,compact)
 }
 
 export function eventGeometry(event, range, browser = false) {
@@ -166,10 +183,11 @@ export function eventGeometry(event, range, browser = false) {
 export function eventStatus(event, now = Date.now(), browser = false) {
   const geometry = eventGeometry(event, { start: now, end: now + DAY_MS }, browser)
   if (geometry.kind === 'invalid') return '日期异常'
-  if (geometry.end !== null && geometry.end <= now) return '已结束'
+  if (geometry.end !== null && geometry.end <= now) return isEstimatedEnd(event) ? '预计已结束' : '已结束'
   if (geometry.start !== null && geometry.start > now) return '未开始'
   if (geometry.approximateStart && (browser ? browserDayStart(now) : beijingDayStart(now)) === geometry.start) return '更新后开放'
   if (event.permanent === true && event.end_precision === 'permanent') return '常驻开放'
+  if (deadlineLabel(event) === '条件截止') return '条件截止'
   if (geometry.end === null) return geometry.start === null ? '时间待定' : '截止未知'
   if (geometry.start === null) return '开始未知'
   return '进行中'
@@ -225,7 +243,7 @@ export function collectVersionCalendars(games = [], snapshots = {}, gameId = '',
 export function calendarBoundary(event, side, compact = false) {
   const exact = event[side+'_at'], precision = event[side+'_precision']
   if (side === 'end' && event.permanent === true && precision === 'permanent') return '永久开放'
-  if (exact && !['day','relative','unknown','dependent'].includes(precision)) return formatBeijingDateTime(exact)
+  if (exact && (side === 'end' && event.end_basis || !['day','relative','unknown','dependent'].includes(precision))) return formattedTime(event,side,formatBeijingDateTime(exact))
   const day = event[side+'_date'] || (precision === 'day' ? exact?.slice(0,10) : null)
   if (compact) {
     if (day) return day + (side === 'start' && event.start_estimated ? ' · 预计' : '')

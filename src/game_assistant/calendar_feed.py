@@ -54,8 +54,12 @@ def build_feed(public, game):
                 continue
             seen.add(uid)
             summary = name.replace('\\', '\\\\').replace(',', '\\,').replace(';', '\\;')
+            estimated = row.get('end_estimated')
+            label = '【预计截止】' if estimated else '【管理员修正】' if row.get('end_precision') == 'manual' else ''
             lines.extend(['BEGIN:VEVENT', f'UID:{uid}@game-manage', 'DTSTAMP:' + stamp,
-                          f'SUMMARY:【{GAMES[gid]}】{summary}'])
+                          f'SUMMARY:【{GAMES[gid]}】{label}{summary}'])
+            if estimated:
+                lines.append('STATUS:TENTATIVE')
             if row.get('start_at') and row.get('end_at'):
                 lines.extend(['DTSTART:' + _utc(start), 'DTEND:' + _utc(end)])
             else:
@@ -64,7 +68,7 @@ def build_feed(public, game):
                 lines.extend(['DTSTART;VALUE=DATE:' + first.strftime('%Y%m%d'),
                               'DTEND;VALUE=DATE:' + (last + timedelta(days=1)).strftime('%Y%m%d')])
                 if row.get('end_at'):
-                    lines.append('DESCRIPTION:截止 ' + end.astimezone(BJ).strftime('%Y-%m-%d %H:%M 北京时间'))
+                    lines.append('DESCRIPTION:' + label + '截止 ' + end.astimezone(BJ).strftime('%Y-%m-%d %H:%M 北京时间'))
             lines.append('END:VEVENT')
     return ('\r\n'.join(map(_fold, [*lines, 'END:VCALENDAR'])) + '\r\n').encode()
 
@@ -79,6 +83,8 @@ def _key(game):
 def install_calendar_feed(app, public):
     from .cloud_app import allow_cloud_route
     cache = {}
+    from .calendar_override import install_corrections
+    install_corrections(app, public, cache)
 
     @app.get('/api/calendar/subscription')
     async def subscription(game: str = 'all'):

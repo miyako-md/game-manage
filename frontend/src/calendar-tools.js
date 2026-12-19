@@ -1,11 +1,14 @@
-import { parseBeijingTime, eventGeometry, DAY_MS, formatBeijingDateTime } from './calendar.js'
+import { parseBeijingTime, eventGeometry, DAY_MS, formatBeijingDateTime, deadlineLabel, isEstimatedEnd } from './calendar.js'
 
 export const calendarStorageKey = scope => 'gm-calendar:v1:' + (scope ? 'cloud:' + scope : 'local')
 
 // A row's in-snapshot id includes the source and array index, both can change during a backfill.
 export function calendarEventKey(event) {
   const { gameId, name, start_at, start_date, end_at, end_date } = event
-  return JSON.stringify([gameId, name, event.category || '其他活动', start_at || start_date || '', end_at || end_date || '',
+  // Keep follow/done marks and deep links across estimates, corrections and confirmation.
+  const deadline = event.end_precision === 'manual' ? event.original_deadline :
+    isEstimatedEnd(event) || event.end_basis || event.end_precision === 'version_end' ? null : end_at || end_date
+  return JSON.stringify([gameId, name, event.category || '其他活动', start_at || start_date || '', deadline || '',
     start_at || start_date || end_at || end_date ? '' : event.version || event.source_post_id || ''])
 }
 
@@ -39,7 +42,8 @@ export function eventCountdown(event, now) {
   const target = start > now ? start : end
   if (target == null || target <= now) return ''
   const minutes = Math.ceil((target-now)/60000)
-  return [start > now ? '距开始' : '距截止', minutes >= 1440 && Math.floor(minutes/1440)+' 天',
+  const label = isEstimatedEnd(event) ? '距预计截止' : event.end_precision === 'manual' ? '距管理员设置的截止时间' : '距截止'
+  return [start > now ? '距开始' : label, minutes >= 1440 && Math.floor(minutes/1440)+' 天',
     minutes%1440 >= 60 && Math.floor(minutes%1440/60)+' 小时', minutes%60 && minutes%60+' 分钟'].filter(Boolean).join(' ')
 }
 
@@ -68,8 +72,11 @@ export function exportCalendar(events, prefs, now = Date.now()) {
     const start = precise(event,'start'), end = precise(event,'end')
     const id = calendarEventKey(event)
     const marker = geometry.start == null && geometry.end != null
-    const title = escapeText([event.gameName,event.name,marker ? '截止' : ''].filter(Boolean).join(' · '))
+    const label = deadlineLabel(event)
+    const notes = []
+    const title = escapeText([event.gameName,event.name,label || (marker ? '截止' : '')].filter(Boolean).join(' · '))
     lines.push('BEGIN:VEVENT','UID:'+escapeText(id)+'@game-manage','DTSTAMP:'+stamp(now),'SUMMARY:'+title,'TRANSP:TRANSPARENT')
+    if (isEstimatedEnd(event)) lines.push('STATUS:TENTATIVE')
     if (start != null && (end != null || geometry.end == null)) {
       lines.push('DTSTART:'+stamp(start))
       if (end > start) lines.push('DTEND:'+stamp(end))
@@ -80,11 +87,16 @@ export function exportCalendar(events, prefs, now = Date.now()) {
       const first = geometry.start ?? geometry.end - DAY_MS
       lines.push('DTSTART;VALUE=DATE:'+day(first))
       if (geometry.end > first) lines.push('DTEND;VALUE=DATE:'+day(geometry.end + (end == null ? 0 : DAY_MS)))
-      if (end != null) lines.push('DESCRIPTION:截止 '+formatBeijingDateTime(end)+' 北京时间')
-      if (start != null) lines.push('DESCRIPTION:开始 '+formatBeijingDateTime(start)+' 北京时间')
+      if (end != null) notes.push((label || '截止')+' '+formatBeijingDateTime(end)+' 北京时间')
+      if (start != null) notes.push('开始 '+formatBeijingDateTime(start)+' 北京时间')
     }
+    if (event.end_text) notes.push('原文：'+event.end_text)
+    if (event.end_basis) notes.push('依据：'+event.end_basis)
+    if (isEstimatedEnd(event)) notes.push('推算时间可能变动，请以官方公告为准。')
+    if (notes.length) lines.push('DESCRIPTION:'+escapeText(notes.join('\n')))
     const alarm = alarmTime(event,prefs[id]?.hours)
-    if (alarm > now && !event.stale && !prefs[id]?.done) lines.push('BEGIN:VALARM','ACTION:DISPLAY',
+    const accepted = !isEstimatedEnd(event) || prefs[id]?.estimateAccepted === event.end_at
+    if (accepted && alarm > now && !event.stale && !prefs[id]?.done) lines.push('BEGIN:VALARM','ACTION:DISPLAY',
       'TRIGGER;VALUE=DATE-TIME:'+stamp(alarm),'DESCRIPTION:'+title,'END:VALARM')
     lines.push('END:VEVENT')
     count++

@@ -9,6 +9,25 @@ import { configureHttpClient } from '../http-client.js'
 const CalendarPage = await loadVue(new URL('./CalendarPage.vue', import.meta.url))
 const games = [{ game_id: 'nte', display_name: '异环' }, { game_id: 'lol', display_name: '英雄联盟' }]
 
+test('projected end is dashed and needs consent, a manual update keeps the same event open', async t => {
+  const row = {event_key:'stable',name:'海港',gameId:'nte',start_at:new Date(Date.now()-86400000).toISOString(),
+    end_at:new Date(Date.now()+4*86400000).toISOString(),end_precision:'estimated',end_basis:'按上一期推算'}
+  const props=reactive({games,snapshots:{nte:{events:{payload:[row]}}},initialEventKey:calendarEventKey(row),userScope:'owner'})
+  const root=mount(t,CalendarPage,props)
+  await nextTick()
+  const bar=()=>nodes(root,'button').find(b=>b.props['aria-label']==='查看活动详情：海港')
+  assert.match(bar().props.class,/estimated-end/)
+  assert.match(content(bar()),/预计截止/)
+  assert.match(content(root),/按上一期推算/)
+  assert.ok(nodes(root,'button').find(b=>content(b)==='添加日历提醒').props.disabled)
+  const item=props.snapshots.nte.events.payload[0]
+  Object.assign(item,{end_precision:'manual',end_basis:'人工校准',end_at:new Date(Date.now()+6*86400000).toISOString()})
+  await nextTick()
+  assert.match(content(root),/人工校准/)
+  assert.match(content(bar()),/管理员设置/)
+  assert.doesNotMatch(bar().props.class,/estimated-end/)
+})
+
 test('cloud subscription is requested on demand and dropped on filter change', async t => {
   const paths = []
   configureHttpClient({mode:'cloud'})

@@ -129,6 +129,7 @@ def read_public_snapshot(store, game, capability, settings, bilibili=None, *, no
     meta = snapshot_version(game, rows, version=version, stale=stale, statuses=source_statuses, now=now) if capability == 'events' else None
     media = {}
     if capability == 'events':
+        articles = []
         try:
             from .article_content import article_images
             articles = read_public_snapshot(store, game, 'news', settings, bilibili, now=now,
@@ -150,6 +151,12 @@ def read_public_snapshot(store, game, capability, settings, bilibili=None, *, no
         except Exception:
             # Optional media cannot turn a usable cached date response into a failure.
             media = dict(artwork_sources=[], artwork_status={'state':'error', 'error':'配图资料读取失败，活动日期仍可查看'})
+        if rows and game in ('nte', 'wuthering_waves', 'endfield'):
+            from .deadline_rules import resolve_deadlines
+            from ..calendar_override import corrected_rows
+            rows = resolve_deadlines(game, rows, meta, articles, now)
+            if getattr(settings, 'cloud_accounts_enabled', False) and hasattr(store, 'calendar_corrections'):
+                rows = corrected_rows(store, game, rows)
     return dict(payload=rows if rows or any(snapshots.values()) else None,
                 fetched_at=max(times, default=None), stale=stale,
                 poll_status=effective, primary_source=primary_source, version=version,

@@ -29,6 +29,7 @@ def endpoint(item,side):
     raw=item.get(side+'_at')
     precision=item.get(side+'_precision')
     instant=moment(raw)
+    if side == 'end' and item.get('end_basis') and instant:return instant
     if precision in ('relative','dependent','unknown'):return None
     if precision=='day':return None
     # version_end is supplied only after a real next-maintenance announcement
@@ -71,6 +72,8 @@ def boundary_text(item,side):
     stamp=endpoint(item,side)
     if stamp:
         label=stamp.strftime('%Y-%m-%d %H:%M')
+        if precision=='estimated':label='预计 '+label
+        if precision=='manual':label='管理员修正 '+label
         if precision=='version_end':label+=' · '+view.text(item.get(side+'_text') or '维护前')
         return label
     date=day(raw or item.get(side+'_date'))
@@ -105,7 +108,8 @@ def normalized(payload):
 
 def event_row(game,item,now,*,side=None,stale=False,cache=None):
     fields=[view.field('类别',item.get('category') or '其他活动'),view.field('开始',boundary_text(item,'start')),view.field('截止',boundary_text(item,'end'))]
-    if side:fields.append(view.field('剩余时间',remaining(window_endpoint(item,side),now)))
+    if item.get('end_basis'):fields.append(view.field('截止依据',item['end_basis']))
+    if side:fields.append(view.field('预计剩余' if side=='end' and item.get('end_estimated') else '剩余时间',remaining(window_endpoint(item,side),now)))
     source=' · '.join(str(item[k]) for k in ('source_name','source_title') if item.get(k))
     if not source:source={'official':'官网','community':'官方社区','bilibili':'官方 B站'}.get(item.get('source'),'来源未提供')
     fields.append(view.field('来源',source))

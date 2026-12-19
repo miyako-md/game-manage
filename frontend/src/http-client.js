@@ -45,6 +45,7 @@ export async function obtainCsrf(force = false) {
   return csrfPending
 }
 function cloudPath(path, method) {
+  if (method === 'POST' && path === '/api/admin/calendar-override') return path
   if (method === 'GET' && (path === '/api/admin/dashboard-status' ||
       /^\/api\/calendar\/subscription(?:\?game=(?:all|nte|wuthering_waves|endfield))?$/.test(path))) return path
   if ((method === 'GET' && path === '/api/system/update') || (method === 'POST' && ['/api/system/update/check', '/api/system/update/apply'].includes(path))) return path

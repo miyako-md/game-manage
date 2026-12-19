@@ -63,7 +63,25 @@ def _dt(match, year, near=None):
     return nearest_year(*parts, near=near)
 
 
+VERSION_END = re.compile(r'(?:下(?:一|次|个)?版本(?:更新)?(?:维护)?前|版本更新维护前|本版本(?:结束前|期间)|版本结束时)')
+
+
 def _times(text, year, published=None):
+    bound = VERSION_END.search(text)
+    if bound and '永久' not in text and not DATE.search(text[bound.end():]):
+        left = text[:bound.start()].strip(' ✦:：~-–—～至')
+        dates = list(DATE.finditer(left))
+        if len(dates) <= 1 and (dates or RELATIVE.search(left) or not left):
+            try:
+                start = _dt(dates[0], year, published) if dates else None
+            except ValueError:
+                return None
+            timed = start and dates[0].group(4) and not RELATIVE.search(left)
+            return dict(start_at=start.isoformat() if timed else None,
+                        start_date=start.date().isoformat() if start else None,
+                        start_precision='minute' if timed else 'day' if start and not RELATIVE.search(left) else 'relative',
+                        start_text=left or '版本期间', end_at=None, end_date=None, end_precision='version_end',
+                        end_text=bound.group(), time_text=text)
     matches = list(DATE.finditer(text))
     relative = RELATIVE.search(text)
     if (not matches and not relative) or len(matches) > 2 or '永久' in text:
@@ -192,7 +210,7 @@ def parse_post_events(post, game, version):
             if not label:
                 continue
             time_text = lines[j][label.end():].strip(' ✦:：')
-            if not DATE.search(time_text) and j + 1 < len(lines) and not _heading(lines[j+1], game):
+            if not DATE.search(time_text) and not VERSION_END.search(time_text) and j + 1 < len(lines) and not _heading(lines[j+1], game):
                 time_text += lines[j+1]
             original_time = time_text
             if '永久' in time_text and '永久开放' not in time_text:
