@@ -1,4 +1,5 @@
 <script setup>
+import GachaLinkedFile from './GachaLinkedFile.vue'
 import MenuSelect from './MenuSelect.vue'
 import { ref } from 'vue'
 import { useWuwaRequest } from '../wuwa-api.js'
@@ -7,8 +8,22 @@ const props = defineProps({ accountKey:{type:String,default:''} })
 const emit = defineEmits(['imported'])
 const source=ref('json_import'),file=ref(null),fileInput=ref(null),preview=ref(null),error=ref(''),busy=ref(false)
 const latest=ref(false),continuous=ref(false),pool=ref('1'),hard=ref(''),version=ref(''),ruleOpen=ref(false)
+function clearFile(){
+  invalidate()
+  latest.value=continuous.value=false
+  error.value=''
+  file.value=null
+  if(fileInput.value)fileInput.value.value=''
+}
+function linkedPreview(data){
+  clearFile()
+  source.value='json_import'
+  const json=JSON.stringify(data)
+  file.value=new Blob([json])
+  readFile()
+}
 let generation=0
-const request=useWuwaRequest(()=>props.accountKey,()=>{generation++;file.value=null;preview.value=null;if(fileInput.value)fileInput.value.value='';error.value='';busy.value=false})
+const request=useWuwaRequest(()=>props.accountKey,()=>{clearFile();busy.value=false})
 function invalidate(){generation++;preview.value=null}
 async function readFile(){
   if(!file.value || busy.value)return
@@ -20,7 +35,7 @@ async function readFile(){
     if(gen!==generation)return
     preview.value=await request.run('gacha/preview',{records:parsed,source:source.value,
       latest_confirmed:latest.value,continuity_confirmed:continuous.value})
-  }catch(e){if(gen===generation)error.value=e.message || '文件格式无效'}
+  }catch(e){if(gen===generation)error.value=e instanceof SyntaxError?'文件不是有效 JSON':e.message || '文件格式无效'}
   finally{if(gen===generation)busy.value=false}
 }
 async function commit(){
@@ -51,9 +66,10 @@ async function backup(){
 <template>
   <div class="wuwa-import-body">
     <p v-if="busy" class="wuwa-meta" role="status">正在读取 / 预览 / 提交，请稍候…</p>
+    <GachaLinkedFile game="wuwa" :account="accountKey" :busy="busy" @clear="clearFile" @preview="linkedPreview" />
     <div class="toolbar wuwa-import-row">
-      <label>文件来源 <MenuSelect class="import-source-menu" label="文件来源" v-model="source" :disabled="busy" :options="[{value:'json_import',label:'逐抽记录 / 归档文件'},{value:'mcgf',label:'mcgf 五星汇总'},{value:'xhh',label:'xhh 五星汇总'}]" @change="invalidate" /></label>
-      <input ref="fileInput" type="file" accept=".json,application/json" aria-label="预览抽卡文件" :disabled="busy" @change="file=$event.target.files?.[0];invalidate()" />
+      <label>手动导入 · 文件来源 <MenuSelect class="import-source-menu" label="文件来源" v-model="source" :disabled="busy" :options="[{value:'json_import',label:'逐抽记录 / 归档文件'},{value:'mcgf',label:'mcgf 五星汇总'},{value:'xhh',label:'xhh 五星汇总'}]" @change="invalidate" /></label>
+      <input ref="fileInput" type="file" accept=".json,application/json" aria-label="预览抽卡文件" :disabled="busy" @change="file=$event.target.files?.[0];latest=continuous=false;invalidate()" />
       <button class="ui-button small-button" :disabled="busy || !file" @click="readFile">预览文件</button>
     </div>
     <p class="wuwa-meta">单文件上限 2 MB。mcgf/xhh 仅导入五星汇总，不含逐抽明细。</p>

@@ -41,6 +41,7 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.11', '3.12']
+        shard: [accounts, cloud, remaining]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,7 +62,7 @@ jobs:
           python -m pip install uv==0.12.3
           uv sync --locked --extra dev --extra qq --extra qq-render --python ${{ matrix.python }}
       - name: Check packaged assessment defaults
-        if: matrix.python == '3.11'
+        if: matrix.python == '3.11' && matrix.shard == 'accounts'
         shell: bash
         run: |
           uv build --wheel --out-dir dist
@@ -77,12 +78,14 @@ jobs:
                   assert json.loads(package.read(path))["characters"], path
           PY
       - name: Backend tests
-        run: .\.venv\Scripts\python.exe -m pytest -q --durations=30
+        run: .\.venv\Scripts\python.exe -m pytest -p scripts.ci_shard --ci-shard=${{ matrix.shard }} -q --durations=30
       - name: Isolated runtime checks (never autostart)
+        if: matrix.shard == 'remaining'
         env:
           GA_RUN_RUNTIME_TESTS: '1'
         run: .\.venv\Scripts\python.exe -m pytest tests/test_powershell_runtime.py -q --durations=30 -k "not current_user_autostart"
       - name: Check the exported QQ guide catalogue
+        if: matrix.shard == 'remaining'
         env:
           PYTHON: ${{ github.workspace }}\.venv\Scripts\python.exe
         run: node scripts/export_qq_guides.mjs --check

@@ -89,16 +89,17 @@ function capComponent(cap) {
 
 // Each panel gets only the props it declares; anything else would land on its
 // root element as an attribute (roles="[object Object],…").
-function capProps(cap) {
+function capProps(cap, importOpen) {
   const snaps = props.externalSnapshots
   const offered = {
     snap: snaps[cap],
+    importOpen,
     capability: cap,
     accountId: props.cloudScope ? `${props.cloudScope.account_id}:${props.cloudScope.role_id}` : ['nte', 'endfield'].includes(props.game.game_id) ? snaps.account?.payload?.role_id || '' : '',
     roles: snaps.roles?.payload?.entries || [],
   }
   // Async wrappers do not expose the loaded component's prop declarations.
-  const declared = cap === 'gacha' ? ['snap','accountId','roles']
+  const declared = cap === 'gacha' ? ['snap','accountId','roles','importOpen']
       : ['realestate','vehicles','teams'].includes(cap) ? ['snap','capability','roles']
         : ['snap','capability']
   return Object.fromEntries(Object.entries(offered).filter(([key]) => declared.includes(key)))
@@ -137,8 +138,10 @@ function capProps(cap) {
     <div v-else class="cap-list">
       <template v-for="cap in visibleCaps" :key="cap">
         <NteRolesPanel v-if="cap==='roles'" :snap="externalSnapshots.roles" :account-id="cloudScope || externalSnapshots.account?.payload?.role_id || ''" :initial-guide-browser="initialSection==='guides'" :can-maintain="!cloudAccount || isAdmin" />
-        <NteModuleCard v-else-if="capComponent(cap)" :capability="cap" :snap="externalSnapshots[cap]" :artwork="cap === 'account' ? banner : []" :account-id="externalSnapshots.account?.payload?.role_id || ''" :class="['detail-cap', `detail-cap-${cap}`]">
-          <component :is="capComponent(cap)" v-bind="capProps(cap)" />
+        <NteModuleCard v-else-if="capComponent(cap)" :capability="cap" :snap="externalSnapshots[cap]" :artwork="cap === 'account' ? banner : []" :account-id="externalSnapshots.account?.payload?.role_id || ''" :class="['detail-cap', `detail-cap-${cap}`]"
+          :cloud="!!cloudAccount" :refreshing="externalRefreshing" :requires-login="!game.credentials_configured || reauthorizationRequired"
+          @refresh="emit('refresh', cap)" v-slot="detail">
+          <component :is="capComponent(cap)" v-bind="capProps(cap, detail?.importOpen)" />
         </NteModuleCard>
       </template>
       <AnnouncementList v-if="['all', 'news'].includes(activeSection) && game.capabilities.some(cap => ['announcement', 'news'].includes(cap))" class="detail-articles" :game-id="game.game_id" :snap="externalSnapshots.news?.payload ? externalSnapshots.news : externalSnapshots.announcement" />

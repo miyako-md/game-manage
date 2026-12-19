@@ -187,7 +187,10 @@ function clearPublicData() {
 function enterRoute() { const shown = page.value; syncRoute(); if(page.value==='sessions' && shown==='sessions' && state.user)dashboard.loadSessions() }
 async function authenticated() { await dashboard.initialize(); enterRoute() }
 async function logout() { if (logoutBusy.value) return; logoutBusy.value = true; clearPublicData(); try { await dashboard.logout() } finally { logoutBusy.value = false; page.value = 'overview' } }
-async function refresh() { await dashboard.refreshSelected() }
+async function refresh(capability) {
+  if (capability === 'gacha' && state.selected?.provider === 'tajiduo') return dashboard.refresh('gacha')
+  await dashboard.refreshSelected()
+}
 async function readSnapshots() { if (state.user && state.selected?.state !== 'revoked') await dashboard.loadSelectedSnapshots() }
 async function revoke(id) { try { await revokeSession(id); await getMe(); await dashboard.loadSessions() } catch (error) { if (error.status !== 401 && error.name !== 'AbortError') state.error = error.message } }
 function readPublicSnapshot(game, cap, force = false) {

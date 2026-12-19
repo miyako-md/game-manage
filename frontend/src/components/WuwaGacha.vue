@@ -3,6 +3,7 @@ import { isCloudMode } from '../http-client.js'
 const cloudMode = isCloudMode()
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useWuwaRequest } from '../wuwa-api.js'
+import { cleanWuwaLink } from '../wuwa-clipboard.js'
 import { value, list, stamp } from '../wuwa-display.js'
 import { poolPulls, rarityTotals, recentGold } from '../wuwa-charts.js'
 import { gachaItemIcon } from '../wuwa-icons.js'
@@ -23,13 +24,13 @@ const archive = ref(props.imageMode ? props.snapshot : null),
   error = ref(''),
   busy = ref(false),
   offset = ref(0)
-onBeforeUnmount(() => {
-  clearInput()
-})
+let generation = 0
+onBeforeUnmount(() => { generation++; clearInput() })
 function clearInput() {
   url.value = ''
 }
 function reset() {
+  generation++
   clearInput()
   archive.value = null
   outcome.value = null
@@ -40,6 +41,7 @@ function reset() {
 }
 const request = useWuwaRequest(() => props.accountKey, reset)
 async function load(page = 0) {
+  generation++
   busy.value = true
   error.value = ''
   try {
@@ -69,14 +71,47 @@ async function perform(body) {
 async function importUrl() {
   if (busy.value || !url.value.trim()) return
   const submitted = url.value.trim()
+  return previewLink(submitted)
+}
+async function fromClipboard() {
+  if (busy.value || props.imageMode || !props.accountKey) return
+  const ticket = ++generation, owner = props.accountKey
+  importOpen.value = true
+  importDecided = true
+  error.value = ''
+  outcome.value = linkPreview.value = null
+  clearInput()
+  busy.value = true
+  try {
+    const text = await navigator.clipboard.readText()
+    if (generation !== ticket || props.accountKey !== owner || props.imageMode) return
+    const submitted = cleanWuwaLink(text, owner)
+    if (!submitted) {
+      error.value = '未识别到匹配当前账号和区服的鸣潮官方记录链接。请检查后重试，或手动粘贴。'
+      return
+    }
+    await previewLink(submitted)
+  } catch {
+    if (generation === ticket) error.value = '无法读取剪贴板，请允许读取权限或手动粘贴。'
+  } finally {
+    if (generation === ticket) busy.value = false
+  }
+}
+async function previewLink(submitted) {
+  const ticket = ++generation
   clearInput()
   outcome.value = null
   linkPreview.value = null
   error.value = ''
   busy.value = true
-  try { linkPreview.value = await request.run('gacha/preview', { url: submitted }) }
-  catch (e) { error.value = e.message }
-  finally { busy.value = false }
+  try {
+    const preview = await request.run('gacha/preview', { url: submitted })
+    if (generation === ticket) linkPreview.value = preview
+  } catch (e) {
+    if (generation === ticket) error.value = e.message
+  } finally {
+    if (generation === ticket) busy.value = false
+  }
 }
 function confirmUrl() {
   if (busy.value || !linkPreview.value) return
@@ -167,6 +202,9 @@ function rarities(pool) {
   <section class="wuwa-panel">
     <header class="cap-title">
       <h2>抽卡历史</h2>
+      <button v-if="!imageMode" class="ui-button small-button" type="button" :disabled="busy || !accountKey"
+        title="仅点击后读取剪贴板，核对当前账号和区服后提交官方链接预览，确认后才写入"
+        @click="fromClipboard">剪贴板预览</button>
     </header>
     <details v-if="!imageMode" class="wuwa-import" :open="importOpen" @toggle="importOpen = $event.target.open">
       <summary>导入记录</summary>
@@ -179,6 +217,7 @@ function rarities(pool) {
             autocomplete="off"
             spellcheck="false"
             aria-label="官方记录授权链接"
+            :disabled="busy"
             :value="url"
             @input="url = $event.target.value;linkPreview = null"
             placeholder="粘贴官方记录授权链接，不保存到浏览器"

@@ -5,11 +5,12 @@ import AppIcon from './AppIcon.vue'
 import { ref } from 'vue'
 import { isCloudMode } from '../http-client.js'
 const cloudMode = isCloudMode()
-defineProps({ snap: { type: Object, default: null }, accountId: { type: String, default: '' }, roles: { type: Array, default: () => [] } })
+defineProps({ importOpen: Boolean, snap: { type: Object, default: null }, accountId: { type: String, default: '' }, roles: { type: Array, default: () => [] } })
 const ledgerOpen = ref(false)
 </script>
 <template>
-  <div class="nte-gacha-panel"><NteCommunityGacha :snap="snap" :roles="roles" /><details class="community-gacha" @toggle="ledgerOpen = $event.target.open"><summary><span class="ledger-name">{{ cloudMode ? '本人逐抽账本' : '本地逐抽账本' }}</span><AppIcon name="chevron" :size="14" class="t-disclosure" /></summary><NteGachaLedger v-if="ledgerOpen" :account-id="accountId" /></details></div>
+  <NteGachaLedger v-if="importOpen" :account-id="accountId" import-open />
+  <div v-else class="nte-gacha-panel"><NteCommunityGacha :snap="snap" :roles="roles" /><details class="community-gacha" @toggle="ledgerOpen = $event.target.open"><summary><span class="ledger-name">{{ cloudMode ? '本人逐抽账本' : '本地逐抽账本' }}</span><AppIcon name="chevron" :size="14" class="t-disclosure" /></summary><NteGachaLedger v-if="ledgerOpen" :account-id="accountId" /></details></div>
 </template>
 <style scoped>
 .nte-gacha-panel { display:grid; gap:20px; min-width:0 }

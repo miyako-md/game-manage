@@ -17,7 +17,8 @@ import NteIcon from './NteIcon.vue'
 import RingGauge from './RingGauge.vue'
 import ArtworkImage from './ArtworkImage.vue'
 import GameIcon from './GameIcon.vue'
-const props=defineProps({capability:{type:String,required:true},snap:{default:null},accountId:{type:String,default:''},artwork:{type:Array,default:()=>[]}})
+const props=defineProps({capability:{type:String,required:true},snap:{default:null},accountId:{type:String,default:''},artwork:{type:Array,default:()=>[]},refreshing:Boolean,requiresLogin:Boolean,cloud:Boolean})
+const emit=defineEmits(['refresh'])
 const opened=ref(false),title=computed(()=>nteModuleTitles[props.capability]||props.capability)
 const inline=computed(()=>['stamina','record'].includes(props.capability))
 // Cloud reads put a failure on the snapshot itself; local snapshots carry it in poll_status.
@@ -84,6 +85,13 @@ const pulls=computed(()=>gacha.value.recent.map(item=>({...item,
   <section v-reveal class="cap-card nte-module-card" :class="`module-${capability}`">
     <header class="mod-head"><h2>{{ title }}</h2><button v-if="!inline" type="button" class="ui-button soft small-button mod-open" @click="opened = true">查看{{ title }}<AppIcon name="arrow" :size="14" /></button></header>
 
+    <div v-if="capability === 'gacha'" class="gacha-actions">
+      <button type="button" class="ui-button small-button" :disabled="refreshing || requiresLogin" @click="emit('refresh')">
+        <AppIcon name="refresh" :size="14" :class="{ spinning: refreshing }" />{{ refreshing ? '正在同步…' : '同步社区统计' }}
+      </button>
+      <button type="button" class="ui-button soft small-button" @click="opened = 'import'">导入逐抽记录</button>
+      <p class="module-state" role="status">{{ requiresLogin ? '请先登录塔吉多社区。' : '' }}社区提供卡池统计和出 S 明细，逐抽记录需单独导入。{{ cloud ? '' : '本机同步会同时刷新异环其他数据。' }}</p>
+    </div>
     <div v-if="capability === 'record'" class="inline-content"><slot /></div>
 
     <div v-else-if="capability === 'guides'" class="guides-body">
@@ -249,7 +257,7 @@ const pulls=computed(()=>gacha.value.recent.map(item=>({...item,
     <p v-if="capability === 'stamina'" class="module-state weekly"><AppIcon name="clock" :size="14" />周本剩余 · {{ snap?.payload?.schema_version === 1 ? snap.payload.weekly_remaining ?? '未提供' : '未提供' }}</p>
     <p v-if="error || snap?.state === 'auth_expired'" class="module-error" role="status">{{ friendlyDataError(error,snap?.state) }}</p>
     <footer><span v-if="snap?.stale" class="old">旧数据</span><span v-if="readAt">{{ displayBeijing(readAt) }}</span><span v-else-if="capability === 'guides' || capability === 'teams'">公开资料</span></footer>
-    <NteDetailDialog v-if="!inline && opened" :title="title" @close="opened = false"><slot /></NteDetailDialog>
+    <NteDetailDialog v-if="!inline && opened" :title="opened === 'import' ? '导入逐抽记录' : title" @close="opened = false"><slot :import-open="opened === 'import'" /></NteDetailDialog>
   </section>
 </template>
 <style scoped>
@@ -266,6 +274,8 @@ const pulls=computed(()=>gacha.value.recent.map(item=>({...item,
 .module-record>.inline-content{flex:1 1 360px;min-width:0}
 .nte-module-card.module-record footer{margin:0 0 0 auto}
 .mod-head{display:flex;align-items:center;gap:12px;min-height:34px}
+.gacha-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.gacha-actions p{flex:1 1 290px}
 .mod-head h2{font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.02em;color:var(--text)}
 .mod-open{margin-left:auto}
 .inline-content :deep(.cap-card){margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}

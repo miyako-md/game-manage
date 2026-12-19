@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import GachaLinkedFile from './GachaLinkedFile.vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { isCloudMode } from '../http-client.js'
 const cloudMode = isCloudMode()
 import { getLedgerSummary, getLedgerRecords, previewLedger, importLedger, getLedgerRules, saveLedgerRule, exportLedger, pityLabel, ledgerDate, poolLabel, requirementLabel, resultLabel } from '../nte-gacha-api.js'
@@ -11,7 +12,7 @@ import RingGauge from './RingGauge.vue'
 import NteIcon from './NteIcon.vue'
 import { nteRewardIcon } from '../nte-icons.js'
 
-const props = defineProps({ accountId: { type: String, default: '' }, snapshot:{type:Object,default:null}, imageMode:{type:Boolean,default:false} })
+const props = defineProps({ importOpen: Boolean, accountId: { type: String, default: '' }, snapshot:{type:Object,default:null}, imageMode:{type:Boolean,default:false} })
 const summary = ref(null), records = ref([]), recordTotal = ref(0), rules = ref([])
 const rewardIcon = row => nteRewardIcon({ id: row.reward_id, name: row.reward_name, type: row.reward_type })
 const pool = ref(''), offset = ref(0), busy = ref(false), error = ref(''), message = ref('')
@@ -55,6 +56,21 @@ watch(() => props.accountId, () => {
 watch([pool, offset], () => { if (props.accountId && !props.imageMode) loadRecords() })
 watch(pool, () => { exportStart.value = 1; exportNext.value = null })
 watch([latest, continuous, identity], () => { preview.value = null })
+onBeforeUnmount(() => { generation++; fileRequest++ })
+const fileInput = ref(null)
+function clearFile() {
+  fileRequest++
+  if (fileInput.value) fileInput.value.value = ''
+  documentData.value = preview.value = null
+  latest.value = continuous.value = identity.value = false
+  error.value = message.value = fileName.value = ''
+}
+function linkedPreview(data) {
+  clearFile()
+  documentData.value = data
+  fileName.value = '已读取关联文件'
+  inspect()
+}
 async function chooseFile(event) {
   const file = event.target.files?.[0], id = generation, request = ++fileRequest
   documentData.value = null; preview.value = null; error.value = ''; message.value = ''; fileName.value = file?.name || ''
@@ -147,10 +163,11 @@ function pityGauge(item) {
         <p class="export-warning">请按提示下载全部分段，期间不要导入新记录。</p>
       </div>
       <p v-if="error" role="alert" class="notice error">{{ error }}</p><p v-if="message" role="status" class="notice">{{ message }}</p>
-      <details v-if="!imageMode" class="panel import-panel"><summary>导入逐抽记录<AppIcon name="chevron" :size="14" class="t-disclosure" /></summary>
+      <details v-if="!imageMode" :open="importOpen" class="panel import-panel"><summary>导入逐抽记录<AppIcon name="chevron" :size="14" class="t-disclosure" /></summary>
         <div class="panel-body">
+          <GachaLinkedFile game="nte" :account="accountId" :busy="busy" @clear="clearFile" @preview="linkedPreview" />
           <div class="file-row">
-            <label class="file-picker">选择 JSON 文件<input type="file" accept=".json,application/json" :disabled="busy" @change="chooseFile" /></label>
+            <label class="file-picker">选择 JSON 文件<input :key="accountId" ref="fileInput" type="file" accept=".json,application/json" :disabled="busy" @change="chooseFile" /></label>
             <span v-if="fileName" class="file-name">{{ fileName }}</span>
             <InfoHint align="end" text="支持本账本和 nte-history-export v1 文件，最多 8 MB、50,000 条。" />
           </div>
