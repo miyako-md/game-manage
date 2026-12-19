@@ -8,7 +8,9 @@ const failedPage = {
 }
 const loadingPage = {
   inheritAttrs: false,
-  render: () => h('p', { class: 'empty-page', role: 'status' }, '正在加载页面…'),
+  render: () => h('div', { class: 'page-pending', role: 'status' }, [
+    '正在加载页面…', ...[1,2].map(() => h('span', { class:'t-skel-block','aria-hidden':'true' })),
+  ]),
 }
 
 export const lazyPage = loader => defineAsyncComponent({

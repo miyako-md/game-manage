@@ -78,11 +78,12 @@ class CloudBoundary:
                 await self.app(scope, receive, send)
             return
         request = Request(scope)
-        static = False
+        static = public_icon = False
         async def secured_send(message):
             if message['type'] == 'http.response.start':
                 # Build files are named by content hash, so one name never changes meaning.
                 cache = ([(b'cache-control', b'public, max-age=31536000, immutable')] if static and message['status'] == 200
+                         else [(b'cache-control', b'public, max-age=3600')] if public_icon and message['status'] == 200
                          else [(b'cache-control', b'no-store'), (b'pragma', b'no-cache')])
                 message['headers'] = list(message.get('headers', [])) + cache + [
                     (b'referrer-policy', b'no-referrer'), (b'x-content-type-options', b'nosniff')]
@@ -109,6 +110,9 @@ class CloudBoundary:
                 break
         if access is None:
             return await reject('route_not_available', 404)
+        public_icon = (access == 'public' and scope['method'] in ('GET', 'HEAD') and not scope.get('query_string')
+                       and (scope['path'] in ('/game-manage.svg','/game-manage-192.png','/game-manage-512.png')
+                            or scope['path'].startswith('/game-icons/') and scope['path'].endswith(('.svg','.png','.webp'))))
         static = access == 'public' and scope['method'] in ('GET', 'HEAD') and scope['path'].startswith('/assets/')
         service = self.owner.state.identity
         session = None if access == 'service' or static else service.authenticate(request.cookies.get('__Host-ga_session'))

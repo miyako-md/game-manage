@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { readView } from '../workspace-view.js'
 import { calendarEventKey, calendarStorageKey } from '../calendar-tools.js'
 import { cycle, customTasks, ordered, reorder, loadPreferences, savePreferences, expiredAccess, refillAt, modules } from '../overview-planner.js'
 import AppIcon from './AppIcon.vue'
@@ -52,7 +53,8 @@ watch(() => props.userScope, scope => {
   prefs.value = loadPreferences(scope)
   resetDraft()
   settingsOpen.value = saveFailed.value = false
-  featuredId.value = gachaId.value = newsFilter.value = sourceFilter.value = ''
+  featuredId.value = readView(props.userScope,'last') || ''
+  gachaId.value = newsFilter.value = sourceFilter.value = ''
 }, { flush: 'sync' })
 function persist() { saveFailed.value = !savePreferences(props.userScope, prefs.value) }
 const shown = key => !prefs.value.hidden.includes(key)
@@ -142,7 +144,7 @@ function roster(card) {
 function avatarFailed(src) { failedAvatars.value = new Set([...failedAvatars.value, src]) }
 
 // Hero: one game at a time. It opens on the game whose stamina is closest to full; the row of names under it switches.
-const featuredId = ref('')
+const featuredId = ref(readView(props.userScope,'last') || '')
 const featured = computed(() => cards.value.find(card => card.game_id === featuredId.value)
   || [...cards.value].filter(card => card.summary.metric === 'stamina' && card.summary.percent != null && !warned(card)).sort((a, b) => b.summary.percent - a.summary.percent)[0]
   || cards.value[0] || null)
@@ -659,5 +661,15 @@ function quickLinks(card) {
   .tasks-progress { flex-direction:row; justify-content:center; margin-bottom:12px; }
   .ov-add-task input[type=text] { font-size:16px; }
   .module-options label,.order-row button,.task-remove { min-height:44px; }
+}
+@media(max-width:600px) {
+  .ov-game:not(.is-skeleton) { padding:12px 14px 8px; width:min(84vw,310px); }
+  .ov-game .game-summary { min-height:44px; }
+  .ov-game .ov-energy { margin-top:6px; }
+  .ov-game .ov-energy strong { font-size:24px; }
+  .ov-game .ov-meter { margin:7px 0 5px; }
+  .ov-game .ov-game-foot { margin-top:6px; padding-top:6px; }
+  .ov-game .summary-roster { margin-top:6px; }
+  .ov-game .ov-quick a { min-height:44px; display:inline-flex; align-items:center; }
 }
 </style>

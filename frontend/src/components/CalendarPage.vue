@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { dateGroups, readView, saveView } from '../workspace-view.js'
 import ArtworkImage from './ArtworkImage.vue'
 import { eventArtwork } from '../event-artwork.js'
 import CalendarTimelineContent from './CalendarTimelineContent.vue'
@@ -68,9 +69,13 @@ onUnmounted(() => {
   if (typeof window !== 'undefined') window.removeEventListener('resize', fitWindow)
   layoutObserver?.disconnect()
 })
-watch(() => props.initialGameId, (id) => { filter.value = id === 'all' ? '' : id })
+watch(() => props.initialGameId, (id) => {
+  filter.value = id === 'all' ? '' : id
+  if (id && id !== 'all') clearFilters()
+})
 watch(filter, () => { selectedKey.value = null }, {flush:'sync'})
 
+const listView = ref(false)
 const category = ref('')
 const followedOnly = ref(false)
 const hideDone = ref(false)
@@ -86,6 +91,16 @@ function clearFilters() {
 watch(storageKey, key => {
   selectedKey.value = null
   clearFilters()
+  const view = readView(props.userScope, 'calendar')
+  listView.value = typeof view?.list === 'boolean' ? view.list : !!globalThis.window?.matchMedia?.('(max-width: 600px)')?.matches
+  mode.value = ['version','month','rolling','fortnight'].includes(view?.mode) ? view.mode : 'version'
+  filter.value = (props.initialGameId === 'all' ? '' : props.initialGameId) ||
+    (props.games.some(g=>g.game_id===view?.game) ? view.game : '')
+  if (!props.initialEventKey && (!props.initialGameId || props.initialGameId === 'all' || props.initialGameId === view?.game)) {
+    category.value = categoryOptions.some(o=>o.value===view?.category) ? view.category : ''
+    followedOnly.value = view?.followed === true
+    hideDone.value = view?.hide === true
+  }
   prefs.value = {}
   storageWarning.value = ''
   try {
@@ -93,6 +108,9 @@ watch(storageKey, key => {
     if (saved && typeof saved === 'object' && !Array.isArray(saved)) prefs.value = saved
   } catch { /* Restricted browsers retain changes only for this view. */ }
 }, {immediate:true})
+watch([listView, mode, filter, category, followedOnly, hideDone], ([list,mode,game,category,followed,hide]) => {
+  saveView(props.userScope,'calendar',{list,mode,game,category,followed,hide})
+})
 function changePreference(event, patch) {
   const key = calendarEventKey(event)
   const next = {...preference(event), ...patch}
@@ -125,6 +143,7 @@ const events = computed(() => (mode.value === 'version' ? versionCalendars.value
   return {...event, geometry, status}
 }))
 const visibleEvents = computed(() => mode.value === 'version' ? events.value : events.value.filter(event => event.geometry.visible))
+const dayList = computed(()=>dateGroups(visibleEvents.value,now.value))
 const selectionKey = event => event.event_key && !event.name?.includes(' · 阶段 ') ? event.gameId + ':' + event.event_key : calendarEventKey(event)
 const selected = computed(() => selectedKey.value && events.value.find(event => selectionKey(event) === selectedKey.value))
 const selectedId = computed(() => selected.value?.id || null)
@@ -251,7 +270,7 @@ async function closeDetail() {
     </header>
 
     <div class="calendar-layout">
-      <section ref="boardElement" class="calendar-board" aria-label="游戏活动时间轴" :aria-busy="loading" :style="{'--calendar-top':`${boardTop}px`, '--calendar-width':boardWidth ? `${boardWidth}px` : undefined}">
+      <section ref="boardElement" class="calendar-board" :aria-label="listView ? '游戏活动日期列表' : '游戏活动时间轴'" :aria-busy="loading" :style="{'--calendar-top':`${boardTop}px`, '--calendar-width':boardWidth ? `${boardWidth}px` : undefined}">
         <div class="calendar-toolbar">
           <div class="calendar-navigation">
             <div v-if="mode !== 'version'" class="calendar-arrows"><button type="button" aria-label="上一时间范围" @click="shift(-1)"><AppIcon name="chevron" :size="15" class="previous-arrow" /></button><button type="button" aria-label="下一时间范围" @click="shift(1)"><AppIcon name="chevron" :size="15" class="next-arrow" /></button></div>
@@ -279,13 +298,25 @@ async function closeDetail() {
         </div>
         <p v-if="statusMessage || storageWarning" class="calendar-note" role="status">{{ statusMessage }} {{ storageWarning }}</p>
         <p v-if="pendingKey && !loading" class="calendar-note" role="status">该活动已更新或暂未收录，可在下方查看最新日历。</p>
-        <div class="calendar-meta"><span><strong>{{ visibleEvents.length }}</strong> 项活动<span v-if="events.length > visibleEvents.length"> · 共 {{ events.length }} 项</span></span><div class="calendar-legend"><span><i class="legend-range" aria-hidden="true" />活动区间</span><span><i class="legend-point" aria-hidden="true" />日期标记</span><span><i class="legend-today" aria-hidden="true" />现在</span></div></div>
+        <div class="calendar-meta"><span><strong>{{ visibleEvents.length }}</strong> 项活动<span v-if="events.length > visibleEvents.length"> · 共 {{ events.length }} 项</span></span><button class="ui-button soft list-switch" type="button" :aria-pressed="listView" @click="listView=!listView">{{ listView ? '切换时间轴' : '按日期列表' }}</button><div v-if="!listView" class="calendar-legend"><span><i class="legend-range" aria-hidden="true" />活动区间</span><span><i class="legend-point" aria-hidden="true" />日期标记</span><span><i class="legend-today" aria-hidden="true" />现在</span></div></div>
         <p v-if="failedCollectionAlerts.length" class="calendar-read-error" role="status">{{ failedCollectionNames }} · 活动更新暂不可用。{{ collectionRetainedMessage }}</p>
         <p v-if="failedReads.length" class="calendar-read-error" role="status">{{ failedReadNames }} · 活动读取失败。{{ readRetainedMessage }}</p>
         <p v-if="missingGames.length && !loading" class="calendar-missing" role="status">{{ missingGames.join('、') }} · 尚未取得活动，请稍后刷新。</p>
         <p v-if="neverGames.length && !loading" class="calendar-missing" role="status">{{ neverGames.join('、') }} · 等待活动更新。</p>
         <details v-if="showSourceStatus || staleGames.length || failedReads.length || partialCollections.length || versionCalendars.length" class="calendar-source-states"><summary>数据来源详情</summary><p v-if="staleGames.length" class="calendar-stale">数据可能过期 · {{ staleGames.join('、') }}</p><p v-for="failure in partialCollections" :key="failure.id">{{ failure.name }} · 部分来源不可用，显示可用来源数据。</p><p v-for="failure in failedReads" :key="failure.id">{{ failure.name }}：{{ failure.error }}</p><div v-if="showSourceStatus" v-for="game in filteredGames" :key="game.game_id"><strong>{{ game.display_name }}</strong><CloudSnapshotStatus :snapshots="snapshots[game.game_id] || {}" :capabilities="['events']" :format-time="formatSnapshotTime" /></div><VersionCalendarMetadata :calendars="versionCalendars" /></details>
         <p v-if="loading && !events.length" class="calendar-empty" role="status">加载中…</p>
+        <div v-else-if="listView" class="date-list">
+          <p v-if="!dayList.length" class="calendar-empty">{{ emptyTitle }}</p>
+          <section v-for="group in dayList" :key="group.title">
+            <h3>{{ group.title }} <small>{{ group.items.length }} 项</small></h3>
+            <button v-for="{event,side} in group.items" type="button" :key="event.id" :style="gameVars(event.gameId)" :aria-pressed="selectedId === event.id" @click="selectEvent(event,$event)">
+              <span>{{ event.gameName }} · {{ event.status }} {{ event.calendarBadge }}</span>
+              <strong>{{ event.name }}</strong>
+              <small>{{ side === 'start' ? '开始' : '截止' }} · {{ browserCalendarBoundary(event,side,true) }}</small>
+              <AppIcon name="arrow" :size="16" />
+            </button>
+          </section>
+        </div>
         <VersionCalendarContent v-else-if="mode === 'version'" :calendars="versionCalendars" :snapshots="snapshots" :as-of="now" :selected-id="selectedId" :empty-title="emptyTitle" :show-source-details="false" @select="selectEvent" />
         <CalendarTimelineContent v-else :events="events" :snapshots="snapshots" :range="range" :as-of="now" :range-mode="mode" :selected-id="selectedId" :empty-title="emptyTitle" @select="selectEvent" />
       </section>
@@ -497,4 +528,21 @@ async function closeDetail() {
   .today-button { padding-left: 8px; padding-right: 8px; }
 }
 
+.calendar-board:has(.date-list) { min-height:0; }
+.calendar-meta { align-items:center; flex-wrap:wrap; }
+@media(max-width:600px) {
+  .calendar-page { gap:12px; }
+  .calendar-page .page-heading,.calendar-board .calendar-meta { flex-direction:row; align-items:center; flex-wrap:wrap; }
+  .calendar-board .calendar-meta { padding-bottom:8px; }
+  .calendar-board .calendar-legend { flex-basis:100%; }
+}
+.calendar-meta .list-switch { min-height:44px; font-size:13px; }
+.date-list { padding:0 16px 16px; }
+.date-list h3 { font-size:15px; padding:12px 0; font-variant-numeric:tabular-nums; }
+.date-list small { color:var(--text-muted); font-size:12px; font-weight:400; }
+.date-list button { display:grid; grid-template-columns:1fr auto; gap:4px 12px; width:100%; text-align:left; padding:12px 14px; margin-bottom:6px; border-radius:14px; border:1px solid var(--card-border); background:var(--card-bg); color:inherit; overflow-wrap:anywhere; }
+.date-list button[aria-pressed=true],.date-list button:hover { background:var(--game-tone); }
+.date-list button span { font-size:12px; color:var(--game-accent); }
+.date-list button svg { grid-column:2; grid-row:1/4; align-self:center; }
+.date-list button > :not(svg) { grid-column:1; }
 </style>

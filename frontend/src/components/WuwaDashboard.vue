@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { vSectionTrack } from '../workspace-view.js'
+import { computed, ref, watch } from 'vue'
 import WuwaProfile from './WuwaProfile.vue'
 import WuwaRoles from './WuwaRoles.vue'
 import WuwaCombat from './WuwaCombat.vue'
@@ -27,14 +28,15 @@ const props = defineProps({
   initialSection: { type: String, default: 'overview' },
   configured: { type: Boolean, default: false },
 })
-defineEmits(['calendar'])
+const emit = defineEmits(['calendar','section'])
 const tabs = [
-  ['profile', '档案'],
+  ['profile', '概览'],
   ['roles', '角色'],
+  ['gacha', '抽卡历史'],
+  ['exploration', '探索收集'],
   ['combat', '挑战'],
   ['activities', '玩法'],
   ['resources', '资源简报'],
-  ['gacha', '抽卡历史'],
   ['history', '成长记录'],
   ['news', '公告与资讯'],
 ]
@@ -46,6 +48,7 @@ const section = ref(
       ? props.initialSection
       : 'profile'),
 )
+watch(section, value => emit('section',value), { immediate:true })
 const accountKey = computed(() => {
   if (!props.configured) return ''
   const extra = props.snaps.account?.payload?.extra
@@ -104,7 +107,7 @@ const activeRead = computed(() => current.value[({gacha:'account',history:'accou
 <template>
   <div class="wuwa-dashboard">
     <div class="wuwa-nav">
-      <nav v-glide class="segmented" aria-label="鸣潮数据分区">
+      <nav v-glide v-section-track="section" class="segmented" aria-label="鸣潮数据分区">
         <button
           v-for="[key, name] in tabs"
           :key="key"
@@ -187,6 +190,10 @@ const activeRead = computed(() => current.value[({gacha:'account',history:'accou
         v-else-if="section === 'activities'"
         :snap="current.activities"
       />
+      <section v-else-if="section === 'exploration'" class="cap-card">
+        <h2 class="cap-title">探索收集</h2>
+        <ExplorationCard :snap="current.exploration" />
+      </section>
       <WuwaResources v-else-if="section === 'resources'" :snap="current.resources" :account-key="accountKey" />
       <template v-else-if="accountKey">
         <WuwaModuleCard v-if="section === 'gacha'" v-reveal class="wuwa-launcher is-hero" title="抽卡历史" primary :sheet-width="960">

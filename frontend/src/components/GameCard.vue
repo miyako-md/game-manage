@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { readView, saveView, vSectionTrack } from '../workspace-view.js'
+import { computed, ref, onMounted } from 'vue'
 import { gameStyle, gameVars } from '../dashboard.js'
 import { vGlide, vParallax } from '../motion.js'
 import { lazyPage } from '../lazy-page.js'
@@ -34,7 +35,19 @@ const props = defineProps({
 const emit = defineEmits(['refresh', 'calendar'])
 const reauthorizationRequired = computed(() => props.cloudAccount?.state === 'expired' || props.collectionStatus.some(row => row.game_id === props.game.game_id && row.state === 'auth_expired'))
 const errorNotice = computed(() => reauthorizationRequired.value ? '社区授权已失效，请到社区账号重新登录。' : props.externalError ? '暂时无法更新数据，请稍后重试。' : '')
-const activeSection = ref(props.game.game_id==='nte' && props.initialSection==='guides'?'characters':props.initialSection)
+const owner = props.cloudScope?.user_id || ''
+const saved = readView(owner, props.game.game_id)
+const startSection = props.initialSection || (typeof saved === 'string' && /^[a-z]+$/.test(saved) ? saved : 'overview')
+const activeSection = ref(startSection === 'guides' ? 'characters' : startSection)
+function remember(section) {
+  if ((!props.cloudAccount || owner) && ['nte','endfield','wuthering_waves'].includes(props.game.game_id))
+    saveView(owner,props.game.game_id,section)
+}
+onMounted(() => {
+  if (props.game.game_id !== 'nte') return
+  if (!groups.value.some(group => group.id === activeSection.value)) activeSection.value = groups.value[0]?.id
+  if (activeSection.value) remember(activeSection.value)
+})
 const style = computed(() => gameStyle(props.game.game_id))
 const banner = computed(() => gameBanner(props.game.game_id, props.externalSnapshots))
 // The hero names whose data this is: the game role's nickname and level. Endfield's account
@@ -46,13 +59,13 @@ const identity = computed(() => {
   return [account.nickname, Number.isFinite(account.level) ? `Lv.${account.level}` : ''].filter(Boolean).join(' · ')
 })
 const groups = computed(() => [
-  { id: 'all', label: '全部', caps: props.game.capabilities },
   { id: 'overview', label: '概览', caps: ['account', 'stamina', 'progress', 'record'] },
   { id: 'characters', label: '角色', caps: ['roles', 'calabash'] },
+  { id: 'gacha', label: '抽卡统计', caps: ['gacha'] },
   { id: 'assets', label: '房产、载具与探索', caps: ['realestate', 'vehicles', 'exploration'] },
   { id: 'teams', label: '官方配队', caps: ['teams'] },
-  { id: 'gacha', label: '抽卡统计', caps: ['gacha'] },
   { id: 'news', label: '公告与资讯', caps: ['announcement', 'news'] },
+  { id: 'all', label: '全部', caps: props.game.capabilities },
 ].filter(group => group.caps.some(cap => cap !== 'events' && props.game.capabilities.includes(cap))))
 // 「全部」按页签顺序排（概览类在前、对局和公告在后），不按后端能力列表的顺序。
 const TAB_ORDER = groups => groups.filter(group => group.id !== 'all').flatMap(group => group.caps)
@@ -117,9 +130,9 @@ function capProps(cap) {
         <AppIcon name="refresh" :size="15" :class="{ spinning: externalRefreshing }" /><span :class="{ 't-shimmer': externalRefreshing }">{{ externalRefreshing ? '刷新中…' : cloudAccount ? '立即同步' : '刷新数据' }}</span>
       </button>
     </header>
-    <div v-if="!['wuthering_waves','endfield'].includes(game.game_id)" class="detail-navigation"><nav v-glide class="detail-tabs segmented" aria-label="游戏数据分区"><button v-for="group in groups" :key="group.id" type="button" :aria-pressed="activeSection === group.id" :class="{ active: activeSection === group.id }" @click="activeSection = group.id">{{ group.label }}</button></nav><button v-if="game.capabilities.includes('events')" class="text-link" @click="emit('calendar')"><AppIcon name="calendar" :size="15" />活动日历 <AppIcon name="arrow" :size="15" /></button></div>
-    <WuwaDashboard v-if="game.game_id === 'wuthering_waves'" :snaps="externalSnapshots" :configured="game.credentials_configured" :initial-section="initialSection" @calendar="emit('calendar')" />
-    <EndfieldDashboard v-else-if="game.game_id === 'endfield'" :snaps="externalSnapshots" :configured="game.credentials_configured" :auth-account="authAccount" :refreshing="externalRefreshing" :initial-section="initialSection" :cloud-account="cloudAccount" :cloud-role="cloudRole" :cloud-sources="cloudSources" :source-snapshots="sourceSnapshots" :is-admin="isAdmin" @calendar="emit('calendar')" @refresh="emit('refresh')" />
+    <div v-if="!['wuthering_waves','endfield'].includes(game.game_id)" class="detail-navigation"><nav v-glide v-section-track="activeSection" class="detail-tabs segmented" aria-label="游戏数据分区"><button v-for="group in groups" :key="group.id" type="button" :aria-pressed="activeSection === group.id" :class="{ active: activeSection === group.id }" @click="activeSection = group.id; remember(group.id)">{{ group.label }}</button></nav><button v-if="game.capabilities.includes('events')" class="text-link" @click="emit('calendar')"><AppIcon name="calendar" :size="15" />活动日历 <AppIcon name="arrow" :size="15" /></button></div>
+    <WuwaDashboard v-if="game.game_id === 'wuthering_waves'" :snaps="externalSnapshots" :configured="game.credentials_configured" :initial-section="startSection" @section="remember" @calendar="emit('calendar')" />
+    <EndfieldDashboard v-else-if="game.game_id === 'endfield'" :snaps="externalSnapshots" :configured="game.credentials_configured" :auth-account="authAccount" :refreshing="externalRefreshing" :initial-section="startSection" @section="remember" :cloud-account="cloudAccount" :cloud-role="cloudRole" :cloud-sources="cloudSources" :source-snapshots="sourceSnapshots" :is-admin="isAdmin" @calendar="emit('calendar')" @refresh="emit('refresh')" />
 
     <div v-else class="cap-list">
       <template v-for="cap in visibleCaps" :key="cap">

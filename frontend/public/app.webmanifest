@@ -1,0 +1,10 @@
+{
+  "id": "/", "name":"游戏管家", "short_name":"游戏管家", "lang":"zh-CN",
+  "start_url":"/", "scope":"/", "display":"standalone",
+  "background_color":"#f8f7f5", "theme_color":"#242b3d",
+  "icons":[
+    {"src":"/game-manage-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/game-manage-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"/game-manage.svg","sizes":"any","type":"image/svg+xml"}
+  ]
+}

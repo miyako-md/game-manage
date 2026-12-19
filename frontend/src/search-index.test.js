@@ -43,7 +43,8 @@ test('the index holds pages, games, their tabs, named roles once, and only event
   assert.equal(JSON.parse(route.eventKey)[1], '海市寻游')
   // NTE shows a group only when the game has one of its capabilities; guides are inside characters.
   assert.deepEqual(sectionsFor(games[1]).map(([id]) => id), ['overview', 'characters'])
-  assert.equal(index.filter(item => item.kind === 'section' && item.gameId === 'wuthering_waves').length, 8)
+  assert.equal(index.filter(item => item.kind === 'section' && item.gameId === 'wuthering_waves').length, 9)
+  assert.equal(searchItems(index, '鸣潮探索收集')[0].href, '#/game/wuthering_waves?tab=exploration')
 })
 
 test('an empty query offers pages and games; a query ranks title matches before game-name matches', () => {

@@ -428,7 +428,7 @@ test('the section tabs are one pill track with a pressed state and the 更多 pi
   const [main, more] = nodes(root, 'nav')
   assert.equal(main.props.class, 'ef-main-nav segmented')
   assert.equal(more.props.class, 'ef-more-nav segmented')
-  assert.deepEqual(nodes(main, 'button').map(n => [content(n), n.props['aria-pressed'] ?? n.props['aria-expanded']]), [['概览', true], ['全员练度', false], ['地区建设', false], ['帝江号', false], ['抽卡统计', false], ['更多', false]])
+  assert.deepEqual(nodes(main, 'button').map(n => [content(n), n.props['aria-pressed'] ?? n.props['aria-expanded']]), [['概览', true], ['全员练度', false], ['抽卡统计', false], ['地区建设', false], ['帝江号', false], ['更多', false]])
   assert.equal(nodes(more, 'button').length, 5)
   nodes(more, 'button').find(n => content(n) === '蓝图收藏').props.onClick(); await flush()
   const toggle = nodes(main, 'button').at(-1)

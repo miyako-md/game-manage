@@ -1,4 +1,5 @@
 <script setup>
+import { vSectionTrack } from '../workspace-view.js'
 import MenuSelect from './MenuSelect.vue'
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
@@ -24,7 +25,7 @@ import EndfieldAuthGuide from './EndfieldAuthGuide.vue'
 import { endfieldProviderLabel, endfieldSourceLabel } from '../endfield-accounts.js'
 
 const props = defineProps({ cloudAccount:Object, cloudRole:String, cloudSources:Object, sourceSnapshots:Object, isAdmin:Boolean, configured:{type:Boolean,default:undefined}, authAccount:Object, refreshing:Boolean, snaps: { type: Object, default: () => ({}) }, initialSection: { type: String, default: 'overview' } })
-const emit = defineEmits(['calendar','refresh'])
+const emit = defineEmits(['calendar','refresh','section'])
 const cloud = computed(()=>!!props.cloudAccount)
 const passportSource = computed(() => props.cloudSources ? props.cloudSources.hypergryph || null : props.cloudAccount?.provider === 'hypergryph' ? { account: props.cloudAccount, role: props.cloudRole } : null)
 const profileSource = computed(() => props.cloudSources ? props.cloudSources.skland || null : props.cloudAccount?.provider === 'skland' ? { account: props.cloudAccount, role: props.cloudRole } : null)
@@ -52,7 +53,7 @@ const connectionHint = computed(() => {
   return `${merged.value ? '鹰角资料与寻访 · 森空岛档案' : profileSource.value ? '森空岛档案' : '鹰角资料与寻访'} · ${source.account?.roles?.find(r => r.role_id === source.role)?.display_name || source.role}`
 })
 const tabs = [
-  ['overview', '概览'], ['operators', '全员练度'], ['regions', '地区建设'], ['ship', '帝江号'], ['gacha', '抽卡统计'],
+  ['overview', '概览'], ['operators', '全员练度'], ['gacha', '抽卡统计'], ['regions', '地区建设'], ['ship', '帝江号'],
   ['honor', '光荣之路'], ['challenges', '挑战记录'], ['news', '公告与资讯'], ['map', '地图与图鉴'], ['blueprints', '蓝图收藏'],
 ]
 const primaryTabs = tabs.slice(0, 5)
@@ -385,6 +386,7 @@ watch(roleValue, (next, previous) => {
   clearPrivate()
   if (next) reloadPrivate()
 })
+watch(section, value => emit('section',value), { immediate:true })
 watch(section, current => {
   if (['overview', 'operators', 'regions', 'ship', 'honor'].includes(current)) { if (roleKey.value && !card.value) loadCard(); if (current === 'overview' && roleKey.value && !attendance.value) loadAttendance() }
   if (current === 'challenges' && roleKey.value) loadChallenge()
@@ -410,7 +412,7 @@ onUnmounted(() => { destroyed = true; mapController?.abort(); ++statusSeq; ++pri
 <template>
   <div class="endfield-dashboard">
     <div class="endfield-nav">
-      <nav v-glide class="ef-main-nav segmented" aria-label="终末地数据分区">
+      <nav v-glide v-section-track="section" class="ef-main-nav segmented" aria-label="终末地数据分区">
         <button v-for="[id, label] in primaryTabs" :key="id" type="button" :aria-pressed="section === id" @click="selectSection(id)">{{ label }}</button>
         <button type="button" :aria-expanded="moreOpen" aria-controls="endfield-more-nav" :class="{ active: additionalTabs.some(([id]) => id === section) }" @click="moreOpen = !moreOpen">{{ additionalTabs.find(([id]) => id === section)?.[1] || '更多' }}<AppIcon name="chevron" :size="13" /></button>
       </nav>

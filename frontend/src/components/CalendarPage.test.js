@@ -270,3 +270,27 @@ test('default version view retains ended and future cross-year entries and respo
   assert.match(content(root),/1.5版本活动/)
   assert.match(content(root),/已结束版本活动/)
 })
+
+test('phone date list opens the same details and remembers the view per user', async t => {
+  const data = new Map()
+  const before = globalThis.localStorage
+  globalThis.localStorage = { getItem:k=>data.get(k), setItem:(k,v)=>data.set(k,v) }
+  t.after(()=>{if (before) globalThis.localStorage=before; else delete globalThis.localStorage})
+  const event = {name:'城市竞速',start_at:new Date(Date.now()-86400000).toISOString(),
+    end_at:new Date(Date.now()+86400000).toISOString(),end_precision:'estimated',end_estimated:true}
+  const props = reactive({games,userScope:'a',snapshots:{nte:{events:{payload:[event]}}}})
+  const root = mount(t,CalendarPage,props)
+  const action = text => nodes(root,'button').find(b=>content(b)===text)
+  action('按日期列表').props.onClick()
+  await nextTick()
+  const item = nodes(root,'button').find(b=>content(b).includes('城市竞速') && content(b).includes('预计截止'))
+  assert.ok(item)
+  await item.props.onClick({})
+  assert.match(content(root),/我了解时间可能变化/)
+  props.userScope='b'
+  await nextTick()
+  assert.ok(action('按日期列表'))
+  props.userScope='a'
+  await nextTick()
+  assert.ok(action('切换时间轴'))
+})

@@ -175,6 +175,9 @@ def test_static_ui_lets_browsers_keep_only_hashed_build_files(tmp_path):
     (dist / 'assets').mkdir(parents=True)
     (dist / 'index.html').write_text('<html data-service-mode="cloud">cloud</html>')
     (dist / 'assets/main-Ab12Cd34.js').write_text('safe')
+    (dist / 'app.webmanifest').write_text('{}')
+    (dist / 'game-assets.js').write_text('// worker')
+    (dist / 'game-manage.svg').write_text('<svg/>')
     install_cloud_ui(app, dist)
     lookups = []
     authenticate = app.state.identity.authenticate
@@ -183,6 +186,10 @@ def test_static_ui_lets_browsers_keep_only_hashed_build_files(tmp_path):
         asset = client.get('/assets/main-Ab12Cd34.js')
         assert asset.headers['cache-control'] == 'public, max-age=31536000, immutable' and 'pragma' not in asset.headers
         assert lookups == []
+        assert client.get('/app.webmanifest').headers['content-type'] == 'application/manifest+json'
+        assert client.get('/game-assets.js').headers['cache-control'] == 'no-store'
+        assert client.get('/game-manage.svg').headers['cache-control'] == 'public, max-age=3600'
+        assert client.get('/game-manage.svg?v=1').headers['cache-control'] == 'no-store'
         for path in ('/', '/index.html', '/api/health'):
             assert client.get(path).headers['cache-control'] == 'no-store'
         (dist / 'assets/main-Ab12Cd34.js').unlink()
