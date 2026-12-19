@@ -66,6 +66,8 @@ def create_app(registry=None, store=None, scheduler=None, notifier=None,
     install_wuwa_archive_routes(app)
     from game_assistant.assessment_routes import install_assessment_routes
     install_assessment_routes(app)
+    from .draw_plans import install_local_draw_plans
+    install_local_draw_plans(app)
     from game_assistant.sources.bilibili_service import BilibiliService
     from game_assistant.sources.bilibili_routes import install_bilibili_routes
     from game_assistant.sources.public_content import MOBILE_GAMES

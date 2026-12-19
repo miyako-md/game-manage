@@ -23,11 +23,12 @@ test('profile detail mounts only inside a dialog, and account change closes it',
   assert.doesNotMatch(content(root),/秘密箱明细/)
 })
 
-test('gacha remains lazy and opening its dialog only reads the local archive',async t=>{
+test('the planner reads its own budget while the archive stays lazy until its dialog opens',async t=>{
   const calls=[]
-  t.mock.method(globalThis,'fetch',async(url,options)=>{calls.push({url,options});return{ok:true,json:async()=>({role_id:'test',server_id:'server',items:[],pools:[]})}})
+  t.mock.method(globalThis,'fetch',async(url,options)=>{calls.push({url,options});return{ok:true,json:async()=>url.endsWith('/draw-plan')?{revision:'r',plan:null}:({role_id:'test',server_id:'server',items:[],pools:[]})}})
   const root=mount(t,await component('WuwaDashboard'),{snaps:{account},configured:true,initialSection:'gacha'})
-  await tick();assert.equal(calls.length,0)
+  await tick();await flushAsyncComponents()
+  assert.deepEqual(calls.map(c=>c.url),['/api/wuwa/draw-plan'])
   await click(root,'查看抽卡历史')
   assert.equal(nodes(root,'dialog').length,1)
   assert.ok(calls.some(c=>c.url.includes('/gacha?')))

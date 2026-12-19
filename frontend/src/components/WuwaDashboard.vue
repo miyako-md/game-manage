@@ -1,4 +1,5 @@
 <script setup>
+import { lazyPage } from '../lazy-page.js'
 import { vSectionTrack } from '../workspace-view.js'
 import { computed, ref, watch } from 'vue'
 import WuwaProfile from './WuwaProfile.vue'
@@ -103,6 +104,7 @@ const portrait = computed(() => {
 })
 const banner = computed(() => gameBanner('wuthering_waves', props.snaps))
 const activeRead = computed(() => current.value[({gacha:'account',history:'account'})[section.value] || section.value])
+const DrawPlanner = lazyPage(() => import('./DrawPlanner.vue'))
 </script>
 <template>
   <div class="wuwa-dashboard">
@@ -196,6 +198,7 @@ const activeRead = computed(() => current.value[({gacha:'account',history:'accou
       </section>
       <WuwaResources v-else-if="section === 'resources'" :snap="current.resources" :account-key="accountKey" />
       <template v-else-if="accountKey">
+        <DrawPlanner v-if="section === 'gacha'" game="wuthering_waves" :owner="accountKey" />
         <WuwaModuleCard v-if="section === 'gacha'" v-reveal class="wuwa-launcher is-hero" title="抽卡历史" primary :sheet-width="960">
           <template #preview><p class="wuwa-launcher-copy">导入官方记录后，按卡池查看抽数分布、五星记录和当前垫抽。</p></template>
           <WuwaGacha :account-key="accountKey" />

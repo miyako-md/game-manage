@@ -104,6 +104,7 @@ function capProps(cap, importOpen) {
         : ['snap','capability']
   return Object.fromEntries(Object.entries(offered).filter(([key]) => declared.includes(key)))
 }
+const DrawPlanner = lazyPage(() => import('./DrawPlanner.vue'))
 </script>
 
 <template>
@@ -136,6 +137,7 @@ function capProps(cap, importOpen) {
     <EndfieldDashboard v-else-if="game.game_id === 'endfield'" :snaps="externalSnapshots" :configured="game.credentials_configured" :auth-account="authAccount" :refreshing="externalRefreshing" :initial-section="startSection" @section="remember" :cloud-account="cloudAccount" :cloud-role="cloudRole" :cloud-sources="cloudSources" :source-snapshots="sourceSnapshots" :is-admin="isAdmin" @calendar="emit('calendar')" @refresh="emit('refresh')" />
 
     <div v-else class="cap-list">
+      <DrawPlanner v-if="game.game_id === 'nte' && activeSection === 'gacha' && game.credentials_configured && !reauthorizationRequired" game="nte" :owner="String(capProps('gacha').accountId)" />
       <template v-for="cap in visibleCaps" :key="cap">
         <NteRolesPanel v-if="cap==='roles'" :snap="externalSnapshots.roles" :account-id="cloudScope || externalSnapshots.account?.payload?.role_id || ''" :initial-guide-browser="initialSection==='guides'" :can-maintain="!cloudAccount || isAdmin" />
         <NteModuleCard v-else-if="capComponent(cap)" :capability="cap" :snap="externalSnapshots[cap]" :artwork="cap === 'account' ? banner : []" :account-id="externalSnapshots.account?.payload?.role_id || ''" :class="['detail-cap', `detail-cap-${cap}`]"
