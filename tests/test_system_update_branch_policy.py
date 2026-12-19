@@ -79,7 +79,11 @@ def test_public_release_identity_is_valid_but_cannot_cross_operator_policy(publi
         release_identity(service.version.root, branch='main')
 
 
-def test_worker_fetches_public_ref_from_fixed_repository_without_using_request_source(tmp_path):
+def test_worker_fetches_public_ref_from_fixed_repository_without_using_request_source(tmp_path, monkeypatch):
+    from game_assistant import system_update_worker as module
+    delays = []
+    # Exercise all failed fetch attempts without waiting for production backoff.
+    monkeypatch.setattr(module, 'time', SimpleNamespace(sleep=delays.append))
     worker = object.__new__(Updater)
     worker.config = SimpleNamespace(branch=BRANCH)
     worker.private = tmp_path
@@ -91,6 +95,8 @@ def test_worker_fetches_public_ref_from_fixed_repository_without_using_request_s
         return SimpleNamespace(returncode=0, stdout='')
     worker.run = run
     with pytest.raises(UpdateError, match='probe_before_network'): worker.prepare(SHA, OTHER)
+    assert seen.count('fetch') == module.FETCH_ATTEMPTS
+    assert delays == [module.FETCH_RETRY_SECONDS] * (module.FETCH_ATTEMPTS - 1)
     assert 'https://github.com/miyako-md/game-manage.git' in seen
     assert 'refs/heads/codex/cloud-qq-public:refs/remotes/official/main' in seen
     assert 'refs/heads/main:refs/remotes/official/main' not in seen
