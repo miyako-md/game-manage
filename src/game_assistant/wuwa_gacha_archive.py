@@ -31,7 +31,7 @@ def text(value, *, optional=False, maximum=512):
 def warnings(value):
     if not isinstance(value, list) or len(value) > 1000:
         raise ValueError('来源警告格式错误')
-    known={'SOURCE_GAP','SOURCE_PARTIAL','SOURCE_WARNING','ARCHIVE_SEGMENTED','LEGACY_COVERAGE_UNKNOWN',
+    known={'SCREENSHOT_OCR','SOURCE_PAGE_GAP','SOURCE_EXCLUDED','SOURCE_GAP','SOURCE_PARTIAL','SOURCE_WARNING','ARCHIVE_SEGMENTED','LEGACY_COVERAGE_UNKNOWN',
            'UNKNOWN_POOL','UNKNOWN_RESOURCE','CONTINUITY_UNVERIFIED','SERVER_BOUND_BY_CURRENT_ACCOUNT'}
     if any(not isinstance(v,str) for v in value):
         raise ValueError('来源警告格式错误')
@@ -151,6 +151,8 @@ class ArchiveMixin:
             raise ValueError('不支持的归档版本')
         draws = self._draw_rows(document, account, server)
         all_warnings = warnings(incoming_warnings)
+        if any(key.startswith('explicit:ocr:') for _, key, _ in draws):
+            all_warnings.append('SCREENSHOT_OCR')
         if isinstance(document, dict):
             all_warnings = sorted(set(all_warnings + warnings(document.get('warnings', []))))
             raw_rows = document.get('list', document.get('records', []))
@@ -217,6 +219,20 @@ class ArchiveMixin:
 
     def _check_conflicts(self, account, server, draws, summaries, rules):
         duplicates = 0
+        # Synthetic OCR IDs cannot be matched to official IDs. Detect collisions
+        # in both directions before preview and again inside the import transaction.
+        if draws:
+            origins = {}
+            for pool, key, row in draws:
+                slot = pool, row['time']
+                media = key.startswith('explicit:ocr:')
+                if origins.setdefault(slot, media) != media:
+                    raise ValueError('同池同秒存在截图与其他来源的记录，请核对')
+            for pool, stamp, key in self.conn.execute(
+                    'SELECT pool,time,draw_id FROM wuwa_gacha WHERE account=? AND server=?',
+                    (account,server)):
+                if (pool, stamp) in origins and origins[pool, stamp] != key.startswith('explicit:ocr:'):
+                    raise ValueError('截图和其他来源同池同秒记录重叠，请核对后排除重叠行')
         for pool, key, row in draws:
             old = self.conn.execute('SELECT payload FROM wuwa_gacha WHERE account=? AND server=? AND pool=? AND draw_id=?',
                                     (account,server,pool,key)).fetchone()

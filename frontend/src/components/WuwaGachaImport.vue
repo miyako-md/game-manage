@@ -1,4 +1,5 @@
 <script setup>
+import MediaImport from './NteScreenshotImport.vue'
 import GachaLinkedFile from './GachaLinkedFile.vue'
 import MenuSelect from './MenuSelect.vue'
 import { ref } from 'vue'
@@ -8,6 +9,11 @@ const props = defineProps({ accountKey:{type:String,default:''} })
 const emit = defineEmits(['imported'])
 const source=ref('json_import'),file=ref(null),fileInput=ref(null),preview=ref(null),error=ref(''),busy=ref(false)
 const latest=ref(false),continuous=ref(false),pool=ref('1'),hard=ref(''),version=ref(''),ruleOpen=ref(false)
+const media=ref(false)
+function toggleMedia(){
+  clearFile()
+  media.value=!media.value
+}
 function clearFile(){
   invalidate()
   latest.value=continuous.value=false
@@ -23,7 +29,7 @@ function linkedPreview(data){
   readFile()
 }
 let generation=0
-const request=useWuwaRequest(()=>props.accountKey,()=>{clearFile();busy.value=false})
+const request=useWuwaRequest(()=>props.accountKey,()=>{media.value=false;clearFile();busy.value=false})
 function invalidate(){generation++;preview.value=null}
 async function readFile(){
   if(!file.value || busy.value)return
@@ -41,7 +47,7 @@ async function readFile(){
 async function commit(){
   if(!preview.value || busy.value)return
   busy.value=true;error.value=''
-  try{const result=await request.run('gacha/import',{preview_id:preview.value.preview_id});if(result){invalidate();emit('imported',result)}}
+  try{const result=await request.run('gacha/import',{preview_id:preview.value.preview_id});if(result){media.value=false;clearFile();emit('imported',result)}}
   catch(e){error.value=e.message;preview.value=null}finally{busy.value=false}
 }
 async function saveRule(){
@@ -66,6 +72,9 @@ async function backup(){
 <template>
   <div class="wuwa-import-body">
     <p v-if="busy" class="wuwa-meta" role="status">正在读取 / 预览 / 提交，请稍候…</p>
+    <button type="button" class="ui-button small-button" :disabled="busy || !accountKey" @click="toggleMedia">{{media?'返回文件导入':'导入截图或录屏'}}</button>
+    <MediaImport v-if="media" :key="accountKey" :account-key="accountKey" :busy="busy" @clear="clearFile" @preview="linkedPreview" />
+    <template v-else>
     <GachaLinkedFile game="wuwa" :account="accountKey" :busy="busy" @clear="clearFile" @preview="linkedPreview" />
     <div class="toolbar wuwa-import-row">
       <label>手动导入 · 文件来源 <MenuSelect class="import-source-menu" label="文件来源" v-model="source" :disabled="busy" :options="[{value:'json_import',label:'逐抽记录 / 归档文件'},{value:'mcgf',label:'mcgf 五星汇总'},{value:'xhh',label:'xhh 五星汇总'}]" @change="invalidate" /></label>
@@ -77,6 +86,7 @@ async function backup(){
       <label><input v-model="latest" type="checkbox" :disabled="busy" @change="invalidate" />包含最新抽卡记录</label>
       <label><input v-model="continuous" type="checkbox" :disabled="busy" @change="invalidate" />记录连续无遗漏</label>
     </div>
+    </template>
     <div v-if="preview" class="wuwa-notice">
       <p>{{ preview.import_kind==='aggregate'?'五星汇总':preview.import_kind==='archive'?'逐抽与汇总归档':'逐抽记录' }} · 收到 {{ preview.received }} 条 · 新增 {{ preview.new_records }} 条 · 重复 {{ preview.duplicates }} 条</p>
       <p>{{ preview.message }}</p><p>{{ preview.diagnostics?.map(gachaReason).join('、') }}</p>

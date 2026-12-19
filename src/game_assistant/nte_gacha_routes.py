@@ -79,6 +79,26 @@ def install_nte_gacha_routes(app, settings):
         result = store.export(role(), request.query_params.get('pool_id') or None, **values)
         return JSONResponse(result, headers={'Content-Disposition': 'attachment; filename="nte-gacha.json"'})
 
+    @router.post('/screenshot')
+    async def screenshot(request: Request):
+        from starlette.concurrency import run_in_threadpool
+        from .nte_history_ocr import recognize
+        from .api_security import _loopback
+        if not request.client or not _loopback(request.client.host) or not _loopback(request.url.hostname or ''):
+            raise GachaError('截图仅支持在本机打开游戏管家处理', 403)
+        identity = role()
+        if request.headers.get('content-type') not in ('image/png', 'image/jpeg', 'image/webp'):
+            raise GachaError('请使用 PNG、JPEG 或 WebP 截图', 415)
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw) + len(chunk) > MAX_BODY:
+                raise GachaError('单张图片超过 8 MiB', 413)
+            raw.extend(chunk)
+        result = await run_in_threadpool(recognize, raw)
+        if role() != identity:
+            raise GachaError('角色已切换，请重新选择截图', 409)
+        return JSONResponse(result, headers={'Cache-Control': 'no-store'})
+
     @router.post('/preview')
     async def preview(request: Request):
         identity = role()

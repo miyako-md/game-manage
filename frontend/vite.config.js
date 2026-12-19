@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildVersion } from './build-version.js'
 
@@ -15,8 +15,30 @@ const localGameIcons = Object.fromEntries(
   }),
 )
 
+// Only these three version-pinned assets may be served to the offline OCR worker.
+const ocrFiles = new Map(Object.entries({
+  'worker.min.js': 'tesseract.js/dist/worker.min.js',
+  'core.wasm.js': 'tesseract.js-core/tesseract-core-lstm.wasm.js',
+  'chi_sim.traineddata.gz': '@tesseract.js-data/chi_sim/4.0.0_best_int/chi_sim.traineddata.gz',
+}).map(([file, source]) => ['/ocr/v6/' + file, new URL('./node_modules/' + source, import.meta.url)]))
+const offlineOCR = {
+  name: 'offline-ocr',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const source = ocrFiles.get(req.url)
+      if (!source) return next()
+      res.setHeader('Content-Type', req.url.endsWith('.js') ? 'text/javascript' : 'application/octet-stream')
+      res.end(readFileSync(source))
+    })
+  },
+  generateBundle() {
+    for (const [path, source] of ocrFiles)
+      this.emitFile({type:'asset', fileName:path.slice(1), source:readFileSync(source)})
+  },
+}
+
 export default defineConfig({
-  plugins: [vue(), { name: 'build-provenance', generateBundle() {
+  plugins: [vue(), offlineOCR, { name: 'build-provenance', generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify(version) + '\n' })
   } }],
   build: { rolldownOptions: {

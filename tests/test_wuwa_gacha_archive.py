@@ -24,6 +24,22 @@ def commit(g, document, **options):
     return g.commit_preview(p['preview_id'], '100', 'S', session='v1')
 
 
+@pytest.mark.parametrize('media_first', [True, False])
+def test_screenshot_import_duplicate_and_same_second_conflicts(ledger, media_first):
+    media = doc([row(1, draw_id='ocr:20260101120001:0'), row(1, draw_id='ocr:20260101120001:1')])
+    first, second = (media, doc([row(1)])) if media_first else (doc([row(1)]), media)
+    pending = ledger.preview(second, '100', 'S')
+    commit(ledger, first, latest_confirmed=True, continuity_confirmed=True)
+    assert ledger.preview(first, '100', 'S')['new_records'] == 0
+    if media_first:
+        assert ledger.read('100', 'S')['total'] == 2
+        assert 'SCREENSHOT_OCR' in ledger.read('100', 'S')['coverage']['segments'][0]['warnings']
+    with pytest.raises(ValueError, match='同秒'):
+        ledger.preview(second, '100', 'S')
+    with pytest.raises(ValueError, match='同秒'):
+        ledger.commit_preview(pending['preview_id'], '100', 'S')
+
+
 def test_preview_read_only_bound_one_use_and_atomic_conflict(ledger):
     p = ledger.preview(doc([row(1), row(1)]), '100', 'S', session='v1')
     assert ledger.read('100', 'S')['total'] == 0

@@ -99,6 +99,7 @@ export async function requestJson(path, options = {}) {
   const bound = cloud && !!scope && [scope, ...Object.values(scope.sources || {})].some(target =>
     target?.account_id && target?.role_id && path.startsWith(`/api/accounts/${encodeURIComponent(target.account_id)}/roles/${encodeURIComponent(target.role_id)}/`))
   const stale = () => current !== epoch || (bound && scopedCurrent !== scopeEpoch)
+  const screenshot = !cloud && path === '/api/nte/gacha/screenshot' && method === 'POST' && body instanceof Blob
   const headers = { Accept: 'application/json', ...rest.headers }
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     if (cloud) headers['X-CSRF-Token'] = await obtainCsrf()
@@ -125,8 +126,8 @@ export async function requestJson(path, options = {}) {
   try {
     let result
     try {
-      result = await bounded(fetch(path, { ...rest, method, headers, credentials: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer', signal,
-        ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) }))
+      result = await bounded(fetch(path, { ...rest, method, headers, credentials: screenshot ? 'omit' : 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer', signal,
+        ...(body === undefined ? {} : { body: screenshot || typeof body === 'string' ? body : JSON.stringify(body) }) }))
     } catch (error) {
       // An unreachable service rejects with an English TypeError ("Failed to fetch").
       // Keep the type: wrappers with their own wording still recognise it.

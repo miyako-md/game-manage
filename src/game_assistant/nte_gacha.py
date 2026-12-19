@@ -177,6 +177,32 @@ class GachaStore:
         finally:
             db.close()
 
+    @staticmethod
+    def _check_ocr_overlap(db, role, rows):
+        # Screenshots have no upstream draw ID. Never count a matching second
+        # twice when combining a file export and OCR for the same pool.
+        incoming = {}
+        for row in rows:
+            key = (row['pool_group_id'], row['timestamp'])
+            incoming.setdefault(key, set()).add(row['uid'].startswith('ocr:'))
+        if any(len(kinds) > 1 for kinds in incoming.values()):
+            raise GachaError('同秒记录混有截图和文件流水，请先核对', 409)
+        # Bound lookups to incoming timestamps via records_by_pool_time. An
+        # incremental import should not scan years of unrelated ledger data.
+        by_pool = {}
+        for pool, stamp in incoming:
+            by_pool.setdefault(pool, []).append(stamp)
+        for pool, stamps in by_pool.items():
+            for offset in range(0, len(stamps), 500):
+                part = stamps[offset:offset+500]
+                placeholders = ','.join('?' for _ in part)
+                query = ("SELECT json_extract(payload, '$.timestamp'), uid FROM records "
+                         "WHERE role=? AND pool=? AND json_extract(payload, '$.timestamp') "
+                         f"IN ({placeholders})")
+                for stamp, uid in db.execute(query, (role, pool, *part)):
+                    if uid.startswith('ocr:') not in incoming[pool, stamp]:
+                        raise GachaError('与账本内另一来源的同秒记录重叠，请先核对后排除重叠行', 409)
+
     def _normalize(self, role, document, latest_confirmed=False, continuity_confirmed=False):
         if not role:
             raise GachaError('请先登录并选择异环角色', 409)
@@ -208,6 +234,9 @@ class GachaStore:
             unique[key] = row
         rows = _ordered(list(unique.values()))
         warnings = _warnings(document.get('scan', {}))
+        # Re-importing an archive cannot upgrade evidence from screenshot rows.
+        if any(r['uid'].startswith('ocr:') for r in rows):
+            warnings = sorted(set(warnings + ['SCREENSHOT_OCR']))
         coverage = []
         if own:
             raw_coverage = document.get('coverage')
@@ -271,6 +300,7 @@ class GachaStore:
             role, document, latest_confirmed=latest_confirmed, continuity_confirmed=continuity_confirmed)
         duplicates = 0
         with self._db() as db:
+            self._check_ocr_overlap(db, role, rows)
             self._check_metadata(db, role, _metadata(document))
             self._check_rules(db, role, _archive_rules(document))
             for row in rows:
@@ -304,6 +334,7 @@ class GachaStore:
         imported = 0
         with self._db() as db:
             db.execute('BEGIN IMMEDIATE')
+            self._check_ocr_overlap(db, role, rows)
             metadata = self._check_metadata(db, role, _metadata(document))
             archive_rules = _archive_rules(document)
             self._check_rules(db, role, archive_rules)

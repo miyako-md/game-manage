@@ -1,4 +1,5 @@
 <script setup>
+import NteScreenshotImport from './NteScreenshotImport.vue'
 import GachaLinkedFile from './GachaLinkedFile.vue'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { isCloudMode } from '../http-client.js'
@@ -13,6 +14,7 @@ import NteIcon from './NteIcon.vue'
 import { nteRewardIcon } from '../nte-icons.js'
 
 const props = defineProps({ importOpen: Boolean, accountId: { type: String, default: '' }, snapshot:{type:Object,default:null}, imageMode:{type:Boolean,default:false} })
+const screenshotMode = ref(false)
 const summary = ref(null), records = ref([]), recordTotal = ref(0), rules = ref([])
 const rewardIcon = row => nteRewardIcon({ id: row.reward_id, name: row.reward_name, type: row.reward_type })
 const pool = ref(''), offset = ref(0), busy = ref(false), error = ref(''), message = ref('')
@@ -46,6 +48,7 @@ async function load() {
   finally { if (id === generation) busy.value = false }
 }
 watch(() => props.accountId, () => {
+  screenshotMode.value = false
   generation++; listRequest++; fileRequest++; summary.value = null; records.value = []; rules.value = []; pool.value = ''; offset.value = 0
   documentData.value = null; fileName.value = ''; preview.value = null; latest.value = continuous.value = identity.value = false
   rulePool.value = ''; ruleLimit.value = ''; ruleNote.value = ''; ruleConfirmed.value = false; error.value = ''; message.value = ''; busy.value = false
@@ -64,6 +67,16 @@ function clearFile() {
   documentData.value = preview.value = null
   latest.value = continuous.value = identity.value = false
   error.value = message.value = fileName.value = ''
+}
+function switchImport() {
+  clearFile()
+  screenshotMode.value = !screenshotMode.value
+}
+function previewScreenshots(data) {
+  clearFile()
+  documentData.value = data
+  identity.value = true
+  inspect()
 }
 function linkedPreview(data) {
   clearFile()
@@ -86,7 +99,13 @@ async function chooseFile(event) {
 async function inspect() {
   const id = generation
   busy.value = true; error.value = ''; message.value = ''
-  try { const result = await previewLedger(importBody()); if (id === generation) preview.value = result }
+  try {
+    const result = await previewLedger(importBody())
+    if (id !== generation) return
+    if (screenshotMode.value && !cloudMode && String(result.role_id) !== props.accountId)
+      throw Error('角色已变化，请刷新账号后重新识别')
+    preview.value = result
+  }
   catch (e) { if (id === generation) error.value = e.message }
   finally { if (id === generation) busy.value = false }
 }
@@ -98,7 +117,13 @@ async function commitImport() {
     const result = await importLedger({ ...importBody(), preview_id: value.preview_id })
     if (id !== generation) return
     message.value = `导入完成：新增 ${result.imported ?? 0} 条，重复 ${result.duplicates ?? 0} 条`
-    preview.value = null; await load()
+    preview.value = null
+    if (screenshotMode.value) {
+      screenshotMode.value = false
+      documentData.value = null
+      identity.value = false
+    }
+    await load()
   } catch (e) { if (id === generation) error.value = e.message }
   finally { if (id === generation) busy.value = false }
 }
@@ -165,6 +190,9 @@ function pityGauge(item) {
       <p v-if="error" role="alert" class="notice error">{{ error }}</p><p v-if="message" role="status" class="notice">{{ message }}</p>
       <details v-if="!imageMode" :open="importOpen" class="panel import-panel"><summary>导入逐抽记录<AppIcon name="chevron" :size="14" class="t-disclosure" /></summary>
         <div class="panel-body">
+          <button type="button" class="ui-button small-button" :disabled="busy" @click="switchImport">{{ screenshotMode ? '返回 JSON 导入' : '导入截图或录屏' }}</button>
+          <NteScreenshotImport v-if="screenshotMode" :key="accountId" :busy="busy" @clear="clearFile" @preview="previewScreenshots" />
+          <template v-else>
           <GachaLinkedFile game="nte" :account="accountId" :busy="busy" @clear="clearFile" @preview="linkedPreview" />
           <div class="file-row">
             <label class="file-picker">选择 JSON 文件<input :key="accountId" ref="fileInput" type="file" accept=".json,application/json" :disabled="busy" @change="chooseFile" /></label>
@@ -173,6 +201,7 @@ function pityGauge(item) {
           </div>
           <div class="coverage"><label><input type="checkbox" v-model="latest" :disabled="busy" />包含导出时该卡池的最新一抽</label><label><input type="checkbox" v-model="continuous" :disabled="busy" />记录连续，无漏页或缺行</label><label><input type="checkbox" v-model="identity" :disabled="busy" />文件未标明角色编号时，确认属于当前角色</label></div>
           <div class="panel-actions"><button type="button" class="ui-button small-button" :disabled="busy || !documentData" @click="inspect">校验并预览</button><InfoHint text="文件有缺页或读取错误时，需补全记录才能计算垫抽。" /></div>
+          </template>
           <div v-if="preview" class="preview" role="status">
             <p class="preview-head"><strong>预览</strong><span class="chip"><b>{{ preview.record_count }}</b> 条</span><span class="chip">新增 <b>{{ preview.new_records }}</b></span><span class="chip">重复 <b>{{ preview.duplicates }}</b></span></p>
             <p v-if="preview.imported_rules?.length">同时恢复文件中的 {{ preview.imported_rules.length }} 条自定义规则。</p>
@@ -181,7 +210,7 @@ function pityGauge(item) {
             <ul v-if="preview.missing_requirements?.length"><li v-for="(note, index) in preview.missing_requirements" :key="index">{{ requirementLabel(note) }}</li></ul>
             <button type="button" class="ui-button small-button primary" :disabled="busy || (preview.identity_confirmation_required && !identity)" @click="commitImport">{{ cloudMode ? '确认导入到当前账号' : '确认导入到本机' }}</button>
           </div>
-          <details class="source-help"><summary>导入文件说明</summary><p>使用逐抽历史导出文件，或本账本导出的备份。社区出 S 汇总无法导入。</p><p><a href="https://github.com/Golumpa/nte-exporter" target="_blank" rel="noopener noreferrer">nte-exporter 文件格式说明 ↗</a></p></details>
+          <details v-if="!screenshotMode" class="source-help"><summary>导入文件说明</summary><p>使用逐抽历史导出文件，或本账本导出的备份。社区出 S 汇总无法导入。</p><p><a href="https://github.com/Golumpa/nte-exporter" target="_blank" rel="noopener noreferrer">nte-exporter 文件格式说明 ↗</a></p></details>
         </div>
       </details>
       <div v-if="summary?.pools?.length" class="pool-grid">
