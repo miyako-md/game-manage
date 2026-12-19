@@ -203,7 +203,8 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             from .group_settings import GroupSettingsService
             from .reminder_routes import install_reminder_routes
             reminder_store = ReminderStore(root / 'reminders.db')
-            reminders = ScopedReminderService(reminder_store, accounts)
+            snapshots = SnapshotStore(str(root / 'snapshots.db'))
+            reminders = ScopedReminderService(reminder_store, accounts, snapshots=snapshots)
             groups = GroupSettingsService(reminder_store)
             app.state.reminders = reminders
             app.state.qq_group_settings = groups
@@ -211,7 +212,6 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             login = ScopedLoginService(accounts, public_ip_url=settings.wuwa_login_public_ip_url)
             private_root = root / 'private'
             runtime = AccountRuntime(accounts, settings, private_root, login=login)
-            snapshots = SnapshotStore(str(root / 'snapshots.db'))
             private = install_cloud_private_routes(app, accounts, runtime, private_root, snapshots=snapshots)
             accounts.clear_private = private.clear_private
             private.allowlist(app)

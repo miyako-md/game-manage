@@ -1,11 +1,12 @@
 """Persistent isolated delivery claims and authenticated website inbox."""
+import hashlib
 import sqlite3
 import threading
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
-from .reminder_policy import ReminderRule, SHANGHAI, stamina_candidates
+from .reminder_policy import ReminderRule, SHANGHAI, in_quiet_time, stamina_candidates
 from .accounts.store import AccountNotFoundError
 
 
@@ -67,20 +68,28 @@ class ReminderStore:
     def set_rule(self, scope, rule):
         with self.transaction() as db:
             db.execute('INSERT INTO reminder_rules VALUES(?,?,?,?) ON CONFLICT(user_id,account_id,role_id) DO UPDATE SET body=excluded.body',
-                       (*self.scope_key(scope), rule.model_dump_json()))
+                       (*self.scope_key(scope), rule.model_dump_json(exclude_none=True)))
 
-    def claim(self, scope, rule_name, target, policy, now):
+    def claim(self, scope, rule_name, target, policy, now, *, once=False):
         timestamp, day = now.timestamp(), now.astimezone(SHANGHAI).date().isoformat()
         key = (*self.scope_key(scope), rule_name, target)
         with self.transaction() as db:
             row = db.execute('SELECT * FROM reminder_delivery WHERE user_id=? AND account_id=? AND role_id=? AND rule=? AND target=?', key).fetchone()
             if row:
+                if once and row['last_success'] is not None:
+                    return None
                 if row['lease_until'] is not None and row['lease_until'] > timestamp:
                     return None
                 if row['attempted_at'] is not None and timestamp - row['attempted_at'] < policy.cooldown_seconds:
                     return None
                 if row['success_day'] == day and row['success_count'] >= policy.daily_cap:
                     return None
+            if once:
+                # Expired deadlines cannot be re-issued. Bound retained keys
+                # without changing the shared reminders database schema.
+                db.execute("DELETE FROM reminder_delivery WHERE user_id=? AND account_id=? AND role_id=? "
+                           "AND rule LIKE 'draw:%' AND CAST(target AS INTEGER)<=?",
+                           (*self.scope_key(scope), int(timestamp * 1000)))
             lease = uuid.uuid4().hex
             db.execute('INSERT INTO reminder_delivery(user_id,account_id,role_id,rule,target,lease,lease_until,attempted_at) VALUES(?,?,?,?,?,?,?,?) '
                        'ON CONFLICT(user_id,account_id,role_id,rule,target) DO UPDATE SET lease=excluded.lease,lease_until=excluded.lease_until,attempted_at=excluded.attempted_at',
@@ -165,7 +174,8 @@ class ReminderStore:
 
 
 class ScopedReminderService:
-    def __init__(self, store, accounts, *, clock=None):
+    def __init__(self, store, accounts, *, clock=None, snapshots=None):
+        self.snapshots = snapshots
         self.store, self.accounts = store, accounts
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         accounts._listeners.append(self._grant_changed)
@@ -176,9 +186,9 @@ class ScopedReminderService:
         for row in rows:
             with self.store.transaction() as db:
                 for saved in db.execute('SELECT role_id,body FROM reminder_rules WHERE user_id=? AND account_id=?', (user_id,row[0])).fetchall():
-                    rule = ReminderRule.model_validate_json(saved['body']).model_copy(update={'enabled':False})
+                    rule = ReminderRule.model_validate_json(saved['body']).model_copy(update={'enabled':False, 'draw_deadline_hours':None})
                     db.execute('UPDATE reminder_rules SET body=? WHERE user_id=? AND account_id=? AND role_id=?',
-                               (rule.model_dump_json(),user_id,row[0],saved['role_id']))
+                               (rule.model_dump_json(exclude_none=True),user_id,row[0],saved['role_id']))
                 db.execute('UPDATE reminder_delivery SET lease=NULL,lease_until=NULL WHERE user_id=? AND account_id=?', (user_id,row[0]))
 
     def close(self):
@@ -192,12 +202,63 @@ class ScopedReminderService:
 
     def set_rule(self, scope, rule):
         info = self.accounts.describe(scope, active=False)
-        if rule.enabled and info['state'] != 'active':
-            raise AccountNotFoundError()
+        # A plan-only edit must not overwrite stamina/quiet settings. Older
+        # clients that only know stamina must not implicitly disable deadlines.
+        plan_only = rule.model_fields_set == {'draw_deadline_hours'}
+        if plan_only:
+            rule = self.store.get_rule(scope).model_copy(update={'draw_deadline_hours': rule.draw_deadline_hours})
+        elif 'draw_deadline_hours' not in rule.model_fields_set:
+            rule = rule.model_copy(update={'draw_deadline_hours': self.store.get_rule(scope).draw_deadline_hours})
+        if info['state'] != 'active':
+            if rule.draw_deadline_hours or (rule.enabled and not plan_only):
+                raise AccountNotFoundError()
+        if rule.draw_deadline_hours and info['provider'] == 'skland':
+            raise ValueError('passport required for draw plans')
         if info['game'] != 'nte' and rule.city_threshold_percent is not None:
             raise ValueError('city stamina only available for NTE')
         self.store.set_rule(scope, rule)
+        if rule.draw_deadline_hours:
+            self.check_draw_deadlines(scope)
         return rule
+
+    def check_draw_deadlines(self, scope):
+        if self.snapshots is None:
+            return
+        policy, now = self.store.get_rule(scope), self.clock()
+        if not policy.draw_deadline_hours or in_quiet_time(policy, now):
+            return
+        from .draw_plans import PROVIDERS, read_scoped_plan
+        info = self.accounts.describe(scope)
+        game = info['game']
+        if PROVIDERS.get(game) != info['provider']:
+            return
+        plan = read_scoped_plan(self.snapshots, scope, game)
+        if not plan:
+            return
+        stamp = int(now.timestamp() * 1000)
+        end = stamp + policy.draw_deadline_hours * 3600000
+        upcoming = [t for t in plan['targets'] if stamp < t['deadline'] <= end]
+        if not upcoming:
+            return
+        version, generation = self.accounts.snapshot_bounds(scope)
+        if version != info['version']:
+            return
+        labels = {'wuthering_waves':'鸣潮', 'nte':'异环', 'endfield':'终末地'}
+        for target in upcoming:
+            name = ' '.join(target['name'].split())
+            deadline = target['deadline']
+            # Identity survives reordering, budget adjustments and grant renewal.
+            identity = f"{generation}:{target['pool']}:{name}"
+            key = 'draw:' + hashlib.sha256(identity.encode()).hexdigest()
+            lease = self.store.claim(scope, key, str(deadline), policy, now, once=True)
+            if lease:
+                if self.accounts.describe(scope)['version'] != version:
+                    self.store.finish(lease, success=False, now=now)
+                    return
+                moment = datetime.fromtimestamp(deadline / 1000, SHANGHAI)
+                message = dict(title='卡池即将截止', source_read_at=now.isoformat(),
+                               body=f"{labels[game]} · {name} 将于 {moment:%Y-%m-%d %H:%M}（北京时间）截止。")
+                self.store.finish(lease, success=True, now=now, message=message, version=version)
 
     def inbox(self, scope):
         version, generation = self.accounts.snapshot_bounds(scope)

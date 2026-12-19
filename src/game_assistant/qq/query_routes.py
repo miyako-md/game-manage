@@ -29,7 +29,7 @@ class QueryBody(BaseModel):
     identity: IdentityBody
     command: Literal['help','status','overview','summary','roles','exploration','combat','progress','gacha',
                      'calendar','events','recent_events','refresh','dashboard','resources','realestate','vehicles','teams',
-                     'ship','honor','guide','retired']
+                     'ship','honor','guide','retired','draw_plan']
     game: Literal['wuthering_waves','nte','endfield'] | None = None
     image_requested: bool = False
     render_budget_seconds: float = Field(default=0, ge=0, le=10, allow_inf_nan=False)
@@ -165,6 +165,22 @@ class QqQueryService:
             names.update(str(e['name']) for e in entries or [] if isinstance(e,dict) and e.get('name'))
         if not names:return snapshot
         return QueryResult({**snapshot.payload,'owned_role_names':sorted(names)},snapshot.fetched_at,snapshot.state,snapshot.complete)
+
+    def _draw_plan(self, selected, game, context):
+        from game_assistant.draw_plans import PROVIDERS, read_scoped_plan, summarize_plan
+        scope = next((scope for row, scope in selected if row['provider'] == PROVIDERS[game]), None)
+        if scope is None:
+            return view.message(game, '终末地 · 抽卡规划', '请先在网站授权鹰角通行证。')
+        self._capture_scope(context, scope)
+        plan = read_scoped_plan(self.query_service.snapshots, scope, game)
+        if plan is None:
+            return view.message(game, GAME_NAMES[game]+' · 抽卡规划', '默认角色尚未保存规划，请在网站抽卡页填写余额和目标。')
+        now = self.clock()
+        now_ms = int(now.timestamp() * 1000)
+        card = view.draw_plan_document(game, summarize_plan(game, plan, now_ms), now_ms)
+        # Only the displayed projection participates in image fingerprints.
+        self._capture_snapshot(context, scope, 'draw_plan', QueryResult(card, now.isoformat(), 'ok', True))
+        return card
 
     def _ledger_snapshot(self, scope, game):
         """Read only an existing scoped shard; missing files never get initialized."""
@@ -385,7 +401,7 @@ class QqQueryService:
         read_cache={}
         if context is not None:
             labels={'help':'帮助','status':'状态','overview':'总览','summary':'查询','roles':'角色',
-                    'exploration':'探索','combat':'挑战','progress':'进度','gacha':'抽卡','calendar':'日历','events':'活动',
+                    'exploration':'探索','combat':'挑战','progress':'进度','gacha':'抽卡','draw_plan':'规划','calendar':'日历','events':'活动',
                     'recent_events':'近期活动','refresh':'刷新','resources':'资源','realestate':'房产','vehicles':'车辆','teams':'队伍',
                     'ship':'帝江号','honor':'光荣之路','guide':'攻略','retired':'帮助'}
             continuation=(GAME_NAMES[game]+' ' if game is not None and command not in ('overview','status') else '')+labels.get(command,command)
@@ -504,8 +520,9 @@ class QqQueryService:
                 return reply(card)
             if game is None or game not in GAME_NAMES:return reply(view.help_document())
             challenge=game=='endfield' and command=='combat'
-            selected=self._accounts(principal,game,metadata_only=challenge)
+            selected=self._accounts(principal,game,metadata_only=challenge or command=='draw_plan')
             if not selected:return reply(view.message(game,GAME_NAMES[game],GAME_NAMES[game]+'暂无有效授权账号；请在网站授权。'))
+            if command=='draw_plan':return reply(self._draw_plan(selected,game,context))
             if challenge:return reply(self._endfield_challenge_document(selected,context))
             if game=='endfield' and command in ('summary','roles','exploration','ship','gacha','honor'):
                 return reply(self._endfield_document(selected,command,context,read_cache,role_name))

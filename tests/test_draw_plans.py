@@ -108,3 +108,35 @@ def test_invalid_and_oversize(local):
     assert client.get(path).json() == first
     settings.nte_role_id = ''
     assert client.get(path).status_code == 401
+
+@pytest.mark.parametrize('game', ['wuthering_waves', 'nte', 'endfield'])
+def test_summary_matches_first_live_goal_and_receipt_cutoff(game):
+    from game_assistant.draw_plans import summarize_plan
+    now = 1_800_000_000_000
+    data = plan()
+    data['balances'].update(currency=159, limited=None, weapon=1979, moon=1)
+    data['useMoon'] = game == 'wuthering_waves'
+    data['targets'][0]['deadline'] = now
+    data['targets'][1].update(deadline=now + 10, pulls=13)
+    data['income'] = [dict(resource='weapon', amount=1, at=now + dt) for dt in (0, 10, 11)]
+    result = summarize_plan(game, data, now)
+    assert result['uncertainPools']['limited']
+    assert result['available']['limited'] == int(game == 'wuthering_waves')
+    target = result['target']
+    assert target['name'] == '目标乙'
+    expected = (20, 0, 10, 10) if game == 'endfield' else (13, 13, 13, 0)
+    assert tuple(target[k] for k in ('required', 'current', 'projected', 'gap')) == expected
+    assert summarize_plan(game, data, now + 10)['target'] is None
+
+
+def test_draw_summary_uses_only_the_authorized_plan(tmp_path):
+    from game_assistant.draw_plans import read_scoped_plan
+    client, app, bundle, _ = cloud_fixture(tmp_path, 'nte', 'tajiduo')
+    bundle.snapshots = SnapshotStore(str(tmp_path/'snapshots.db'))
+    path = f'/api/accounts/{A.account_id}/roles/{A.role_id}/draw-plan'
+    assert read_scoped_plan(bundle.snapshots, A, 'nte') is None
+    assert client.put(path, json=dict(client.get(path).json(), plan=plan())).status_code == 200
+    assert read_scoped_plan(bundle.snapshots, A, 'nte') == plan()
+    assert read_scoped_plan(bundle.snapshots, B, 'nte') is None
+    assert read_scoped_plan(bundle.snapshots, A, 'endfield') is None
+    bundle.snapshots._conn.close()

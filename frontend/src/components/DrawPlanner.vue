@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { drawPlanClient } from '../draw-plan-api.js'
 import { createPlan } from '../draw-plan.js'
+import DrawDeadlineInbox from './DrawDeadlineInbox.vue'
 import DrawPlanEditor from './DrawPlanEditor.vue'
 
 const props = defineProps({ game: {type:String, required:true}, owner: {type:String, required:true} })
@@ -65,6 +66,7 @@ onBeforeUnmount(() => { ++generation; globalThis.window?.removeEventListener?.('
     </div>
     <p v-if="error" class="notice" role="alert">{{ error }} <button class="ui-button small-button" type="button" :disabled="busy" @click="reload">重新读取</button></p>
     <DrawPlanEditor v-if="plan" :key="owner" :game="game" :plan="plan" :busy="busy" @dirty="dirty = $event" @save="transfer" />
+    <DrawDeadlineInbox v-if="plan && client?.reminders" :key="'reminder-' + owner" :api="client.reminders" />
   </section>
 </template>
 

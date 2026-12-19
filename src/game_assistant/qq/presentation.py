@@ -146,6 +146,43 @@ def help_document(game=None):
     return card
 
 
+def draw_plan_document(game, summary, now_ms):
+    labels = {
+        'wuthering_waves': {'limited': '活动角色', 'standard': '常驻角色或武器', 'weapon': '活动武器'},
+        'nte': {'limited': '限定角色', 'standard': '常驻角色', 'weapon': '弧盘'},
+        'endfield': {'limited': '特许干员', 'standard': '常驻干员', 'weapon': '武器申领'},
+    }[game]
+    fields = []
+    for key, label in labels.items():
+        prefix = '至少 ' if summary['uncertainPools'][key] else ''
+        fields.append(field(label, prefix + f"{summary['available'][key]:,} 抽"))
+    fields.append(field('手动校准', format_time(summary['calibratedAt'])))
+    sections = [{'title': '各池当前可抽 · 共用资源不可相加', 'fields': fields}]
+    notices = ['时间为北京时间，抽数按自定预算计算，不代表保底。']
+    target = summary['target']
+    if not target:
+        notices.append('暂无未截止目标，请到网站抽卡页设置。')
+    else:
+        # Names are user input, including possible chat markup and bidi controls.
+        name = ''.join(c for c in text(target['name']) if c.isprintable())
+        name = re.sub(r'[][<>@&]', ' ', name).strip() or '未命名目标'
+        minutes = (target['deadline'] - now_ms + 59999) // 60000
+        days, rest = divmod(minutes, 1440)
+        hours, mins = divmod(rest, 60)
+        remaining = (f'{days} 天 ' if days else '') + (f'{hours} 小时 ' if hours else '') + f'{mins} 分钟'
+        sections.append({'title': '首要目标 · ' + labels[target['pool']], 'fields': [
+            field('目标', name),
+            field('现有可分', f"{target['current']} 抽"),
+            field('含预计收入', f"{target['projected']} / {target['required']} 抽"),
+            field('预计缺口', f"{target['gap']} 抽"),
+            field('截止', format_time(target['deadline'])),
+            field('倒计时', '约 ' + remaining),
+        ]})
+        if target['uncertain']:
+            notices.append('部分余额未知，缺口只按已知资源估算。')
+    return document('summary', game, GAME_NAMES[game]+' · 抽卡规划', sections=sections, notices=notices)
+
+
 def account_fields(game, provider, payload):
     data = obj(payload)
     base = obj(data.get('base')) if provider=='skland' else data

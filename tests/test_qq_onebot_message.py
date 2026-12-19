@@ -120,3 +120,44 @@ def test_group_policy_refusals_become_fixed_texts_and_queries_are_forwarded(clou
     assert send('异环 活动') == {'text':GROUP_POLICY_ERRORS['group_rate_limited'],'matched':True}
     # Help and unrecognized text never spend the group's query budget.
     assert send('订阅动态 1')['matched'] is False
+
+
+def test_draw_plan_needs_current_group_binding_and_game_access(cloud):
+    app, client = cloud
+    def send(content, sender=IDENTITY):
+        payload = {**body(content), 'identity': sender}
+        return client.post('/internal/qq/message', json=payload, headers=AUTH).json()
+
+    assert '尚未绑定' in send('异环规划')['text']
+    code = write(client, '/api/qq/link-codes').json()['code']
+    assert send('绑定 '+code)['text'] == BINDING_SUCCESS
+    assert '尚未绑定' in send('异环规划', {**IDENTITY, 'sender_openid':'30001'})['text']
+    assert '尚未绑定' in send('异环规划', {**IDENTITY, 'group_openid':'20001'})['text']
+    write(client, '/api/admin/qq/groups/20000/settings',
+          dict(allowed_games=['nte'], image_preference=False, requests_per_minute=10), 'put')
+    assert send('鸣潮规划')['text'] == GROUP_POLICY_ERRORS['group_game_disabled']
+    assert '暂无有效授权账号' in send('异环规划')['text']
+
+
+@pytest.mark.parametrize('provider,command', [('kuro','鸣潮规划'), ('tajiduo','异环规划'), ('hypergryph','终末地规划')])
+def test_onebot_reads_saved_website_plan_without_collecting(cloud, provider, command):
+    import time
+    from game_assistant.identity.models import Principal
+    app, client = cloud
+    with app.state.identity.store.connect() as db:
+        user = db.execute("SELECT user_id FROM users WHERE username='admin'").fetchone()[0]
+    account = client.portal.call(app.state.accounts.save_verified, Principal(user,True), provider,
+                                 dict(user_id='fixture', center_uid='fixture', uid='fixture', role_id='fixture-role',
+                                      server_id='official', access_token='fixture', token='fixture'))
+    path = f"/api/accounts/{account['account_id']}/roles/{account['role_id']}/draw-plan"
+    now = int(time.time()*1000)
+    price = 500 if provider == 'hypergryph' else 160
+    plan = dict(balances=dict(currency=price*10, limited=2, standard=0, weapon=0), calibratedAt=now, useMoon=False,
+                targets=[dict(name='合成目标', pool='limited', pulls=20, deadline=now+7200000)],
+                income=[dict(resource='currency',amount=price*3,at=now+3600000)])
+    assert write(client, path, dict(client.get(path).json(), plan=plan), 'put').status_code == 200
+    code = write(client, '/api/qq/link-codes').json()['code']
+    assert client.post('/internal/qq/message', json=body('绑定 '+code), headers=AUTH).json()['text'] == BINDING_SUCCESS
+    reply = client.post('/internal/qq/message', json=body(command,'m2'), headers=AUTH).json()
+    assert reply['matched'] and '合成目标' in reply['text']
+    assert '预计缺口：5 抽' in reply['text'] and '倒计时' in reply['text']

@@ -18,6 +18,7 @@ VERBS.update({'帮助':'help','help':'help','数据坞':'calabash','calabash':'c
 VERBS.update({'理智':'stamina','练度':'training','全员练度':'training','training':'training',
               '地区':'regions','地区建设':'regions','regions':'regions','帝江号':'ship','ship':'ship','寻访战报':'gacha',
               '光荣之路':'honor','勋章':'honor','奖章':'honor','honor':'honor'})
+VERBS.update({'规划':'draw_plan','抽卡规划':'draw_plan','寻访规划':'draw_plan','plan':'draw_plan'})
 VERBS.update({'攻略':'guide','角色攻略':'guide','guide':'guide','guides':'guide'})
 PAGED_COMMANDS = frozenset(('help','overview','summary','status','roles','exploration','combat','progress','gacha','calendar','events','recent_events',
                             'resources','realestate','vehicles','teams','ship','honor'))
@@ -53,6 +54,7 @@ REGISTRY = (
     Entry('progress','资源与进度','成长进度','游戏 进度',WW+NTE),
     Entry('refresh','资源与进度','刷新缓存','刷新 游戏',ALL_GAMES),
     Entry('gacha','抽卡','抽卡记录','游戏 抽卡',ALL_GAMES),
+    Entry('draw_plan','抽卡','可抽次数与首要目标','游戏 规划',ALL_GAMES),
     Entry('recent_events','活动与日历','即将开始或结束的活动','游戏 近期活动',ALL_GAMES,bare=True),
     Entry('events','活动与日历','进行中的活动','游戏 活动',ALL_GAMES,bare=True),
     Entry('calendar','活动与日历','版本日历','游戏 日历',ALL_GAMES,bare=True),

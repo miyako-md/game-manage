@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { readView } from '../workspace-view.js'
 import { calendarEventKey, calendarStorageKey } from '../calendar-tools.js'
 import { cycle, customTasks, ordered, reorder, loadPreferences, savePreferences, expiredAccess, refillAt, modules } from '../overview-planner.js'
+import OverviewDrawPlans from './OverviewDrawPlans.vue'
 import AppIcon from './AppIcon.vue'
 import GameIcon from './GameIcon.vue'
 import ArtworkImage from './ArtworkImage.vue'
@@ -25,7 +26,7 @@ import { COLLECT_LABELS, createCollectController } from '../cloud-collect.js'
 import { newestFirst } from '../role-order.js'
 
 const props = defineProps({ userScope: { type: String, default: '' }, games: { type: Array, default: () => [] }, snapshots: { type: Object, default: () => ({}) },
-  accounts: { type: Object, default: () => ({}) }, readErrors: { type: Object, default: () => ({}) }, publicErrors: { type:Object, default:()=>({}) }, refreshErrors: { type: Object, default: () => ({}) },
+  planEntries: Object, accounts: { type: Object, default: () => ({}) }, readErrors: { type: Object, default: () => ({}) }, publicErrors: { type:Object, default:()=>({}) }, refreshErrors: { type: Object, default: () => ({}) },
   refreshing: { type: Object, default: () => ({}) }, collection: { type: Array, default: () => [] }, now: { type: Number, required: true }, loading: Boolean, refreshLabel: {type:String,default:'刷新数据'}, isAdmin: Boolean })
 const emit = defineEmits(['navigate', 'refresh'])
 // Administrator only: collect every public source now, then re-read the overview once all games finish.
@@ -343,6 +344,8 @@ function quickLinks(card) {
       <p v-if="!games.length && !loading" class="empty-page">暂无已启用的游戏。</p>
     </section>
 
+    <OverviewDrawPlans v-if="shown('gacha')" :cards="cards" :entries="planEntries" :user="userScope"
+      :snapshots="snapshots" :refreshing="refreshing" :now="now" @open="game => emit('navigate','plan',game)" />
     <div v-if="shown('deadlines') || shown('gacha')" class="ov-analytics">
       <section v-if="shown('deadlines')" v-reveal class="ov-deadlines cap-card" aria-labelledby="ov-deadline-title">
         <div class="card-heading">

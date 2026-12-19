@@ -24,13 +24,27 @@ export function drawPlanClient(game) {
     return { path, user_id, grant_id, version }
   }
   const owner = resolve()
-  async function run(options) {
+  function checkOwner() {
     if (JSON.stringify(resolve()) !== JSON.stringify(owner)) throw new Error('账号已变化，请重新打开抽卡页')
+  }
+  async function run(options) {
+    checkOwner()
     const data = await requestJson(owner.path, { timeoutMs: 15000, ...options })
     if (!data?.revision || !Object.hasOwn(data, 'plan')) throw new Error('规划数据响应异常')
     return data
   }
+  function reminder(suffix, options = {}) {
+    checkOwner()
+    if (!cloud) throw new Error('站内提醒仅在云端提供')
+    const base = owner.path.slice(0, -'/draw-plan'.length)
+    return requestJson(base + '/reminders' + suffix, { timeoutMs: 15000, ...options })
+  }
   return {
+    reminders: cloud ? {
+      rule: () => reminder(''),
+      inbox: () => reminder('/inbox'),
+      save: hours => reminder('', { method:'PUT', body:{ draw_deadline_hours:hours } }),
+    } : null,
     load: () => run({}),
     save: (revision, plan) => run({ method: 'PUT', body: { revision, plan } }),
   }

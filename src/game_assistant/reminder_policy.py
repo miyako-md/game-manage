@@ -25,6 +25,8 @@ class QuietPolicy(BaseModel):
 class ReminderRule(QuietPolicy):
     enabled: bool = False
     notify_full: bool = False
+    # Independently opt in to private website notices, even without stamina.
+    draw_deadline_hours: int | None = Field(default=None, ge=1, le=168)
     threshold_percent: int | None = Field(default=None, ge=1, le=99)
     city_threshold_percent: int | None = Field(default=None, ge=1, le=100)
     cooldown_seconds: int = Field(default=3600, ge=60, le=7 * 86400)
