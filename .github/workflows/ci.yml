@@ -9,7 +9,33 @@ permissions:
   contents: read
 
 jobs:
+  revision:
+    # Only a successful main push of this exact commit may satisfy a release
+    # push. PR merge refs, other workflows and in-progress runs never qualify.
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    outputs:
+      verified: ${{ steps.lookup.outputs.verified }}
+    steps:
+      - id: lookup
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/cloud-qq-public'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if proof=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+              -f branch=main -f event=push -f status=success -f head_sha="$GITHUB_SHA" -F per_page=1 \
+              --jq '.workflow_runs[0] | select(.head_branch == "main" and .event == "push" and .conclusion == "success") | [.head_sha, .id] | @tsv') \
+              && [[ "$proof" == "$GITHUB_SHA"$'\t'* && "${proof#*$'\t'}" =~ ^[0-9]+$ ]]; then
+            run_id=${proof#*$'\t'}
+            echo 'verified=true' >> "$GITHUB_OUTPUT"
+            echo "Reusing successful main run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - run: echo "Checked CI coverage for $GITHUB_SHA"
+
   test:
+    needs: revision
+    if: needs.revision.outputs.verified != 'true'
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -20,12 +46,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/uv-cache
+          key: uv-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.python }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
       - name: Install locked backend dependencies
+        env:
+          UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
         run: |
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install uv==0.12.3
@@ -47,11 +77,27 @@ jobs:
                   assert json.loads(package.read(path))["characters"], path
           PY
       - name: Backend tests
-        run: .\.venv\Scripts\python.exe -m pytest -q
+        run: .\.venv\Scripts\python.exe -m pytest -q --durations=30
       - name: Isolated runtime checks (never autostart)
         env:
           GA_RUN_RUNTIME_TESTS: '1'
-        run: .\.venv\Scripts\python.exe -m pytest tests/test_powershell_runtime.py -q -k "not current_user_autostart"
+        run: .\.venv\Scripts\python.exe -m pytest tests/test_powershell_runtime.py -q --durations=30 -k "not current_user_autostart"
+      - name: Check the exported QQ guide catalogue
+        env:
+          PYTHON: ${{ github.workspace }}\.venv\Scripts\python.exe
+        run: node scripts/export_qq_guides.mjs --check
+
+  frontend:
+    needs: revision
+    if: needs.revision.outputs.verified != 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci --registry=https://registry.npmjs.org
@@ -61,23 +107,28 @@ jobs:
       - name: Build dashboard
         working-directory: frontend
         run: npm run build
-      - name: Check the exported QQ guide catalogue
-        env:
-          PYTHON: ${{ github.workspace }}\.venv\Scripts\python.exe
-        run: node scripts/export_qq_guides.mjs --check
+
   browser-render:
+    needs: revision
+    if: needs.revision.outputs.verified != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/uv-cache
+          key: uv-v1-${{ runner.os }}-${{ runner.arch }}-3.12-${{ hashFiles('uv.lock', 'pyproject.toml') }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install locked browser render dependencies
+        env:
+          UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
         run: |
           python -m pip install uv==0.12.3
           uv sync --locked --extra dev --extra qq --extra qq-render --python 3.12
@@ -125,7 +176,7 @@ jobs:
           tests/test_system_update_version.py
           tests/test_system_update_worker.py
           tests/test_release_build_metadata.py
-          -q
+          -q --durations=30
       - name: Verify channel identity and public-source authorization on Linux
         run: >-
           .venv/bin/python -m pytest
@@ -142,7 +193,7 @@ jobs:
           tests/test_bilibili_auth_service.py
           tests/test_auth_routes.py
           tests/test_wuwa_login_initialization.py
-          -q
+          -q --durations=30
       - name: Verify privileged updater isolation in temporary Linux units
         run: >-
           sudo env
@@ -151,7 +202,7 @@ jobs:
           PYTHONPATH="$GITHUB_WORKSPACE/src"
           "$GITHUB_WORKSPACE/.venv/bin/python" -m pytest
           tests/test_system_update_linux_runtime.py
-          -p no:cacheprovider -q
+          -p no:cacheprovider -q --durations=30
       - name: Verify real offline browser rendering
         env:
           DEBUG: 'pw:browser'
@@ -161,4 +212,4 @@ jobs:
           tests/test_qq_complete_parity.py
           tests/test_qq_nte_role_rendering.py
           tests/test_qq_endfield_shared_rendering.py
-          -q
+          -q --durations=30

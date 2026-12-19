@@ -253,13 +253,16 @@ def test_cloud_refresh_enqueues_without_waiting(tmp_path):
     from game_assistant.cloud_app import create_cloud_app
     from tests.test_identity import write
     settings = cloud_settings(tmp_path,wuwa_enabled=False,nte_enabled=False,endfield_enabled=False)
-    app = create_cloud_app(settings)
+    app = create_cloud_app(settings, start_scheduler=False)
     admin = app.state.identity.bootstrap_admin('admin','Admin-password-123')
     invite = app.state.identity.create_invite(admin)
     with TestClient(app,base_url='https://cloud.example') as client:
         user = write(client,'/api/identity/register',{'username':'alice','password':'Password-alice-123',
                                                     'invite':invite}).json()['user_id']
         async def seed():
+            # Use the real queue and lease, without periodic jobs. Otherwise drain()
+            # also waits for the daily guide crawl if the runner is past 05:30 CST.
+            app.state.scheduler.start(periodic=False)
             row = app.state.accounts.save_verified(Principal(user,False),'tajiduo',
                 {'center_uid':'verified-user','role_id':'77','access_token':'private-token','device_id':'device'})
             scope = app.state.accounts.require_scope(Principal(user,False),row['account_id'],row['role_id'])
