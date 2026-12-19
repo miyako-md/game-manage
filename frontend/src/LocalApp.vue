@@ -1,4 +1,5 @@
 <script setup>
+import { calendarHash } from './dashboard.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as api from './api.js'
 import { getAuthStatus } from './auth-api.js'
@@ -78,8 +79,10 @@ function sidebarNavigate(event) {
   if (mobileNavigation.value) nextTick(() => mainContent.value?.focus({ preventScroll: true }))
 }
 function mediaChanged(event) { mobileNavigation.value = event.matches; if (!event.matches) menuOpen.value = false }
-function navigate(page, game = '') {
-  window.location.hash = page === 'game' ? `/game/${encodeURIComponent(game)}` : page === 'calendar' ? `/calendar${game ? '?game=' + encodeURIComponent(game) : ''}` : page === 'accounts' ? '/accounts' : '/'
+const loginPanel = ref(null)
+function navigate(page, game = '', eventKey = '') {
+  if (page === 'accounts' && game) loginPanel.value?.reauthorize(game)
+  window.location.hash = page === 'game' ? `/game/${encodeURIComponent(game)}` : page === 'calendar' ? calendarHash(game, eventKey).slice(1) : page === 'accounts' ? '/accounts' : '/'
   menuOpen.value = false
 }
 async function refreshAll() { if (!refreshing.value) await Promise.all(state.games.map(game => dashboard.refresh(game.game_id))) }
@@ -142,9 +145,9 @@ onBeforeUnmount(() => { clearInterval(timer); clearInterval(clockTimer); stopFol
       <main id="main-content" ref="mainContent" tabindex="-1" class="workspace-main">
         <div v-if="state.loadError" class="service-error" role="alert"><div><strong>暂时无法读取游戏数据</strong></div><button class="ui-button" :disabled="state.loading" @click="dashboard.load">重试连接</button></div>
         <OverviewPage v-if="route.page === 'overview'" class="t-page" :games="state.games" :snapshots="state.snapshots" :accounts="state.accounts" :collection="state.collection" :read-errors="state.readErrors" :refresh-errors="state.refreshErrors" :refreshing="state.refreshing" :now="now" :loading="state.loading" @navigate="navigate" @refresh="refreshAll" />
-        <CalendarPage v-else-if="route.page === 'calendar'" class="t-page" :games="state.games" :snapshots="state.snapshots" :loading="state.loading" :initial-game-id="route.game" :read-errors="calendarErrors" />
+        <CalendarPage :initial-event-key="route.eventKey" v-else-if="route.page === 'calendar'" class="t-page" :games="state.games" :snapshots="state.snapshots" :loading="state.loading" :initial-game-id="route.game" :read-errors="calendarErrors" />
         <template v-else-if="route.page === 'game'"><GameCard v-if="selectedGame" class="t-page" :key="`${selectedGame.game_id}:${accountRevisions[selectedGame.game_id] || 0}:${route.tab || ''}:${jumps}`" :game="selectedGame" :auth-account="state.accounts[selectedGame.game_id]" :initial-section="route.tab || 'overview'" :collection-status="state.collection" :external-snapshots="state.snapshots[selectedGame.game_id] || {}" :external-refreshing="!!state.refreshing[selectedGame.game_id]" :external-error="state.refreshErrors[selectedGame.game_id] || state.readErrors[selectedGame.game_id] || ''" @refresh="dashboard.refresh(selectedGame.game_id)" @calendar="navigate('calendar', selectedGame.game_id)" /><div v-else class="empty-page"><p>{{ state.loading ? '加载中…' : '这个游戏尚未启用。' }}</p><button class="ui-button" @click="navigate('overview')">返回总览</button></div></template>
-        <div v-show="route.page === 'accounts'" class="accounts-page"><header class="page-heading"><div class="page-heading-copy"><h1>社区账号</h1></div></header><LoginPanel @account-changed="onAccountChanged" /><section class="connection-note"><AppIcon name="shield" :size="16" /><p>凭据在本机加密保存。</p></section></div>
+        <div v-show="route.page === 'accounts'" class="accounts-page"><header class="page-heading"><div class="page-heading-copy"><h1>社区账号</h1></div></header><LoginPanel ref="loginPanel" @account-changed="onAccountChanged" /><section class="connection-note"><AppIcon name="shield" :size="16" /><p>凭据在本机加密保存。</p></section></div>
         <BilibiliSourcePanel v-if="route.page === 'overview' || route.page === 'game'" :game-id="route.page === 'game' ? route.game : ''" @collected="dashboard.loadSnapshots()" />
       </main>
     </div>

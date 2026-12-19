@@ -42,6 +42,18 @@ test('late layout and menu width changes settle the default position', t => {
     assert.ok(Math.abs(view.fraction()-1/3)<1e-9)
   }
 })
+test('deep links reveal a distant activity without scrolling the surrounding page', t => {
+  const view = fixture(t)
+  const marker=window.document.createElement('button')
+  marker.className='timeline-event is-selected'
+  view.root.append(marker)
+  view.root.getBoundingClientRect=()=>({left:50,top:30})
+  marker.getBoundingClientRect=()=>({left:50+2250-view.root.scrollLeft,top:30+950-view.root.scrollTop,width:60,height:45})
+  Object.defineProperty(view.root,'clientHeight',{value:640})
+  view.controller.reset()
+  assert.ok(view.root.scrollLeft>1200)
+  assert.ok(view.root.scrollTop>400)
+})
 
 test('pointer, wheel and keyboard interaction stop automatic repositioning until a new range is opened', t => {
   for (const event of ['pointerdown','wheel','keydown']) {

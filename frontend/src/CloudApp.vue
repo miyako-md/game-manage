@@ -1,4 +1,5 @@
 <script setup>
+import { calendarHash } from './dashboard.js'
 import MenuSelect from './components/MenuSelect.vue'
 import { computed, nextTick, onMounted, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { createCloudDashboard } from './cloud-dashboard.js'
@@ -28,6 +29,7 @@ const QqBindingPanel = lazyPage(() => import('./components/QqBindingPanel.vue'))
 const LoginPanel = lazyPage(() => import('./components/LoginPanel.vue'))
 const CalendarPage = lazyPage(() => import('./components/CalendarPage.vue'))
 const CloudBilibiliSourcePanel = lazyPage(() => import('./components/CloudBilibiliSourcePanel.vue'))
+const DashboardStatus = lazyPage(() => import('./components/DashboardStatus.vue'))
 const CloudGuideAdminPanel = lazyPage(() => import('./components/CloudGuideAdminPanel.vue'))
 const CloudSklandConnect = lazyPage(() => import('./components/CloudSklandConnect.vue'))
 const SearchDialog = lazyPage(() => import('./components/SearchDialog.vue'))
@@ -35,6 +37,8 @@ const dashboard = createCloudDashboard(), state = dashboard.state
 const initialHash = globalThis.window?.location?.hash || ''
 const initialRoute = /#\/sessions(?:$|\?)/.test(initialHash) ? {page:'sessions',game:''} : readRoute(initialHash)
 const page = ref(initialRoute.page), logoutBusy = ref(false), overviewRefreshing = ref(false)
+const calendarEvent = ref(initialRoute.eventKey || '')
+const loginGame = ref('')
 const calendarGame = ref(initialRoute.page === 'calendar' ? initialRoute.game || 'all' : 'all'), now = ref(Date.now())
 const publicGame = ref('wuthering_waves'), publicSnapshots = ref({})
 const calendarSnapshots = ref({}), calendarReadErrors = ref({}), calendarLoading = ref(false)
@@ -84,7 +88,7 @@ function handleKey(event) {
 function syncRoute() {
   const hash=globalThis.window?.location?.hash || '', route=/#\/sessions(?:$|\?)/.test(hash)?{page:'sessions',game:''}:readRoute(hash)
   page.value=route.page; routeGame=route.page==='game'?route.game:''; routeTab.value=route.page==='game'?route.tab || '':''
-  if(route.page==='calendar') { calendarGame.value=route.game || 'all'; if(state.user)loadCalendar() }
+  if(route.page==='calendar') { calendarEvent.value=route.eventKey || ''; calendarGame.value=route.game || 'all'; if(state.user)loadCalendar() }
   if(routeGame && state.user) { const account=state.accounts.find(a=>a.state!=='revoked' && gameFor(a)===routeGame); if(account && gameFor(state.selected)!==routeGame)dashboard.selectAccount(account); if(account){publicGame.value=routeGame;loadPublic(routeGame)} }
   menuOpen.value=false;globalThis.window?.scrollTo?.({top:0,behavior:'instant'});nextTick(()=>mainContent.value?.focus?.({preventScroll:true}))
 }
@@ -142,13 +146,27 @@ const overviewSnapshots = computed(() => Object.fromEntries(overviewGames.value.
   }
   return [game.game_id, { ...snaps, ...publicSnapshots.value[game.game_id], ...calendarSnapshots.value[game.game_id] }]
 })))
-const overviewAccounts = computed(() => Object.fromEntries(overviewGames.value.map(game => [game.game_id,{state:'connected'}])))
+const overviewAccounts = computed(() => Object.fromEntries(overviewGames.value.map(({game_id}) => {
+  const entry = overviewEntries.value[game_id]
+  const accounts = [entry?.account, ...Object.values(entry?.sources || {}).map(source => source.account)]
+  const expired = accounts.some(a => ['expired','auth_expired'].includes(a?.state))
+  return [game_id, { state: expired ? 'expired' : 'connected' }]
+})))
 const overviewErrors = computed(() => Object.fromEntries(overviewGames.value.flatMap(game => {
   const snap=Object.entries(overviewSnapshots.value[game.game_id] || {}).filter(([cap])=>!['news','events','announcement'].includes(cap)).map(([,snap])=>snap).find(s=>s?.error || s?.poll_status?.error), error=snap?.error || snap?.poll_status?.error
   return error?[[game.game_id,error]]:[]
 })))
 const overviewPublicErrors = computed(()=>Object.fromEntries(overviewGames.value.map(game=>[game.game_id,['events','news'].map(cap=>dataReadIssue(cap,overviewSnapshots.value[game.game_id]?.[cap])).filter(Boolean)])))
-const overviewCollection = computed(() => overviewGames.value.flatMap(game => Object.entries(overviewSnapshots.value[game.game_id] || {}).filter(([cap])=>!['news','events'].includes(cap)).map(([cap,snap])=>({game_id:game.game_id,capability:cap,state:collectionState(snap)==='failed'?'error':snap?.state === 'never' ? 'never' : snap?.state || 'never',last_success_at:snap?.fetched_at}))))
+const overviewCollection = computed(() => overviewGames.value.flatMap(game =>
+  Object.entries(overviewSnapshots.value[game.game_id] || {})
+    .filter(([cap]) => !['news','events','announcement','teams'].includes(cap))
+    .map(([cap, snap]) => ({
+      game_id: game.game_id, capability: cap,
+      state: snap?.poll_status?.state === 'auth_expired' || snap?.state === 'auth_expired'
+        ? 'auth_expired' : collectionState(snap) === 'failed' ? 'error' : snap?.state || 'never',
+      last_success_at: snap?.poll_status?.last_success_at || snap?.fetched_at,
+      consecutive_failures: snap?.poll_status?.consecutive_failures || 0,
+    }))))
 const selectedGame = computed(() => gameFor(state.selected) || (page.value === 'game' ? routeGame : ''))
 // Search sees each game with the tabs its cloud page shows (GameCard adds news and events).
 const searchGames = computed(() => overviewGames.value.map(game => ({ ...game, capabilities: [...game.capabilities, 'news', 'events'] })))
@@ -162,7 +180,7 @@ let timer, stopTheme, publicGeneration = 0, calendarGeneration = 0
 function clearPublicData() {
   publicGeneration++; calendarGeneration++; publicReadVersions.clear(); publicReads.clear()
   publicSnapshots.value = {}
-  calendarSnapshots.value = {}; calendarReadErrors.value = {}; calendarLoading.value = false; calendarGame.value = 'all'
+  calendarSnapshots.value = {}; calendarReadErrors.value = {}; calendarLoading.value = false; calendarGame.value = 'all'; calendarEvent.value = ''
 }
 // A reload or a login on #/sessions leaves the page unchanged, so its watcher stays silent and the list is asked for here.
 // When the route changes the page (a login after a logout), the watcher asks.
@@ -209,9 +227,24 @@ async function loadPublic(game = publicGame.value) {
   // Each read preserves its own error; one failure must not end the other read.
   await Promise.allSettled([readPublicSnapshot(game,'news'), readPublicSnapshot(game,'events')])
 }
-function openCalendar(game = 'all') { calendarGame.value = game; page.value = 'calendar'; writeRoute('calendar',game); sidebarNavigate() }
+function openCalendar(game = 'all', eventKey = '') {
+  calendarGame.value = game
+  calendarEvent.value = eventKey
+  page.value = 'calendar'
+  if (globalThis.window) window.location.hash = calendarHash(game, eventKey)
+  sidebarNavigate()
+}
 function openAccount(account, role) { if (!account) return; const choice = gameFor(account) === 'endfield' && endfieldChoices.value.find(row => sameChoice(row, account, role || defaultRole(account))); if (choice) { account = choice.account; role = choice.role } dashboard.selectAccount(account, role); publicGame.value = gameFor(account) || 'wuthering_waves'; page.value = 'game'; routeGame=publicGame.value; writeRoute('game',routeGame); sidebarNavigate(); loadPublic(publicGame.value) }
-function navigate(destination, game) { if (destination === 'calendar') openCalendar(game || 'all'); else if (destination === 'game') openAccount(overviewOwners.value[game]); else setPage(destination) }
+function navigate(destination, game, eventKey) {
+  if (destination === 'accounts') {
+    loginGame.value = game
+    setPage('accounts')
+    return
+  }
+  if (destination === 'calendar') openCalendar(game || 'all', eventKey)
+  else if (destination === 'game') openAccount(overviewOwners.value[game])
+  else setPage(destination)
+}
 async function readOverview() { await Promise.all([readSnapshots(), dashboard.loadOverview(), ...ownerGames.value.map(game=>loadPublic(game.game_id))]) }
 async function refreshOverview() {
   if (overviewRefreshing.value) return
@@ -243,6 +276,7 @@ async function loadCalendar() {
 watch(()=>state.accounts,()=>{if(routeGame && page.value==='game'){const account=state.accounts.find(a=>a.state!=='revoked' && gameFor(a)===routeGame);if(account && state.selected && gameFor(state.selected)!==routeGame)openAccount(account)}}, {flush:'post'})
 watch(dataKey, () => { if(page.value === 'overview') readOverview(); else if(page.value === 'game') readSnapshots() })
 watch(() => state.user?.user_id, clearPublicData, { flush: 'sync' })
+watch(page, value => { if (value !== 'accounts') loginGame.value = '' })
 watch(page, value => { if (value === 'sessions') dashboard.loadSessions(); if (value === 'calendar') loadCalendar(); if(value === 'overview') readOverview(); if(value === 'game') readSnapshots() })
 let polling = false, lastPoll = Date.now()
 const POLL_INTERVAL = 60000
@@ -290,9 +324,9 @@ onBeforeUnmount(() => { globalThis.window?.removeEventListener('hashchange',sync
     </div>
       <div class="workspace-body" :inert="mobileNavigation && menuOpen"><header class="workspace-topbar"><div class="topbar-left"><button class="search-trigger" type="button" aria-haspopup="dialog" :aria-keyshortcuts="macKeys ? 'Meta+K' : 'Control+K'" @click="openSearch"><AppIcon name="search" :size="16" /><span>搜索页面、游戏、活动和角色</span><kbd aria-hidden="true">{{ macKeys ? '⌘ K' : 'Ctrl K' }}</kbd></button></div><div class="topbar-right"><span class="topbar-date"><AppIcon name="calendar" :size="15" /><span>{{ today }}</span></span><ThemeToggle /><SystemUpdateControl :allowed="state.user.is_admin === true" /><button class="ui-button small-button" :disabled="logoutBusy" @click="logout">退出登录</button></div></header>
       <main id="main-content" ref="mainContent" tabindex="-1" class="workspace-main cloud-content"><p v-if="state.error" role="alert">{{ state.error }}</p>
-        <template v-if="page === 'accounts'"><header class="page-heading"><div class="page-heading-copy"><h1>账号与授权</h1></div></header><CloudBilibiliSourcePanel v-if="state.user.is_admin" :key="state.user.user_id" /><CloudGuideAdminPanel v-if="state.user.is_admin" :key="state.user.user_id" /><QqBindingPanel :key="state.user.user_id" /><AccountSettings :key="state.user.user_id" :accounts="state.accounts" :is-admin="state.user.is_admin" @changed="dashboard.loadAccounts()" /><LoginPanel :key="state.user.user_id" @account-changed="dashboard.loadAccounts()" /><CloudSklandConnect :key="state.user.user_id" :accounts="state.accounts" :user-id="state.user.user_id" @changed="dashboard.loadAccounts()" /></template>
-        <section v-else-if="page === 'calendar'" class="cloud-calendar"><div class="cloud-calendar-controls"><button class="ui-button" :disabled="calendarLoading" @click="loadCalendar">刷新活动</button></div><CalendarPage :key="state.user.user_id" :games="publicGames" :snapshots="calendarSnapshots" :initial-game-id="calendarGame" :read-errors="calendarReadErrors" :loading="calendarLoading" show-source-status /></section><section v-else-if="page === 'sessions'" class="cloud-sessions"><header class="page-heading"><div class="page-heading-copy"><h1>网站会话</h1></div><button class="ui-button" @click="dashboard.loadSessions()"><AppIcon name="refresh" :size="15" />刷新</button></header><div class="cap-card session-card"><p class="session-note">撤销后，该设备需要重新登录。</p><article v-for="(session, index) in state.sessions" :key="session.session_id"><AppIcon name="shield" :size="20" /><p>会话 {{ index + 1 }} · 创建 {{ displayBeijing(session.created_at) }} · 过期 {{ displayBeijing(session.expires_at) }}</p><button class="ui-button small-button" @click="revoke(session.session_id)">撤销此会话</button></article></div></section>
-<template v-else><template v-if="page === 'overview'"><OverviewPage :games="overviewGames" :snapshots="overviewSnapshots" :accounts="overviewAccounts" :read-errors="overviewErrors" :public-errors="overviewPublicErrors" :collection="overviewCollection" :now="now" :loading="state.loading || state.overviewLoading" :refreshing="{ overview: overviewRefreshing }" :is-admin="state.user.is_admin === true" @navigate="navigate" @refresh="refreshOverview" /><details class="cloud-owner-note"><summary>数据来源</summary><p v-for="game in overviewGames" :key="game.game_id">{{ game.display_name }} · {{ game.game_id === 'endfield' && overviewEntries[game.game_id] ? choiceSources(overviewEntries[game.game_id]) : providerName(overviewOwners[game.game_id]) }} · {{ overviewOwners[game.game_id].roles?.find(r=>r.is_default)?.display_name || overviewOwners[game.game_id].roles?.[0]?.display_name || '未命名角色' }}{{ overviewOwners[game.game_id].roles?.some(r=>r.is_default) ? '（默认）' : '' }}</p></details><p v-if="!state.accounts.length">还没有游戏账号，请到「账号与授权」登录。</p></template><template v-else><header class="cloud-game-heading"><template v-if="selectedGame === 'endfield'"><p class="cloud-identity">终末地 · {{ selectedChoice ? choiceSources(selectedChoice) : '游戏档案' }}</p><label v-if="endfieldChoices.length">查看角色<MenuSelect class="cloud-identity-menu" label="查看角色" :model-value="selectedChoice?.key || ''" :options="endfieldChoices.map(choice => ({ value: choice.key, label: choiceName(choice) }))" @change="openChoice" /></label></template><template v-else><p class="cloud-identity">{{ state.selected ? providerName(state.selected) : '游戏档案' }}</p><label v-if="state.selected">查看授权<MenuSelect class="cloud-identity-menu" label="查看授权" :model-value="state.selected.account_id" :options="state.accounts.filter(a=>gameFor(a)===selectedGame).map((account,index) => ({value:account.account_id,label:`${providerName(account)} · 授权 ${index+1}`}))" @change="openAccount(state.accounts.find(a=>a.account_id === $event))" /></label><label v-if="state.selected">查看角色<MenuSelect class="cloud-identity-menu" label="查看角色" :model-value="state.role" :options="(state.selected.roles || []).map((role,index) => ({value:role.role_id,label:`${role.display_name || `角色 ${index + 1}`}${role.is_default ? '（默认）' : ''}`}))" @change="dashboard.selectAccount(state.selected, $event)" /></label></template></header><p v-if="!state.accounts.length">还没有游戏账号，请到「账号与授权」登录。</p><p v-if="state.accounts.length && !state.selected" role="status">当前角色的授权已失效，请重新选择角色或到「账号与授权」检查。</p><p v-if="state.selected?.state === 'revoked'">此项授权已撤销，请重新授权。</p><template v-else-if="state.selected && state.role"><p v-for="[cap, value] in refreshMessages" :key="cap" role="status">{{ refreshLabel(cap) }}：{{ value }}</p><CloudGameCard :key="`${dataKey}:${routeTab}:${jumps}`" :section="routeTab || 'overview'" :account="state.selected" :role="state.role" :user-id="state.user.user_id" :is-admin="state.user.is_admin" :refreshing="refreshPending" :snapshots="state.snapshots" :read-states="state.readStates" :sources="state.sources" :source-snapshots="state.sourceSnapshots" :public-snapshots="publicSnapshots[selectedGame] || {}" @calendar="openCalendar(selectedGame)" @refresh="refresh" /></template><p v-else-if="state.selected && !state.role">此授权暂无角色，请到「账号与授权」检查。</p></template></template>
+        <template v-if="page === 'accounts'"><header class="page-heading"><div class="page-heading-copy"><h1>账号与授权</h1></div></header><CloudBilibiliSourcePanel v-if="state.user.is_admin" :key="state.user.user_id" /><CloudGuideAdminPanel v-if="state.user.is_admin" :key="state.user.user_id" /><QqBindingPanel :key="state.user.user_id" /><AccountSettings :key="state.user.user_id" :accounts="state.accounts" :is-admin="state.user.is_admin" @changed="dashboard.loadAccounts()" /><LoginPanel :initial-game="loginGame" :key="state.user.user_id" @account-changed="dashboard.loadAccounts()" /><CloudSklandConnect :key="state.user.user_id" :accounts="state.accounts" :user-id="state.user.user_id" @changed="dashboard.loadAccounts()" /></template>
+        <section v-else-if="page === 'calendar'" class="cloud-calendar"><div class="cloud-calendar-controls"><button class="ui-button" :disabled="calendarLoading" @click="loadCalendar">刷新活动</button><small>仅更新显示，不重新采集</small></div><CalendarPage :initial-event-key="calendarEvent" :user-scope="String(state.user.user_id)" :key="state.user.user_id" :games="publicGames" :snapshots="calendarSnapshots" :initial-game-id="calendarGame" :read-errors="calendarReadErrors" :loading="calendarLoading" show-source-status /></section><section v-else-if="page === 'sessions'" class="cloud-sessions"><header class="page-heading"><div class="page-heading-copy"><h1>网站会话</h1></div><button class="ui-button" @click="dashboard.loadSessions()"><AppIcon name="refresh" :size="15" />刷新</button></header><div class="cap-card session-card"><p class="session-note">撤销后，该设备需要重新登录。</p><article v-for="(session, index) in state.sessions" :key="session.session_id"><AppIcon name="shield" :size="20" /><p>会话 {{ index + 1 }} · 创建 {{ displayBeijing(session.created_at) }} · 过期 {{ displayBeijing(session.expires_at) }}</p><button class="ui-button small-button" @click="revoke(session.session_id)">撤销此会话</button></article></div></section>
+<template v-else><template v-if="page === 'overview'"><OverviewPage :key="state.user.user_id" :user-scope="String(state.user.user_id)" :games="overviewGames" :snapshots="overviewSnapshots" :accounts="overviewAccounts" :read-errors="overviewErrors" :public-errors="overviewPublicErrors" :collection="overviewCollection" :now="now" :loading="state.loading || state.overviewLoading" :refreshing="{ overview: overviewRefreshing }" :is-admin="state.user.is_admin === true" @navigate="navigate" @refresh="refreshOverview"><DashboardStatus v-if="state.user.is_admin" :key="state.user.user_id" /></OverviewPage><details class="cloud-owner-note"><summary>数据来源</summary><p v-for="game in overviewGames" :key="game.game_id">{{ game.display_name }} · {{ game.game_id === 'endfield' && overviewEntries[game.game_id] ? choiceSources(overviewEntries[game.game_id]) : providerName(overviewOwners[game.game_id]) }} · {{ overviewOwners[game.game_id].roles?.find(r=>r.is_default)?.display_name || overviewOwners[game.game_id].roles?.[0]?.display_name || '未命名角色' }}{{ overviewOwners[game.game_id].roles?.some(r=>r.is_default) ? '（默认）' : '' }}</p></details><p v-if="!state.accounts.length">还没有游戏账号，请到「账号与授权」登录。</p></template><template v-else><header class="cloud-game-heading"><template v-if="selectedGame === 'endfield'"><p class="cloud-identity">终末地 · {{ selectedChoice ? choiceSources(selectedChoice) : '游戏档案' }}</p><label v-if="endfieldChoices.length">查看角色<MenuSelect class="cloud-identity-menu" label="查看角色" :model-value="selectedChoice?.key || ''" :options="endfieldChoices.map(choice => ({ value: choice.key, label: choiceName(choice) }))" @change="openChoice" /></label></template><template v-else><p class="cloud-identity">{{ state.selected ? providerName(state.selected) : '游戏档案' }}</p><label v-if="state.selected">查看授权<MenuSelect class="cloud-identity-menu" label="查看授权" :model-value="state.selected.account_id" :options="state.accounts.filter(a=>gameFor(a)===selectedGame).map((account,index) => ({value:account.account_id,label:`${providerName(account)} · 授权 ${index+1}`}))" @change="openAccount(state.accounts.find(a=>a.account_id === $event))" /></label><label v-if="state.selected">查看角色<MenuSelect class="cloud-identity-menu" label="查看角色" :model-value="state.role" :options="(state.selected.roles || []).map((role,index) => ({value:role.role_id,label:`${role.display_name || `角色 ${index + 1}`}${role.is_default ? '（默认）' : ''}`}))" @change="dashboard.selectAccount(state.selected, $event)" /></label></template></header><p v-if="!state.accounts.length">还没有游戏账号，请到「账号与授权」登录。</p><p v-if="state.accounts.length && !state.selected" role="status">当前角色的授权已失效，请重新选择角色或到「账号与授权」检查。</p><p v-if="state.selected?.state === 'revoked'">此项授权已撤销，请重新授权。</p><template v-else-if="state.selected && state.role"><p v-for="[cap, value] in refreshMessages" :key="cap" role="status">{{ refreshLabel(cap) }}：{{ value }}</p><CloudGameCard :key="`${dataKey}:${routeTab}:${jumps}`" :section="routeTab || 'overview'" :account="state.selected" :role="state.role" :user-id="state.user.user_id" :is-admin="state.user.is_admin" :refreshing="refreshPending" :snapshots="state.snapshots" :read-states="state.readStates" :sources="state.sources" :source-snapshots="state.sourceSnapshots" :public-snapshots="publicSnapshots[selectedGame] || {}" @calendar="openCalendar(selectedGame)" @refresh="refresh" /></template><p v-else-if="state.selected && !state.role">此授权暂无角色，请到「账号与授权」检查。</p></template></template>
       </main></div>
 
       <SearchDialog v-if="searchOpen" :pages="searchPages" :games="searchGames" :snapshots="overviewSnapshots" :now="now" @select="jumpTo" @close="searchOpen = false" />
@@ -331,7 +365,7 @@ onBeforeUnmount(() => { globalThis.window?.removeEventListener('hashchange',sync
 .cloud-navigation nav button:active { transform:translateY(1px); }
 .cloud-game-heading{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;padding:16px 18px;border-radius:var(--radius-tile);background:var(--card-bg);border:1px solid var(--card-border);box-shadow:var(--card-shadow)}.cloud-identity{width:100%;color:var(--text-muted);font-size:12px}.cloud-game-heading label{display:grid;gap:7px;font-size:13px;font-weight:500}
 .cloud-identity-menu{max-width:100%;min-width:0}.cloud-identity-menu :deep(.menu-select-trigger){min-width:0;min-height:40px;width:100%}
-.cloud-calendar{min-width:0;display:grid;gap:18px}.cloud-calendar-controls{display:flex;justify-content:flex-end}p[role=alert]{color:var(--danger);overflow-wrap:anywhere}
+.cloud-calendar{min-width:0;display:grid;gap:18px}.cloud-calendar-controls{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;color:var(--text-muted)}.cloud-calendar-controls small{line-height:1.5;font-size:12px}.cloud-calendar-controls button{order:1}p[role=alert]{color:var(--danger);overflow-wrap:anywhere}
 @media(max-width:960px){.cloud-game-heading>label{width:100%}.cloud-game-heading .cloud-identity-menu{width:100%}.cloud-content .cap-card{min-width:0}.topbar-right{gap:8px}}
 /* Sessions (mockup .session-card): one row per signed-in device, hairlines between. */
 .cloud-sessions{min-width:0;display:grid;gap:20px}

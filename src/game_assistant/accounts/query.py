@@ -1,5 +1,6 @@
 """The cached read/refresh contract shared by website and QQ clients."""
 import json
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -126,6 +127,7 @@ class CloudPublicQuery:
         import time
         from fastapi.encoders import jsonable_encoder
         from game_assistant.sources.article_content import retain_article_bodies
+        from game_assistant.sources.calendar_health import guard_snapshot, record_health
         adapter = self.registry.get(game)
         outcome = dict(bilibili=None, failed=[])
         if force:
@@ -149,6 +151,8 @@ class CloudPublicQuery:
                 result = await adapter.fetch(cap)
             except Exception:
                 result = FetchResult(ok=False, error='公共数据源请求失败', error_kind='source_error')
+            if result.ok and cap == Capability.EVENTS:
+                result = guard_snapshot(self.snapshots, game, result, jsonable_encoder(result.payload))
             if result.ok:
                 payload = jsonable_encoder(result.payload)
                 if cap in (Capability.NEWS, Capability.ANNOUNCEMENT) and isinstance(payload, list):
@@ -158,6 +162,11 @@ class CloudPublicQuery:
             else:
                 outcome['failed'].append(cap.value)
             self.snapshots.record_poll(game, cap.value, result)
+        if outcome['bilibili'] == 'ok':
+            try:
+                record_health(self, game)
+            except Exception:
+                logging.getLogger(__name__).warning('calendar_health_unavailable game=%s', game)
         return outcome
 
     def read(self, game, capability):

@@ -91,10 +91,20 @@ export function recentNews(games, snapshots) {
   return [...selected.values()].sort((a, b) => supplement(a) - supplement(b) || b.publishedTime - a.publishedTime)
 }
 
+export function calendarHash(game, eventKey) {
+  const params = new URLSearchParams()
+  if (game && game !== 'all') params.set('game', game)
+  if (eventKey) params.set('event', eventKey)
+  return '#/calendar' + (params.size ? '?' + params : '')
+}
+
 export function readRoute(hash) {
   try {
     const url = new URL((hash || '').replace(/^#/, '') || '/', 'http://local')
-    if (url.pathname === '/calendar') return { page: 'calendar', game: url.searchParams.get('game') || '' }
+    if (url.pathname === '/calendar') {
+      const eventKey = url.searchParams.get('event')
+      return { page: 'calendar', game: url.searchParams.get('game') || '', ...(eventKey ? { eventKey } : {}) }
+    }
     if (url.pathname === '/accounts') return { page: 'accounts', game: '' }
     // ?tab= opens one tab of the game page (search jumps there); without it the page opens on its first tab.
     if (url.pathname.startsWith('/game/')) { const tab = url.searchParams.get('tab'); return { page: 'game', game: decodeURIComponent(url.pathname.slice(6)), ...(tab ? { tab } : {}) } }

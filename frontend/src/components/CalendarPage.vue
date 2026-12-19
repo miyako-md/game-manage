@@ -13,12 +13,16 @@ import { gameStyle, gameVars as themeVars } from '../dashboard.js'
 import { prefersReducedMotion, vGlide, vReveal } from '../motion.js'
 import { collectionState, hasFreshPublicFallback } from '../snapshot-state.js'
 import CloudSnapshotStatus from './CloudSnapshotStatus.vue'
+import { requestJson } from '../http-client.js'
+import { calendarEventKey, calendarStorageKey, categoryOf, categoryOptions, alarmTime, eventCountdown, exportCalendar } from '../calendar-tools.js'
 
 const props = defineProps({
   games: { type: Array, default: () => [] },
   snapshots: { type: Object, default: () => ({}) },
   loading: { type: Boolean, default: false },
   initialGameId: { type: String, default: '' },
+  initialEventKey: { type: String, default: '' },
+  userScope: { type: String, default: '' },
   readErrors: { type: Object, default: () => ({}) },
   showSourceStatus: { type:Boolean, default:false },
 })
@@ -32,7 +36,7 @@ const anchor = ref(now.value)
 const mode = ref('version')
 const filter = ref(props.initialGameId === 'all' ? '' : props.initialGameId)
 const gameOptions = computed(() => [{ value: '', label: '全部游戏' }, ...props.games.map(game => ({ value: game.game_id, label: game.display_name }))])
-const selectedId = ref(null)
+const selectedKey = ref(null)
 const detailElement = ref(null)
 const agendaElement = ref(null)
 let selectedTrigger = null
@@ -62,20 +66,64 @@ onUnmounted(() => {
   layoutObserver?.disconnect()
 })
 watch(() => props.initialGameId, (id) => { filter.value = id === 'all' ? '' : id })
-watch(filter, () => { selectedId.value = null })
+watch(filter, () => { selectedKey.value = null }, {flush:'sync'})
 
-const versionCalendars = computed(() => collectVersionCalendars(props.games, props.snapshots, filter.value, now.value))
+const category = ref('')
+const followedOnly = ref(false)
+const hideDone = ref(false)
+const prefs = ref({})
+const storageWarning = ref('')
+const storageKey = computed(() => calendarStorageKey(props.userScope))
+const preference = event => prefs.value[calendarEventKey(event)] || {}
+const filtered = computed(() => !!(category.value || followedOnly.value || hideDone.value))
+function clearFilters() {
+  category.value = ''
+  followedOnly.value = hideDone.value = false
+}
+watch(storageKey, key => {
+  selectedKey.value = null
+  clearFilters()
+  prefs.value = {}
+  storageWarning.value = ''
+  try {
+    const saved = JSON.parse(localStorage.getItem(key))
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) prefs.value = saved
+  } catch { /* Restricted browsers retain changes only for this view. */ }
+}, {immediate:true})
+function changePreference(event, patch) {
+  const key = calendarEventKey(event)
+  const next = {...preference(event), ...patch}
+  if (next.follow || next.done || next.hours) prefs.value[key] = next
+  else delete prefs.value[key]
+  try {
+    localStorage.setItem(storageKey.value,JSON.stringify(prefs.value))
+    storageWarning.value = ''
+  } catch { storageWarning.value = '浏览器无法保存，本次标记仅在当前页面有效。' }
+}
+function matches(event) {
+  return (!category.value || categoryOf(event) === category.value)
+    && (!followedOnly.value || preference(event).follow)
+    && (!hideDone.value || !preference(event).done)
+}
+function marked(event) {
+  const saved = preference(event)
+  return saved.done || saved.follow ? {...event,calendarBadge:saved.done ? '已完成' : '已关注'} : event
+}
+const allVersions = computed(() => collectVersionCalendars(props.games, props.snapshots, filter.value, now.value))
+const versionCalendars = computed(() => allVersions.value.map(c => ({...c,events:c.events.filter(matches).map(marked)})))
 const range = computed(() => mode.value === 'version' ? browserVersionCalendarRange(versionCalendars.value.flatMap(c => c.events), now.value) || browserCalendarRange(anchor.value, 'rolling') : browserCalendarRange(anchor.value, mode.value))
 const rangeTitle = computed(() => mode.value === 'version' ? '版本活动汇总' : mode.value === 'month'
   ? formatBrowserDateTime(range.value.start).slice(0, 7).replace('-', ' 年 ') + ' 月'
   : `${formatBrowserDateTime(range.value.start).slice(5, 10)} — ${formatBrowserDateTime(range.value.end - 1).slice(5, 10)}`)
-const events = computed(() => (mode.value === 'version' ? versionCalendars.value.flatMap(c => c.events) : collectCalendarEvents(props.games, props.snapshots, filter.value)).map(event => {
+const allEvents = computed(() => collectCalendarEvents(props.games, props.snapshots, filter.value))
+const events = computed(() => (mode.value === 'version' ? versionCalendars.value.flatMap(c => c.events) : allEvents.value.filter(matches).map(marked)).map(event => {
   const geometry = browserEventGeometry(event, range.value)
   const status = browserEventStatus(event, now.value)
   return {...event, geometry, status}
 }))
 const visibleEvents = computed(() => mode.value === 'version' ? events.value : events.value.filter(event => event.geometry.visible))
-const selected = computed(() => events.value.find(event => event.id === selectedId.value))
+const selected = computed(() => selectedKey.value && events.value.find(event => calendarEventKey(event) === selectedKey.value))
+const selectedId = computed(() => selected.value?.id || null)
 const sourceUrl = computed(() => safeUrl(selected.value?.source_url))
 const filteredGames = computed(() => props.games.filter(game => !filter.value || game.game_id === filter.value))
 const staleGames = computed(() => filteredGames.value.filter(game => props.snapshots[game.game_id]?.events?.stale).map(game => game.display_name))
@@ -87,7 +135,7 @@ const failedCollectionAlerts = computed(() => failedCollections.value.filter(fai
 const failedCollectionNames = computed(() => failedCollectionAlerts.value.map(failure => failure.name).join('、'))
 const collectionRetainedMessage = computed(() => failedCollectionAlerts.value.every(failure => failure.retained) ? '正在显示已有活动。' : failedCollectionAlerts.value.some(failure => failure.retained) ? '部分游戏正在显示已有活动，其余暂无可显示活动。' : '暂无可显示活动。')
 const partialCollections = computed(() => failedCollections.value.filter(failure => failure.partial))
-const emptyTitle = computed(() => failedCollectionAlerts.value.length ? '活动更新暂不可用，等待更新' : neverGames.value.length ? '等待活动更新' : '暂无活动数据')
+const emptyTitle = computed(() => filtered.value ? '没有符合筛选条件的活动' : failedCollectionAlerts.value.length ? '活动更新暂不可用，等待更新' : neverGames.value.length ? '等待活动更新' : '暂无活动数据')
 const failedReads = computed(() => filteredGames.value.filter(game => props.readErrors[game.game_id]).map(game => ({
   id: game.game_id, name: game.display_name, error: props.readErrors[game.game_id], retained: Array.isArray(props.snapshots[game.game_id]?.events?.payload),
 })))
@@ -109,15 +157,77 @@ const agenda = computed(() => [
 function shift(direction) { anchor.value = shiftBrowserCalendarAnchor(anchor.value, mode.value, direction) }
 function goToday() { now.value = Date.now(); anchor.value = now.value }
 function setMode(value) { mode.value = value }
+const pendingKey = ref('')
+watch(() => props.initialEventKey, key => {
+  pendingKey.value = key
+  selectedKey.value = null
+  if (key) filter.value = props.initialGameId === 'all' ? '' : props.initialGameId
+}, {immediate:true})
+watch([pendingKey,allEvents], ([key,rows]) => {
+  if (!key) return
+  const target = rows.find(row => calendarEventKey(row) === key)
+  if (!target) return
+  pendingKey.value = ''
+  clearFilters()
+  if (allVersions.value.some(c => c.events.some(e => e.id === target.id))) mode.value = 'version'
+  else {
+    mode.value = 'month'
+    const geometry = browserEventGeometry(target,range.value)
+    anchor.value = geometry.start ?? (geometry.end == null ? now.value : geometry.end - (target.end_at ? 0 : 1))
+  }
+  selectEvent(target)
+}, {immediate:true,flush:'post'})
+const statusMessage = ref('')
+const subscription = ref('')
+const subscribing = ref(false)
+let requestId = 0
+watch([filter,storageKey], () => {
+  requestId++
+  subscribing.value = false
+  subscription.value = statusMessage.value = ''
+})
+async function subscribe() {
+  const ticket = ++requestId
+  subscribing.value = true
+  statusMessage.value = ''
+  try {
+    const data = await requestJson('/api/calendar/subscription?game='+encodeURIComponent(filter.value || 'all'),{timeoutMs:10000})
+    if (ticket !== requestId) return
+    const url = new URL(data.path,location.origin)
+    if (url.origin !== location.origin || url.pathname !== '/api/calendar.ics') throw new Error()
+    subscription.value = url.href
+    await navigator.clipboard.writeText(url.href)
+    if (ticket === requestId) statusMessage.value = '已复制。请在系统日历中选择“通过网址订阅”。'
+  } catch {
+    if (ticket === requestId) statusMessage.value = subscription.value ? '请复制下方链接并在系统日历中订阅。' : '订阅链接获取失败，请稍后重试。'
+  } finally { if (ticket === requestId) subscribing.value = false }
+}
+function download(rows) {
+  const result = exportCalendar(rows,prefs.value)
+  if (!result.count) { statusMessage.value = '没有日期可用的活动。'; return }
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([result.text],{type:'text/calendar;charset=utf-8'}))
+  link.download = '游戏管家.ics'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href),1000)
+  statusMessage.value = '已导出 ' + result.count + ' 项，请导入系统日历。' + (result.count < rows.length ? '已跳过日期异常或未知的活动。' : '')
+}
+const reminderOptions = computed(() => [72,24,3,1].filter(hours => alarmTime(selected.value,hours) > now.value)
+  .map(value => ({value,label:'截止前 '+value+' 小时'})))
+function setReminder(hours) {
+  changePreference(selected.value,{hours})
+  if (hours) download([selected.value])
+}
 async function selectEvent(event, interaction) {
   selectedTrigger = interaction?.currentTarget ?? null
-  selectedId.value = event.id
+  selectedKey.value = calendarEventKey(event)
   await nextTick()
-  detailElement.value?.scrollIntoView?.({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' })
+  const stacked = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1250px)')?.matches
+  detailElement.value?.scrollIntoView?.({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: stacked ? 'start' : 'nearest' })
   detailElement.value?.focus?.({ preventScroll: true })
 }
 async function closeDetail() {
-  selectedId.value = null
+  selectedKey.value = null
   await nextTick()
   // A detail opened from the side list replaced that list; focus returns to its heading.
   if (selectedTrigger?.isConnected) selectedTrigger.focus()
@@ -143,9 +253,25 @@ async function closeDetail() {
           </div>
           <div class="calendar-filters">
             <div v-glide class="range-toggle segmented" aria-label="显示范围"><button type="button" :aria-pressed="mode === 'version'" @click="setMode('version')">版本</button><button type="button" :aria-pressed="mode === 'rolling'" @click="setMode('rolling')">近 30 天</button><button type="button" :aria-pressed="mode === 'month'" @click="setMode('month')">整月</button><button type="button" :aria-pressed="mode === 'fortnight'" @click="setMode('fortnight')">14 天</button></div>
-            <MenuSelect v-model="filter" label="筛选游戏" align="end" :options="gameOptions" />
           </div>
         </div>
+        <div class="calendar-actions">
+          <MenuSelect v-model="filter" label="筛选游戏" :options="gameOptions" />
+          <MenuSelect v-model="category" label="筛选活动类型" :options="categoryOptions" />
+          <button type="button" :aria-pressed="followedOnly" @click="followedOnly = !followedOnly">只看关注</button>
+          <button type="button" :aria-pressed="hideDone" @click="hideDone = !hideDone">隐藏已完成</button>
+          <button v-if="filtered" class="clear-filters" type="button" @click="clearFilters">清除筛选</button>
+          <button type="button" class="export" :disabled="!visibleEvents.length" @click="download(visibleEvents)">导出 ICS</button>
+          <button v-if="userScope" type="button" :disabled="subscribing" @click="subscribe">{{ subscribing ? '获取中…' : '复制订阅链接' }}</button>
+        </div>
+        <div v-if="subscription" class="calendar-feed">
+          <label>订阅所选游戏的全部公开活动，不含个人标记和筛选
+            <input readonly aria-label="公开日历订阅网址" :value="subscription" @focus="$event.target.select()" />
+          </label>
+          <button class="text-link" @click="subscription = statusMessage = ''">收起</button>
+        </div>
+        <p v-if="statusMessage || storageWarning" class="calendar-note" role="status">{{ statusMessage }} {{ storageWarning }}</p>
+        <p v-if="pendingKey && !loading" class="calendar-note" role="status">该活动已更新或暂未收录，可在下方查看最新日历。</p>
         <div class="calendar-meta"><span><strong>{{ visibleEvents.length }}</strong> 项活动<span v-if="events.length > visibleEvents.length"> · 共 {{ events.length }} 项</span></span><div class="calendar-legend"><span><i class="legend-range" aria-hidden="true" />活动区间</span><span><i class="legend-point" aria-hidden="true" />日期标记</span><span><i class="legend-today" aria-hidden="true" />现在</span></div></div>
         <p v-if="failedCollectionAlerts.length" class="calendar-read-error" role="status">{{ failedCollectionNames }} · 活动更新暂不可用。{{ collectionRetainedMessage }}</p>
         <p v-if="failedReads.length" class="calendar-read-error" role="status">{{ failedReadNames }} · 活动读取失败。{{ readRetainedMessage }}</p>
@@ -160,7 +286,24 @@ async function closeDetail() {
         <section v-if="selected" ref="detailElement" class="calendar-detail t-panel" aria-labelledby="calendar-detail-title" tabindex="-1" :style="gameVars(selected.gameId)" @keydown.esc.stop="closeDetail">
           <div class="detail-heading"><div><p class="eyebrow">{{ selected.gameName }} / {{ selected.category }}</p><h2 id="calendar-detail-title">{{ selected.name || '未命名活动' }}</h2></div><button type="button" class="detail-close" aria-label="关闭活动详情" @click="closeDetail"><AppIcon name="close" :size="16" /></button></div>
           <ArtworkImage class="detail-artwork" :candidates="eventArtwork(selected, snapshots)" :retry-key="snapshots[selected.gameId]?.events" :alt="`${selected.name || '活动'}配图`" /><div class="detail-status"><span>{{ selected.status }}</span><span v-if="selected.geometry.reason">{{ selected.geometry.reason }}</span><span v-if="selected.stale" class="calendar-stale">数据可能过期</span></div>
-          <dl><div><dt>开始时间</dt><dd>{{ browserCalendarBoundary(selected, 'start') }}</dd><small v-if="selected.geometry.approximateStart">仅知开始日期 {{ selected.start_date }}，具体时刻未知</small></div><div><dt>截止时间</dt><dd>{{ browserCalendarBoundary(selected, 'end') }}</dd><small v-if="selected.end_at && selected.end_precision === 'version_end'">{{ selected.end_text }}，时刻取自下个版本的维护预告</small></div><div><dt>来源标题</dt><dd>{{ selected.source_name ? selected.source_name + ' · ' : '' }}{{ selected.source_title || '未提供' }}</dd></div><div><dt>数据更新时间</dt><dd>{{ formatBrowserDateTime(selected.fetchedAt) }}</dd></div></dl>
+          <p v-if="eventCountdown(selected,now)" class="countdown">{{ eventCountdown(selected,now) }}</p>
+          <div class="calendar-actions detail-actions">
+            <button type="button" :aria-pressed="!!preference(selected).follow" @click="changePreference(selected,{follow:!preference(selected).follow})">{{ preference(selected).follow ? '已关注' : '关注' }}</button>
+            <button type="button" :aria-pressed="!!preference(selected).done" @click="changePreference(selected,{done:!preference(selected).done})">{{ preference(selected).done ? '已完成' : '标为完成' }}</button>
+          </div>
+          <div v-if="!selected.stale && selected.geometry.kind !== 'invalid' && !preference(selected).done && reminderOptions.length" class="calendar-reminder">
+            <MenuSelect label="活动截止提醒" :model-value="reminderOptions.some(o=>o.value===preference(selected).hours) ? preference(selected).hours : 0" :options="[{value:0,label:'添加日历提醒'},...reminderOptions]" @change="setReminder" />
+            <button v-if="alarmTime(selected,preference(selected).hours) > now" class="text-link" type="button" @click="download([selected])">重新下载</button>
+            <small>选择后下载 ICS，导入系统日历生效。修改或取消已导入的提醒请在系统日历操作。</small>
+          </div>
+          <dl>
+            <div><dt>开始时间</dt><dd>{{ browserCalendarBoundary(selected, 'start') }}</dd><small v-if="selected.geometry.approximateStart">仅知开始日期 {{ selected.start_date }}，具体时刻未知</small></div>
+            <div><dt>截止时间</dt><dd>{{ browserCalendarBoundary(selected, 'end') }}</dd><small v-if="selected.end_at && selected.end_precision === 'version_end'">{{ selected.end_text }}，时刻取自下个版本的维护预告</small></div>
+            <div v-if="selected.participation"><dt>参与条件</dt><dd>{{ selected.participation }}</dd></div>
+            <div v-if="selected.rewards"><dt>活动奖励</dt><dd>{{ selected.rewards }}</dd></div>
+            <div><dt>来源标题</dt><dd>{{ selected.source_name ? selected.source_name + ' · ' : '' }}{{ selected.source_title || '未提供' }}</dd></div>
+            <div><dt>数据更新时间</dt><dd>{{ formatBrowserDateTime(selected.fetchedAt) }}</dd></div>
+          </dl>
           <p v-if="selected.source_note" class="source-id">{{ selected.source_note }}</p>
           <a v-if="sourceUrl" :href="sourceUrl" target="_blank" rel="noopener noreferrer" class="source-link">查看原始公告 ↗</a>
         </section>
@@ -183,6 +326,29 @@ async function closeDetail() {
 </template>
 
 <style scoped>
+.calendar-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:0 20px 14px; }
+.calendar-actions > button { color:var(--text-body); background:var(--surface-soft); border:1px solid var(--border); border-radius:var(--radius-well); font-size:13px; padding:8px 12px; min-height:36px; }
+.calendar-actions > button[aria-pressed=true] { color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--card-bg)); border-color:var(--accent); }
+.calendar-actions > button:hover { border-color:var(--accent); }
+.calendar-actions > button:disabled { opacity:.55; }
+.calendar-actions .export { margin-left:auto; }
+.calendar-actions.detail-actions { padding:0 0 16px; }
+.detail-actions > button { flex:1; }
+.calendar-note,.calendar-feed { margin:0 20px 14px; font-size:13px; color:var(--text-body); }
+.calendar-feed { display:flex; gap:8px; align-items:center; }
+.calendar-feed label { flex:1; min-width:0; }
+.calendar-feed input { width:100%; margin-top:6px; }
+.calendar-reminder { margin-bottom:16px; }
+.calendar-reminder small { display:block; line-height:1.6; color:var(--text-muted); margin-top:6px; }
+.countdown { font-size:16px; font-weight:600; color:var(--game-accent); margin-bottom:14px; font-variant-numeric:tabular-nums; }
+@media (max-width:760px) {
+  .calendar-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:0 12px 12px; gap:6px; }
+  .calendar-actions .export { margin-left:0; }
+  .calendar-actions .export:last-child,.calendar-actions .clear-filters { grid-column:1/-1; }
+  .calendar-actions :deep(.menu-select-trigger),.calendar-reminder :deep(.menu-select-trigger) { min-height:44px; }
+  .calendar-reminder :deep(.menu-select) { width:100%; }
+  .calendar-actions > button { min-height:44px; padding:8px; flex:auto; }
+}
 .calendar-page { min-width: 0; display: grid; gap: 20px; color: var(--text); }
 .calendar-page > .page-heading { margin-bottom: 0; }
 :global(.workspace-main:has(.calendar-page)) { max-width:1800px; }
@@ -283,7 +449,7 @@ async function closeDetail() {
   .calendar-stats { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
   .calendar-stat { padding:14px; }
   .calendar-stat b { font-size:24px; line-height:28px; }
-  .calendar-toolbar { padding: 16px; gap: 14px; }
+  .calendar-toolbar { padding:12px; gap:8px; }
   .calendar-navigation { gap: 8px; width: 100%; }
   .calendar-navigation h2 { font-size: 15px; }
   .today-button { margin-left: auto; }
@@ -293,7 +459,11 @@ async function closeDetail() {
   .range-toggle > button,.calendar-arrows button,.today-button,.detail-close { min-height:44px; }
   .calendar-arrows button,.detail-close { min-width:44px; }
   .calendar-meta { padding: 0 16px 16px; flex-direction: column; }
-  .calendar-detail { padding: 7px 7px 20px; }
+  .calendar-detail { padding:7px 7px 20px; scroll-margin-top:72px; }
+  .detail-heading { padding:12px; }
+  .detail-heading h2 { font-size:18px; overflow-wrap:anywhere; }
+  .detail-artwork { height:112px; }
+  .detail-status { margin-block:10px; }
   .calendar-detail dl { grid-template-columns: 1fr; }
 }
 @media (max-width: 400px) {

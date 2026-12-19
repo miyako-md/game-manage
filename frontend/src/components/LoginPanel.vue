@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createAuthSession, getAuthStatus, loginAuth, logoutAuth, sendAuthSms } from '../auth-api.js'
 import { isCloudMode } from '../http-client.js'
 
+const props = defineProps({initialGame: {type:String,default:''}})
 const emit = defineEmits(['account-changed'])
 const GAMES = [{ id: 'wuthering_waves', name: '鸣潮' }, { id: 'nte', name: '异环' }, { id: 'endfield', name: '终末地' }]
 const LOGIN_HINTS = { endfield: '官服与 B 服均使用鹰角通行证手机号接收短信登录。' }
@@ -72,6 +73,14 @@ function resetSession() {
   notice.value = ''
   busy.value = ''
 }
+
+const panel = ref(null)
+function reauthorize(game) {
+  if (!GAMES.some(g => g.id === game)) return
+  selectGame(game)
+  globalThis.requestAnimationFrame?.(() => panel.value?.scrollIntoView?.({block: 'start'}))
+}
+defineExpose({ reauthorize })
 
 function selectGame(game) {
   if (busy.value) return
@@ -316,7 +325,8 @@ async function logout(game) {
 }
 
 onMounted(() => {
-  refreshStatus()
+  if (props.initialGame) reauthorize(props.initialGame)
+  else refreshStatus()
   clockTimer = setInterval(() => { now.value = Date.now() }, 1000)
   statusTimer = setInterval(() => {
     if (!busy.value && !statusLoading.value) refreshStatus()
@@ -335,7 +345,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="login-panel" aria-labelledby="accounts-title">
+  <section ref="panel" class="login-panel" aria-labelledby="accounts-title">
     <header class="panel-header">
       <div><h2 id="accounts-title">社区账号</h2></div>
       <button class="text-button" :disabled="statusLoading || !!busy" @click="refreshStatus">{{ statusLoading ? '读取中…' : '刷新状态' }}</button>

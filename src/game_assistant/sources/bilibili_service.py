@@ -23,6 +23,9 @@ class BilibiliService:
         self.credentials = credential_store if credential_store is not None else CredentialStore(Path(settings.db_path).with_suffix('.bilibili.credentials.json'))
         self.tasks = {}
         self.loop_task = None
+        self._calendar_cache = {}
+        self.calendar_warnings = {}
+        self.calendar_versions = {}
 
     def commit_verified_account(self, account, *, credential_store=None):
         from game_assistant.auth.bilibili_provider import VerifiedBilibiliAccount, LIMITS
@@ -65,8 +68,21 @@ class BilibiliService:
                 self.store.rows(game, uid, days=self.settings.bilibili_history_days, limit=10000) if visible_article(r)][:1000]
 
     def calendar(self, game):
+        from .calendar_health import regression
         from .public_content import calendar_from_posts
-        return calendar_from_posts(self.news(game), game)
+        candidate = calendar_from_posts(self.news(game), game)
+        self.calendar_versions[game] = candidate.get('version')
+        old = self._calendar_cache.get(game)
+        # Retain a same-release fallback across partial page writes, up to the
+        # next day's collection. Do not serve it as fresh or across releases.
+        if old and time.monotonic() - old[0] < 86400:
+            issue = regression(old[1]['events'], candidate['events'])
+            if issue:
+                self.calendar_warnings[game] = issue
+                return {**old[1], 'events': [{**row, 'source_stale': True} for row in old[1]['events']]}
+        self.calendar_warnings.pop(game, None)
+        self._calendar_cache[game] = (time.monotonic(), candidate)
+        return candidate
 
     def trigger(self, game, backfill=False):
         if game not in self.sources: raise SourceError('该游戏未配置B站来源')
@@ -108,7 +124,8 @@ class BilibiliService:
         now = datetime.now(timezone.utc)
         # Re-read originals after rule changes; cached decisions may predate
         # the incremental window and do not retain raw completeness flags.
-        full = backfill or not previous.get('history_complete') or previous.get('rule_version') != RULE_VERSION
+        check = previous.get('calendar_check') or {}
+        full = backfill or check.get('retry') or not previous.get('history_complete') or previous.get('rule_version') != RULE_VERSION
         days = history_days if history_days is not None else self.settings.bilibili_history_days
         if not full and previous.get('last_success'):
             days = min(days, max(2, math.ceil((now - datetime.fromisoformat(previous['last_success'])).total_seconds()/86400) + 1))
@@ -116,6 +133,8 @@ class BilibiliService:
         diagnostic = None
         self.store.set_state(game, uid, status='running', message=f'正在进行{window}',
                              pages=0, last_attempt=now.isoformat(), diagnostic=None)
+        if check.get('retry'):
+            self.store.set_state(game, uid, calendar_check={**check, 'retry': False, 'recovery': '已发起一次自动回补，请核对结果'})
         def on_page(rows, page):
             self.store.save_rows(game, uid, rows)
             self.store.set_state(game, uid, pages=page)

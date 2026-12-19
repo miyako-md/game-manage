@@ -26,6 +26,7 @@ def install_qq_notice_routes(app, store, service, *, app_id, clock=None):
 
     async def pending(request: Request, limit: int = Query(default=10, ge=1, le=50)):
         authorized(request)
+        app.state.last_notice_pull = now()
         identity = QqIdentity(app_id, 'group', NOTICE_GROUP, NOTICE_GROUP)
         cards = {}
         notices = []

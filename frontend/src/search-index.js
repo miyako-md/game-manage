@@ -1,4 +1,5 @@
-import { upcomingEvents } from './dashboard.js'
+import { calendarEventKey } from './calendar-tools.js'
+import { upcomingEvents, calendarHash } from './dashboard.js'
 
 // The tabs each game page opens on from #/game/<id>?tab=<id>, in page order.
 // They repeat the tab lists inside the game pages; search-index.test.js reads
@@ -40,10 +41,10 @@ export function buildSearchIndex({ pages = [], games = [], snapshots = {}, now =
   }
   const seen = new Set()
   for (const event of upcomingEvents(games, snapshots, now)) {
-    const key = `event:${event.gameId}:${event.name}`
+    const key = `event:${calendarEventKey(event)}`
     if (typeof event.name !== 'string' || !event.name.trim() || seen.has(key)) continue
     seen.add(key)
-    items.push({ key, kind: 'event', title: event.name.trim(), hint: `${event.gameName} · ${event.upcoming ? '即将开始' : `${event.remainingDays} 天后结束`}`, game: event.gameName, href: `#/calendar?game=${encodeURIComponent(event.gameId)}`, gameId: event.gameId })
+    items.push({ key, kind: 'event', title: event.name.trim(), hint: `${event.gameName} · ${event.upcoming ? '即将开始' : `${event.remainingDays} 天后结束`}`, game: event.gameName, href: calendarHash(event.gameId, calendarEventKey(event)), gameId: event.gameId })
   }
   return items
 }

@@ -41,6 +41,8 @@ class AccountInfo(BaseModel):
 class GameEvent(BaseModel):
     # 游戏内限时活动（版本公告正文解析，鸣潮/异环共用 event_calendar）
     name: str
+    participation: str | None = None
+    rewards: str | None = None
     category: str | None = None  # 名称后缀方括号外的活动类型，如"限时联机战斗活动"
     start_at: datetime | None = None  # 相对开始（"版本更新后"）解析不出 → None
     end_at: datetime | None = None

@@ -1,5 +1,7 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { calendarEventKey, calendarStorageKey } from '../calendar-tools.js'
+import { cycle, customTasks, ordered, reorder, loadPreferences, savePreferences, expiredAccess, refillAt, modules } from '../overview-planner.js'
 import AppIcon from './AppIcon.vue'
 import GameIcon from './GameIcon.vue'
 import ArtworkImage from './ArtworkImage.vue'
@@ -21,7 +23,7 @@ import { vRefreshFeedback } from '../refresh-feedback.js'
 import { COLLECT_LABELS, createCollectController } from '../cloud-collect.js'
 import { newestFirst } from '../role-order.js'
 
-const props = defineProps({ games: { type: Array, default: () => [] }, snapshots: { type: Object, default: () => ({}) },
+const props = defineProps({ userScope: { type: String, default: '' }, games: { type: Array, default: () => [] }, snapshots: { type: Object, default: () => ({}) },
   accounts: { type: Object, default: () => ({}) }, readErrors: { type: Object, default: () => ({}) }, publicErrors: { type:Object, default:()=>({}) }, refreshErrors: { type: Object, default: () => ({}) },
   refreshing: { type: Object, default: () => ({}) }, collection: { type: Array, default: () => [] }, now: { type: Number, required: true }, loading: Boolean, refreshLabel: {type:String,default:'刷新数据'}, isAdmin: Boolean })
 const emit = defineEmits(['navigate', 'refresh'])
@@ -33,24 +35,82 @@ const newsFilter = ref('')
 const sourceFilter = ref('')
 const newsGameOptions = computed(() => [{ value: '', label: '全部游戏' }, ...props.games.map(g => ({ value: g.game_id, label: g.display_name }))])
 const newsSourceOptions = [{ value: '', label: '全部来源' }, { value: 'bilibili', label: 'B站官方动态' }]
-const cards = computed(() => props.games.map(game => ({ ...game, style: gameStyle(game.game_id), summary: summaryFor(game, props.snapshots[game.game_id]), auth: props.accounts[game.game_id], source: sourceForGame(game.game_id, props.collection) })))
+const prefs = ref(loadPreferences(props.userScope))
+const settingsOpen = ref(false)
+const adding = ref(false)
+const draft = ref('')
+const daily = ref(true)
+const priority = ref(false)
+const saveFailed = ref(false)
+function resetDraft() {
+  adding.value = false
+  draft.value = ''
+  daily.value = true
+  priority.value = false
+}
+watch(() => props.userScope, scope => {
+  prefs.value = loadPreferences(scope)
+  resetDraft()
+  settingsOpen.value = saveFailed.value = false
+  featuredId.value = gachaId.value = newsFilter.value = sourceFilter.value = ''
+}, { flush: 'sync' })
+function persist() { saveFailed.value = !savePreferences(props.userScope, prefs.value) }
+const shown = key => !prefs.value.hidden.includes(key)
+function toggleModule(key) {
+  if (shown(key)) prefs.value.hidden.push(key)
+  else prefs.value.hidden = prefs.value.hidden.filter(k => k !== key)
+  persist()
+}
+function move(index, step) {
+  prefs.value.order = reorder(cards.value, index, step)
+  persist()
+}
+function addTask() {
+  const name = draft.value.trim().slice(0, 48)
+  if (!name || prefs.value.tasks.length >= 30) return
+  prefs.value.tasks.push({ id: crypto.randomUUID(), name, daily: daily.value, priority: priority.value })
+  resetDraft()
+  persist()
+}
+function toggleTask(task) {
+  const item = prefs.value.tasks.find(t => t.id === task.id)
+  if (item) item.checked = task.done ? null : cycle(props.now, task.daily)
+  persist()
+}
+function removeTask(id) {
+  prefs.value.tasks = prefs.value.tasks.filter(t => t.id !== id)
+  persist()
+}
+const cards = computed(() => ordered(props.games, prefs.value.order).map(game => {
+  const id = game.game_id, auth = props.accounts[id], source = sourceForGame(id, props.collection)
+  return { ...game, style: gameStyle(id), summary: summaryFor(game, props.snapshots[id]), auth, source,
+    expired: expiredAccess(auth, props.snapshots[id]) || source?.state === 'auth_expired' }
+}))
+const expiredGames = computed(() => cards.value.filter(c => c.expired))
 const events = computed(() => upcomingEvents(props.games, props.snapshots, props.now))
-const nearEvents = computed(() => events.value.filter(event => event.remainingDays <= 3))
-const fullGames = computed(() => cards.value.filter(card => card.summary.hasStamina && card.summary.percent >= 90 && !card.summary.stale && !props.readErrors[card.game_id] && (!card.source || card.source.state === 'ok')))
+const calendarMarks = computed(() => {
+  const key = calendarStorageKey(props.userScope)
+  try { return JSON.parse(globalThis.localStorage.getItem(key)) || {} } catch { return {} }
+})
+const eventDone = event => !!calendarMarks.value[calendarEventKey(event)]?.done
+const deadlines = computed(() => events.value.filter(event => !eventDone(event)).sort((a,b) => a.endBoundary - b.endBoundary))
+const nearEvents = computed(() => deadlines.value.filter(event => event.remainingDays <= 3))
+const fullGames = computed(() => cards.value.filter(card => !card.expired && card.summary.hasStamina && card.summary.percent >= 90 && !card.summary.stale && !props.readErrors[card.game_id] && (!card.source || card.source.state === 'ok')))
 const allNews = computed(() => recentNews(props.games, props.snapshots))
 const news = computed(() => allNews.value.filter(item => (!newsFilter.value || item.gameId === newsFilter.value) && (!sourceFilter.value || item.source === sourceFilter.value)).slice(0, 6))
 const anyRefreshing = computed(() => Object.values(props.refreshing).some(Boolean))
-const notices = computed(() => cards.value.filter(g => props.readErrors[g.game_id] || props.refreshErrors[g.game_id]))
+const notices = computed(() => cards.value.filter(g => !g.expired && (props.readErrors[g.game_id] || props.refreshErrors[g.game_id] || g.source?.state === 'error')))
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'long' })
 const dateLabel = computed(() => dateFormatter.format(props.now))
 
 function status(card) {
+  if (card.expired) return '登录已失效'
+  if (card.source?.state === 'error') return '同步失败'
   if (props.readErrors[card.game_id]) return '读取异常'
-  if (card.auth?.state === 'expired') return '登录已失效'
   if (card.summary.stale) return '待更新'
   return ({ connected: '已登录', configured: '已登录', unconfigured: '未登录' })[card.auth?.state] || (card.credentials_configured ? '已登录' : '未登录')
 }
-const warned = card => !!(card.summary.stale || card.auth?.state === 'expired' || props.readErrors[card.game_id] || card.source?.tone === 'danger')
+const warned = card => !!(card.summary.stale || card.expired || props.readErrors[card.game_id] || card.source?.tone === 'danger')
 const METRIC_UNITS = { gacha: '抽' }
 const PLATFORMS = { endfield: '官服 / 鹰角通行证' }
 const identity = card => card.summary.nickname ? `${card.summary.nickname}${card.summary.level != null ? ` · Lv.${card.summary.level}` : ''}` : card.platform || PLATFORMS[card.game_id] || '手游 / 社区数据'
@@ -62,8 +122,10 @@ const metricUnit = card => card.summary.hasStamina ? `/ ${card.summary.maximum ?
 function resourceNote(card) {
   const s = card.summary
   if (s.metric === 'gacha') return `特许寻访 · ${s.value == null ? '等待更新' : s.pityStatus === 'exact' ? '按连续记录计算' : '含缺口或免费寻访，为下限'}`
-  if (s.percent >= 100) return '体力已满'
-  if (s.expectedFullAt) return `预计 ${formatTime(s.expectedFullAt)} 回满`
+  if (s.percent >= 100) return warned(card) ? '上次记录：体力已满' : '体力已满'
+  if (warned(card)) return '上次记录 · 待更新'
+  const at = refillAt(s, props.now)
+  if (at) return `预计 ${formatTime(at)} 回满`
   return '回满时间未知'
 }
 // The newest roles that come with a picture (Wuwa catalogue / NTE id, the order QQ overviews use;
@@ -87,17 +149,30 @@ const featured = computed(() => cards.value.find(card => card.game_id === featur
 const heroArt = computed(() => featured.value ? roster(featured.value).shown.slice(0, 3) : [])
 const heroBanner = computed(() => featured.value ? gameBanner(featured.value.game_id, props.snapshots[featured.value.game_id], props.now) : [])
 
-// Daily and weekly progress, read-only.
-const tasks = computed(() => dailyTasks(props.games, props.snapshots, props.now))
+// Manual completion never overwrites source progress.
+const tasks = computed(() => {
+  const automatic = dailyTasks(props.games, props.snapshots, props.now).map(t =>
+    expiredGames.value.some(c => c.game_id === t.gameId) ? { ...t, done: false, pending: true } : t)
+  return [...automatic, ...customTasks(prefs.value.tasks, props.now)].sort((a,b) =>
+    Number(a.done) - Number(b.done) || Number(!!b.priority) - Number(!!a.priority) ||
+    Number(b.daily) - Number(a.daily))
+})
+const urgent = computed(() => nearEvents.value.find(e => !e.stale && !e.upcoming))
+function openEvent(event) { emit('navigate', 'calendar', event.gameId, calendarEventKey(event)) }
+function deadlineText(event) {
+  if (!event.end_at || event.end_precision === 'day') return calendarBoundary(event,'end',true) + ' 截止'
+  const mins = Math.ceil((event.endBoundary - props.now) / 60000)
+  return mins < 60 ? `剩余 ${mins} 分钟` : mins < 1440 ? `剩余 ${Math.floor(mins/60)} 小时 ${mins % 60} 分钟` : `${formatTime(event.end_at)} 截止`
+}
 const tasksDone = computed(() => tasks.value.filter(task => task.done).length)
 // How full each row's little ring is, 0–100; a countdown without a total is empty until it reaches zero.
 const taskShare = task => task.pending ? null : task.done ? 100 : task.total ? Math.round(Math.min(1, task.current / task.total) * 100) : 0
 
 // Deadlines for the next 7 or 30 days, and the one that comes first.
 const range = ref(7)
-const days = computed(() => deadlineDays(events.value, props.now, range.value))
+const days = computed(() => deadlineDays(deadlines.value, props.now, range.value))
 const rangeTotal = computed(() => days.value.reduce((sum, day) => sum + day.value, 0))
-const next = computed(() => events.value[0] || null)
+const next = computed(() => deadlines.value[0] || null)
 // How far through its window an event is (0–1); unknown without a start time.
 function elapsed(event) {
   const start = parseBeijingTime(event.start_at || event.start_date)
@@ -125,17 +200,44 @@ function quickLinks(card) {
         <h1>今日总览</h1>
         <ul class="ov-stats">
           <li class="ov-today">{{ dateLabel }}</li>
+          <li v-if="tasks.length && shown('tasks')"><b v-pop>{{ tasks.length - tasksDone }}</b><span>待办</span></li>
           <li><b v-pop>{{ games.length }}</b><span>游戏</span></li>
-          <li><b v-pop>{{ events.length }}</b><span>进行中的活动</span></li>
+          <li><b v-pop>{{ events.filter(e => !e.upcoming).length }}</b><span>进行中的活动</span></li>
           <li :class="{ hot: nearEvents.length }"><b v-pop>{{ nearEvents.length }}</b><span>3 天内截止</span></li>
         </ul>
       </div>
       <div class="ov-actions">
-        <button class="ui-button ov-refresh" :disabled="loading || anyRefreshing || !games.length" :aria-busy="anyRefreshing || undefined" @click="emit('refresh')"><AppIcon v-refresh-feedback="anyRefreshing" name="refresh" :size="15" data-icon-motion="off" /><span :class="{ 't-shimmer': anyRefreshing }">{{ anyRefreshing ? '刷新中…' : refreshLabel }}</span></button>
+        <button class="ui-button ov-refresh" :disabled="loading || anyRefreshing || !games.length" :aria-busy="anyRefreshing || undefined" @click="emit('refresh')"><AppIcon v-refresh-feedback="anyRefreshing" name="refresh" :size="15" data-icon-motion="off" /><span :class="{ 't-shimmer': anyRefreshing }">{{ anyRefreshing ? '刷新中…' : userScope ? '更新显示' : refreshLabel }}</span></button>
         <button v-if="isAdmin" class="ui-button soft ov-collect" :disabled="collecting" :aria-busy="collecting || undefined" title="立即采集全部游戏的公告、资讯和活动，并回补近 60 天B站动态" @click="collect.start()"><AppIcon name="download" :size="15" /><span :class="{ 't-shimmer': collecting }">{{ collecting ? '采集中…' : '采集与回补' }}</span></button>
         <button class="ui-button soft" @click="emit('navigate', 'calendar')"><AppIcon name="calendar" :size="15" />活动日历</button>
+        <button class="ui-button soft" :aria-expanded="settingsOpen" @click="settingsOpen = !settingsOpen">{{ settingsOpen ? '收起设置' : '自定义首页' }}</button>
       </div>
     </header>
+    <section v-if="settingsOpen" class="ov-preferences cap-card" aria-label="自定义首页">
+      <div class="ov-options">
+        <h2>显示模块</h2>
+        <div class="module-options">
+          <label v-for="(name, key) in modules" :key="key">
+            <input type="checkbox" :checked="shown(key)" :disabled="shown(key) && Object.keys(modules).filter(shown).length === 1" @change="toggleModule(key)" />{{ name }}
+          </label>
+        </div>
+        <p>布局和自定义待办仅保存在此浏览器中。</p>
+      </div>
+      <div v-if="cards.length > 1" class="ov-options">
+        <h2>游戏排列</h2>
+        <div v-for="(card,i) in cards" :key="card.game_id" class="order-row">
+          <GameIcon class="order-icon" :game-id="card.game_id" />{{ card.display_name }}
+          <button class="text-link" :aria-label="'上移' + card.display_name" :disabled="i === 0" @click="move(i,-1)">上移</button>
+          <button class="text-link" :aria-label="'下移' + card.display_name" :disabled="i === cards.length - 1" @click="move(i,1)">下移</button>
+        </div>
+      </div>
+    </section>
+    <slot />
+    <p v-if="saveFailed" class="inline-warning" role="alert">浏览器无法保存，更改仅在本页生效。</p>
+    <div v-for="game in expiredGames" :key="'expired-' + game.game_id" class="ov-alert" role="status">
+      <strong>{{ game.display_name }}</strong><span>授权已失效，个人同步已暂停</span>
+      <button class="text-link" @click="emit('navigate', 'accounts', game.game_id)">重新授权</button>
+    </div>
 
     <section v-if="isAdmin && (collect.state.games.length || collect.state.error || collect.state.message)" class="ov-collect-status" aria-label="采集与回补进度">
       <p v-if="collect.state.error" role="alert">{{ collect.state.error }}</p>
@@ -144,11 +246,15 @@ function quickLinks(card) {
       <p v-if="collect.state.message" role="status">{{ collect.state.message }}</p>
     </section>
     <p v-if="fullGames.length" class="ov-alert" role="status"><AppIcon name="clock" :size="16" />{{ fullGames.map(g => g.display_name).join('、') }}体力已达 90%</p>
-    <div v-for="game in notices" :key="game.game_id" class="inline-warning" role="status"><strong>{{ game.display_name }}</strong> · {{ friendlyDataError(refreshErrors[game.game_id] || readErrors[game.game_id],accounts[game.game_id]?.state) }}</div>
+    <button v-if="urgent && shown('deadlines')" class="ov-alert urgent-event" @click="openEvent(urgent)">
+      <AppIcon name="clock" :size="16" /><span>{{ urgent.gameName }} · {{ urgent.name }}</span>
+      <strong>{{ deadlineText(urgent) }}</strong><AppIcon name="arrow" :size="15" />
+    </button>
+    <div v-for="game in notices" :key="game.game_id" class="inline-warning" role="status"><strong>{{ game.display_name }}</strong> · {{ friendlyDataError(refreshErrors[game.game_id] || readErrors[game.game_id],accounts[game.game_id]?.state) || '同步失败，保留上次记录' }}<span v-if="game.source?.consecutive_failures"> · 连续失败 {{ game.source.consecutive_failures }} 次</span> <button class="text-link" @click="emit('navigate', 'game', game.game_id)">查看详情</button></div>
     <template v-for="game in games" :key="`public-${game.game_id}`"><p v-for="issue in publicErrors[game.game_id] || []" :key="issue.capability" class="inline-warning" role="status">{{ game.display_name }} · {{ capabilityLabel(issue.capability) }}：{{ issue.message }}<span v-if="issue.retained">正在显示已有资料。</span></p></template>
 
-    <div class="ov-top">
-      <section v-if="featured" v-parallax class="ov-hero" :style="gameVars(featured.game_id)" aria-labelledby="ov-hero-title">
+    <div v-if="shown('hero') || shown('tasks')" class="ov-top">
+      <section v-if="featured && shown('hero')" v-parallax class="ov-hero" :style="gameVars(featured.game_id)" aria-labelledby="ov-hero-title">
         <div class="hero-inner">
           <ArtworkImage :key="`banner:${featured.game_id}`" class="hero-backdrop" :candidates="heroBanner" decorative loading="eager" />
           <div :key="featured.game_id" class="hero-copy t-panel">
@@ -166,20 +272,44 @@ function quickLinks(card) {
           </div>
         </div>
       </section>
-      <section v-else class="ov-hero is-empty" :aria-busy="loading || undefined"><div class="hero-inner"><p>{{ loading ? '加载中…' : '暂无已启用的游戏。' }}</p></div></section>
+      <section v-else-if="shown('hero')" class="ov-hero is-empty" :aria-busy="loading || undefined"><div class="hero-inner"><p>{{ loading ? '加载中…' : '暂无已启用的游戏。' }}</p></div></section>
 
-      <section class="ov-tasks cap-card" aria-labelledby="ov-tasks-title">
-        <div class="card-heading"><div><h2 id="ov-tasks-title">日常进度</h2></div></div>
+      <section v-if="shown('tasks')" class="ov-tasks cap-card" aria-labelledby="ov-tasks-title">
+        <div class="card-heading">
+          <h2 id="ov-tasks-title">日常进度</h2>
+          <button type="button" class="text-link" :aria-expanded="adding" @click="adding ? resetDraft() : adding = true">{{ adding ? '取消' : '＋ 添加待办' }}</button>
+        </div>
+        <form v-if="adding" class="ov-add-task" @submit.prevent="addTask">
+          <input type="text" :value="draft" @input="draft = $event.target.value" maxlength="48" placeholder="例如：兑换每周奖励" aria-label="待办内容" required />
+          <div class="add-row">
+            <div class="segmented" role="group" aria-label="重复周期">
+              <button type="button" :aria-pressed="daily" @click="daily = true">每日</button>
+              <button type="button" :aria-pressed="!daily" @click="daily = false">每周</button>
+            </div>
+            <label><input type="checkbox" :checked="priority" @change="priority = !priority" />优先</label>
+            <button class="ui-button small-button" type="submit" :disabled="!draft.trim() || prefs.tasks.length >= 30">添加</button>
+          </div>
+          <small>{{ prefs.tasks.length >= 30 ? '最多 30 项，请先删除旧待办。' : `仅此浏览器保存 · 北京时间${daily ? '每日' : '每周一'} 04:00 重置` }}</small>
+        </form>
         <template v-if="tasks.length">
           <div class="tasks-progress">
             <RingGauge :value="tasksDone" :max="tasks.length" label="已完成的日常进度" :size="72" :stroke="7"><span class="tasks-count"><b>{{ tasksDone }}</b><small>/{{ tasks.length }}</small></span></RingGauge>
             <span>{{ tasks.some(task => task.pending) ? '已确认完成' : '已完成' }}</span>
           </div>
           <ul class="task-list">
-            <li v-for="task in tasks.slice(0, 6)" :key="task.key" class="task" :class="{ done: task.done }" :style="gameVars(task.gameId)">
+            <li v-for="task in tasks" :key="task.key" class="task" :class="{ done: task.done }" :style="task.custom ? undefined : gameVars(task.gameId)">
+              <template v-if="task.custom">
+                <label class="custom-task">
+                  <input :checked="task.done" type="checkbox" @change="toggleTask(task)" />
+                  <span class="task-name">{{ task.name }}<small><b v-if="task.priority">优先 · </b>自定义 · {{ task.daily ? '每日' : '每周一' }} 04:00 重置</small></span>
+                </label>
+                <button class="task-remove" :aria-label="'删除待办 ' + task.name" @click="removeTask(task.id)">删除</button>
+              </template>
+              <template v-else>
               <span class="task-mark" aria-hidden="true"><AppIcon v-if="task.done" name="check" :size="11" /><RingGauge v-else :value="taskShare(task)" :max="100" :label="task.name" :size="18" :stroke="4" color="var(--game-vivid)" /></span>
               <span class="task-name">{{ task.name }}<small>{{ task.gameName }}<template v-if="task.pending"> · 待更新，当前周期未确认</template><template v-else-if="task.retained"> · 来源待更新</template><template v-if="task.reset"> · {{ task.reset }}</template></small></span>
               <span class="task-value">{{ task.total == null ? `${task.current} ${task.unit}` : `${task.current}/${task.total}` }}<span class="sr-only">，{{ task.pending ? '待更新' : task.done ? '已完成' : '未完成' }}</span></span>
+              </template>
             </li>
           </ul>
         </template>
@@ -187,7 +317,7 @@ function quickLinks(card) {
       </section>
     </div>
 
-    <section v-reveal class="ov-section ov-games" aria-labelledby="ov-games-title">
+    <section v-if="shown('games')" v-reveal class="ov-section ov-games" aria-labelledby="ov-games-title">
       <HRail label="游戏状态">
         <template #head><h2 id="ov-games-title">游戏状态</h2><span class="count-badge">{{ cards.length }}</span></template>
         <article v-for="card in cards" :key="card.game_id" class="ov-game" :style="gameVars(card.game_id)">
@@ -208,8 +338,8 @@ function quickLinks(card) {
       <p v-if="!games.length && !loading" class="empty-page">暂无已启用的游戏。</p>
     </section>
 
-    <div class="ov-analytics">
-      <section v-reveal class="ov-deadlines cap-card" aria-labelledby="ov-deadline-title">
+    <div v-if="shown('deadlines') || shown('gacha')" class="ov-analytics">
+      <section v-if="shown('deadlines')" v-reveal class="ov-deadlines cap-card" aria-labelledby="ov-deadline-title">
         <div class="card-heading">
           <div><h2 id="ov-deadline-title">活动截止</h2></div>
           <div v-glide class="segmented" role="group" aria-label="时间范围"><button v-for="n in [7, 30]" :key="n" type="button" :aria-pressed="range === n" @click="range = n">{{ n }} 天</button></div>
@@ -217,14 +347,14 @@ function quickLinks(card) {
         <p class="chart-summary"><b v-pop>{{ rangeTotal }}</b><small>项</small><span>{{ range }} 天内结束</span></p>
         <BarChart v-if="rangeTotal" :key="range" :items="days" :label="`未来 ${range} 天每天截止的活动数`" unit=" 项" :highlight="days[0].value ? 0 : -1" :height="112" color="var(--accent-fill)" />
         <p v-else class="ov-empty chart-empty">{{ loading ? '加载中…' : `未来 ${range} 天没有活动截止。` }}</p>
-        <button v-if="next" class="ov-next" :style="gameVars(next.gameId)" @click="emit('navigate', 'calendar', next.gameId)">
+        <button v-if="next" class="ov-next" :style="gameVars(next.gameId)" @click="openEvent(next)">
           <RingGauge v-if="elapsed(next) != null" class="ov-next-ring" :value="Math.round(elapsed(next) * 100)" :max="100" label="活动已进行" :size="44" :stroke="5" :color="gameStyle(next.gameId).vivid"><small>{{ Math.round(elapsed(next) * 100) }}%</small></RingGauge>
           <span class="ov-next-copy"><span class="ov-kicker">最近截止</span><strong>{{ next.name }}</strong><small>{{ next.gameName }} · {{ next.category || '限时活动' }} · {{ next.end_at ? formatTime(next.end_at) : calendarBoundary(next, 'end', true) }} 截止<template v-if="next.stale"> · 待更新</template></small></span>
           <span class="ov-next-days"><b>{{ next.remainingDays }}</b><small>{{ next.upcoming ? '天 · 未开始' : '天后结束' }}</small></span>
         </button>
       </section>
 
-      <section v-reveal class="ov-gacha" :class="{ 'is-empty': !digest }" :style="digest ? gameVars(digest.gameId) : undefined" aria-labelledby="ov-gacha-title">
+      <section v-if="shown('gacha')" v-reveal class="ov-gacha" :class="{ 'is-empty': !digest }" :style="digest ? gameVars(digest.gameId) : undefined" aria-labelledby="ov-gacha-title">
         <div class="card-heading">
           <div><h2 id="ov-gacha-title">抽卡概况</h2><p v-if="digest" class="sub">{{ digest.gameName }} · {{ digest.scope || '全部卡池' }}</p></div>
           <div v-if="digests.length > 1" v-glide class="segmented" role="group" aria-label="抽卡记录的游戏"><button v-for="item in digests" :key="item.gameId" type="button" :aria-pressed="item.gameId === digest.gameId" @click="gachaId = item.gameId">{{ item.gameName }}</button></div>
@@ -243,23 +373,23 @@ function quickLinks(card) {
       </section>
     </div>
 
-    <section v-reveal class="ov-section ov-events" aria-labelledby="ov-events-title">
+    <section v-if="shown('events')" v-reveal class="ov-section ov-events" aria-labelledby="ov-events-title">
       <HRail label="近期活动">
         <template #head><h2 id="ov-events-title">近期活动</h2><span class="count-badge">{{ events.length }}</span><button class="text-link" @click="emit('navigate', 'calendar')">全部活动 <AppIcon name="arrow" :size="15" /></button></template>
-        <button v-for="event in events.slice(0, 12)" :key="event.id" class="event-card" :class="{ urgent: event.remainingDays <= 3 }" :style="gameVars(event.gameId)" @click="emit('navigate', 'calendar', event.gameId)">
+        <button v-for="event in events.slice(0, 12)" :key="event.id" class="event-card" :class="{ urgent: !eventDone(event) && event.remainingDays <= 3 }" :style="gameVars(event.gameId)" @click="openEvent(event)">
           <ArtworkImage class="event-card-art" :candidates="eventArtwork(event, snapshots)" decorative />
           <span class="event-pill">{{ event.gameName }} · {{ event.category || '限时活动' }}</span>
           <strong class="event-card-name">{{ event.name }}</strong>
-          <span class="event-card-days"><b>{{ event.remainingDays }}</b><small>{{ event.upcoming ? '天 · 未开始' : '天后结束' }}</small><span v-if="!event.upcoming && event.remainingDays <= 3" class="deadline-label">即将截止</span></span>
+          <span class="event-card-days"><b>{{ event.remainingDays }}</b><small>{{ event.upcoming ? '天 · 未开始' : '天后结束' }}</small><span v-if="eventDone(event)" class="deadline-label">已完成</span><span v-else-if="!event.upcoming && event.remainingDays <= 3" class="deadline-label">即将截止</span></span>
           <span v-if="elapsed(event) != null" class="event-card-track" aria-hidden="true"><i :style="{ width: `${Math.round(elapsed(event) * 100)}%` }"></i></span>
-          <span class="event-card-end"><AppIcon name="clock" :size="13" />{{ formatTime(event.end_at) }} 截止<template v-if="event.stale"> · 待更新</template></span>
+          <span class="event-card-end"><AppIcon name="clock" :size="13" />{{ deadlineText(event) }}<template v-if="event.stale"> · 待更新</template></span>
           <GameIcon class="event-watermark" :game-id="event.gameId" aria-hidden="true" />
         </button>
       </HRail>
       <p v-if="!events.length" class="empty-page">{{ loading ? '加载中…' : '暂无进行中的活动。' }}</p>
     </section>
 
-    <section v-reveal class="ov-news cap-card">
+    <section v-if="shown('news')" v-reveal class="ov-news cap-card">
       <div class="section-heading"><h2>公告与资讯</h2><div class="news-filters"><MenuSelect v-model="newsFilter" label="公告游戏筛选" :options="newsGameOptions" /><MenuSelect v-model="sourceFilter" label="资讯来源" align="end" :options="newsSourceOptions" /></div></div>
       <div class="news-list"><p v-if="!news.length" class="empty-page">{{ loading ? '加载中…' : '暂无公告。' }}</p><article v-for="(item, i) in news" :key="`${item.gameId}:${item.title}:${i}`" class="news-summary t-row" :style="gameVars(item.gameId)"><span class="news-visual"><ArtworkImage class="news-cover" :candidates="articleArtwork(item)" decorative /><GameIcon class="news-mark" :game-id="item.gameId" :name="item.gameName" /></span><div class="news-copy"><a v-if="item.url" :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.title }} <span>↗</span></a><p v-else>{{ item.title }}</p><div class="news-source">{{ item.gameName }}<span> / {{ item.source_name || (item.capability === 'news' ? '资讯' : '官方公告') }}</span><time v-if="item.published_at">{{ formatTime(item.published_at) }}</time></div></div></article></div>
     </section>
@@ -491,4 +621,40 @@ function quickLinks(card) {
 }
 @media(max-width:420px) { .hero-index button { min-width:0; padding:8px 9px; } }
 @media(prefers-reduced-motion:reduce) { .ov-next:active,.hero-cta:active { transform:none; } }
+.ov-top > :only-child, .ov-analytics > :only-child { grid-column: 1 / -1; }
+.ov-preferences { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:20px; margin-bottom:20px; padding:18px; }
+.ov-options h2 { margin-bottom:8px; font-size:15px; }
+.ov-options p, .ov-add-task small { color:var(--text-muted); font-size:12px; }
+.module-options { display:flex; flex-wrap:wrap; gap:0 18px; margin-bottom:10px; }
+.module-options label,.add-row label,.order-row { display:flex; align-items:center; gap:8px; min-height:36px; font-size:13px; cursor:pointer; }
+.order-row { cursor:auto; }
+.order-icon { width:22px; height:22px; border-radius:6px; }
+.order-row button, .ov-tasks button.text-link { min-height:32px; }
+.order-row button:first-of-type,.ov-alert button,.urgent-event strong,.add-row > button { margin-left:auto; }
+.order-row button:disabled { color:var(--text-muted); opacity:.5; }
+.overview-page input[type=checkbox] { width:17px; height:17px; flex-shrink:0; accent-color:var(--accent-fill); cursor:pointer; }
+.ov-alert { flex-wrap:wrap; margin-top:0; }
+.urgent-event { width:100%; text-align:left; cursor:pointer; }
+.urgent-event span { overflow-wrap:anywhere; }
+.urgent-event strong { font-variant-numeric:tabular-nums; }
+.urgent-event:hover { border-color:currentColor; }
+.ov-tasks { min-width:0; }
+.ov-tasks .card-heading { align-items:center; }
+.task-list { max-height:286px; overflow-y:auto; }
+.tasks-progress { align-self:start; }
+.ov-add-task { display:grid; grid-column:1/-1; gap:8px; margin:0 0 16px; }
+.ov-add-task input[type=text] { width:100%; padding:10px; min-width:0; background:var(--card-bg); color:var(--text); border:1px solid var(--border); border-radius:var(--radius-well); }
+.add-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.custom-task { display:flex; flex:1; min-width:0; gap:10px; align-items:center; cursor:pointer; overflow-wrap:anywhere; }
+.custom-task small b { color:var(--attention-text); }
+.task-remove { color:var(--text-muted); font-size:12px; min-height:36px; }
+.task-remove:hover { color:var(--danger); }
+@media(max-width:720px) {
+  .ov-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ov-actions > :last-child:nth-child(odd) { grid-column:1 / -1; }
+  .ov-tasks { grid-template-columns:minmax(0,1fr); }
+  .tasks-progress { flex-direction:row; justify-content:center; margin-bottom:12px; }
+  .ov-add-task input[type=text] { font-size:16px; }
+  .module-options label,.order-row button,.task-remove { min-height:44px; }
+}
 </style>

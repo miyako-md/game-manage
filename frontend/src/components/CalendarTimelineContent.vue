@@ -15,6 +15,7 @@ const pan = useCalendarPan(viewport, () => props.mode !== 'image')
 let defaultPosition
 onMounted(() => { defaultPosition = createCalendarDefaultPosition(viewport.value, () => props.mode !== 'image') })
 onBeforeUnmount(() => defaultPosition?.destroy())
+watch(() => props.selectedId, id => { if (id) defaultPosition?.reveal() }, {flush:'post'})
 // A different game or date window places today in the left third. Refreshing the same data
 // and the minute clock preserve the position the reader has chosen.
 watch([
@@ -47,6 +48,7 @@ const invalid = computed(() => props.showUnplaced ? events.value.filter(event =>
 const groupVars = id => gameVars(id)
 const barStyle = event => ({left:event.geometry.left+'%',width:event.geometry.kind==='range' ? event.geometry.width+'%' : undefined})
 function stateLabel(event) {
+  if (props.mode !== 'image' && event.calendarBadge) return event.calendarBadge + ' · ' + event.status
   const state=event.status==='更新后开放' && event.start_precision!=='relative' ? '时刻待定' : event.status
   return state + (event.start_estimated ? ' · 预计' : event.geometry.approximateStart && ['未开始','进行中'].includes(state) ? ' · 时刻未知' : '')
 }
@@ -229,16 +231,38 @@ function selectEvent(event, interaction) { if (props.mode!=='image') emit('selec
 
 @media(max-width:760px) {
   .calendar-content { --timeline-label-width:142px; }
-  .calendar-content:not(.image-mode) { --timeline-label-width:124px; }
+  .calendar-content:not(.image-mode) { --timeline-label-width:78px; }
+  .calendar-content:not(.image-mode) .timeline-canvas {
+    min-width:calc(var(--timeline-label-width) + var(--day-count) * 32px);
+  }
+  .calendar-content:not(.image-mode) .date-cell { min-height:88px; padding:5px 0; gap:2px; }
+  .calendar-content:not(.image-mode) .date-cell strong { font-size:14px; width:28px; }
+  .calendar-content:not(.image-mode) .group-label { padding:10px 6px; text-align:center; justify-content:center; }
+  .calendar-content:not(.image-mode) .header-label { text-align:center; padding:4px; }
+  .calendar-content:not(.image-mode) .group-label > .game-monogram { display:none; }
+  .calendar-content:not(.image-mode) .group-label > div { top:98px; min-width:0; overflow-wrap:anywhere; }
+  .calendar-content:not(.image-mode) .group-category { margin:3px auto; font-size:11px; text-wrap:balance; }
+  .calendar-content:not(.image-mode) .group-label small { font-size:11px; }
   .header-label { padding:15px; }
   .group-label { padding:0 10px; gap:7px; }
   .game-monogram { width:24px; height:24px; font-size:12px; }
   .group-label strong { font-size:12px; }
   .calendar-unplaced { padding:18px; }
   .unplaced-event { gap:10px; align-items:start; }
-  .calendar-content:not(.image-mode) .event-lane { min-height:108px; }
-  .calendar-content:not(.image-mode) .timeline-event:not(.is-point) { height:100px; min-height:100px; }
-  .calendar-content:not(.image-mode) .timeline-event:not(.is-point) :is(.event-category,.event-status,.event-remaining) { font-size:12px; }
+  .calendar-content:not(.image-mode) .event-lane { min-height:86px; }
+  .calendar-content:not(.image-mode) .timeline-event:not(.is-point) { height:auto; min-height:78px; padding:6px; }
+  .calendar-content:not(.image-mode) .timeline-event:not(.is-point) .event-bar-title { -webkit-line-clamp:2; }
+  .calendar-content:not(.image-mode) .timeline-event:not(.is-point) .event-heading { gap:3px; }
+  .calendar-content:not(.image-mode) .timeline-event:not(.is-point) .event-summary {
+    max-width:min(100%,calc(var(--calendar-width,100vw) - var(--timeline-label-width) - 24px));
+  }
+  /* A one-day bar still represents one day. Let its label extend into its own empty lane. */
+  .calendar-content:not(.image-mode) .timeline-event.is-short:not(.is-point) { padding:4px 0; }
+  .calendar-content:not(.image-mode) .timeline-event.is-short:not(.is-point) .event-summary {
+    width:min(208px,46cqw,calc(var(--calendar-width,100vw) - var(--timeline-label-width) - 16px));
+    max-width:none; background:rgba(11,19,30,.86); padding:5px;
+  }
+  .calendar-content:not(.image-mode) .timeline-event:not(.is-point) :is(.event-category,.event-status,.event-remaining) { font-size:11px; padding-inline:4px; }
 }
 @media(prefers-reduced-motion:reduce) { .timeline-event { transition:none; } }
 </style>

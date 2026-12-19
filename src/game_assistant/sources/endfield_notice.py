@@ -156,6 +156,7 @@ def _time_entries(lines):
 
 
 def parse_post_events(post, version):
+    from .public_content import event_evidence
     if post.get('decision') != 'accepted':
         return []
     events = []
@@ -172,7 +173,7 @@ def parse_post_events(post, version):
                 extra = dict(phase=str(phase))  # GameEvent.phase is text
             events.append(dict(
                 name=name, category=item['category'], aliases=aliases if not sub else [name], version=version,
-                **times, **extra, source=post.get('source', 'bilibili'),
+                **times, **extra, **event_evidence(item['lines']), source=post.get('source', 'bilibili'),
                 source_name=post.get('source_name', 'B站官方动态'), source_url=post.get('url'),
                 source_post_id=post['id'], source_title=content_title(post), published_at=post['published_at'],
                 fetched_at=post.get('fetched_at'), source_stale=post.get('source_stale', False)))

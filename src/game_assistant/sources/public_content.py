@@ -13,6 +13,7 @@ VERSION = re.compile(r'(\d+\.\d+)\s*版本')
 DATE = re.compile(r'(?<![\d.])(?:(20\d{2})[年/.-])?(\d{1,2})(?:月|/|-)(\d{1,2})(?:日)?\s*(?:(\d{1,2})[:：](\d{2})(?::(\d{2}))?)?')
 RELATIVE = re.compile(r'(?:版本)?更新后|维护(?:完成|结束)?后')
 TIME_LABEL = re.compile(r'(?:活动|开放|开启|唤取)时间')
+DISCOUNT_TIME = re.compile(r'折扣时间')
 OFFICIAL_CALENDAR_SOURCES = {'B站官方动态', '库街区官方公告', '塔吉多官方公告'}
 ADVERTISED_POOL = re.compile(r'可通过(?:\[([^\]]+)\]|「([^」]+)」)(角色|武器)活动唤取获得')
 
@@ -119,7 +120,8 @@ def _heading(line, game):
     if not m:
         return None
     suffix = line[m.end():].split('，')[0].split('、')[0]
-    if '网页活动' in suffix: category = '网页活动'
+    if game == 'nte' and '时装' in line[:m.start()] and '上架' in suffix: category = '时装折扣'
+    elif '网页活动' in suffix: category = '网页活动'
     elif '限定棋盘' in suffix: category = '角色卡池'
     elif '弧盘研募' in suffix: category = '弧盘研募'
     elif '盲盒' in line: category = '盲盒'
@@ -131,6 +133,18 @@ def _heading(line, game):
     elif '活动' in line: category = '限时活动'
     else: return None
     return m[1], category
+
+
+def event_evidence(lines):
+    """Copy explicit inline labels only; never infer rewards from narrative prose."""
+    fields = {}
+    for line in lines:
+        match = re.match(r'^[ ·✦]*[【〖]?(参与条件|参加条件|开放条件|开启条件|活动奖励|奖励内容|奖励预览)[】〗]?\s*[:：]\s*(.+)', line)
+        if match and match[2].strip():
+            key = 'participation' if match[1].endswith('条件') else 'rewards'
+            value = match[2].strip()
+            fields.setdefault(key, value[:180] + ('…' if len(value) > 180 else ''))
+    return fields
 
 
 def parse_post_events(post, game, version):
@@ -165,10 +179,16 @@ def parse_post_events(post, game, version):
         found = False
         permanent = False
         original_time = ''
+        boundary = i + 1
+        while boundary < min(i + 12, len(lines)):
+            if _heading(lines[boundary], game) or re.match(r'^(?:●|[一二三四五六七八九十]+[、.]|【[^】]+】$)', lines[boundary]):
+                break
+            boundary += 1
+        evidence = event_evidence(lines[i+1:boundary])
         for j in range(i + 1, min(i + 8, len(lines))):
             if _heading(lines[j], game) or re.match(r'^(?:【[^】]+】|[一二三四五六七八九十]+[、.])', lines[j]):
                 break
-            label = TIME_LABEL.search(lines[j])
+            label = (DISCOUNT_TIME if heading[1] == '时装折扣' else TIME_LABEL).search(lines[j])
             if not label:
                 continue
             time_text = lines[j][label.end():].strip(' ✦:：')
@@ -196,14 +216,14 @@ def parse_post_events(post, game, version):
                         context = '\n'.join(lines[i:j])
                         entity = '角色' if category == '角色卡池' else '弧盘' if category == '弧盘研募' else None
                         aliases = re.findall(r'(?:限定)?S级'+entity+r'「([^」]+)」', context) if entity else []
-                        events.append(dict(name=name, category=category, aliases=[name, *aliases], version=version, phase=phase_text, **dates,
+                        events.append(dict(name=name, category=category, aliases=[name, *aliases], version=version, phase=phase_text, **dates, **evidence,
                         source=post.get('source') or 'bilibili', source_name=post.get('source_name') or 'B站官方动态', source_url=post['url'],
                         source_post_id=post['id'], source_title=post.get('title') if post.get('source') == 'community' else content_title(post),
                         published_at=published, fetched_at=post.get('fetched_at'),
                         source_stale=post.get('source_stale', False)))
-        if not found and not permanent:
+        if not found and not permanent and heading[1] != '时装折扣':
             # Keep announced headings even when dates are missing or malformed.
-            events.append(dict(name=heading[0], category=heading[1], version=version,
+            events.append(dict(name=heading[0], category=heading[1], version=version, **evidence,
                 start_at=None, end_at=None, start_precision='unknown', end_precision='unknown',
                 start_text=original_time or '公告未提供活动时间', end_text=original_time or '公告未提供活动时间',
                 time_text=original_time, source=post.get('source') or 'bilibili',

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nextTick } from 'vue'
+import { nextTick, reactive } from 'vue'
 import { loadVue, mount, nodes, content } from '../test-utils/vue.js'
+import { calendarEventKey, calendarStorageKey } from '../calendar-tools.js'
 
 const Overview = await loadVue(new URL('./OverviewPage.vue', import.meta.url))
 const now = Date.parse('2026-10-17T12:00:00+08:00')
@@ -11,6 +12,90 @@ const byClass = (root, name) => {
   const walk = n => [...(String(n.props.class ?? '').split(/\s+/).includes(name) ? [n] : []), ...n.children.flatMap(walk)]
   return walk(root)
 }
+
+function storage(t) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), map = new Map()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => map.get(key), setItem: (key, value) => map.set(key, value),
+  } })
+  t.after(() => previous ? Object.defineProperty(globalThis, 'localStorage', previous) : delete globalThis.localStorage)
+  return map
+}
+
+test('custom tasks are scoped, checkable, removable and reset across the weekly boundary', async t => {
+  storage(t)
+  const props = reactive({ games:[wuwa], userScope:'one', now:Date.parse('2026-12-21T03:55:00+08:00') })
+  const root = mount(t, Overview, props)
+  const click = async label => { nodes(root,'button').find(n => content(n) === label).props.onClick(); await nextTick() }
+  await click('＋ 添加待办')
+  await click('每周')
+  nodes(root,'input').find(n => n.props.type === 'text').props.onInput({target:{value:'看看周常'}})
+  await nextTick()
+  nodes(root,'form')[0].props.onSubmit({preventDefault(){}})
+  await nextTick()
+  assert.match(content(root),/看看周常.*每周一/)
+  const box = () => nodes(byClass(root,'custom-task')[0],'input')[0]
+  box().props.onChange()
+  await nextTick()
+  assert.equal(box().props.checked,true)
+  props.userScope = 'two'
+  await nextTick()
+  assert.doesNotMatch(content(root),/看看周常/)
+  props.userScope = 'one'
+  await nextTick()
+  assert.equal(box().props.checked,true)
+  props.now += 300000
+  await nextTick()
+  assert.equal(box().props.checked,false)
+  await click('删除')
+  assert.doesNotMatch(content(root),/看看周常/)
+})
+
+test('auth errors pause refill warnings and link to credentials; deadlines carry a unique event key', t => {
+  const navigation = []
+  const root = mount(t, Overview, { games:[wuwa], userScope:'cloud-user', now,
+    onNavigate:(...args)=>navigation.push(args),
+    snapshots:{wuthering_waves:{
+      account:{poll_status:{state:'auth_expired'}},
+      stamina:{payload:{current:99, maximum:100, expected_full_at:'2026-10-17 13:00'}},
+      events:{payload:[{name:'阶段奖励',start_at:'2026-10-17 08:00',end_at:'2026-10-17 13:00'}]},
+    }},
+  })
+  assert.match(content(root), /更新显示/)
+  assert.doesNotMatch(content(root),/体力已达|预计.*回满/)
+  nodes(root,'button').find(n=>content(n)==='重新授权').props.onClick()
+  byClass(root,'urgent-event')[0].props.onClick()
+  assert.deepEqual(navigation[0],['accounts','wuthering_waves'])
+  assert.deepEqual(navigation[1].slice(0,2),['calendar','wuthering_waves'])
+  assert.match(navigation[1][2],/阶段奖励/)
+})
+
+test('completed calendar events stay readable but no longer count toward pending deadlines', t => {
+  const data = storage(t)
+  const event = {name:'已领取',category:'签到',start_at:'2026-10-17 08:00',end_at:'2026-10-17 13:00'}
+  const key = calendarEventKey({...event,gameId:'wuthering_waves'})
+  data.set(calendarStorageKey('one'),JSON.stringify({[key]:{done:true}}))
+  const props = {games:[wuwa],now,snapshots:{wuthering_waves:{events:{payload:[event]}}}}
+  const root = mount(t,Overview,{...props,userScope:'one'})
+  assert.match(content(byClass(root,'event-card')[0]),/已完成/)
+  assert.equal(byClass(root,'urgent-event').length,0)
+  assert.equal(byClass(root,'ov-next').length,0)
+  assert.equal(byClass(mount(t,Overview,{...props,userScope:'two'}),'urgent-event').length,1)
+})
+
+test('layout order and hidden modules persist on remount', async t => {
+  storage(t)
+  const props = {games:[wuwa, {game_id:'nte', display_name:'异环', capabilities:[]}], now}
+  const root = mount(t,Overview,props)
+  nodes(root,'button').find(n=>content(n)==='自定义首页').props.onClick()
+  await nextTick()
+  nodes(root,'button').find(n=>n.props['aria-label']==='上移异环').props.onClick()
+  nodes(root,'input')[0].props.onChange()
+  await nextTick()
+  const fresh = mount(t,Overview,props)
+  assert.equal(byClass(fresh,'ov-hero').length,0)
+  assert.match(content(byClass(fresh,'ov-game')[0]),/异环/)
+})
 
 test('game cards show the five newest pictured roles in catalogue order and the whole roster count', t => {
   // Real catalogue names: 莉莉 is listed first (newest), 秋水 near the end; level does not decide.

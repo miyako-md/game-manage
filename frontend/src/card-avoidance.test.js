@@ -225,6 +225,21 @@ test('standalone game navigation, identity and status rows follow the same edge 
   assert.equal(page.querySelector('.cap-card header').style.width, '', 'content inside a card follows its card once')
 })
 
+test('overview rails clear the dock as a row instead of hiding the first game or event', async t => {
+  const { root, controller, flush } = setup(t)
+  for (const name of ['ov-games', 'ov-events']) {
+    const rail = window.document.createElement('section')
+    rail.className = name
+    rail.innerHTML = '<div class="h-rail-track"><article class="ov-game"></article></div>'
+    rail.getBoundingClientRect = () => box(24, 100, 1392)
+    root.append(rail)
+    await new Promise(resolve => window.setTimeout(resolve, 0))
+    controller.update(menuAt(16), true); flush()
+    assert.ok(parseFloat(rail.style.marginLeft) > 0)
+    assert.equal(rail.querySelector('article').style.marginLeft, '')
+  }
+})
+
 test('the Endfield pool row and the record list clear the menu as whole rows, since a single pool tile is too narrow to move', async t => {
   const { root, controller, flush } = setup(t)
   const page = window.document.createElement('section')

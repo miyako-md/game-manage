@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readRoute } from './dashboard.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { GAME_SECTIONS, buildSearchIndex, searchItems, groupResults, sectionsFor } from './search-index.js'
@@ -35,7 +36,11 @@ const index = buildSearchIndex({ pages, games, snapshots, now })
 
 test('the index holds pages, games, their tabs, named roles once, and only events still running', () => {
   assert.deepEqual(index.filter(item => item.kind === 'role').map(item => [item.title, item.href]), [['今汐', '#/game/wuthering_waves?tab=roles'], ['长离', '#/game/wuthering_waves?tab=roles'], ['零', '#/game/nte?tab=characters']])
-  assert.deepEqual(index.filter(item => item.kind === 'event').map(item => [item.title, item.href]), [['海市寻游', '#/calendar?game=wuthering_waves']])
+  const matches = index.filter(item => item.kind === 'event')
+  assert.deepEqual(matches.map(item => item.title), ['海市寻游'])
+  const route = readRoute(matches[0].href)
+  assert.equal(route.game, 'wuthering_waves')
+  assert.equal(JSON.parse(route.eventKey)[1], '海市寻游')
   // NTE shows a group only when the game has one of its capabilities; guides are inside characters.
   assert.deepEqual(sectionsFor(games[1]).map(([id]) => id), ['overview', 'characters'])
   assert.equal(index.filter(item => item.kind === 'section' && item.gameId === 'wuthering_waves').length, 8)

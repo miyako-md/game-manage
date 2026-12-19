@@ -245,6 +245,10 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             install_cloud_bilibili_collection_routes(app, bili, scheduler)
             from .cloud_public_tools import install_cloud_collect_routes
             install_cloud_collect_routes(app, scheduler, accounts, query)
+            from .calendar_feed import install_calendar_feed
+            from .dashboard_status import install_dashboard_status
+            install_calendar_feed(app, public)
+            install_dashboard_status(app, public, reminder_store, settings)
             query.scheduler = scheduler
             for name,value in dict(accounts=accounts,account_runtime=runtime,account_query=query,
                                    private_routes=private,store=snapshots,public_query=public,

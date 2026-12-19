@@ -1,6 +1,7 @@
 import { stepSpringRk4 } from './motion.js'
 
 const CARD = [
+  '.ov-games', '.ov-events',
   '.workspace-topbar', '.page-heading', '.h-rail-head', '.ov-section > .section-heading', '.ov-hero', '.ov-tasks', '.ov-deadlines', '.ov-gacha', '.ov-news', '.ov-game', '.event-card',
   '.card-head', '.cap-card', '.wuwa-panel', '.wuwa-board-head', '.wuwa-board > .toolbar', '.wuwa-role', '.calendar-board', '.calendar-agenda', '.calendar-detail', '.account-row',
   '.calendar-stat', '.calendar-split', '.ef-card', '.ef-count', '.ef-locked', '.ef-detail > .ef-detail-toolbar', '.ef-detail > header', '.ef-detail > .ef-detail-time', '.eg-card', '.endfield-gacha > .eg-pools', '.endfield-gacha > .record-list', '.pool-card', '.hl-card', '.challenge-report',

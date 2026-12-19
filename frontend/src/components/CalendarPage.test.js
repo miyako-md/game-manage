@@ -3,9 +3,54 @@ import assert from 'node:assert/strict'
 import { nextTick, reactive } from 'vue'
 import { browserCalendarRange as calendarRange, formatBrowserDateTime as formatBeijingDateTime } from '../calendar.js'
 import { loadVue, mount, content, nodes } from '../test-utils/vue.js'
+import { calendarEventKey } from '../calendar-tools.js'
+import { configureHttpClient } from '../http-client.js'
 
 const CalendarPage = await loadVue(new URL('./CalendarPage.vue', import.meta.url))
 const games = [{ game_id: 'nte', display_name: '异环' }, { game_id: 'lol', display_name: '英雄联盟' }]
+
+test('cloud subscription is requested on demand and dropped on filter change', async t => {
+  const paths = []
+  configureHttpClient({mode:'cloud'})
+  globalThis.location = { origin:'https://app.example' }
+  t.after(() => { configureHttpClient(); delete globalThis.location })
+  t.mock.method(globalThis,'fetch',async path => {
+    paths.push(path)
+    return Response.json({path:'/api/calendar.ics?game=nte&key=sample'})
+  })
+  const props = reactive({games,initialGameId:'nte',userScope:'owner'})
+  const root = mount(t,CalendarPage,props)
+  assert.deepEqual(paths,[])
+  await nodes(root,'button').find(b=>content(b)==='复制订阅链接').props.onClick()
+  await nextTick()
+  assert.deepEqual(paths,['/api/calendar/subscription?game=nte'])
+  const feed = () => nodes(root,'input').find(el=>el.props['aria-label']==='公开日历订阅网址')
+  assert.equal(feed().props.value,'https://app.example/api/calendar.ics?game=nte&key=sample')
+  props.initialGameId = 'all'
+  await nextTick()
+  assert.equal(feed(),undefined)
+})
+
+test('deep links wait for events and reveal a specific phase, with private filters per user', async t => {
+  const event = {name:'重复名称',category:'时装折扣',start_date:'2026-12-23',end_at:'2027-01-28T05:59:00+08:00',participation:'完成序章',rewards:'限定时装'}
+  const props = reactive({games,snapshots:{},userScope:'A',initialEventKey:calendarEventKey({...event,gameId:'nte'})})
+  const root = mount(t,CalendarPage,props)
+  props.snapshots = {nte:{events:{payload:[{...event,start_date:'2026-11-01'},event]}}}
+  await nextTick(); await nextTick()
+  assert.match(content(root),/完成序章.*限定时装/)
+  const click = async text => { nodes(root,'button').find(b=>content(b)===text).props.onClick(); await nextTick() }
+  await click('关注')
+  await click('只看关注')
+  const bars = () => nodes(root,'button').filter(b=>b.props['aria-label']==='查看活动详情：重复名称')
+  assert.equal(bars().length,1)
+  assert.equal(bars()[0].props['aria-pressed'],true)
+  await click('标为完成')
+  await click('隐藏已完成')
+  assert.equal(bars().length,0)
+  props.userScope='B'
+  await nextTick()
+  assert.equal(bars().length,2)
+})
 const snapshots = { nte: { events: { payload: [{ name: '待定的活动', category: '限时活动', source_title: '版本公告', source_post_id: '123', end_at: null }], fetched_at: '2026-09-14T10:00:00+08:00', stale: true } } }
 
 test('multiple failed games share one alert and all version diagnostics live inside one closed source disclosure', t => {

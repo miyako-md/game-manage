@@ -20,7 +20,7 @@ def expired(value, interval, now):
         return True
 
 
-def _newer_nte_calendar(rows, version, now):
+def _newer_native_calendar(rows, version, now):
     """The native adapter selects released patch notes. Reject mixed or future snapshots."""
     from game_assistant.event_calendar import BEIJING_TZ
     def number(value):
@@ -93,7 +93,7 @@ def read_public_snapshot(store, game, capability, settings, bilibili=None, *, no
             consecutive_failures=state.get('failures', 0), stale=bool(stale or failed or partial))
         source_statuses['bilibili'] = bili_status
         primary = [{**r, 'source_stale': bool(r.get('source_stale') or stale or failed)} for r in primary]
-        if game == 'nte' and calendar and _newer_nte_calendar(rows, calendar['version'], now):
+        if game in ('nte', 'wuthering_waves') and calendar and _newer_native_calendar(rows, calendar['version'], now):
             # Don't mix old patch events into the new calendar during backfill.
             primary = []
         if official:
