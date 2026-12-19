@@ -2,8 +2,10 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { createPlan, resources, pools, calculatePlan } from '../draw-plan.js'
 import MenuSelect from './MenuSelect.vue'
+import DrawOdds from './DrawOdds.vue'
+import { pityProblem } from '../draw-odds.js'
 
-const props = defineProps({ game: { type:String, required:true }, plan:Object, busy:Boolean })
+const props = defineProps({ game: { type:String, required:true }, plan:Object, busy:Boolean, rules:Object, analyze:Function })
 const emit = defineEmits(['save', 'dirty'])
 const clock = ref(Date.now())
 let timer
@@ -44,7 +46,7 @@ const preview = computed(() => calculatePlan(props.game, draft.value, clock.valu
 const due = computed(() => draft.value.income.filter(item => item.at && item.at <= clock.value).length)
 const rule = computed(() => ({
   wuthering_waves:'每抽按 160 星声，月相可选按 1 比 1 折算。',
-  nte:'每抽按 160 环石，弧盘使用三重钥匙。',
+  nte:'每抽按 160 环石，弧盘可搭配三重钥匙，按十连计算，预算向上取整。',
   endfield:'干员每抽按 500 嵌晶玉。武器按每 1,980 武库配额十连，预算向上取整到十连。',
 })[props.game])
 function move(index, step) {
@@ -53,6 +55,8 @@ function move(index, step) {
 }
 const validAmount = (n, max) => Number.isInteger(n) && n > 0 && n <= max
 const problem = computed(() => {
+  const invalid = pityProblem(props.rules,draft.value.pity)
+  if (invalid) return invalid
   if (assets.value.some(({key}) => {
     const n = draft.value.balances[key]
     return n != null && n !== 0 && !validAmount(n, 1e8)
@@ -63,6 +67,13 @@ const problem = computed(() => {
   if (income >= 0) return '请补全收入 ' + (income + 1) + ' 的数量（1 至 1 亿整数）与到账时间。'
   return ''
 })
+function calibrate(pool, state) {
+  const next = {...draft.value.pity}
+  if (state) next[pool] = state
+  else delete next[pool]
+  if (Object.keys(next).length || original.value.pity) draft.value.pity = next
+  else delete draft.value.pity
+}
 function save() {
   if (props.busy || problem.value || !dirty.value) return
   const payload = copy(draft.value)
@@ -184,6 +195,13 @@ function save() {
         </div>
       </fieldset>
     </form>
+    <DrawOdds v-if="rules && analyze" :rules="rules" :analyze="analyze" :plan="draft" :preview="preview"
+      :busy="busy" :problem="problem" :clock="clock" :game="game" @calibrate="calibrate" />
+    <div v-if="!editing && dirty" class="actions end">
+      <p v-if="problem" class="attention" role="status">{{ problem }}</p>
+      <button type="button" class="ui-button" :disabled="busy" @click="reset">取消校准</button>
+      <button type="button" class="ui-button primary" :disabled="busy || !!problem" @click="save">保存保底校准</button>
+    </div>
   </div>
 </template>
 

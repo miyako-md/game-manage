@@ -1,7 +1,9 @@
 """Manually maintained draw budgets. Never mix these with collected snapshots."""
+import asyncio
 import hashlib
 import json
 import secrets
+import time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.responses import JSONResponse
 
 from .accounts.store import AccountNotFoundError
+from .draw_decisions import budget, decide, rulebook
+from .draw_odds import validate_state
 from .identity.dependencies import require_user
 
 GAMES = {'wuwa': 'wuthering_waves', 'nte': 'nte', 'endfield': 'endfield'}
@@ -43,7 +47,18 @@ class Income(_Strict):
     at: Timestamp
 
 
+Pool = Literal['limited', 'standard', 'weapon']
+
+
+class PityState(_Strict):
+    pity: int
+    guaranteed: bool = False
+    progress: int = 0
+    used: bool = False
+
+
 class Plan(_Strict):
+    pity: dict[Pool, PityState] | None = None
     balances: Balances
     calibratedAt: Timestamp | None
     useMoon: bool
@@ -52,8 +67,24 @@ class Plan(_Strict):
 
 
 class Update(_Strict):
+    rules: dict | None = None  # Older clients echo GET. Never trust client rules.
     revision: str = Field(pattern='^[0-9a-f]{64}$')
     plan: Plan | None
+
+
+class Preview(Update):
+    pool: Pool
+    pulls: int = Field(ge=1, le=500)
+    simulate: bool = False
+
+
+def _payload(plan):
+    if plan is None:
+        return None
+    data = plan.model_dump(exclude={'pity'})
+    if plan.pity is not None:
+        data['pity'] = {key: value.model_dump(exclude_unset=True) for key, value in plan.pity.items()}
+    return data
 
 
 def _revision(key, generation, version):
@@ -79,45 +110,11 @@ def read_scoped_plan(snapshots, scope, game):
 
 def summarize_plan(game, plan, now_ms):
     """Same first active goal as draw-plan.js. Later goals cannot take its funds."""
-    balances = plan['balances']
-    pools = ('limited', 'standard', 'weapon')
-    shared = ['currency']
-    if game == 'wuthering_waves' and plan['useMoon']:
-        shared.append('moon')
-    price = 500 if game == 'endfield' else 160
-
-    def quota(pool):
-        return game == 'endfield' and pool == 'weapon'
-
-    def capacity(pool, wallet):
-        tickets = wallet[pool] or 0
-        if quota(pool):
-            return tickets // 1980 * 10
-        return tickets + sum(wallet.get(key) or 0 for key in shared) // price
-
-    available = {pool: capacity(pool, balances) for pool in pools}
-    unknown = any(balances.get(key) is None for key in shared)
-    uncertain = {pool: balances[pool] is None or (unknown and not quota(pool)) for pool in pools}
-    result = dict(available=available, uncertainPools=uncertain, calibratedAt=plan['calibratedAt'], target=None)
-    for goal in plan['targets']:
-        deadline = goal['deadline']
-        if deadline <= now_ms:
-            continue
-        pool = goal['pool']
-        required = goal['pulls']
-        if quota(pool):
-            required = (required + 9) // 10 * 10
-        forecast = balances.copy()
-        for income in plan['income']:
-            if now_ms < income['at'] <= deadline:
-                key = income['resource']
-                forecast[key] = (forecast.get(key) or 0) + income['amount']
-        projected = min(required, capacity(pool, forecast))
-        result['target'] = dict(name=goal['name'], pool=pool, deadline=deadline, required=required,
-                                current=min(required, available[pool]), projected=projected,
-                                gap=required - projected, uncertain=uncertain[pool])
-        break
-    return result
+    available, uncertain, targets = budget(game, plan, now_ms)
+    target = targets[0] if targets else None
+    if target:
+        target.pop('index')
+    return dict(available=available, uncertainPools=uncertain, calibratedAt=plan['calibratedAt'], target=target)
 
 
 def _access(owner, update=None):
@@ -139,7 +136,11 @@ def _access(owner, update=None):
         else:
             if update.revision != revision:
                 raise HTTPException(409, 'draw_plan_changed')
-            plan = update.plan.model_dump() if update.plan else None
+            plan = _payload(update.plan)
+            if plan is not None and 'pity' not in update.plan.model_fields_set and row:
+                previous = json.loads(row[1]) or {}
+                if 'pity' in previous:
+                    plan['pity'] = previous['pity']
             version = secrets.token_hex(16)
             # Keep the version after clearing to reject stale first writes.
             db.execute('INSERT INTO draw_plans VALUES(?,?,?,?,?,?) '
@@ -147,7 +148,8 @@ def _access(owner, update=None):
                        'version=excluded.version,payload=excluded.payload',
                        (*key, version, json.dumps(plan, ensure_ascii=False)))
             revision = _revision(key, generation, version)
-    return JSONResponse({'revision': revision, 'plan': plan}, headers={'Cache-Control': 'no-store'})
+    return JSONResponse({'revision': revision, 'plan': plan, 'rules': rulebook(key[-1])},
+                        headers={'Cache-Control': 'no-store'})
 
 
 def _router(path, owner, *, cloud=False):
@@ -161,6 +163,7 @@ def _router(path, owner, *, cloud=False):
     async def read(auth=Depends(resolve)):
         return _access(auth[0])
 
+    @router.post(path)
     @router.put(path)
     async def save(request: Request, auth=Depends(resolve)):
         current, principal = auth
@@ -170,7 +173,11 @@ def _router(path, owner, *, cloud=False):
                 raise HTTPException(413, 'request_too_large')
             raw.extend(chunk)
         try:
-            update = Update.model_validate_json(raw)
+            model = Preview if request.method == 'POST' else Update
+            update = model.model_validate_json(raw)
+            if update.plan:
+                for pool, state in (update.plan.pity or {}).items():
+                    validate_state(current[1][-1], pool, state.model_dump(exclude_unset=True))
         except ValueError:
             raise HTTPException(422, 'invalid_draw_plan') from None
         if current != owner(request, principal):
@@ -179,6 +186,25 @@ def _router(path, owner, *, cloud=False):
         if plan and current[1][-1] != 'wuthering_waves' and (
                 plan.balances.moon is not None or plan.useMoon or any(i.resource == 'moon' for i in plan.income)):
             raise HTTPException(422, 'invalid_draw_plan')
+        if isinstance(update, Preview):
+            def check_revision():
+                snapshots, key, generation = current
+                with snapshots._lock:
+                    row = _read_row(snapshots._conn, key)
+                if update.revision != _revision(key, generation, row[0] if row else None):
+                    raise HTTPException(409, 'draw_plan_changed')
+
+            check_revision()
+            try:
+                result = await asyncio.to_thread(
+                    decide, current[1][-1], _payload(plan), int(time.time() * 1000),
+                    pool=update.pool, pulls=update.pulls, simulate=update.simulate)
+            except ValueError:
+                raise HTTPException(422, 'invalid_draw_plan') from None
+            if current != owner(request, principal):
+                raise HTTPException(409, 'authorization_changed')
+            check_revision()
+            return JSONResponse(result, headers={'Cache-Control': 'no-store'})
         return _access(current, update)
 
     return router

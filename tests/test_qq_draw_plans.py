@@ -53,8 +53,9 @@ def test_bound_default_role_projection_and_help(tmp_path, game, name, provider):
     context = {}
     reply = api.query(IDENTITY,'draw_plan',game,image_context=context)['text']
     assert '样例' in reply and '1 小时' in reply and '至少' in reply
-    assert ('20 / 20 抽' if game=='endfield' else '13 / 19 抽') in reply
-    assert ('预计缺口：0 抽' if game=='endfield' else '预计缺口：6 抽') in reply
+    amount, gap = {'endfield': ('20 / 20', 0), 'nte': ('10 / 20', 10),
+                   'wuthering_waves': ('13 / 19', 6)}[game]
+    assert amount+' 抽' in reply and f'预计缺口：{gap} 抽' in reply
     assert context['grants'] == [(scope,1)]
     assert not query.reads and not query.refreshes
     for forbidden in ('其他目标','已截止','[CQ:','123456789','<@','test.com','600000'):
@@ -68,3 +69,50 @@ def test_skland_alone_cannot_read_passport_planning():
     query=CachedQuery()
     query.add('endfield','skland','s',{})
     assert '鹰角通行证' in service(query).query(IDENTITY,'draw_plan','endfield')['text']
+
+
+@pytest.mark.parametrize('game,name,provider', [
+    ('wuthering_waves','鸣潮','kuro'), ('nte','异环','tajiduo'), ('endfield','终末地','hypergryph')])
+def test_bound_decisions_are_read_only_and_private(game, name, provider):
+    query = CachedQuery()
+    query.snapshots = SnapshotStore(':memory:')
+    other = query.add(game, provider, 'a', {}, default=False)
+    scope = query.add(game, provider, 'b', {})
+    api = service(query)
+    api.clock = lambda: datetime.fromtimestamp(NOW/1000, timezone.utc)
+    save(query.snapshots, other, game)
+    assert '尚未保存规划' in api.query(IDENTITY,'draw_decision',game)['text']
+    assert '未校准' in api.query(IDENTITY,'draw_pity',game)['text']
+    assert '最高稀有' in api.query(IDENTITY,'draw_odds',game,pool='standard',pulls=90)['text']
+    save(query.snapshots, scope, game)
+    writes = query.snapshots._conn.total_changes
+    for suffix, expected in [('保底 常驻','基础概率'), (' 概率 武器 80抽','100.00%'),
+                             ('模拟 80','随机模拟'), (' 决策','全部成功率')]:
+        parsed = parse_command(name+suffix)
+        selectors = dict(game=parsed.game, pool=parsed.pool, pulls=parsed.pulls)
+        QueryBody(identity=asdict(IDENTITY), command=parsed.command, **selectors)
+        context = {}
+        text = api.query(IDENTITY, parsed.command, image_context=context, **selectors)['text']
+        assert expected in text and expected in str(context['render_snapshot'])
+        assert context['grants'] == [(scope,1)]
+        assert parse_command(context['next_command']) == parsed
+        for forbidden in ('样例','其他目标','已截止','[CQ:','123456789','<@','test.com','600000','1600'):
+            assert forbidden not in text and forbidden not in str(context['render_snapshot'])
+    if game != 'wuthering_waves':
+        assert '整组' in api.query(IDENTITY,'draw_sim',game,pulls=9)['text']
+    assert query.snapshots._conn.total_changes == writes
+    assert not query.reads and not query.refreshes
+    query.snapshots._conn.close()
+
+
+@pytest.mark.parametrize('raw', ['保底 30','决策 限定','概率 0','模拟 501','模拟 -5','模拟 30 他人'])
+def test_unsupported_draw_selectors(raw):
+    assert parse_command('鸣潮 '+raw).command == 'help'
+
+
+@pytest.mark.parametrize('command,options', [
+    ('draw_sim',dict(pulls=True)), ('draw_odds',dict(pulls=501)), ('draw_pity',dict(pulls=1)),
+    ('draw_decision',dict(pool='weapon')), ('summary',dict(pool='weapon'))])
+def test_internal_draw_selector_restrictions(command, options):
+    with pytest.raises(ValueError):
+        QueryBody(identity=asdict(IDENTITY),command=command,game='nte',**options)

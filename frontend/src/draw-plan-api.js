@@ -50,5 +50,14 @@ export function drawPlanClient(game) {
     } : null,
     load: () => run({}),
     save: (revision, plan) => run({ method: 'PUT', body: { revision, plan } }),
+    async analyze(revision, plan, pool, pulls, simulate = false) {
+      checkOwner()
+      const data = await requestJson(owner.path, {
+        method:'POST', timeoutMs:15000, body:{revision,plan,pool,pulls,simulate},
+      })
+      checkOwner()
+      if (!data?.selected || !Array.isArray(data.targets)) throw new Error('试算数据响应异常')
+      return data
+    },
   }
 }

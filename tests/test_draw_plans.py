@@ -124,7 +124,7 @@ def test_summary_matches_first_live_goal_and_receipt_cutoff(game):
     assert result['available']['limited'] == int(game == 'wuthering_waves')
     target = result['target']
     assert target['name'] == '目标乙'
-    expected = (20, 0, 10, 10) if game == 'endfield' else (13, 13, 13, 0)
+    expected = (20, 0, 10, 10) if game == 'endfield' else (20, 20, 20, 0) if game == 'nte' else (13, 13, 13, 0)
     assert tuple(target[k] for k in ('required', 'current', 'projected', 'gap')) == expected
     assert summarize_plan(game, data, now + 10)['target'] is None
 

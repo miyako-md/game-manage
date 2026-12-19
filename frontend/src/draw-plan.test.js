@@ -52,18 +52,31 @@ test('异环 reserves tickets first, then shared currency, never moon', () => {
     [income('weapon',1,3),income('currency',1,5),income('moon',160,5)])
   plan.useMoon = true
   const result = calculatePlan(game, plan, now)
-  assert.deepEqual(result.targets.map(t => t.current), [1,1,0,2])
-  assert.deepEqual(result.targets.map(t => t.projected), [1,2,1,2])
+  assert.deepEqual(result.targets.map(t => t.current), [1,0,1,2])
+  assert.deepEqual(result.targets.map(t => t.projected), [1,0,1,2])
+})
+
+test('异环 combines keys and currency into complete batches before allocating shared funds', () => {
+  const plan = fixture('nte', {currency:479, limited:0, weapon:8},
+    [target('weapon',11),target('limited',1)], [income('weapon',10,1)])
+  const result = calculatePlan('nte',plan,now)
+  assert.equal(result.available.weapon,10)
+  assert.deepEqual(result.targets.map(t => t.required),[20,1])
+  assert.deepEqual(result.targets.map(t => t.current),[10,0])
+  assert.deepEqual(result.targets.map(t => t.projected),[20,0])
+  plan.balances.currency--
+  plan.balances.weapon--
+  assert.equal(calculatePlan('nte',plan,now).available.weapon,0)
 })
 
 test('priority preserves earlier funds when high priority can use later arrivals', () => {
   const game = 'nte'
-  const plan = fixture(game, {currency:160, limited:1, weapon:0},
+  const plan = fixture(game, {currency:160, limited:1, weapon:9},
     [target('limited',2), target('weapon',1,4), target('limited',1,3)],
     [income('limited',1,8),income('currency',159,10),income('currency',1,7)])
   const result = calculatePlan(game,plan,now)
   assert.deepEqual(result.targets.map(t => t.current), [2,0,0])
-  assert.deepEqual(result.targets.map(t => t.projected), [2,1,1])
+  assert.deepEqual(result.targets.map(t => t.projected), [2,10,1])
 })
 
 test('past income requires manual calibration, cutoff is inclusive, closed targets consume nothing', () => {

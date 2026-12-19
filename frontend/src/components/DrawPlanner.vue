@@ -7,6 +7,10 @@ import DrawPlanEditor from './DrawPlanEditor.vue'
 
 const props = defineProps({ game: {type:String, required:true}, owner: {type:String, required:true} })
 const plan = shallowRef(null)
+const rules = shallowRef(null)
+function analyze(draft, pool, pulls, simulate) {
+  return client.analyze(revision, draft, pool, pulls, simulate)
+}
 const busy = ref(false), saved = ref(false), dirty = ref(false), error = ref('')
 let client, revision, generation = 0
 
@@ -30,6 +34,7 @@ async function transfer(draft) {
     const response = draft ? await client.save(revision, draft) : await client.load()
     if (generation !== ticket) return
     revision = response.revision
+    rules.value = response.rules
     plan.value = response.plan ?? createPlan(props.game)
     dirty.value = false
     saved.value = !!draft
@@ -53,6 +58,7 @@ watch(() => [props.game, props.owner], () => {
   busy.value = dirty.value = saved.value = false
   error.value = ''
   plan.value = null
+  rules.value = null
   transfer()
 }, { immediate:true, flush:'sync' })
 onBeforeUnmount(() => { ++generation; globalThis.window?.removeEventListener?.('beforeunload', beforeLeave) })
@@ -65,7 +71,7 @@ onBeforeUnmount(() => { ++generation; globalThis.window?.removeEventListener?.('
       <span role="status">{{ busy ? (plan ? '正在保存…' : '正在读取…') : dirty ? '未保存，切换页面前请保存' : saved ? '已保存' : '' }}</span>
     </div>
     <p v-if="error" class="notice" role="alert">{{ error }} <button class="ui-button small-button" type="button" :disabled="busy" @click="reload">重新读取</button></p>
-    <DrawPlanEditor v-if="plan" :key="owner" :game="game" :plan="plan" :busy="busy" @dirty="dirty = $event" @save="transfer" />
+    <DrawPlanEditor v-if="plan" :key="owner" :game="game" :plan="plan" :rules="rules" :analyze="analyze" :busy="busy" @dirty="dirty = $event" @save="transfer" />
     <DrawDeadlineInbox v-if="plan && client?.reminders" :key="'reminder-' + owner" :api="client.reminders" />
   </section>
 </template>

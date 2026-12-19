@@ -45,7 +45,8 @@ async def handle_message(app, service, body, *, app_id):
         if error.detail in GROUP_POLICY_ERRORS:return {'text':GROUP_POLICY_ERRORS[error.detail],'matched':matched}
         raise
     response=await service.query_reply(identity,command.command,command.game,image_requested=image_requested,
-        budget_seconds=body.render_budget_seconds,role_name=command.role_name,page=command.page,retired=command.retired)
+        budget_seconds=body.render_budget_seconds,role_name=command.role_name,page=command.page,retired=command.retired,
+        **{k:v for k,v in dict(pool=command.pool,pulls=command.pulls).items() if v is not None})
     return {**response,'matched':matched}
 
 

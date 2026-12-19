@@ -9,7 +9,8 @@ function network(t, mode) {
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push([url, options])
-    return Response.json(url.endsWith('/csrf') ? {csrf_token:'fake'} : {revision:'r1',plan:null})
+    return Response.json(url.endsWith('/csrf') ? {csrf_token:'fake'} :
+      options.method === 'POST' ? {selected:{}, targets:[]} : {revision:'r1',plan:null})
   })
   return calls
 }
@@ -45,4 +46,19 @@ test('all local plan writes use the existing private request layer',async t=>{
   for(const game of ['nte','wuthering_waves','endfield']) await drawPlanClient(game).save('r',{})
   assert.deepEqual(calls.map(([url])=>url),['/api/nte/draw-plan','/api/wuwa/draw-plan','/api/endfield/draw-plan'])
   assert.ok(calls.every(([,opts])=>opts.headers['X-Game-Assistant']==='1'))
+})
+
+test('analysis is revision-bound and uses the same role and CSRF policy as edits',async t=>{
+  const calls=network(t,'cloud')
+  setAccountScope(passport)
+  const client=drawPlanClient('endfield')
+  const plan={pity:{weapon:{pity:20}}}
+  await client.analyze('rev',plan,'weapon',10,true)
+  const [url,options]=calls.at(-1)
+  assert.equal(url,'/api/accounts/account/roles/role%2Fone/draw-plan')
+  assert.equal(options.headers['X-CSRF-Token'],'fake')
+  assert.deepEqual(JSON.parse(options.body),{revision:'rev',plan,pool:'weapon',pulls:10,simulate:true})
+  setAccountScope({...passport,version:2})
+  await assert.rejects(client.analyze('rev',plan,'weapon',10),/账号已变化/)
+  assert.equal(calls.length,2)
 })

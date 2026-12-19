@@ -14,7 +14,7 @@ from game_assistant.accounts.store import AccountNotFoundError
 from game_assistant.auth.store import CredentialStoreError
 from game_assistant.accounts.models import AccountScope, QueryResult
 from .bindings import QqBindingError
-from .commands import GAME_NAMES, PAGED_COMMANDS, MAX_PAGE, accepts, retired_reply, safe_text
+from .commands import DRAW_COMMANDS, DRAW_POOLS, GAME_NAMES, PAGED_COMMANDS, MAX_PAGE, accepts, retired_reply, safe_text
 from .internal_routes import IdentityBody
 from .rendering import RENDER_TIMING, RenderQueue, RenderingPageUnavailable, RenderingUnavailable, elapsed_ms
 from .cards import card_to_text
@@ -29,7 +29,9 @@ class QueryBody(BaseModel):
     identity: IdentityBody
     command: Literal['help','status','overview','summary','roles','exploration','combat','progress','gacha',
                      'calendar','events','recent_events','refresh','dashboard','resources','realestate','vehicles','teams',
-                     'ship','honor','guide','retired','draw_plan']
+                     'ship','honor','guide','retired','draw_plan','draw_pity','draw_odds','draw_sim','draw_decision']
+    pool: Literal['limited','standard','weapon'] | None = None
+    pulls: int | None = Field(default=None, strict=True, ge=1, le=500)
     game: Literal['wuthering_waves','nte','endfield'] | None = None
     image_requested: bool = False
     render_budget_seconds: float = Field(default=0, ge=0, le=10, allow_inf_nan=False)
@@ -39,6 +41,10 @@ class QueryBody(BaseModel):
 
     @model_validator(mode='after')
     def selectors_only(self):
+        if self.pool is not None and self.command not in ('draw_pity','draw_odds','draw_sim'):
+            raise ValueError('pool_not_supported')
+        if self.pulls is not None and self.command not in ('draw_odds','draw_sim'):
+            raise ValueError('pulls_not_supported')
         if self.role_name is not None and (self.command not in ('roles','guide') or self.game is None or not self.role_name.isprintable()):
             raise ValueError('named_role_only')
         if self.page!=1 and self.command not in PAGED_COMMANDS:
@@ -203,20 +209,24 @@ class QqQueryService:
         except (QqBindingError, AccountNotFoundError, CredentialStoreError, PermissionError, ValueError):
             return None
 
-    def _draw_plan(self, selected, game, context):
+    def _draw_plan(self, selected, game, context, command, pool, pulls):
         from game_assistant.draw_plans import PROVIDERS, read_scoped_plan, summarize_plan
         scope = next((scope for row, scope in selected if row['provider'] == PROVIDERS[game]), None)
         if scope is None:
             return view.message(game, '终末地 · 抽卡规划', '请先在网站授权鹰角通行证。')
         self._capture_scope(context, scope)
         plan = read_scoped_plan(self.query_service.snapshots, scope, game)
-        if plan is None:
+        if plan is None and command != 'draw_pity' and pulls is None:
             return view.message(game, GAME_NAMES[game]+' · 抽卡规划', '默认角色尚未保存规划，请在网站抽卡页填写余额和目标。')
         now = self.clock()
         now_ms = int(now.timestamp() * 1000)
-        card = view.draw_plan_document(game, summarize_plan(game, plan, now_ms), now_ms)
+        if command == 'draw_plan':
+            card = view.draw_plan_document(game, summarize_plan(game, plan, now_ms), now_ms)
+        else:
+            from .draw_decision import decision_card
+            card = decision_card(game, command, plan, now_ms, pool, pulls)
         # Only the displayed projection participates in image fingerprints.
-        self._capture_snapshot(context, scope, 'draw_plan', QueryResult(card, now.isoformat(), 'ok', True))
+        self._capture_snapshot(context, scope, command, QueryResult(card, now.isoformat(), 'ok', True))
         return card
 
     def _ledger_snapshot(self, scope, game):
@@ -433,16 +443,18 @@ class QqQueryService:
         return view.document('summary','endfield','终末地 · 今日总览' if command=='summary' else '终末地 · 查询状态',
             sections=sections,notices=notices,footer='时间均为北京时间')
 
-    def query(self,identity,command,game=None,*,image_context=None,role_name=None,page=1,retired=None):
+    def query(self,identity,command,game=None,*,image_context=None,role_name=None,page=1,retired=None,pool=None,pulls=None):
         context=image_context
         read_cache={}
         if context is not None:
             labels={'help':'帮助','status':'状态','overview':'总览','summary':'查询','roles':'角色',
                     'exploration':'探索','combat':'挑战','progress':'进度','gacha':'抽卡','draw_plan':'规划','calendar':'日历','events':'活动',
                     'recent_events':'近期活动','refresh':'刷新','resources':'资源','realestate':'房产','vehicles':'车辆','teams':'队伍',
-                    'ship':'帝江号','honor':'光荣之路','guide':'攻略','retired':'帮助'}
+                    'ship':'帝江号','honor':'光荣之路','guide':'攻略','retired':'帮助',**DRAW_COMMANDS}
             continuation=(GAME_NAMES[game]+' ' if game is not None and command not in ('overview','status') else '')+labels.get(command,command)
             if role_name is not None:continuation+=' '+role_name
+            if pool is not None:continuation+=' '+next(label for label,key in DRAW_POOLS.items() if key==pool)
+            if pulls is not None:continuation+=' '+str(pulls)
             context.update(grants=[],grant_ids={},snapshots=[],fingerprints=[],user_id=None,panels=[],panel_notices=[],shared_required=True,
                            next_command=continuation)
         reply=lambda card:self._reply(card,page,context)
@@ -558,9 +570,10 @@ class QqQueryService:
                 return reply(card)
             if game is None or game not in GAME_NAMES:return reply(view.help_document())
             challenge=game=='endfield' and command=='combat'
-            selected=self._accounts(principal,game,metadata_only=challenge or command=='draw_plan')
+            planning=command=='draw_plan' or command in DRAW_COMMANDS
+            selected=self._accounts(principal,game,metadata_only=challenge or planning)
             if not selected:return reply(view.message(game,GAME_NAMES[game],GAME_NAMES[game]+'暂无有效授权账号；请在网站授权。'))
-            if command=='draw_plan':return reply(self._draw_plan(selected,game,context))
+            if planning:return reply(self._draw_plan(selected,game,context,command,pool,pulls))
             if challenge:return reply(self._endfield_challenge_document(selected,context))
             if game=='endfield' and command in ('summary','roles','exploration','ship','gacha','honor'):
                 return reply(self._endfield_document(selected,command,context,read_cache,role_name))
@@ -651,7 +664,7 @@ class QqQueryService:
         except (HTTPException,PermissionError,ValueError,shared_view.RenderingUnavailable):
             return reply(view.message(game,'查询状态','查询或刷新暂不可用；请在网站检查授权和服务状态。'))
 
-    async def query_reply(self,identity,command,game=None,*,image_requested=False,budget_seconds=0,role_name=None,page=1,retired=None):
+    async def query_reply(self,identity,command,game=None,*,image_requested=False,budget_seconds=0,role_name=None,page=1,retired=None,pool=None,pulls=None):
         started=time.monotonic()
         deadline=started+max(0,min(10,budget_seconds))
         context={}
@@ -659,7 +672,7 @@ class QqQueryService:
         timing={'command':command,'game':game or 'all'}
         try:
             response=self.query(identity,command,game,image_context=context if image_requested else None,
-                                role_name=role_name,page=page,retired=retired)
+                                role_name=role_name,page=page,retired=retired,pool=pool,pulls=pulls)
         except RenderingUnavailable:
             # Public projections run before private-account lookup. A rejected
             # full input must not become an HTTP 500 or a truncated image.
@@ -773,7 +786,8 @@ def install_qq_query_routes(app, *, app_id, dashboard_url='', urls_approved=Fals
         groups=getattr(app.state,'qq_group_settings',None)
         image_requested=groups.consume(body.identity.identity(),body.game,body.command,body.image_requested) if groups else body.image_requested
         return await service.query_reply(body.identity.identity(),body.command,body.game,
-            image_requested=image_requested,budget_seconds=body.render_budget_seconds,role_name=body.role_name,page=body.page,retired=body.retired)
+            image_requested=image_requested,budget_seconds=body.render_budget_seconds,role_name=body.role_name,page=body.page,retired=body.retired,
+            pool=body.pool,pulls=body.pulls)
     app.add_api_route('/internal/qq/query',query,methods=['POST'])
     allow_cloud_route(app,'/internal/qq/query',{'POST'},access='service')
     # Raw-text entry for a forwarding bot plugin: parsing and binding stay in the cloud.

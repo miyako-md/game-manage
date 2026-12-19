@@ -35,7 +35,7 @@ function quantity(value) {
 // Fix pull counts in priority order. Check feasibility in deadline order:
 // later receipts can release cash for earlier deadlines without reducing
 // any higher-priority goal's allocation.
-function allocator(initial, receipts, price, isQuota) {
+function allocator(initial, receipts, price, isQuota, isBatch) {
   const commitments = []
   function feasible() {
     const funds = { ...initial }
@@ -63,7 +63,7 @@ function allocator(initial, receipts, price, isQuota) {
     commitments.push(goal)
     commitments.sort((a,b) => a.deadline - b.deadline)
     if (feasible()) return required
-    const step = isQuota(pool) ? 10 : 1
+    const step = isBatch(pool) ? 10 : 1
     let low = 0, high = required / step
     while (high - low > 1) {
       const mid = Math.floor((low + high) / 2)
@@ -81,6 +81,7 @@ export function calculatePlan(game, plan, now = Date.now()) {
   const {balances, income} = plan
   const useMoon = game === 'wuthering_waves' && plan.useMoon
   const isQuota = pool => game === 'endfield' && pool === 'weapon'
+  const isBatch = pool => (game === 'nte' || game === 'endfield') && pool === 'weapon'
   const value = key => quantity(balances[key])
   const shared = (value('currency') ?? 0) + (useMoon ? value('moon') ?? 0 : 0)
   let sharedUnknown = value('currency') == null || !!(useMoon && value('moon') == null)
@@ -88,6 +89,7 @@ export function calculatePlan(game, plan, now = Date.now()) {
   for (const pool of Object.keys(config.pools)) {
     const balance = value(pool) ?? 0
     available[pool] = isQuota(pool) ? Math.floor(balance / 1980) * 10 : balance + Math.floor(shared / config.price)
+    if (isBatch(pool)) available[pool] -= available[pool] % 10
     uncertainPools[pool] = value(pool) == null || (!isQuota(pool) && sharedUnknown)
   }
 
@@ -99,15 +101,15 @@ export function calculatePlan(game, plan, now = Date.now()) {
     if (Object.hasOwn(initial, key)) receipts.push({resource:key, at, amount:quantity(amount)})
   }
   receipts.sort((a,b) => a.at - b.at)
-  const stock = allocator(initial, [], config.price, isQuota)
-  const forecast = allocator(initial, receipts, config.price, isQuota)
+  const stock = allocator(initial, [], config.price, isQuota, isBatch)
+  const forecast = allocator(initial, receipts, config.price, isQuota, isBatch)
   const targets = plan.targets.map(({name, pool, deadline, pulls}) => {
     const count = quantity(pulls)
     const invalid = !name?.trim() || !count || !Object.hasOwn(config.pools, pool)
       || !Number.isSafeInteger(deadline) || deadline <= 0
     const expired = !invalid && deadline <= now
     const quota = isQuota(pool)
-    const required = invalid ? 0 : quota ? Math.ceil(count / 10) * 10 : count
+    const required = invalid ? 0 : isBatch(pool) ? Math.ceil(count / 10) * 10 : count
     const uncertain = uncertainPools[pool] || (!quota && sharedUnknown)
     if (invalid || expired) return {invalid, expired, uncertain, required, current:0, projected:0, gap:0}
 

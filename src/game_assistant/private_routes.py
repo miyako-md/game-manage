@@ -478,6 +478,7 @@ def _declare(category, method, *paths, policy='disabled_legacy'):
 
 _declare('private_query','GET','/api/wuwa/draw-plan','/api/nte/draw-plan','/api/endfield/draw-plan')
 _declare('private_modify','PUT','/api/wuwa/draw-plan','/api/nte/draw-plan','/api/endfield/draw-plan')
+_declare('private_modify','POST','/api/wuwa/draw-plan','/api/nte/draw-plan','/api/endfield/draw-plan')
 _declare('disabled','GET','/openapi.json','/docs','/docs/oauth2-redirect','/redoc',policy='disabled')
 _declare('disabled','HEAD','/openapi.json','/docs','/docs/oauth2-redirect','/redoc',policy='disabled')
 _declare('private_query','GET','/api/assessment/{game}/{character}','/api/assessment/{game}/{character}/equipped')
