@@ -270,6 +270,9 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
                 # Pull queue for the group bot; the scheduler fills it only for OneBot bots.
                 from .qq.notice_routes import install_qq_notice_routes
                 install_qq_notice_routes(app, reminder_store, qq_query, app_id=settings.qq_app_id)
+                if settings.qq_app_id.startswith('onebot:'):
+                    from .qq.draw_private import install_private_draw_routes
+                    install_private_draw_routes(app, reminders, app.state.qq_draw_rules)
 
             from dataclasses import asdict
             @app.get('/api/public/games/{game_id}/{capability}')

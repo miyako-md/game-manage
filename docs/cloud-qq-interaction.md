@@ -4,6 +4,8 @@
 
 群消息由 NapCat 交给 AstrBot 的 `astrbot_plugin_game_manage`。插件在掌机通过 SSH 隧道从回环 18020 转到云端回环 8020。服务端负责指令匹配、绑定、群策略、查询与图片渲染。插件负责把结果交给 NapCat。插件源码和部署记录在独立的 `qqbot-myk` 项目，更新本仓库不会同步更新插件。
 
+P3-C6 需配套插件 v0.2.0。先更新云端，再重载插件。插件在 OneBot 在线时通过回环和服务身份 POST `/internal/qq/draw-private/claim`，逐条领取并调用 `send_private_msg`，再 POST `/internal/qq/draw-private/{token}/ack`。只发纯文本，不进入群通知队列。每轮最多 10 条。回退时先还原插件，再回退云端。新增规则和投递记录位于 reminders.db 的 qq_draw_rules 与 qq_draw_delivery 表，恢复旧备份可能丢失最新开关和去重记录，恢复后应先核对再运行插件。详见[设置与投递行为](p3-c4-b-draw-plan.md)。
+
 | 环节 | 入口 | 核查重点 |
 | --- | --- | --- |
 | 收消息 | [POST /internal/qq/message](../src/game_assistant/qq/message_routes.py) | `matched=false` 时插件应静默，让其他指令继续处理 |

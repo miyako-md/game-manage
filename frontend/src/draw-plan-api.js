@@ -43,6 +43,9 @@ export function drawPlanClient(game) {
     reminders: cloud ? {
       rule: () => reminder(''),
       inbox: () => reminder('/inbox'),
+      qqRule: () => reminder('/qq-draw'),
+      saveQq: ({enabled, hours, quiet_start, quiet_end}) =>
+        reminder('/qq-draw', {method:'PUT', body:{enabled, hours, quiet_start, quiet_end}}),
       save: hours => reminder('', { method:'PUT', body:{ draw_deadline_hours:hours } }),
     } : null,
     load: () => run({}),

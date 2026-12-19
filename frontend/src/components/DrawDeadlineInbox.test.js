@@ -14,6 +14,7 @@ test('deadline inbox loads on open, saves only its rule, and ignores unrelated n
   let reads = 0
   const api = {
     rule: async () => { reads++; return {rule:{draw_deadline_hours:null}} },
+    qqRule: async () => { throw Error('QQ unavailable') },
     save: async hours => { writes.push(hours); return {rule:{draw_deadline_hours:hours}} },
     inbox: async () => ({messages:[
       {id:1,title:'体力已满',body:'无关消息'},
@@ -25,6 +26,7 @@ test('deadline inbox loads on open, saves only its rule, and ignores unrelated n
   nodes(root,'details')[0].props.onToggle({target:{open:true}})
   await new Promise(resolve => setImmediate(resolve))
   assert.match(content(root),/目标甲/)
+  assert.match(content(root),/无法读取 QQ/)
   assert.doesNotMatch(content(root),/无关消息/)
   const change = async (index,value) => {
     nodes(root,'input')[index].props['onUpdate:modelValue'](value)
@@ -56,7 +58,60 @@ test('combined Endfield reminder writes use the passport and block stale setting
   await api.save(24)
   assert.equal(calls[1][0],'/api/accounts/passport/roles/r/reminders')
   assert.deepEqual(JSON.parse(calls[1][1].body),{draw_deadline_hours:24})
+  await api.qqRule()
+  const rule={enabled:true,hours:36,quiet_start:'22:30',quiet_end:'06:15'}
+  await api.saveQq({...rule,bound:true})
+  const url='/api/accounts/passport/roles/r/reminders/qq-draw'
+  const qqCalls=calls.filter(([path])=>path===url)
+  assert.equal(qqCalls.length,2)
+  assert.equal(qqCalls[1][1].method,'PUT')
+  assert.deepEqual(JSON.parse(qqCalls[1][1].body),rule)
+  const before=calls.length
   setAccountScope({...hypergryph,role_id:'r2'})
   assert.throws(()=>api.save(null),/账号已变化/)
-  assert.equal(calls.length,2)
+  assert.throws(()=>api.saveQq(rule),/账号已变化/)
+  assert.equal(calls.length,before)
+})
+
+test('QQ opt-in requires binding, accepts overnight and equal times and can always be disabled',async t=>{
+  const saved = {Document:globalThis.Document, ShadowRoot:globalThis.ShadowRoot}
+  Object.assign(globalThis, {Document:class {}, ShadowRoot:class {}})
+  t.after(() => Object.assign(globalThis, saved))
+  let bound=false
+  const writes=[]
+  const root=mount(t,Inbox,{api:{
+    rule: async()=>({rule:{draw_deadline_hours:12}}),
+    inbox: async()=>({messages:[]}),
+    qqRule: async()=>({bound,enabled:false,hours:24,quiet_start:'23:00',quiet_end:'07:00'}),
+    saveQq: async data=>{writes.push({...data});return data},
+  }})
+  const change=async(i,value)=>{
+    nodes(root,'input')[i].props['onUpdate:modelValue'](value)
+    await nextTick()
+  }
+  const save=()=>nodes(root,'form')[1].props.onSubmit({preventDefault(){}})
+  nodes(root,'details')[0].props.onToggle({target:{open:true}})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.match(content(root),/没有可用的 QQ 绑定/)
+  assert.ok(nodes(root,'input')[2].props.disabled)
+  bound=true
+  nodes(root,'button').at(-1).props.onClick()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.ok(!nodes(root,'input')[2].props.disabled)
+  await change(2,true)
+  await change(3,1.5)
+  await save()
+  assert.equal(writes.length,0)
+  await change(3,168)
+  await change(4,'22:30')
+  await save()
+  assert.match(content(root),/已开启 QQ 私聊提醒/)
+  assert.deepEqual(writes[0],{bound:true,enabled:true,hours:168,quiet_start:'22:30',quiet_end:'07:00'})
+  await change(5,'22:30')
+  await save()
+  await change(3,'')
+  await change(2,false)
+  await save()
+  assert.deepEqual(writes[2],{...writes[1],enabled:false,hours:168,quiet_end:'22:30'})
+  assert.match(content(root),/已关闭 QQ 私聊提醒/)
 })
