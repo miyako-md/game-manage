@@ -24,7 +24,10 @@ for(const [game,rows] of Object.entries(guides))for(const g of rows){
  for(const section of g.sections){
   const text=section.text||'',tokens=game==='nte'?tokenizeNteGuide(text,section.key,g.name):tokenizeGuide(text,section.key,g.id)
   if(tokens.map(t=>t.text).join('')!==text)throw Error('source_text_changed')
-  for(const token of tokens)if(token.icon)urls.add(token.icon)
+  for(const token of tokens){
+   if(token.icon)urls.add(token.icon)
+   for(const skill of token.art || [])urls.add(skill.icon)
+  }
  }
  g.asset_hints=[...urls].filter(Boolean)
 }

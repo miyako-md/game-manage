@@ -40,5 +40,683 @@
       "变奏技能": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1794443697663.png",
       "共鸣回路": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1794443815578.png"
     }
+  },
+  "wikiSkills": {
+    "1304": {
+      "role": "今汐",
+      "entry": "1249040336606580736",
+      "skills": {
+        "固有技能": [
+          {
+            "name": "沐光",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/c2df5d9f4db34d2989d7263efa336c8420240516.png"
+          },
+          {
+            "name": "凝神",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/e416e07329174dbfa1d41a7b0c5022af20240516.png"
+          }
+        ]
+      }
+    },
+    "1505": {
+      "role": "守岸人",
+      "entry": "1286814658335739904",
+      "skills": {
+        "固有技能": [
+          {
+            "name": "死生流溢",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/7b7c94be77024a03a57b170535c9c35220240923.png"
+          },
+          {
+            "name": "自我引力",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/ede53b7cd01942d8a7e1d742fa5a35de20240923.png"
+          }
+        ]
+      }
+    },
+    "1105": {
+      "role": "折枝",
+      "entry": "1269802618305703936",
+      "skills": {
+        "固有技能": [
+          {
+            "name": "挥毫",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/a4fc75c255fa4978aee5a3b1198b780420240811.png"
+          },
+          {
+            "name": "点睛",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/1e04f7b3f7fa47a186754dad0cd1d77b20240811.png"
+          }
+        ]
+      }
+    },
+    "1508": {
+      "role": "千咲",
+      "entry": "1429457793942482944",
+      "skills": {
+        "固有技能": [
+          {
+            "name": "无解的命途",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/a4593c76f66c43f5b4f38534e3173e3420251120.png"
+          },
+          {
+            "name": "终点在此处",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/1a2a23f01b72404fb826acfa79ad5b5020251120.png"
+          }
+        ]
+      }
+    },
+    "1103": {
+      "role": "白芷",
+      "entry": "1233429754977792000",
+      "skills": {
+        "固有技能": [
+          {
+            "name": "泛音区间",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/36225e4c9d4a435d8aec53ff0ee2699220240516.png"
+          },
+          {
+            "name": "激策回馈",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/3d97f8ce90bf4f5b85d3ad9739d12d8c20240516.png"
+          }
+        ]
+      }
+    },
+    "1206": {
+      "role": "布兰特",
+      "entry": "1309566040441675776",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "船长的狂想演出",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/c9c53ed41b3f45ffb2d8be28ee9f5fbb20250305.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "起锚！",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/3fa44d45c78c493ea695b3bb5e62e8bc20250305.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "海中戏剧",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/e710f80d2e0143bfa877d6963d37ace520250305.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "直到世界尽头",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/caf15469719b46a3b0677696568dd06c20250305.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "为我！",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/c87019863a4c454da60c3260650f301220250305.png"
+          }
+        ]
+      }
+    },
+    "1208": {
+      "role": "嘉贝莉娜",
+      "entry": "1415137052791296000",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "猎魔扳机",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/b3da58cef13c4c69b0e83202626578a820251001.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "边缘翼动",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/01afe747a52c460f95623994b05bc15920251001.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "超阈限",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/d439a07262e5488aaef2c396d393a5e220251001.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "炼净",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/d332776335e144bdbcf0e4031b46e02a20251001.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "永火上膛",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/80838692ee844d7091e72ed43c270fa720251001.png"
+          }
+        ]
+      }
+    },
+    "1212": {
+      "role": "景燃",
+      "entry": "1536352499213860864",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "死生徘徊",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/5961b9ada56f4d35abe39ceaa957c3cc20260903.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "撞煞",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/8d17578fa0a145cc99be83addecc63ce20260903.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "逆渡三途",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/a3c2f76bf9654435974856c8c4f44d3c20260903.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "万鬼同葬",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/15bd984e3a1a44e8825a9f0a51e7616320260903.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "挑灯问冢",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/d860c5b76ea44fe88dedc41ee3829f5020260903.png"
+          }
+        ]
+      }
+    },
+    "1302": {
+      "role": "吟霖",
+      "entry": "1239319812692709376",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "悬丝华刃舞",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/460e827355e440309b6b807a7775218420240516.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "磁殛咆哮",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/7d51fe110a1c4314bc966015caa112a720240516.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "千面魅影",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/fbc848a9ef3a465984413ade08b6911f20240516.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "破天雷灭击",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/d58c45d2943a4880994f9d8a0107f4d220240516.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "狂雷飓风",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/c711980d4f434a5e8041ae1c2915946c20240516.png"
+          }
+        ]
+      }
+    },
+    "1306": {
+      "role": "奥古斯塔",
+      "entry": "1400451112145264640",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "逐狩",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/0c5ab58eacfa4f53a9efea82abf7911220250826.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "斩锋",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/fc4dbeca2b204507a47b7abdfafea6fd20250826.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "曜阳如我",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/849440a683b04c1c9894794a7385daa920250826.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "至日的征伐",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/1711f165ef9f4a34a115ad8c6c8dc0e920250826.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "灼金的巡行",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/76d98a3a38ea4acea4cd9160a596ee7b20250826.png"
+          }
+        ]
+      }
+    },
+    "1309": {
+      "role": "漂泊者-男-导电",
+      "entry": "1524702371185848320",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "止戈",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/ad6d507926ed43a9bd16983fe378e56520240428.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "雷引",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/758b134123284f17afab25cc303959e420260709.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "天机万象",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/d2c843fd920b4065aeb794a45ba016d320260709.png"
+          }
+        ],
+        "固有技能": [
+          {
+            "name": "解明",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/5b5db0b45d4f4da98801480194d0ee4b20260709.png"
+          },
+          {
+            "name": "归枢",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/41c212d6886e4a7da3143662ae86703320260709.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "最终战略",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/fc48ad5ab2ee4778b1d8ffb2ba5cb6e520260709.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "不啻惊雷",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/dd57005af9244129b99f817d9039b95020260709.png"
+          }
+        ]
+      }
+    },
+    "1310": {
+      "role": "漂泊者-女-导电",
+      "entry": "1524702668029300736",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "止戈",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/ad6d507926ed43a9bd16983fe378e56520240428.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "雷引",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/758b134123284f17afab25cc303959e420260709.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "天机万象",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/d2c843fd920b4065aeb794a45ba016d320260709.png"
+          }
+        ],
+        "固有技能": [
+          {
+            "name": "解明",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/5b5db0b45d4f4da98801480194d0ee4b20260709.png"
+          },
+          {
+            "name": "归枢",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/41c212d6886e4a7da3143662ae86703320260709.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "最终战略",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/fc48ad5ab2ee4778b1d8ffb2ba5cb6e520260709.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "不啻惊雷",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/dd57005af9244129b99f817d9039b95020260709.png"
+          }
+        ]
+      }
+    },
+    "1404": {
+      "role": "忌炎",
+      "entry": "1240073643014045696",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "孤枪止戈",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/a1ba521058654ef4a64e49ede111a94520240516.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "枪扫风定",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/d0ac1621f26a472dbdce9bf9be12d6ba20240516.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "苍龙破阵",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/f64e4e37222f49348f59e7038108841420240516.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "苍躣八荒·谋定",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/5bc8fba560b24325a361848b58afb6ce20240516.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "攻其不备",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/574e89a3a6d6415faa360c30ad311f4520240516.png"
+          }
+        ]
+      }
+    },
+    "1406": {
+      "role": "漂泊者-男-气动",
+      "entry": "1353291691268767744",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "刻雾裁风",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/b0c9737f5f92465c96113046c8a6097520250323.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "裂象",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/6c09155b58ab440ea5575f59fe1e137a20250323.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "风息流转",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/459c7b6537d440119fc4a817aa6951d120250323.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "万象归墟",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/5e1232df7b304ba4a4a2b8d4cc66682c20250323.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "狂岚未尽",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/9a83e6995b1940108a9e18902c42ac8b20250323.png"
+          }
+        ]
+      }
+    },
+    "1411": {
+      "role": "仇远",
+      "entry": "1415139197615755264",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "质黑相青",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/60c1d23b1ec04c12b06e7b3f8ea710fa20240516.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "穿林打叶",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/8521248055d2435bb1bb97bfc5319f6f20251030.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "裁竹为锋",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/4c93343ba17543de8a39e6d635a9270220251030.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "万钧一断",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/85ec5a69cf69402bb114383ec9e8337220251030.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "攻其必救",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/6af22925f198446692b312c527a2726120251030.png"
+          }
+        ]
+      }
+    },
+    "1412": {
+      "role": "西格莉卡",
+      "entry": "1478089902761410560",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "一、二、三……",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/ceb008d8171345cea035e5d6b7cf5b8c20250916.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "罗伊近身格斗技",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/e2c67dbc06b04f449a45504f7c1ce2da20260318.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "在那浩瀚中",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/9c8cc5be76dc490b8490c47ca94053b920260318.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "如那期望般！",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/12acbd7982f5461c87fba2f22f470e1920260318.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "昭日的语源",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/8974a7b2f0f44ec5aff014a7a4c6d12f20260318.png"
+          }
+        ]
+      }
+    },
+    "1501": {
+      "role": "漂泊者-男-衍射",
+      "entry": "1239724074505539584",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "化声为形",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/ad6d507926ed43a9bd16983fe378e56520240428.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "浮声千斩",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/2c8fe766a99e4f9fb1d00aa07b65a11720240514.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "万物微尘",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/53e80508c7894654839ec4a5ec295a0720240514.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "回响奏鸣",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/4bf231a4414c4917900048605a2dc3a120240514.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "震声",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/43bfdcd1ddff4ac996dc6e4e8338e4b920240514.png"
+          }
+        ]
+      }
+    },
+    "1502": {
+      "role": "漂泊者-女-衍射",
+      "entry": "1242294789908504576",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "化声为形",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/ad6d507926ed43a9bd16983fe378e56520240428.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "浮声千斩",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/2c8fe766a99e4f9fb1d00aa07b65a11720240514.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "万物微尘",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/53e80508c7894654839ec4a5ec295a0720240514.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "回响奏鸣",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/4bf231a4414c4917900048605a2dc3a120240514.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "震声",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/43bfdcd1ddff4ac996dc6e4e8338e4b920240514.png"
+          }
+        ]
+      }
+    },
+    "1510": {
+      "role": "陆·赫斯",
+      "entry": "1457750329618771968",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "光犹如此",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/ceb008d8171345cea035e5d6b7cf5b8c20250916.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "所有陨落在此重逢",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/b1a3be69fbb443d19982385127184d0420260225.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "自霜中诞生的火光",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/16ce627452f14318a082c45c0ca9379820260225.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "于永冻中释义",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/76205ffa5a8c4985848cc8945a55f2b220260225.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "注入黎明以前",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/e5f898429b534927a7e805f357d4f05620260225.png"
+          }
+        ]
+      }
+    },
+    "1604": {
+      "role": "漂泊者-男-湮灭",
+      "entry": "1242115703531454464",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "裁羽弑音",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/ad6d507926ed43a9bd16983fe378e56520240428.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "行刃",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/169c7f2d561f4071a0f674c4e012f1b520240527.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "永夜开明",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/dc2f96938b6447ef97dd870b0ad8dc7e20240527.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "临渊死寂",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/5eac068bc2cf4e86a4fbf1aa647e54b820240527.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "化刹",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/51d3f3107c2f4d66b449fad1a638e43920240527.png"
+          }
+        ]
+      }
+    },
+    "1605": {
+      "role": "漂泊者-女-湮灭",
+      "entry": "1242103196649603072",
+      "skills": {
+        "常态攻击": [
+          {
+            "name": "裁羽弑音",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/ad6d507926ed43a9bd16983fe378e56520240428.png"
+          }
+        ],
+        "共鸣技能": [
+          {
+            "name": "行刃",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/169c7f2d561f4071a0f674c4e012f1b520240527.png"
+          }
+        ],
+        "共鸣回路": [
+          {
+            "name": "永夜开明",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/dc2f96938b6447ef97dd870b0ad8dc7e20240527.png"
+          }
+        ],
+        "共鸣解放": [
+          {
+            "name": "临渊死寂",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/5eac068bc2cf4e86a4fbf1aa647e54b820240527.png"
+          }
+        ],
+        "变奏技能": [
+          {
+            "name": "化刹",
+            "icon": "https://prod-alicdn-community.kurobbs.com/forum/51d3f3107c2f4d66b449fad1a638e43920240527.png"
+          }
+        ]
+      }
+    }
   }
 }

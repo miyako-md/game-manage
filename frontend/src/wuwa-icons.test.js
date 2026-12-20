@@ -2,6 +2,32 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tokenizeGuide, characterIcon, safeWuwaIcon } from './wuwa-icons.js'
 import { guideIcon } from './wuwa-icons.js'
+import guides from './wuwa-guides-catalog.js'
+import supplement from '../../src/game_assistant/guide_icons.json' with { type:'json' }
+
+test('all published skill labels resolve to the reviewed form and paired passives preserve the original text',()=>{
+  for (const guide of guides.guides) {
+    const text = guide.sections.find(s=>s.key==='skill_priority').text
+    const tokens = tokenizeGuide(text,'skill_priority',guide.id)
+    assert.equal(tokens.map(t=>t.text).join(''),text)
+    for (const t of tokens.filter(t=>t.skillType)) {
+      assert.ok(safeWuwaIcon(t.icon),guide.name+' / '+t.text)
+      if (t.skillType==='固有技能') {
+        assert.equal(t.art.length,2)
+        assert.equal(new Set(t.art.map(a=>safeWuwaIcon(a.icon))).size,2)
+      }
+    }
+    const wiki = supplement.wikiSkills[guide.id]
+    if (wiki) {
+      assert.match(wiki.entry,/^\d+$/)
+      if (guide.name==='漂泊者') assert.ok(wiki.role.endsWith('-'+guide.attribute))
+      else assert.equal(wiki.role,guide.name)
+    }
+  }
+  assert.deepEqual(tokenizeGuide('固有技能','skill_priority','1304')[0].art.map(a=>a.name),['沐光','凝神'])
+  assert.equal(tokenizeGuide('回路','skill_priority','1501')[0].name,'万物微尘')
+  assert.equal(tokenizeGuide('回路','skill_priority','1604')[0].name,'永夜开明')
+})
 
 test('guide images are public and unmapped skills keep explicit category marks',()=>{
   assert.ok(guideIcon('1512','莉莉'))

@@ -10,6 +10,19 @@ from game_assistant.qq.guides import catalog, endfield_catalog, reply, _can_repl
 from game_assistant.qq.assets import safe_public_url
 
 
+def test_all_wiki_skill_images_reach_qq_including_both_passives():
+    from game_assistant.qq.guides import _extra_icons, _wuwa_hints
+    rows = {row['id']:row for row in catalog()['guides']['wuthering_waves']}
+    for cid, entry in _extra_icons()['wikiSkills'].items():
+        row = rows[cid]
+        hints = set(_wuwa_hints(row))
+        for kind, group in entry['skills'].items():
+            assert len(group) == (2 if kind=='固有技能' else 1)
+            for skill in group:
+                assert skill['name'].strip()
+                assert safe_public_url(skill['icon']) in hints.intersection(row['asset_hints'])
+
+
 def test_all_reviewed_pages_resolve_for_both_catalogs():
     data = batch()
     check_batch(data)

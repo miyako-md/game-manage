@@ -23,6 +23,12 @@ const tokens = computed(() => {const raw=tokenizeGuide(props.text, props.section
           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <title>{{ token.skillType }} · 技能类别</title><path :d="marks[token.skillType]" />
         </svg>
+        <span v-else-if="token.art?.length > 1" class="passive-pair">
+          <span v-for="skill in token.art" :key="skill.name">
+            <WuwaIcon :src="skill.icon" :name="skill.name" />
+            <small>{{ skill.name }}</small>
+          </span>
+        </span>
         <WuwaIcon v-else :src="token.icon" :name="token.name" :size="sectionKey === 'echo_stats' ? 'small' : 'normal'" />
         <span>{{ token.text }}</span>
       </span><span v-if="token.trailing" class="guide-punctuation">{{token.trailing}}</span></span>
@@ -36,5 +42,10 @@ const tokens = computed(() => {const raw=tokenizeGuide(props.text, props.section
 .guide-connector { font-size: 13px; color: var(--text-muted); white-space: pre-wrap; }
 .visual-echo_stats .guide-entity { flex-direction: row; padding: 3px 8px 3px 4px; }
 .visual-skill_priority .guide-entity { min-width: 72px; }
+.passive-pair { display:flex; gap:4px; }
+.passive-pair > span { display:grid; justify-items:center; width:48px; }
+.passive-pair small { font-size:11px; line-height:1.3; margin-top:3px; }
+.lab-sheet .passive-pair > span { width:76px; white-space:normal; }
+.lab-sheet .passive-pair small { font-size:15px; }
 @media (max-width:640px) { .guide-entity { max-width: 112px; margin: 2px; padding: 4px; } }
 </style>

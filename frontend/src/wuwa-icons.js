@@ -67,8 +67,11 @@ export function tokenizeGuide(text, sectionKey, characterId) {
   if (sectionKey === 'skill_priority') {
     const skills = icons.characters[String(characterId)]?.skills || {}
     for (const [alias, type] of Object.entries(skillAliases)) {
-      const icon = skills[type]?.icon || supplement.skills[characterId]?.[type]
-      candidates.set(alias, { name: skills[type]?.name || type, icon, kind:'skill', skillType:type })
+      const known = skills[type]?.icon || supplement.skills[characterId]?.[type]
+      const entries = !known && supplement.wikiSkills[characterId]?.skills[type]
+      const art = entries && entries.every(item=>safeWuwaIcon(item.icon)) ? entries : []
+      candidates.set(alias, { name: skills[type]?.name || art.map(item=>item.name).join('、') || type,
+        icon: known || art[0]?.icon, art, kind:'skill', skillType:type })
     }
   }
   const names = [...candidates.keys()].sort((a, b) => b.length - a.length)
@@ -84,7 +87,8 @@ export function tokenizeGuide(text, sectionKey, characterId) {
     if (!name) { plain += text[at++]; continue }
     if (plain) { tokens.push({ text: plain }); plain = '' }
     const entity = candidates.get(name)
-    tokens.push({ text: name, name: entity.name, icon: safeWuwaIcon(entity.icon), entity: true, kind: entity.kind || sectionKey, ...(entity.skillType ? {skillType:entity.skillType} : {}) })
+    tokens.push({ text: name, name: entity.name, icon: safeWuwaIcon(entity.icon), entity: true, kind: entity.kind || sectionKey,
+      ...(entity.skillType ? {skillType:entity.skillType,art:entity.art} : {}) })
     at += name.length
   }
   if (plain) tokens.push({ text: plain })

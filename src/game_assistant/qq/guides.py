@@ -231,6 +231,9 @@ def _wuwa_hints(guide):
             prefix=str(guide['id'])+'::'
             urls+=[url for name,url in icons.get('skill',{}).items() if name.startswith(prefix)]
             urls.extend(_extra_icons()['skills'].get(str(guide['id']),{}).values())
+            wiki = _extra_icons()['wikiSkills'].get(str(guide['id']), {})
+            for group in wiki.get('skills', {}).values():
+                urls.extend(item['icon'] for item in group if safe_public_url(item['icon']))
             continue
         for bucket in WUWA_ICON_BUCKETS.get(key,()):
             entries=icons.get(bucket,{})
