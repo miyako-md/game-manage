@@ -1,4 +1,9 @@
 import catalog from './nte-icon-catalog.js'
+import covers from '../../src/game_assistant/guide_icons.json' with {type:'json'}
+// Shared guide illustration only. Both protagonist IDs retain their own portraits.
+const roles = {...catalog.roles,...covers.nte}
+const guideRoles = {...roles,'主角·零':catalog.roles['异能者·零(女)']}
+export const nteGuideIcon = name => safeNteIcon(guideRoles[name]?.icon)
 
 export function safeNteIcon(value) {
   if (typeof value !== 'string') return ''
@@ -11,7 +16,7 @@ export function safeNteIcon(value) {
 }
 const normalized = value => String(value).replace(/[·：:\s「」『』]/g,'')
 function nteRole(nameOrId) {
-  return catalog.roles[nameOrId] || Object.values(catalog.roles).find(role=>String(role.id)===String(nameOrId))
+  return roles[nameOrId] || Object.values(roles).find(role=>String(role.id)===String(nameOrId))
 }
 export const nteRoleIcon = nameOrId => safeNteIcon(nteRole(nameOrId)?.icon)
 export function nteNamedIcon(bucket,name) {
@@ -38,7 +43,7 @@ export function nteSkillIcon(nameOrId,skill) {
 
 export function tokenizeNteGuide(text,sectionKey,roleName) {
   const source=String(text || ''), bucket={weapons:'weapons',teams:'roles',sets:'sets'}[sectionKey]
-  const candidates=new Map(Object.entries(catalog[bucket] || {}).map(([name,entry])=>[name,{name,icon:safeNteIcon(entry.icon),kind:bucket}]))
+  const candidates=new Map(Object.entries(bucket==='roles' ? guideRoles : catalog[bucket] || {}).map(([name,entry])=>[name,{name,icon:safeNteIcon(entry.icon),kind:bucket}]))
   if(sectionKey==='sets') {
     for(const [name,entry] of Object.entries(catalog.sets)) {
       for(const alias of [name.replace(/[:：]/g,'·'),name.replace(/·/g,':')])candidates.set(alias,{name,icon:safeNteIcon(entry.icon),kind:'sets'})

@@ -4,6 +4,13 @@ from game_assistant.nte_guides_catalog import guide_catalog, SUPPLEMENTS
 from game_assistant.qq.guides import catalog as public_guides
 
 
+def test_quoted_arc_titles_are_exact_and_do_not_depend_on_role_name():
+    roles = [{'id':1090,'weapon':{'name':'「最后一朵玫瑰」'}}]
+    assert guide_fit('nte', {'id':'安魂曲'},roles)['weapon']=='最后一朵玫瑰'
+    roles[0]['weapon']['name']='「最后一朵玫瑰」改'
+    assert not guide_fit('nte', {'id':'安魂曲'},roles)
+
+
 def test_public_fit_evidence_is_limited_to_named_recommendations():
     assert set(catalog()['wuthering_waves']['ids']) == {r['character_id'] for r in guide_roster()}
     for game, index in catalog().items():

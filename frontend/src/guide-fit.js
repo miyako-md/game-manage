@@ -18,7 +18,10 @@ export function guideFit(game, guide, roles = []) {
     const name = index?.ids[id] || index?.aliases[raw] || raw
     if (typeof name === 'string' && name) names.add(name)
     const weapon = role.weapon_data?.weapon?.weapon_name || role.weapon?.name || role.weapon?.weapon_name || role.weapon_name
-    if (typeof weapon === 'string' && weapon.trim()) equipment.add(weapon.trim())
+    if (typeof weapon === 'string' && weapon.trim()) {
+      const title = weapon.trim()
+      equipment.add(game==='nte' ? title.replace(/^「(.*)」$/u,'$1') : title)
+    }
   }
   const teams = (data?.teams || []).map(lineup => ({
     names: lineup, matched: lineup.filter(n => names.has(n)), missing: lineup.filter(n => !names.has(n)),

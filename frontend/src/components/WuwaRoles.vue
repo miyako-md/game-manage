@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useWuwaRequest } from '../wuwa-api.js'
 import { list, starCount, value } from '../wuwa-display.js'
 import WuwaRoleDetail from './WuwaRoleDetail.vue'
@@ -44,9 +44,22 @@ function reset() {
 }
 const request = useWuwaRequest(() => props.accountKey, reset)
 const roles = computed(() => list(props.snap?.payload))
+const observed = ref({})
+const historyRequest = useWuwaRequest(() => props.accountKey, () => { observed.value = {} })
+watch([browseGuides, detailTab, () => props.accountKey, roles], async () => {
+  observed.value = {}
+  historyRequest.cancel()
+  if (props.imageMode || !props.accountKey || !(browseGuides.value || detailTab.value==='guide')) return
+  try {
+    const data = await historyRequest.run('history?kind=role_detail&weapons_only=true')
+    if (data?.weapons) observed.value = data.weapons
+  } catch { /* Public guides remain usable without private observations. */ }
+})
 const guideRoles = computed(() => {
   const weapon = detail.value?.payload?.data?.weapon_data
-  return weapon ? roles.value.map(role => role.role_id === selected.value?.role_id ? { ...role, weapon_data:weapon } : role) : roles.value
+  return roles.value.map(role => weapon && role.role_id === selected.value?.role_id
+    ? { ...role, weapon_data:weapon }
+    : { ...role, weapon_name:observed.value[role.role_id] || role.weapon_name })
 })
 const brokenPictures = ref(new Set())
 const roleImage = role => [...roleArtwork(role), characterIcon(role.role_id)].find(url => url && !brokenPictures.value.has(url))
@@ -114,7 +127,7 @@ function close() {
       <WuwaStatus :snap="snap" />
       <button v-if="!imageMode" type="button" class="ui-button small-button" :aria-expanded="browseGuides" @click="browseGuides=!browseGuides">公开角色攻略</button>
     </header>
-    <div v-if="browseGuides" class="wuwa-panel"><WuwaGuideBrowser :roles="roles" @role="open" /></div>
+    <div v-if="browseGuides" class="wuwa-panel"><WuwaGuideBrowser :roles="guideRoles" @role="open" /></div>
     <div v-if="!imageMode && roles.length" v-reveal class="wuwa-bento roster-summary">
       <section class="wuwa-panel span-3 is-hero roster-total">
         <header class="cap-title"><h3>已记录角色</h3></header>

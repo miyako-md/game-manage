@@ -2,6 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { safeNteIcon, nteRoleIcon, nteSkillIcon, tokenizeNteGuide, nteRewardIcon } from './nte-icons.js'
 import catalog from './nte-icon-catalog.js'
+import {nteGuideIcon} from './nte-icons.js'
+
+test('guide covers include newer team metadata without aliasing the two protagonist IDs',()=>{
+  for(const name of ['妮夏','曳尔沐','Exe','主角·零']){
+    assert.match(nteGuideIcon(name),/^https:\/\/webstatic\.tajiduo\.com\//)
+    assert.equal(tokenizeNteGuide(name,'teams','明音')[0].icon,nteGuideIcon(name))
+  }
+  assert.notEqual(nteRoleIcon('1046'),nteRoleIcon('1051'))
+})
 
 test('icon rendering preserves advice order, conditions and every character',()=>{
   for(const [kind,text] of [['weapons','优先「罪与罚」，也可考虑「当心头顶」或「思考喵」。'],['teams','残虹、灵可、早雾、伊洛伊；主角·零可替换。'],['sets','主 C／副 C：恶魔之血·诅咒。'],['skills','普通攻击 = 极轨终结 > 变轨技能 > 援护技。']]){

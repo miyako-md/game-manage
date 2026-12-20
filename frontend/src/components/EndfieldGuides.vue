@@ -3,6 +3,8 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import batch from '../../../src/game_assistant/guide_batch.json' with { type:'json' }
 import reviews from '../../../src/game_assistant/guide_image_reviews.json' with { type: 'json' }
 import catalog from '../../../src/game_assistant/endfield_guides.json' with { type: 'json' }
+import covers from '../../../src/game_assistant/guide_icons.json' with { type:'json' }
+import artwork from '../endfield-icon-catalog.js'
 import { profileReport, rows } from '../endfield-reports.js'
 import { normalizeSearch } from '../character-search.js'
 import { filterGuides } from '../guide-search.js'
@@ -28,6 +30,8 @@ const guide = computed(() => {
   return available.value.find(owned) || available.value[0]
 })
 const sheet = computed(() => reviews.find(r => r.game==='endfield' && r.id===guide.value?.id && r.name===guide.value?.name))
+const cover = computed(() => covers.endfield[guide.value?.name] ||
+  Object.values(artwork.roles).find(r => r.name===guide.value?.name)?.icon)
 const labels = {weapons:'武器选择',teams:'配队分工',sets:'装备套装',stats:'装备属性',skills:'技能优先级'}
 const reviewedBlocks = computed(() => {
   const row = batch.endfield.find(r => r.id===guide.value?.id && r.name===guide.value?.name)
@@ -62,7 +66,9 @@ onMounted(async () => {
         :aria-pressed="guide?.id === item.id" @click="current=item.id">{{ item.name }}</button>
     </nav>
     <article v-if="guide">
-      <h3>{{ guide.name }} · 培养攻略</h3>
+      <h3><img v-if="cover" :key="cover" :src="cover" alt="" width="50" height="50"
+        referrerpolicy="no-referrer" style="vertical-align:middle;object-fit:contain" @error="$event.target.hidden=true" />
+        {{ guide.name }} · 培养攻略</h3>
       <p>{{ guide.advice }}</p>
       <GuideFit game="endfield" :guide="guide" :roles="roles" :checked="guide.checkedAt"
         :published="guide.updatedAt ? '资料更新于 ' + guide.updatedAt : ''"

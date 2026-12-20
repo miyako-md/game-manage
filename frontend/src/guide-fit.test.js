@@ -2,6 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {guideFit, wuwaForms} from './guide-fit.js'
 
+test('NTE equipment matches quoted titles but not a different suffix',()=>{
+  const fit = name => guideFit('nte',{id:'安魂曲'},[{id:1090,weapon:{name}}]).weapons[0].owned
+  assert.equal(fit('「最后一朵玫瑰」'),true)
+  assert.equal(fit('「最后一朵玫瑰」改'),false)
+})
+
 test('forms stay distinct and gear matches actual observations only',()=>{
   assert.equal(wuwaForms.find(row=>row.id==='1501').attribute,'衍射')
   const roles=[{name:'安可'},{role_id:'1610',name:'秧秧',weapon:'千古洑流'},{name:'维里奈'}]

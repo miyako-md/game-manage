@@ -1,0 +1,44 @@
+{
+  "endfield": {
+    "小刻": "https://bbs.hycdn.cn/image/2026/11/19/36111c67a2515760f9a8ac8c7ef8477e.png",
+    "米米诺": "https://bbs.hycdn.cn/image/2026/11/19/6730a702242382cd4e44e4ac3baf7986.png",
+    "管理员": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/endministrator1.3efd4769.png"
+  },
+  "nte": {
+    "妮夏": {
+      "id": "1078",
+      "icon": "https://webstatic.tajiduo.com/bbs/pic/player_078_256.png"
+    },
+    "Exe": {
+      "id": "1074",
+      "icon": "https://webstatic.tajiduo.com/bbs/pic/player_074_256.png"
+    },
+    "曳尔沐": {
+      "id": "1090",
+      "icon": "https://webstatic.tajiduo.com/bbs/pic/player_090_256.png"
+    }
+  },
+  "skills": {
+    "1311": {
+      "常态攻击": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1790731302339.png",
+      "共鸣技能": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1790731154208.png",
+      "共鸣解放": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1790731151331.png",
+      "变奏技能": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1790731544974.png",
+      "共鸣回路": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1790731276105.png"
+    },
+    "1312": {
+      "常态攻击": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1792633833591.png",
+      "共鸣技能": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1792634327032.png",
+      "共鸣解放": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1792634101676.png",
+      "变奏技能": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1792634014398.png",
+      "共鸣回路": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1792634452008.png"
+    },
+    "1512": {
+      "常态攻击": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1794443410981.png",
+      "共鸣技能": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1794443848096.png",
+      "共鸣解放": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1794443993061.png",
+      "变奏技能": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1794443697663.png",
+      "共鸣回路": "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1794443815578.png"
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import icons from './wuwa-icon-catalog.js'
+import supplement from '../../src/game_assistant/guide_icons.json' with {type:'json'}
 
 export function safeWuwaIcon(value) {
   if (typeof value !== 'string') return ''
@@ -12,6 +13,15 @@ export function safeWuwaIcon(value) {
 
 export const characterIcon = id => safeWuwaIcon(icons.characters[String(id)]?.icon)
 export const namedIcon = (bucket, name) => safeWuwaIcon(icons[bucket]?.[name]?.icon)
+
+const roverCovers = {
+  // The Aero illustration exceeds the public icon limits. Use the same
+  // unbadged male portrait as the Electro and Havoc covers, never their builds.
+  1309:'漂泊者-男-导电',1310:'漂泊者-女-导电',1406:'漂泊者-男-导电',
+  1501:'漂泊者-男-衍射',1502:'漂泊者-女-衍射',1604:'漂泊者-男-湮灭',1605:'漂泊者-女-湮灭',
+}
+export const guideIcon = (id,name) => characterIcon(id) ||
+  namedIcon('roles',name==='漂泊者' ? roverCovers[id] : name)
 
 // Gacha imports may omit the type or localized name. Use only exact public
 // catalog identities; wiki entry IDs are not game resource IDs.
@@ -31,7 +41,7 @@ const skillAliases = {
 const aliases = {
   weapons: { 忌炎专武: '苍鳞千嶂' },
   teams: {
-    气动漂泊者: '漂泊者·气动', 湮灭漂泊者: '漂泊者-女-湮灭', 衍射漂泊者: '漂泊者-女-衍射',
+    导电漂泊者: '漂泊者-女-导电', 气动漂泊者: '漂泊者·气动', 湮灭漂泊者: '漂泊者-女-湮灭', 衍射漂泊者: '漂泊者-女-衍射',
   },
   echo_sets: {
     '梦魇亚当·重锤': '共鸣回响·梦魇亚当·重锤', 芙露德莉斯: '共鸣回响·芙露德莉斯',
@@ -57,7 +67,8 @@ export function tokenizeGuide(text, sectionKey, characterId) {
   if (sectionKey === 'skill_priority') {
     const skills = icons.characters[String(characterId)]?.skills || {}
     for (const [alias, type] of Object.entries(skillAliases)) {
-      candidates.set(alias, { name: skills[type]?.name || type, icon: skills[type]?.icon, kind: 'skill' })
+      const icon = skills[type]?.icon || supplement.skills[characterId]?.[type]
+      candidates.set(alias, { name: skills[type]?.name || type, icon, kind:'skill', skillType:type })
     }
   }
   const names = [...candidates.keys()].sort((a, b) => b.length - a.length)
@@ -73,7 +84,7 @@ export function tokenizeGuide(text, sectionKey, characterId) {
     if (!name) { plain += text[at++]; continue }
     if (plain) { tokens.push({ text: plain }); plain = '' }
     const entity = candidates.get(name)
-    tokens.push({ text: name, name: entity.name, icon: safeWuwaIcon(entity.icon), entity: true, kind: entity.kind || sectionKey })
+    tokens.push({ text: name, name: entity.name, icon: safeWuwaIcon(entity.icon), entity: true, kind: entity.kind || sectionKey, ...(entity.skillType ? {skillType:entity.skillType} : {}) })
     at += name.length
   }
   if (plain) tokens.push({ text: plain })

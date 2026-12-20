@@ -53,7 +53,7 @@ class ScopedLedger:
     METHODS={
         'nte':{'preview','import_document','records','rules','set_rule','summary','export'},
         'wuwa_gacha':{'import_records','read','preview','commit_preview','set_rule','export'},
-        'wuwa_history':{'append','capture','read','backfill'},
+        'wuwa_history':{'append','capture','read','backfill','guide_weapons'},
         'endfield_gacha':{'sync','summary','records','export','add_records'},
         'blueprints':{'items','save','delete'},
     }

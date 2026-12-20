@@ -113,6 +113,26 @@ class WuwaHistory:
                 source_at=tower.get('fetched_at'), observed_at=observed_at)
         return 0
 
+    def guide_weapons(self, account, server):
+        """One latest observation per subject. Never resurrect removed equipment."""
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT subject,payload FROM wuwa_history WHERE id IN ("
+                "SELECT MAX(id) FROM wuwa_history WHERE account=? AND server=? "
+                "AND kind='role_detail' GROUP BY subject)", (account,server)).fetchall()
+        result = {}
+        for subject, raw in rows:
+            try:
+                record = json.loads(raw)
+                if str(record.get('character_id')) != subject:
+                    continue
+                name = record['data']['weapon_data']['weapon']['weapon_name']
+                if isinstance(name,str) and name.strip():
+                    result[subject] = name.strip()
+            except (AttributeError, KeyError, TypeError, ValueError):
+                continue
+        return result
+
     def read(self, account, server, kind, limit=100, offset=0, subject=None):
         """Newest observations first; `subject` narrows them to one character (role_detail) or role."""
         limit, offset = min(max(int(limit), 1), 500), max(int(offset), 0)

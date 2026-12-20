@@ -32,9 +32,15 @@ def source_name(url):
 
 
 @lru_cache(maxsize=1)
+def _extra_icons():
+    return json.loads((Path(__file__).parents[1]/'guide_icons.json').read_text(encoding='utf8'))
+
+
+@lru_cache(maxsize=1)
 def endfield_catalog():
     from .public_asset_catalog import CATALOG
     roles = CATALOG['games']['endfield']['role']
+    covers = _extra_icons()['endfield']
     rows = json.loads((Path(__file__).parents[1]/'endfield_guides.json').read_text(encoding='utf-8'))['guides']
     result = []
     for row in rows:
@@ -63,7 +69,7 @@ def endfield_catalog():
         extra_sources, extra_sections = endfield_sections(row)
         sources.extend(extra_sources)
         sections.extend(extra_sections)
-        image = roles.get(row['name'])
+        image = roles.get(row['name']) or safe_public_url(covers.get(row['name']))
         result.append({**row, 'game':'endfield', 'sections':sections, 'sources':sources,
                        **({'image':image, 'asset_hints':[image]} if image else {})})
     return result
@@ -91,7 +97,7 @@ def recommendation(fit,game):
     if fit.get('team'):
         parts.append(' + '.join(fit['team']))
     if fit.get('weapon'):
-        parts.append(('弧盘 ' if game=='nte' else '武器 ')+fit['weapon'])
+        parts.append(('弧盘 ' if game=='nte' else '已观测武器 ' if game=='wuthering_waves' else '武器 ')+fit['weapon'])
     return '优先参考 · '+' / '.join(parts) if parts else ''
 
 class GuideSources:
@@ -224,6 +230,7 @@ def _wuwa_hints(guide):
         if key=='skill_priority':
             prefix=str(guide['id'])+'::'
             urls+=[url for name,url in icons.get('skill',{}).items() if name.startswith(prefix)]
+            urls.extend(_extra_icons()['skills'].get(str(guide['id']),{}).values())
             continue
         for bucket in WUWA_ICON_BUCKETS.get(key,()):
             entries=icons.get(bucket,{})

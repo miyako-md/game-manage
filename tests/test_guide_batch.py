@@ -7,6 +7,7 @@ import pytest
 
 from game_assistant.guide_batch import batch, check_batch, KEYS
 from game_assistant.qq.guides import catalog, endfield_catalog, reply, _can_replace
+from game_assistant.qq.assets import safe_public_url
 
 
 def test_all_reviewed_pages_resolve_for_both_catalogs():
@@ -22,6 +23,8 @@ def test_all_reviewed_pages_resolve_for_both_catalogs():
         'nte':27, 'wuthering_waves':65, 'endfield':36}
     for game,items in rows.items():
         records = {item['id']:item for item in items}
+        for item in items:
+            assert safe_public_url(item.get('image')) and item['image'] in item['asset_hints']
         for record in data[game]:
             guide = records[record['id']]
             assert guide['name'] == record['name']

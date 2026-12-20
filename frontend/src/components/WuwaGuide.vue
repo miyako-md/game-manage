@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { displayWuwaGuide, getWuwaGuide, guideSections, guideSourceUrl, guideUpdatedAt, guideVersion } from '../wuwa-guides.js'
-import { characterIcon, namedIcon } from '../wuwa-icons.js'
+import { guideIcon } from '../wuwa-icons.js'
 import GuideFit from './GuideFit.vue'
 import WuwaIcon from './WuwaIcon.vue'
 import WuwaGuideVisual from './WuwaGuideVisual.vue'
@@ -32,7 +32,7 @@ function receiveGuide(value) {
 <template>
   <section class="wuwa-guide" aria-label="角色培养攻略">
     <header class="guide-heading">
-      <WuwaIcon v-if="guide" :src="characterIcon(characterId) || namedIcon('roles', guide.name)" :name="guide.name" size="large" />
+      <WuwaIcon v-if="guide" :src="guideIcon(characterId,guide.name)" :name="guide.name" size="large" />
       <div class="guide-title">
         <h3>{{ guide ? `${guide.name} · 培养攻略` : '培养攻略' }}</h3>
       </div>

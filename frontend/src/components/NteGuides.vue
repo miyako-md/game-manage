@@ -6,7 +6,7 @@ import { friendlyDataError } from '../cloud-display.js'
 import GuideFit from './GuideFit.vue'
 import NteIcon from './NteIcon.vue'
 import NteGuideVisual from './NteGuideVisual.vue'
-import { nteRoleIcon } from '../nte-icons.js'
+import { nteGuideIcon } from '../nte-icons.js'
 import { filterGuides,guideForCharacter,ownedGuideRoles } from '../guide-search.js'
 import { characterId as entryCharacterId, characterLabel, normalizeSearch } from '../character-search.js'
 
@@ -95,10 +95,10 @@ onBeforeUnmount(() => { disposed = true; requestId++; sourceController?.abort();
       <p v-else-if="!guides.length" class="notice">没有匹配的角色，试试其他关键词。</p>
       <nav v-if="!guide && guides.length && !targetId" class="role-list" aria-label="攻略角色候选"><button v-for="item in guides" :key="item.id" :aria-label="`查看${item.name}攻略`" @click="selectGuide(item.id)">{{ item.name }}</button></nav>
       <div v-if="guide" class="guides-layout">
-        <p class="muted">完整目录 {{ catalog.guides.length }} 名 · {{ reviewedCount }} 名完整摘要；可搜索角色或横向滚动目录。</p><nav ref="roleList" class="role-list" aria-label="攻略角色列表"><button v-for="item in guides" :key="item.id" :aria-pressed="guide.id === item.id" :aria-label="`查看${item.name}攻略`" @click="selectGuide(item.id)"><NteIcon :src="nteRoleIcon(item.name)" :name="item.name" /><span><strong>{{ item.name }}</strong><small>{{ roleMeta(item) }}</small></span><span class="guide-dot" :class="{ reviewed:item.status === 'reviewed' }" :title="item.status === 'reviewed' ? '已整理摘要' : '原图索引'" /></button></nav>
+        <p class="muted">完整目录 {{ catalog.guides.length }} 名 · {{ reviewedCount }} 名完整摘要；可搜索角色或横向滚动目录。</p><nav ref="roleList" class="role-list" aria-label="攻略角色列表"><button v-for="item in guides" :key="item.id" :aria-pressed="guide.id === item.id" :aria-label="`查看${item.name}攻略`" @click="selectGuide(item.id)"><NteIcon :src="nteGuideIcon(item.name)" :name="item.name" /><span><strong>{{ item.name }}</strong><small>{{ roleMeta(item) }}</small></span><span class="guide-dot" :class="{ reviewed:item.status === 'reviewed' }" :title="item.status === 'reviewed' ? '已整理摘要' : '原图索引'" /></button></nav>
         <div class="guide-main">
           <button v-for="role in owned" :key="entryCharacterId(role)" type="button" class="ui-button soft small-button" :aria-label="`查看本人${characterLabel('nte',role)}`" @click="emit('role',entryCharacterId(role))">查看本人 {{ characterLabel('nte',role) }} 面板</button>
-          <header class="role-heading"><NteIcon :src="nteRoleIcon(guide.name)" :name="guide.name" size="xl" /><div><p class="kicker">{{ roleMeta(guide) }}</p><h3>{{ guide.name }} <span>培养攻略</span></h3></div><span class="version">{{ sourceMeta?.version ? 'V' + sourceMeta.version : '版本未确认' }} 资料</span></header>
+          <header class="role-heading"><NteIcon :src="nteGuideIcon(guide.name)" :name="guide.name" size="xl" /><div><p class="kicker">{{ roleMeta(guide) }}</p><h3>{{ guide.name }} <span>培养攻略</span></h3></div><span class="version">{{ sourceMeta?.version ? 'V' + sourceMeta.version : '版本未确认' }} 资料</span></header>
           <GuideFit game="nte" :guide="guide" :roles="roles" :source="sourceMeta?.author"
             :version="sourceMeta?.version ? 'V' + sourceMeta.version : ''"
             :published="sourceMeta?.published_at ? '原帖发布于 ' + date(sourceMeta.published_at) : ''"

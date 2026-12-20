@@ -196,8 +196,18 @@ class QqQueryService:
                             matches[0]['weapon'] = detail.payload['weapon']
                 if game == 'wuthering_waves':
                     entries = [dict(entry) for entry in entries]
+                    private = getattr(self.query_service,'private',None)
+                    observed = {}
+                    if private is not None and getattr(private,'private_root',None) is not None:
+                        from game_assistant.private_data import scope_directory
+                        path = scope_directory(private.private_root,scope)/'wuwa_history'/'ledger.sqlite3'
+                        if path.is_file():
+                            observed = private.ledger(scope,'wuwa_history').guide_weapons(scope)
                     for entry in entries:
-                        if str(entry.get('role_id')) == str(guide['id']):
+                        role_id = str(entry.get('role_id'))
+                        if role_id in observed:
+                            entry['weapon_name'] = observed[role_id]
+                        elif role_id == str(guide['id']) and not observed:
                             detail = self._role_detail_snapshot(scope, entry['role_id'])
                             if detail:
                                 entry['weapon_data'] = detail.payload.get('weapon_data')

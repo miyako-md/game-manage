@@ -285,8 +285,10 @@ def test_cloud_backfill_csrf_and_two_website_users(cloud):
         assert client.post(paths[-1] + '/backfill', json={}).status_code == 403
         assert write(client, paths[-1] + '/backfill', {}).json()['inserted'] == 1
         assert client.get(paths[-1], params={'kind': 'roles'}).json()['items'][0]['payload']['level'] == level
+        assert client.get(paths[-1],params={'kind':'role_detail','weapons_only':'true'}).json()=={'weapons':{}}
     assert write(client, paths[0] + '/backfill', {}).status_code == 404
     assert client.get(paths[0], params={'kind': 'roles'}).status_code == 404
+    assert client.get(paths[0],params={'kind':'role_detail','weapons_only':'true'}).status_code==404
 
 
 def test_public_cache_files_roundtrip_backup(tmp_path):

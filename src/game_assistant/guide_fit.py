@@ -30,7 +30,10 @@ def guide_fit(game, guide, roles):
         equipped = ((item.get('weapon_name') if isinstance(item, dict) else None)
                     or weapon.get('name') or weapon.get('weapon_name') or role.get('weapon_name'))
         if isinstance(equipped, str) and equipped.strip():
-            equipment.add(equipped.strip())
+            equipped = equipped.strip()
+            if game=='nte' and equipped.startswith('「') and equipped.endswith('」'):
+                equipped = equipped[1:-1]
+            equipment.add(equipped)
     team = next((t for t in data.get('teams', []) if t and names.issuperset(t)), [])
     weapon = next((w for w in data.get('weapons', []) if w in equipment), '')
     return dict(team=team, weapon=weapon) if team or weapon else None

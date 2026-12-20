@@ -7,6 +7,24 @@ import pytest
 from game_assistant.snapshots import SnapshotStore
 
 
+def test_guide_weapon_observations_use_latest_in_scope_only(tmp_path):
+    history = SnapshotStore(str(tmp_path/'guide.db')).wuwa_history
+    def observe(account, server, subject, name, identity=None):
+        history.append(account,server,'role_detail',{
+            'character_id':identity or subject,
+            'data':{'weapon_data':{'weapon':{'weapon_name':name}}},
+        },subject=subject)
+    observe('A','S',1102,'旧')
+    observe('A','S',1102,'新')
+    observe('A','S',1103,'已更换')
+    observe('A','S',1103,None)
+    observe('A','S',1104,'错位',1105)
+    observe('B','S',1102,'其他账户')
+    observe('A','T',1102,'其他区服')
+    assert history.guide_weapons('A','S') == {'1102':'新'}
+    assert history.guide_weapons('A','U') == {}
+
+
 def combat(account='A', end='2026-09-30T12:00:00.100+00:00', star=0, state='ok'):
     return {'role_id': account, 'server_id': 'S', 'tower': {
         'state': state, 'fetched_at': '2026-09-16T00:00:00+00:00',

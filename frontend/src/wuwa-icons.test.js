@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tokenizeGuide, characterIcon, safeWuwaIcon } from './wuwa-icons.js'
+import { guideIcon } from './wuwa-icons.js'
+
+test('guide images are public and unmapped skills keep explicit category marks',()=>{
+  assert.ok(guideIcon('1512','莉莉'))
+  assert.ok(guideIcon('1406','漂泊者'))
+  assert.equal(guideIcon('9999','漂泊者'),'')
+  assert.ok(tokenizeGuide('回路','skill_priority','1311')[0].icon)
+  const mark=tokenizeGuide('回路','skill_priority','9999')[0]
+  assert.equal(mark.skillType,'共鸣回路')
+  assert.equal(mark.icon,'')
+})
 
 test('icon tokens preserve recommendation text, connectors and character form', () => {
   const text = '卡提希娅／气动漂泊者／千咲或守岸人。'

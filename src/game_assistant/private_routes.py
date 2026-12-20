@@ -284,7 +284,9 @@ def _install_wuwa_archive(bundle,app):
 
     @router.get('/history')
     async def history(kind:Literal['tower','roles','role_detail'],limit:int=Query(100,ge=1,le=500),
-                      offset:int=Query(0,ge=0,le=1000000),scope=Depends(owner)):
+                      offset:int=Query(0,ge=0,le=1000000),scope=Depends(owner),weapons_only:bool=False):
+        if weapons_only and kind=='role_detail':
+            return {'weapons':bundle.ledger(scope,'wuwa_history').guide_weapons(scope)}
         return bundle.ledger(scope,'wuwa_history').read(scope,kind,limit,offset)
 
     @router.get('/gacha')
