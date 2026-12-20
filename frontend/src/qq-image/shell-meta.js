@@ -202,12 +202,14 @@ export function shellMeta(input, model) {
       g.role,
       '社区攻略参考',
     ].filter(Boolean).join(' · ')
-    extraTag = g.freshness?.mark || (g.status === 'original_only' ? '仅原图索引' : '')
+    const adviceCount = list(model.panels).filter(panel => panel.type === 'guide_visual').length
+    extraTag = g.freshness?.mark || (g.status === 'original_only' ? (adviceCount ? '部分核查' : '仅原图索引') : '')
     avatarUrl = model.hero?.image || ''
-    const ver = g.sources?.find(s => s?.version)?.version
+    const versions = new Set(list(g.sources).map(s => s.version ? 'V' + String(s.version).replace(/^v/i,'') : '未标'))
+    const ver = versions.size > 1 ? '分来源' : [...versions][0] || '未标'
     heroStats = [
-      { value: ver ? `V${ver}` : '未标', label: '参考版本' },
-      { value: `${list(g.sections).length}`, label: '攻略模块', isAccent: true },
+      { value: ver, label: '参考版本' },
+      { value: `${adviceCount}`, label: '攻略模块', isAccent: true },
     ]
     return finish()
   }
