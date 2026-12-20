@@ -18,7 +18,7 @@ const tokens = computed(() => {const raw=tokenizeGuide(props.text, props.section
 <template>
   <div class="guide-visual-flow" :class="`visual-${sectionKey}`">
     <template v-for="(token, i) in tokens" :key="i">
-      <span v-if="token.entity" class="guide-atom"><span class="guide-entity" :title="token.name">
+      <span v-if="token.entity" class="guide-atom"><span class="guide-entity" :class="{ 'wiki-skill':token.art?.length }" :title="token.name">
         <svg v-if="!token.icon && marks[token.skillType]" viewBox="0 0 24 24" width="44" height="44"
           fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <title>{{ token.skillType }} · 技能类别</title><path :d="marks[token.skillType]" />
@@ -42,6 +42,8 @@ const tokens = computed(() => {const raw=tokenizeGuide(props.text, props.section
 .guide-connector { font-size: 13px; color: var(--text-muted); white-space: pre-wrap; }
 .visual-echo_stats .guide-entity { flex-direction: row; padding: 3px 8px 3px 4px; }
 .visual-skill_priority .guide-entity { min-width: 72px; }
+/* The official wiki uses dark line art on transparent backgrounds. */
+.wiki-skill :deep(.wuwa-item-icon) { background:#e2eaf4 !important; padding:3px; box-sizing:border-box; }
 .passive-pair { display:flex; gap:4px; }
 .passive-pair > span { display:grid; justify-items:center; width:48px; }
 .passive-pair small { font-size:11px; line-height:1.3; margin-top:3px; }
