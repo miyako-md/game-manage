@@ -43,15 +43,15 @@ jobs:
         python: ['3.11', '3.12']
         shard: [accounts, cloud, remaining]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/uv-cache
           key: uv-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.python }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install locked backend dependencies
@@ -95,8 +95,8 @@ jobs:
     if: needs.revision.outputs.verified != 'true'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -116,15 +116,15 @@ jobs:
     if: needs.revision.outputs.verified != 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/uv-cache
           key: uv-v1-${{ runner.os }}-${{ runner.arch }}-3.12-${{ hashFiles('uv.lock', 'pyproject.toml') }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
