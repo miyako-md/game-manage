@@ -1,5 +1,7 @@
 # QQ 公开图标素材
 
+角色攻略另用 [guide_icons.json](../src/game_assistant/guide_icons.json) 维护公开素材映射。鸣潮 wikiSkills 按形态查找技能，双固有技能需同时预取。图标检查与角色匹配分别验收，见[复核记录](guide-ocr-batch.md)。
+
 `src/game_assistant/qq/public_asset_catalog.py` 只导出前端目录的公开名称、ID、图片 URL，并保留源文件 SHA-256、更新日期和来源页。它作为 Python 模块进入 wheel，无需额外包数据配置。内容来自 `frontend/src/wuwa-icon-catalog.js`、`nte-icon-catalog.js` 与 `endfield-icon-catalog.js`，不读取快照、凭据、账户导出或本机私有图标目录。目录别名不等于唯一图片数量。
 
 | 游戏 | 名称及 ID 键 | 来源 |

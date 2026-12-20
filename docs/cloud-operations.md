@@ -1,6 +1,13 @@
 # 云端运行、发布与恢复
 
-## 现有站点（2026-12-19 核对）
+## 版本核对
+
+1. 更新远端引用后执行 `git rev-parse HEAD origin/main origin/codex/cloud-qq-public`。若有差异，核对提交和改动文件。单纯更新文档无需重启业务。
+2. 比对 [HTTPS 健康接口](https://game.rekibot.cloud/api/health) 的 `version.commit` 和 `version.frontend_commit`、服务器 current 的实际目录、Git HEAD 与受控文件差异。确认网页、QQ、更新器、备份定时器状态。
+3. 检查 `frontend/dist/build-info.json` 的 commit 和 mode。Windows 单用户使用 local，生产使用 cloud。跨平台比对资源时用同一提交、换行格式、依赖锁和构建模式，单独核对额外保留的历史缓存。云端使用 [正式构建脚本](../scripts/cloud/build_frontend.py)，它会在 index.html 添加云端模式标记。2026-12-20 用 LF 源文件构建并统一入口换行，135 个产物的 SHA-256 均与线上对应文件一致。
+4. 在项目虚拟环境执行 `node scripts/export_qq_guides.mjs --check`，检查三款攻略快照。生产内部接口仅通过受控服务调用，渲染和消息送达分别记录。
+
+## 现有站点（2026-12-20 核对）
 
 [游戏管家](https://game.rekibot.cloud) 已启用 HTTPS、多用户、定时采集、QQ 群查询与每日备份。Windows 本机版独立使用 `127.0.0.1:8010`。手机流量登录见文末历史记录，[24 小时基础运行观察](cloud-24h-acceptance-2026-10-14.md) 于 10 月通过。最近一次发布和未验收事项见[文档导航](README.md)。
 
@@ -91,7 +98,7 @@ python -c 'import os; f=os.open("/etc/game-manage-cloud/grants.key",os.O_WRONLY|
 
 需要立即更新时，管理员在「今日总览」点「采集与回补」：每个游戏立即排一次公共采集（终末地强制刷新官网缓存，B 站回补近 60 天；B 站处于失败退避时跳过 B 站并在进度中注明），同时刷新管理员本人各账号的私人数据；同一游戏已在采集时合并，不重复排队，全站 5 分钟内只能触发一次。
 
-每日攻略检查（2026-10-22，M9）：调度器键 `('guides','daily')`，北京时间每天 `cloud_guide_check_time`（默认 `"05:30"`，`HH:MM`，启动时校验）后运行一次。顺序：鸣潮全角色（46 个静态条目 + 默认权重表中无静态条目的角色；角色间隔 3 秒；只在首选帖变化时提炼，每轮最多 8 个）→ 深塔（到期才查）→ 异环 2 个收录帖（缓存超过 24 小时才请求）→ 异环攻略作者轩儿Zero 的帖子列表（塔吉多免登录接口 `/bbs/wapi/getUserPostList?uid=10208854&count=20`，24 小时缓存，1 次请求）：标题为“异环角色 | V… <角色>培养攻略一图流”或“异环V…全角色养成一图流”、且帖子 ID 大于目录对应来源的帖子列为新帖（2026-10-28 起）。新帖不自动提炼：目录里没有的角色在攻略页先展示新帖原图（标“新帖 · 仅原图”），已有角色提示“作者已发布更新版本”。使用独立供应者信号量 `kurobbs_public`，不占用私人轮询的全局并发；复用 `public_tools` 上同一组攻略服务实例，与管理员按钮共用锁。运行记录在 `public.wuwa-guides.sqlite3` 的 `guide_runs` 表，重启不重跑当天已开始的时段；API 关停时取消进行中的检查并记为 `stopped`（`stop_code=shutdown`）。库街区 429/403 立即停止鸣潮部分并跳过深塔，日志 `guide_job_stopped code=http:429`；每轮结束一行 `guide_job_finished outcome=ok|partial|stopped|failed checked=… extracted=… failed=…`，不含玩家标识。该键**不要写进服务器 TOML**：默认值即生效，旧版本回滚时会拒绝未知键；确需改时间再显式加一行。
+每日攻略检查（以下为 2026-10-22 的 M9 机制记录，当前目录数量见[攻略复核](guide-ocr-batch.md)）：调度器键 `('guides','daily')`，北京时间每天 `cloud_guide_check_time`（默认 `"05:30"`，`HH:MM`，启动时校验）后运行一次。顺序：鸣潮全角色（46 个静态条目 + 默认权重表中无静态条目的角色；角色间隔 3 秒；只在首选帖变化时提炼，每轮最多 8 个）→ 深塔（到期才查）→ 异环 2 个收录帖（缓存超过 24 小时才请求）→ 异环攻略作者轩儿Zero 的帖子列表（塔吉多免登录接口 `/bbs/wapi/getUserPostList?uid=10208854&count=20`，24 小时缓存，1 次请求）：标题为“异环角色 | V… <角色>培养攻略一图流”或“异环V…全角色养成一图流”、且帖子 ID 大于目录对应来源的帖子列为新帖（2026-10-28 起）。新帖不自动提炼：目录里没有的角色在攻略页先展示新帖原图（标“新帖 · 仅原图”），已有角色提示“作者已发布更新版本”。使用独立供应者信号量 `kurobbs_public`，不占用私人轮询的全局并发；复用 `public_tools` 上同一组攻略服务实例，与管理员按钮共用锁。运行记录在 `public.wuwa-guides.sqlite3` 的 `guide_runs` 表，重启不重跑当天已开始的时段；API 关停时取消进行中的检查并记为 `stopped`（`stop_code=shutdown`）。库街区 429/403 立即停止鸣潮部分并跳过深塔，日志 `guide_job_stopped code=http:429`；每轮结束一行 `guide_job_finished outcome=ok|partial|stopped|failed checked=… extracted=… failed=…`，不含玩家标识。该键**不要写进服务器 TOML**：默认值即生效，旧版本回滚时会拒绝未知键；确需改时间再显式加一行。
 
 管理员接口（管理员 + CSRF，与其他 `/api/admin/*` 一致）：`GET /api/admin/guides` 返回任务状态（`idle/queued/running`、上次运行、下次时间、冷却剩余秒数）、鸣潮名单检查覆盖、待处理新帖、提炼失败与检索失败码、深塔当期覆盖与失败码、异环原帖读取时间/过期/失败/摘要变化、作者帖子列表检查时间与新攻略帖（`nte.author_checked_at`、`nte.new_posts`）；鸣潮待处理新帖带 `state`（`not_extracted` 未提炼 / `extracted_empty` 已提炼但没识别到内容，原帖是图片且线上无 OCR / `awaiting_review` 有静态攻略、提炼结果待人工核对）、原帖链接，未提炼的可在卡片上直接调用 `POST /api/admin/wuwa/guides/updates/extract` 立即提炼。以上只读缓存不访问上游；`POST /api/admin/guides/check` 把同一后台任务立即排队，已排队或运行中时合并（202 `{"state":"queued"|"merged","retry_after":600}`），全站 10 分钟冷却（429 `guide_check_cooldown` + `Retry-After`），调度器未运行时 503 `scheduler_unavailable`。
 

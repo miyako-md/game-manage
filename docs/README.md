@@ -1,5 +1,11 @@
 # 游戏管家开发导航
 
+## 2026-12-20 应用基线
+
+[应用提交 a8c7299](https://github.com/miyako-md/game-manage/commit/a8c7299961422f43975671ccdc92e82d2db6ac39) · [主分支 CI](https://github.com/miyako-md/game-manage/actions/runs/50601442516) · [发布检查](https://github.com/miyako-md/game-manage/actions/runs/50602190782) · [线上线下核对方法](cloud-operations.md#版本核对)
+
+整理前，本机 main、GitHub main、codex/cloud-qq-public、生产前后端均指向此提交，生产受控文件无差异。Windows 本机版已重建为 local。文档提交可以领先生产，交接时用 `git diff --name-only origin/codex/cloud-qq-public..origin/main` 确认差异范围。上次攻略验收覆盖 128 条网页、128 条账号 QQ 回放和 128 条生产公开回图，详见[验收边界](guide-ocr-batch.md#网页和-qq-验收)。
+
 新环境从[安装和启动](../README.md#第一次运行)开始。继续已有开发，先看下方基线，再按任务选择代码和测试。排查线上故障直接看[云端运维](cloud-operations.md)。
 
 ## P4-B 抽卡决策
@@ -12,15 +18,17 @@
 
 | 游戏 | 网页入口 | QQ 示例 | 覆盖范围 |
 | --- | --- | --- | --- |
-| [鸣潮](https://game.rekibot.cloud/#/game/wuthering_waves?tab=roles) | 角色 → 公开角色攻略 | 鸣潮 攻略 散华 | 46 个静态条目和 18 个可查社区缓存的形态。未核查的提炼稿单独提示 |
-| [异环](https://game.rekibot.cloud/#/game/nte?tab=guides) | 角色 → 浏览全部攻略 | 异环 攻略 明音 | 25 个基础条目，妮夏 V1.6 已核对五项。匹配到 Exe、曳尔沐的指定新帖时补充阵容与弧盘 |
+| [鸣潮](https://game.rekibot.cloud/#/game/wuthering_waves?tab=roles) | 角色 → 公开角色攻略 | 鸣潮 攻略 散华 | 65 个形态，按 ID 区分。未核查的提炼稿单独提示 |
+| [异环](https://game.rekibot.cloud/#/game/nte?tab=guides) | 角色 → 浏览全部攻略 | 异环 攻略 明音 | 27 条，含 V1.5 合集 26 条和妮夏 V1.6。补充来源分别标注版本 |
 | [终末地](https://game.rekibot.cloud/#/game/endfield?tab=operators) | 全员练度 → 查看攻略 | 终末地 攻略 伊冯 | 36 名干员的培养要点、武器和配队。个人匹配使用森空岛档案 |
 
 网页优先展示角色快照中队员较齐的阵容。勾号只表示已记录角色或佩戴装备，未记录不能推断未拥有。QQ 群内查询可见优先推荐的成队组合或装备，其他人可能据此推断部分持有情况，回复不列账号、完整库存或缺少的成员。无绑定仍可查公开攻略。
 
 云端每日按北京时间检查公开来源，管理员也可在攻略更新面板启动检查。新帖、自动提炼、核对日期及适用版本分别展示。核查满 90 天提示复核。新发现的 [鸣潮](https://gachage.win/zh/wuwa/characters/) 和 [终末地](https://gachage.win/zh/endfield/characters/) 图鉴条目作为候选，保留上次成功检查结果。原帖和新攻略需核对后才能用于推荐。攻略索引和配队样例见 [匹配数据](../src/game_assistant/guide-fit.json) 和 [终末地来源目录](../src/game_assistant/endfield_guides.json)。
 
-## P3-C5 首页、QQ 和卡池截止提醒
+## P3-C5 / C6 首页、QQ 和卡池截止提醒
+
+[QQ 私聊提醒](p3-c4-b-draw-plan.md#qq-私聊提醒p3-c6)默认关闭，按角色设置提前量、静默时段和去重。
 
 [今日总览](https://game.rekibot.cloud/#/)的「抽卡规划」按游戏展示当前可抽、首要目标、预算缺口及倒计时。进入「查看规划」可设置个人站内提醒。详见[首页和提醒用法](p3-c4-b-draw-plan.md#首页和截止提醒)及[QQ 查询与群内可见范围](cloud-qq-interaction.md)。
 
@@ -32,7 +40,7 @@
 
 从各游戏抽卡页查看「分池统计」，异环展开「本人逐抽账本」，终末地旧快照需下次刷新。卡池和月份只筛选统计区域，垫抽始终按最新记录。仅使用可信连续区间，未核实版本边界、当期 UP 和继承规则时不显示推算结果。
 
-字段和合成验收样例见 [鸣潮](p3-c3-wuwa.md)、[异环](p3-c3-nte.md)、[终末地](p3-c3-endfield.md)。后续规划见[余额可行性与换算依据](p3-c4-a-balances.md)。[原始交接](p3-c3-handoff.md)保留 P3-C2 基线和后续路线。
+字段和合成验收样例见 [鸣潮](p3-c3-wuwa.md)、[异环](p3-c3-nte.md)、[终末地](p3-c3-endfield.md)。换算限制见[余额可行性与换算依据](p3-c4-a-balances.md)。[原始交接](p3-c3-handoff.md)保留 P3-C2 基线和后续路线。
 
 ## 历史验证 · 2cb929e
 

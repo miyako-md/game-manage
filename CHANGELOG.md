@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 2026-12-20 · 三款游戏的网页和 QQ
+
+- P3-C3 至 C6 支持分池统计、手动校准资源、多目标预算、首页倒计时与独立的 QQ 私聊截止提醒。见[设置与去重](docs/p3-c4-b-draw-plan.md)。
+- P4-A 共用 128 条角色攻略，按来源、版本与页码审核一图流。鸣潮 21 个形态补齐 94 个技能图标位，双固有技能并列显示。见[核对记录](docs/guide-ocr-batch.md)。
+- P4-B 支持保底校准、概率估算、模拟与多目标决策。见[适用条件](docs/p4-b-rules.md)。
+
+### Earlier changes
+
 - QQ group bot over OneBot (NapCat + AstrBot plugin, reached through an SSH tunnel to the loopback API): `POST /internal/qq/message` takes the raw message text, parses commands, redeems bindings and applies group policy in the cloud, and answers with the fixed Chinese texts (now in `qq/replies.py`) plus `matched`, false when the text was not one of our commands so a `/` wake message meant for another plugin gets no help reply. With `GA_QQ_APP_ID=onebot:<bot QQ>` the scheduler queues group notices every 5 minutes from collected public snapshots only (activity ends within 72 h / 24 h, newly started activities and pools with the game's activity card, new announcements whose title has an update, maintenance or pool keyword); the first snapshot of a game is a baseline and is not announced. The queue lives in `reminders.db` (`bot_notices`, `bot_notice_seen`) and is pulled through service-only `GET /internal/qq/notices/pending` and idempotent `POST /internal/qq/notices/{id}/ack`; unsent notices expire. No configuration key is added. `/internal/qq/query` and the official client are unchanged.
 - League of Legends removed: the local-client (LCU) account and match history, match detail, 海克斯, LoL news and pro esports, with their routes, scheduler intervals, `match` / `stats` / `esports` capabilities, dashboard, overview card, search tabs, icons and docs. An old `config.toml` that still sets `lol_enabled` loads and ignores it; LoL tables and snapshots already in a local database are left untouched and no longer read.
 - Web updates: the check reads only the branch head (one changed file, about 5 KB) and offers any different commit; the helper still refuses a target that does not descend from the running commit before stopping the service. The GitHub comparison it replaces carried every changed file with its patch, passed the 1 MiB response limit once main was far enough ahead (1.09-1.21 MB from c136add), and left every check failing with 版本来源响应异常.

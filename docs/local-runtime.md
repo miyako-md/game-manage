@@ -1,5 +1,7 @@
 # Windows 本地运行
 
+若此前构建过云端版，先在 PowerShell 执行 `$env:VITE_SERVICE_MODE="local"`，再执行 `npm --prefix frontend run build`，确认 `frontend/dist/build-info.json` 中 mode 为 local。参见[版本核对](cloud-operations.md#版本核对)。
+
 日常推荐双击根目录 `启动游戏管家.bat`。入口会按需构建看板，启动或复用受管后台并打开8010页面；`scripts/launch.ps1 -NoBrowser` 可只启动服务。下方为手动构建与管理命令。
 
 在项目根目录安装好 `.venv` 后，执行前端构建，再启动：
