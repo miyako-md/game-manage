@@ -4,8 +4,8 @@ import catalog from './wuwa-guides-catalog.js'
 import { getWuwaGuide, guideSourceUrl, guideVersion, guideSections, displayWuwaGuide } from './wuwa-guides.js'
 
 test('each published field retains a real source, version and explicit review state', () => {
-  assert.equal(catalog.guides.length, 46)
-  assert.equal(new Set(catalog.guides.map(g => g.id)).size, 46)
+  assert.equal(catalog.guides.length, 65)
+  assert.equal(new Set(catalog.guides.map(g => g.id)).size, 65)
   for (const guide of catalog.guides) {
     assert.deepEqual(guide.sections.map(s => s.key), Object.keys(guideSections))
     for (const section of guide.sections) {
@@ -41,9 +41,11 @@ test('mixed-source advice keeps the older field version instead of relabeling th
 test('known image reading-order traps and incomplete upstream fields stay corrected', () => {
   assert.match(getWuwaGuide('1110').sections[4].text, /解放＞变奏＞技能＞回路＞常态/)
   assert.match(getWuwaGuide('1305').sections[4].text, /回路＝解放＞技能＞变奏＝常态/)
-  assert.equal(getWuwaGuide('1402').sections[3].status, 'partial')
-  assert.match(getWuwaGuide('1402').sections[3].note, /标签有冲突/)
-  assert.equal(getWuwaGuide('1202').sections[4].status, 'pending')
+  for (const section of [getWuwaGuide('1402').sections[3],getWuwaGuide('1202').sections[4]]) {
+    assert.equal(section.status, 'reviewed')
+    assert.match(section.locator, /原帖第 \d+ 张图/)
+    assert.ok(section.text.trim())
+  }
 })
 
 test('source links only allow canonical Kurobbs public post URLs', () => {
@@ -58,5 +60,9 @@ test('automatic drafts do not replace reviewed advice or relabel the old version
   assert.equal(displayWuwaGuide('1202',draft),getWuwaGuide('1202'))
   const verified = {...draft,sections:draft.sections.map(s=>({...s,status:'reviewed'}))}
   assert.equal(displayWuwaGuide('1105',verified),verified)
+  for (const version of [null,'3.5']) {
+    const older = {...verified,sources:verified.sources.map(s=>({...s,version}))}
+    assert.equal(displayWuwaGuide('1105',older),original)
+  }
   assert.equal(getWuwaGuide('1105').sources[0].version,original.sources[0].version)
 })

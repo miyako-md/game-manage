@@ -31,10 +31,12 @@ test('new characters can check anonymous sources without overwriting reviewed ad
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push({ url, options })
-    return { ok: true, json: async () => options.method === 'POST' ? result([entry]) : { ...result(), checked_at: null } }
+    return { ok: true, json: async () => ({
+      ...(options.method === 'POST' ? result([entry]) : { ...result(), checked_at: null }), character_id:'9999',
+    }) }
   })
   const Guide = await loadVue(new URL('./WuwaGuide.vue', import.meta.url))
-  const root = mount(t, Guide, { characterId: '1311', characterName: '心', attribute: '导电' })
+  const root = mount(t, Guide, { characterId: '9999', characterName: '心', attribute: '导电' })
   await tick()
   assert.match(content(root), /此角色形态暂未收录攻略/)
   nodes(root, 'button').find(n => content(n) === '检查更新').props.onClick()
@@ -88,7 +90,7 @@ test('the cloud shows the check to administrators only and reads through the pub
   const Guide = await loadVue(new URL('./WuwaGuide.vue', import.meta.url))
   const host = isAdmin => defineComponent({ setup() {
     provide('cloudPermissions', computed(() => ({ isAdmin })))
-    return () => h(Guide, { characterId: '1311', characterName: '心', attribute: '导电' })
+    return () => h(Guide, { characterId: '9999', characterName: '心', attribute: '导电' })
   } })
   const admin = mount(t, host(true), {})
   await tick()

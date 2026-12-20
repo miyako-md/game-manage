@@ -18,12 +18,18 @@ def post(content='<p>配装说明</p>', image='https://bbs-upload.tajiduo.com/te
 
 def test_catalog_covers_source_pages_and_distinguishes_reviewed_from_original_only():
     catalog = guide_catalog()
-    assert len(catalog['guides']) == 25
+    assert len(catalog['guides']) == 27
     reviewed = [g for g in catalog['guides'] if g['status'] == 'reviewed']
-    assert len(reviewed) == 7
-    # 明音 (V1.4, post 515374) was checked later than the V1.3 catalog and says so.
+    assert len(reviewed) == 27
+    batch = [g for g in reviewed if g['source_id'] == 560562]
+    assert len(batch) == len({g['id'] for g in batch}) == 26
+    assert {page for g in batch for page in g['pages']} == set(range(1,8))
+    assert all(len(team) == len(set(team)) == 4 and g['name'] in team for g in batch for team in g['teams'])
+    assert all(g['teams'] and g['weapons'] for g in batch)
+    assert all(s['pages'] == g['pages'] for g in batch for s in g['sections'])
+    assert next(s for s in catalog['sources'] if s['id']==560562)['version']=='1.5'
     mingyin = next(g for g in catalog['guides'] if g['name'] == '明音')
-    assert (mingyin['aliases'], mingyin['source_id'], mingyin['reviewed_at']) == (['明音凛'], 515374, '2026-10-28')
+    assert (mingyin['aliases'], mingyin['source_id'], mingyin['previous_source']) == (['明音凛'], 560562, 515374)
     for g in reviewed:
         assert {s['key'] for s in g['sections']} == {'weapons', 'teams', 'sets', 'stats', 'skills'}
         assert all(s['items'] and s['pages'] for s in g['sections'])
@@ -33,8 +39,8 @@ def test_catalog_covers_source_pages_and_distinguishes_reviewed_from_original_on
 
 def test_reviewed_image_ordering_keeps_equal_and_strict_priorities_distinct():
     guides = {g['name']:{s['key']:s for s in g['sections']} for g in guide_catalog()['guides']}
-    assert '普通攻击 > 极轨终结 > 变轨技能 > 援护技' in guides['娜娜莉']['skills']['items'][0]
-    assert '普通攻击 = 极轨终结 = 变轨技能 > 援护技' in guides['残虹']['skills']['items'][0]
+    assert '普通攻击＞极轨终结＞变轨技能＞援护技' in guides['娜娜莉']['skills']['items'][0]
+    assert '普通攻击＝极轨终结＝变轨技能＞援护技' in guides['残虹']['skills']['items'][0]
     weapons = guides['娜娜莉']['weapons']['items'][0]
     assert weapons.index('预备备') < weapons.index('不屈之绵') < weapons.index('焰魂狂飙')
 
@@ -140,7 +146,9 @@ async def test_response_limit_and_api_security(tmp_path):
         assert (await client.get('/api/nte/guides', headers={'Host':'evil.invalid'})).status_code == 403
 
 
-def test_partial_summaries_keep_source_version_pages_and_explicit_gaps():
+def test_partial_summaries_keep_source_version_pages_and_explicit_gaps(monkeypatch):
+    from game_assistant import nte_guides_catalog
+    monkeypatch.setattr(nte_guides_catalog, 'IMAGE_GUIDES', [])
     partial = [g for g in guide_catalog()['guides'] if g['status'] == 'original_only']
     assert len(partial) == 18
     for g in partial:
@@ -168,13 +176,13 @@ def test_author_posts_find_only_guides_newer_than_the_catalog():
         (515374, '异环角色 | V1.4明音凛培养攻略一图流', 5),   # a catalog source (明音, alias 明音凛)
         (513951, '异环V1.4全角色弧盘推荐', 4),               # not a guide pattern
         (495234, '异环角色 | V1.4黑羽培养攻略一图流', 5),     # already the catalog source
-        (477485, '异环角色 | V1.3灵可培养攻略一图流', 5),     # older than 灵可's catalog source 491439
-        (530000, '异环角色 ｜ V1.5灵可培养攻略一图流', 6),    # newer than it (full-width bar)
-        (530001, '异环V1.5全角色养成一图流', 6),
-        (530002, '异环角色 | V1.5哈妮娅培养攻略一图流', 4)))  # an alias names the catalog entry
+        (477485, '异环角色 | V1.3灵可培养攻略一图流', 5),     # older than 灵可's catalog source 560562
+        (570000, '异环角色 ｜ V1.5灵可培养攻略一图流', 6),    # newer than it (full-width bar)
+        (570001, '异环V1.5全角色养成一图流', 6),
+        (570002, '异环角色 | V1.5哈妮娅培养攻略一图流', 4)))  # an alias names the catalog entry
     found = {p['id']: (p['role'], p['known_role'], p['version']) for p in new_guide_posts(posts)}
-    assert found == {540000: ('新角色', False, '1.6'), 530000: ('灵可', True, '1.5'),
-                     530001: (None, None, '1.5'), 530002: ('哈妮娅', True, '1.5')}
+    assert found == {540000: ('新角色', False, '1.6'), 570000: ('灵可', True, '1.5'),
+                     570001: (None, None, '1.5'), 570002: ('哈妮娅', True, '1.5')}
     assert parse_author_posts(author_list((0, 'x', 1), (1, None, 1))) == []
     with pytest.raises(GuideSourceError):
         parse_author_posts({'code': 0, 'data': {'posts': [{}] * 51}})
@@ -183,14 +191,14 @@ def test_author_posts_find_only_guides_newer_than_the_catalog():
 def test_catalog_shows_a_new_role_as_original_images_and_flags_a_newer_source():
     from game_assistant.nte_guides import new_guide_posts, parse_author_posts
     posts = new_guide_posts(parse_author_posts(author_list((540000, '异环角色 | V1.6新角色培养攻略一图流', 5),
-                                                           (530000, '异环角色 | V1.5灵可培养攻略一图流', 6))))
+                                                           (570000, '异环角色 | V1.5灵可培养攻略一图流', 6))))
     catalog = guide_catalog(posts)
     new = next(g for g in catalog['guides'] if g['name'] == '新角色')
     assert (new['status'], new['discovered'], new['source_id'], new['pages']) == ('original_only', True, 540000, [1, 2, 3, 4, 5])
     assert all(not s['items'] for s in new['sections'])
     linke = next(g for g in catalog['guides'] if g['name'] == '灵可')
-    assert linke['newer_source']['id'] == 530000 and linke['source_id'] == 491439 and linke['status'] == 'reviewed'
-    assert {s['id'] for s in catalog['sources'] if s.get('discovered')} == {540000, 530000}
+    assert linke['newer_source']['id'] == 570000 and linke['source_id'] == 560562 and linke['status'] == 'reviewed'
+    assert {s['id'] for s in catalog['sources'] if s.get('discovered')} == {540000, 570000}
     assert guide_catalog() == {**guide_catalog(), 'new_posts': []} and 'newer_source' not in str(guide_catalog())
 
 

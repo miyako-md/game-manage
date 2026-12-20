@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import urlsplit
 from ..guide_ocr import reviews
+from ..guide_batch import endfield_sections
 from . import render_snapshot as shared
 from . import presentation as view
 from .assets import safe_public_url
@@ -59,6 +60,9 @@ def endfield_catalog():
                                          text=block['summary'], sourceId=sheet['post'],
                                          locator=f"第 {block['page']} 页 · {sheet['author']} · " +
                                                  ('V'+sheet['version'] if sheet['version'] else '版本未确认')))
+        extra_sources, extra_sections = endfield_sections(row)
+        sources.extend(extra_sources)
+        sections.extend(extra_sections)
         image = roles.get(row['name'])
         result.append({**row, 'game':'endfield', 'sections':sections, 'sources':sources,
                        **({'image':image, 'asset_hints':[image]} if image else {})})
@@ -179,6 +183,10 @@ def _guide(row):
         pages = section.get('pages')
         if pages and part.get('sourceId') not in ('disc', 'supplement'):
             locator = '原帖第 ' + '、'.join(str(n) for n in pages) + ' 页'
+        if guide.get('game')=='wuthering_waves' and len(guide['sources'])>1:
+            source = next((s for s in guide['sources'] if s['id']==part.get('sourceId')), {})
+            version = source.get('version')
+            locator = ' · '.join(filter(None, (locator, source.get('author'), 'V'+version if version else '版本未确认')))
         if locator:
             part['note'] = ' · '.join(filter(None, (shared.display_text(locator), part.get('note'))))
     return guide
@@ -223,12 +231,20 @@ def _wuwa_hints(guide):
             urls+=[entries[name] for alias,name in (aliases.get(key) or {}).items() if alias in text and name in entries]
     return [url for url in dict.fromkeys(urls) if url and safe_public_url(url)][:WUWA_HINT_LIMIT]
 
+def _can_replace(row, live):
+    def version(source):
+        parts = str(source.get('version')).split('.')
+        return tuple(map(int, parts)) if all(p.isdecimal() for p in parts) else ()
+    baseline = max(map(version, row['sources']), default=())
+    return bool(live['sources']) and all(isinstance(s,dict) and version(s)>=baseline for s in live['sources'])
+
+
 def _wuwa_overlay(row,state,*,draft):
     """Static base (or the live draft) plus the freshness lines of one cached check."""
     live=state.get('active_guide')
     shown=row
     if draft:shown=_live_row(row,live)
-    elif _usable(live,row['id']) and _reviewed(live):
+    elif _usable(live,row['id']) and _reviewed(live) and _can_replace(row,live):
         # Same replacement rule as the website: only a fully reviewed extraction replaces the catalog.
         shown=_live_row(row,live)
     guide=_guide(shown)
@@ -275,9 +291,21 @@ def reply(game,name,now,page=1,sources=None,match=None):
         rows=endfield_catalog()
     title=(view.GAME_NAMES[game]+' ' if game else '')+'角色攻略'
     if name is not None:
-        found=[g for g in rows if name in (g['name'],g['name']+'·'+(g.get('attribute') or g.get('element') or ''),*g.get('aliases',[]))]
+        found=[]
+        for g in rows:
+            element = g.get('attribute') or g.get('element') or ''
+            form = g['name']+'·'+element
+            names = [g['name'], form, *g.get('aliases',[])]
+            if g['name']=='漂泊者':
+                names.extend((element+g['name'], form+'·'+g['id']))
+            if name in names:
+                found.append(g)
         if not found and game=='nte' and sources and (candidate:=sources.discovered(name)):
             found=[candidate]
+        # Both genders use the same build for a given Rover element.
+        if len(found)>1 and all(g['name']=='漂泊者' for g in found):
+            forms = {g.get('attribute'):g for g in found}
+            found = list(forms.values())
         overlay=mark=post=live=None
         if len(found)==1:
             row=found[0]
@@ -290,7 +318,7 @@ def reply(game,name,now,page=1,sources=None,match=None):
                 state=sources.nte_state(row.get('source_id'))
                 overlay=_nte_overlay(row,state) if state is not None else None
             guide,lines=overlay or (_guide(row),[])
-            if post and not row.get('discovered'):
+            if post and not row.get('discovered') and post.get('id',0) > row.get('source_id',0):
                 lines.append('塔吉多发现新攻略，待核查。可在网站查看原帖。')
         elif not found and game=='wuthering_waves':
             overlay=_draft(name,sources)
@@ -317,7 +345,7 @@ def reply(game,name,now,page=1,sources=None,match=None):
                 lines.append('网站 → 异环 → 攻略 → '+guide['name']+' → 原图与来源')
             elif game=='endfield' and any(p['key'].startswith('sheet_') for p in guide['sections']):
                 lines.append('网站 → 终末地 → 全员练度 → '+guide['name']+' → 查看攻略 → 一图流')
-            elif game=='wuthering_waves' and any(src['id']==r['post'] for src in guide['sources'] for r in reviews() if r['game']==game):
+            elif game=='wuthering_waves' and any('原帖第 ' in p.get('note','') for p in guide['sections']):
                 lines.append('网站 → 鸣潮 → 公开角色攻略 → '+guide['name']+' → 查看原帖')
             if lines or mark:
                 guide['freshness']={'mark':mark,'lines':lines[:4]}

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import batch from '../../../src/game_assistant/guide_batch.json' with { type:'json' }
 import reviews from '../../../src/game_assistant/guide_image_reviews.json' with { type: 'json' }
 import catalog from '../../../src/game_assistant/endfield_guides.json' with { type: 'json' }
 import { profileReport, rows } from '../endfield-reports.js'
@@ -27,6 +28,13 @@ const guide = computed(() => {
   return available.value.find(owned) || available.value[0]
 })
 const sheet = computed(() => reviews.find(r => r.game==='endfield' && r.id===guide.value?.id && r.name===guide.value?.name))
+const labels = {weapons:'武器选择',teams:'配队分工',sets:'装备套装',stats:'装备属性',skills:'技能优先级'}
+const reviewedBlocks = computed(() => {
+  const row = batch.endfield.find(r => r.id===guide.value?.id && r.name===guide.value?.name)
+  return row ? Object.keys(labels).filter(k => row.blocks[k]).map(k => ({
+    ...row.blocks[k], title:labels[k], source:batch.sources[row.blocks[k].post],
+  })) : []
+})
 const posts = ref([]), checkedAt = ref(''), discoveryFailed = ref(false)
 const controller = new AbortController()
 onBeforeUnmount(() => controller.abort())
@@ -63,6 +71,17 @@ onMounted(async () => {
         <a v-if="safeExternalUrl(guide.url)" :href="guide.url" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">查看原帖 ↗</a>
         <a v-if="guide.teamUrl && guide.teamUrl !== guide.url && safeExternalUrl(guide.teamUrl)" :href="guide.teamUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">配队出处 ↗</a>
       </div>
+      <section v-if="reviewedBlocks.length" class="image-review">
+        <h4>一图流 · {{ reviewedBlocks.length }} 项核对结果</h4>
+        <p>核对日期 {{ batch.checked }}，各项以所列版本为准。</p>
+        <div v-for="block in reviewedBlocks" :key="block.title" class="source-block">
+          <b>{{ block.title }}</b>
+          <p>{{ block.summary }}</p>
+          <a :href="block.source.url" target="_blank" rel="noopener noreferrer" :title="block.source.title">
+            {{ block.source.author }} · {{ block.source.version ? 'V'+block.source.version : '版本未确认' }} · 第 {{ block.page }} 页 ↗
+          </a>
+        </div>
+      </section>
       <section v-if="sheet" class="image-review">
         <h4>一图流 · {{ sheet.author }} · {{ sheet.version ? 'V'+sheet.version : '版本未确认' }}</h4>
         <p>独立原帖核对于 {{ sheet.checked }}，与上方资料分开参考。</p>
@@ -88,6 +107,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.source-block{margin-top:10px;padding:12px;background:var(--hover-bg);border-radius:var(--radius-tile)}.source-block p{margin:4px 0}.source-block a{font-size:13px}
 .image-review{border-top:1px solid var(--border);margin-top:14px;padding-top:12px;line-height:1.65}.image-review h4{margin:0}
 .ef-guide-catalog { display:grid; min-width:0; gap:14px; margin-top:12px; color:var(--text); font-size:14px; overflow-wrap:anywhere }
 .filters, nav, .sources { display:flex; flex-wrap:wrap; align-items:center; gap:8px }

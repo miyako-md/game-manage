@@ -15,7 +15,7 @@ if (process.argv[2] === '--ocr') {
     {cwd:root,stdio:'inherit',env:{...process.env,PYTHONPATH:path.join(root,'src')}})
   process.exit(0)
 }
-const catalog=JSON.parse(execFileSync(process.env.PYTHON||'python',['-c','import json;from game_assistant.guide_ocr import check_reviews,reviews;check_reviews(reviews());from game_assistant.nte_guides_catalog import guide_catalog;print(json.dumps(guide_catalog(),ensure_ascii=False))'],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONPATH:path.join(root,'src'),PYTHONIOENCODING:'utf-8'}}))
+const catalog=JSON.parse(execFileSync(process.env.PYTHON||'python',['-c','import json;from game_assistant.guide_ocr import check_reviews,reviews;check_reviews(reviews());from game_assistant.guide_batch import batch,check_batch;check_batch(batch());from game_assistant.nte_guides_catalog import guide_catalog;print(json.dumps(guide_catalog(),ensure_ascii=False))'],{cwd:root,encoding:'utf8',env:{...process.env,PYTHONPATH:path.join(root,'src'),PYTHONIOENCODING:'utf-8'}}))
 const titles={weapons:'武器推荐',teams:'配队推荐',echo_sets:'声骸配装',echo_stats:'声骸词条',skill_priority:'技能加点优先级'}
 const guides={wuthering_waves:wuwa.guides.map(g=>({...g,game:'wuthering_waves',image:characterIcon(g.id),sections:g.sections.map(s=>({...s,title:titles[s.key]}))})),nte:catalog.guides.map(g=>({...g,game:'nte',image:nteRoleIcon(g.name),sources:catalog.sources.filter(s=>String(s.id)===String(g.source_id)),sections:g.sections.map(s=>({...s,sourceId:g.source_id,text:s.items?.join('\n')||''}))}))}
 for(const [game,rows] of Object.entries(guides))for(const g of rows){

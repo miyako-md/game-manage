@@ -87,3 +87,18 @@ test('a role found only through a new post shows its original images; a newer po
   assert.doesNotMatch(content(root), /作者已发布更新版本/)
   assert.equal(nodes(root,'img').at(-1).props.src, 'https://bbs-upload.tajiduo.com/1.png')
 })
+
+test('the V1.5 shared protagonist page accepts both IDs and keeps its own version', async t => {
+  const guide = {...catalog.guides[0], id:'主角·零', name:'主角·零', aliases:['零','主角'], image_review:true,
+    source_id:560562, previous_source:1, pages:[3], sections:[{...section,pages:[3]}]}
+  const meta = {...catalog.sources[1],id:560562,version:'1.5',title:'新版合集'}
+  api(t,url=>url.endsWith('/guides') ? {guides:[guide],sources:[...catalog.sources,meta]} : source(560562))
+  for (const characterId of ['1046','1051']) {
+    const root=mount(t,Panel,{characterId})
+    await flush(); await flush()
+    assert.match(content(root),/V1.5 资料/)
+    assert.match(content(root),/主角·零/)
+    assert.match(content(root),/历史来源 · 原帖一/)
+    assert.doesNotMatch(content(root),/未找到该角色形态/)
+  }
+})

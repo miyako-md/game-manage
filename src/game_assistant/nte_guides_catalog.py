@@ -3,8 +3,9 @@ from copy import deepcopy
 import re
 
 from .guide_ocr import reviews
+from .guide_batch import nte_editions
 
-IMAGE_GUIDES = [r for r in reviews() if r['game']=='nte']
+IMAGE_GUIDES = [r for r in reviews() if r['game']=='nte'] + list(nte_editions())
 
 REVIEWED_AT = '2026-09-26'
 SECTIONS = {'weapons': '弧盘推荐', 'teams': '配队推荐', 'sets': '卡带配装', 'stats': '卡带词条', 'skills': '技能加点'}
@@ -190,10 +191,19 @@ def guide_catalog(discovered=()):
     for entry in IMAGE_GUIDES:
         sections = [section(key, [block['page']], block['summary'])
                     for key, block in entry['blocks'].items() if key in SECTIONS]
-        guides.append(dict(id=entry['id'], name=entry['name'], aliases=[], element=entry['element'],
+        previous = next((item for item in guides if item['id']==entry['id']), None)
+        aliases = previous['aliases'] if previous else []
+        if entry['name']=='主角·零':
+            aliases = [*aliases, '异能者·零']
+        current = dict(id=entry['id'], name=entry['name'], aliases=aliases, element=entry['element'],
                            role=entry['role'], status='reviewed', reviewed_at=entry['checked'],
                            source_id=int(entry['post']), pages=entry['originalPages'], sections=sections,
-                           teams=entry['teams'], weapons=entry['weapons'], image_review=True))
+                           teams=entry['teams'], weapons=entry['weapons'], image_review=True)
+        if previous:
+            current['previous_source'] = previous['source_id']
+            guides[guides.index(previous)] = current
+        else:
+            guides.append(current)
     sources = list(SOURCES.values())
     names = {name: g for g in guides for name in [g['name'], *g['aliases']]}
     for post in discovered:
@@ -210,7 +220,8 @@ def guide_catalog(discovered=()):
         guide = names.get(post['role'])
         if guide is not None:
             # The summary stays the reviewed one; the page points at the newer original.
-            guide['newer_source'] = meta
+            if meta['id'] > guide['source_id']:
+                guide['newer_source'] = meta
             continue
         pages = list(range(1, post['images'] + 1))
         guides.append({'id': post['role'], 'name': post['role'], 'aliases': [], 'element': None, 'role': None,

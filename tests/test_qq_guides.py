@@ -108,8 +108,19 @@ class FakeNte:
     def cached(self,post_id):return None if self.images is None else {'id':post_id,'images':[{'url':'https://example.invalid/x.png'}]*self.images}
     async def read(self,*args,**kwargs):raise AssertionError('QQ must not read upstream')
 
+def without_static(monkeypatch, game, name):
+    from game_assistant.qq import guides
+    data = guides.catalog()
+    rows = [row for row in data['guides'][game] if row['name'] != name]
+    monkeypatch.setattr(guides, 'catalog', lambda: {**data, 'guides': {**data['guides'], game: rows}})
+
 @pytest.fixture
 def roster(monkeypatch):
+    # Recreate the pre-publication state without changing the cached catalog.
+    without_static(monkeypatch, 'wuthering_waves', '心')
+    from game_assistant import guide_jobs
+    static = guide_jobs.static_sources
+    monkeypatch.setattr(guide_jobs, 'static_sources', lambda cid: frozenset() if cid=='1311' else static(cid))
     monkeypatch.setattr('game_assistant.guide_jobs.guide_roster',lambda:[
         {'character_id':'1102','name':'散华','attribute':'冷凝','static':True},
         {'character_id':'1311','name':'心','attribute':'','static':False}])
@@ -209,21 +220,28 @@ def test_new_role_draft_needs_a_roster_entry_and_a_stored_extraction(roster):
     assert reply('wuthering_waves','心',NOW)[1]['kind']=='notice'
 
 def test_nte_guide_overlays_summary_change_check_time_and_source_images():
-    status={491439:{'fetched_at':'2026-10-21T22:00:00+00:00','summary_changed':True,'stale':False,'error':False}}
+    path='网站 → 异环 → 攻略 → 安魂曲 → 原图与来源'
+    status={560562:{'fetched_at':'2026-10-21T22:00:00+00:00','summary_changed':True,'stale':False,'error':False}}
     card,snapshot=reply('nte','安魂曲',NOW,sources=GuideSources(None,FakeNte(status,images=12)))
     guide=guide_of(snapshot)
     assert guide['sections']==guide_of(reply('nte','安魂曲',NOW)[1])['sections']
-    assert guide['freshness']=={'mark':None,'lines':['原帖有更新，摘要待复核','攻略检查于 2026-10-22 06:00','原帖共 12 张图，可在网站「原图与来源」查看']}
+    assert guide['freshness']=={'mark':None,'lines':['原帖有更新，摘要待复核','攻略检查于 2026-10-22 06:00','原帖共 12 张图，可在网站「原图与来源」查看',path]}
     assert '摘要待复核' in card_to_text(card)
-    status[491439].update(summary_changed=False)
+    status[560562].update(summary_changed=False)
     guide=guide_of(reply('nte','安魂曲',NOW,sources=GuideSources(None,FakeNte(status)))[1])
-    assert guide['freshness']['lines']==['攻略检查于 2026-10-22 06:00']
+    assert guide['freshness']['lines']==['攻略检查于 2026-10-22 06:00',path]
 
 @pytest.mark.parametrize('sources',[None,GuideSources(),GuideSources(object(),object()),GuideSources(FakeWuwa({}),FakeNte({}))])
 def test_unavailable_or_unchecked_services_keep_todays_static_reply(sources):
     for game,name in (('wuthering_waves','散华'),('nte','安魂曲'),('nte','黑羽'),('wuthering_waves','赞妮')):
         assert reply(game,name,NOW,sources=sources)==reply(game,name,NOW)
-        assert 'freshness' not in reply(game,name,NOW,sources=sources)[1]['display_data']['guide']
+        guide=guide_of(reply(game,name,NOW,sources=sources)[1])
+        if game=='nte':
+            assert guide['freshness']=={'mark':None,'lines':[f'网站 → 异环 → 攻略 → {name} → 原图与来源']}
+        elif name=='赞妮':
+            assert guide['freshness']=={'mark':None,'lines':['网站 → 鸣潮 → 公开角色攻略 → 赞妮 → 查看原帖']}
+        else:
+            assert 'freshness' not in guide
 
 def test_service_errors_fall_back_to_the_static_reply():
     class Broken:
@@ -266,7 +284,7 @@ def test_stale_review_and_discovered_unreviewed_guide():
     from types import SimpleNamespace
     card, snapshot = reply('wuthering_waves', '散华', datetime.fromisoformat('2027-04-01T00:00:00+08:00'))
     assert '待复核' in card_to_text(card) and '待复核' in guide_of(snapshot)['review']
-    source = SimpleNamespace(new_posts=lambda:[dict(role='新角色'),dict(role='黑羽')])
+    source = SimpleNamespace(new_posts=lambda:[dict(role='新角色',id=900001),dict(role='黑羽',id=900002)])
     for name in ['新角色','黑羽']:
         card,snapshot=reply('nte',name,NOW,sources=GuideSources(nte=source))
         assert '待核查' in card_to_text(card)
@@ -303,8 +321,11 @@ def test_bound_recommendations_only_expose_short_public_choices(monkeypatch,game
     assert all(word not in str(snapshot)+str(result) for word in ('私有角色','private-user','secret-account','private-role','secret-grant'))
 
 @pytest.mark.parametrize('role,post_id,version', [('Exe',548038,'1.5'), ('曳尔沐',531670,'1.5')])
-def test_nte_discovered_supplement_matches_reviewed_post_only(role,post_id,version):
+def test_nte_discovered_supplement_matches_reviewed_post_only(monkeypatch,role,post_id,version):
     from types import SimpleNamespace
+    from game_assistant import nte_guides_catalog as nte
+    without_static(monkeypatch,'nte',role)
+    monkeypatch.setattr(nte,'IMAGE_GUIDES',[g for g in nte.IMAGE_GUIDES if g['name']!=role])
     from game_assistant.guide_fit import guide_fit
     post=dict(id=post_id,title='合成样例',version=version,url='https://www.tajiduo.com/',images=5,
               author='来源',role=role,published_at='2026-11-01')
@@ -353,7 +374,7 @@ async def test_real_guide_freshness_renders_clean_images(case,tmp_path,roster):
     if not executable or not font:pytest.skip('Set isolated Chromium/font paths for native acceptance')
     wuwa=FakeWuwa({'1102':check('1102','散华','冷凝',[candidate(NEW_POST)]),
                    '1311':check('1311','心','导电',[candidate(NEW_POST)],live('1311','心','导电',NEW_POST))})
-    nte=FakeNte({491439:{'fetched_at':'2026-10-21T22:00:00+00:00','summary_changed':True,'stale':False,'error':False}},images=12)
+    nte=FakeNte({560562:{'fetched_at':'2026-10-21T22:00:00+00:00','summary_changed':True,'stale':False,'error':False}},images=12)
     game,name={'wuwa_pending':('wuthering_waves','散华'),'wuwa_draft':('wuthering_waves','心'),'nte_changed':('nte','安魂曲'),'endfield':('endfield',None),'endfield_detail':('endfield','小刻')}[case]
     renderer=BrowserRenderer(template='a',executable_path=executable,font_path=font,dist_path=os.environ.get('QQ_RENDER_TEST_DIST',''))
     out=Path(os.environ.get('QQ_GUIDE_RENDER_OUT') or tmp_path);out.mkdir(parents=True,exist_ok=True)

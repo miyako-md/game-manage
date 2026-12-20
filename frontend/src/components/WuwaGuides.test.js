@@ -42,23 +42,23 @@ test('switching character forms replaces all recommendations and unknown IDs sho
   const Guide = await loadVue(new URL('./WuwaGuide.vue', import.meta.url))
   const props = reactive({ characterId: '1402' })
   const root = mount(t, Guide, props)
-  assert.match(content(root), /标签有冲突/)
+  assert.match(content(root), /公测期普通秧秧方案/)
   props.characterId = '1610'
   await nextTick()
   assert.match(content(root), /秧秧·玄翎/)
   assert.match(content(root), /羽落空尘之歌/)
-  assert.doesNotMatch(content(root), /标签有冲突/)
+  assert.doesNotMatch(content(root), /公测期普通秧秧方案/)
   props.characterId = '9999'
   await nextTick()
   assert.match(content(root), /此角色形态暂未收录攻略/)
   assert.doesNotMatch(content(root), /羽落空尘之歌/)
 })
 
-test('pending fields are visible, and every recommendation exposes its own version and source', async t => {
+test('supplemental fields are visible, and every recommendation exposes its own version and source', async t => {
   const Guide = await loadVue(new URL('./WuwaGuide.vue', import.meta.url))
   const root = mount(t, Guide, { characterId: '1202' })
-  assert.match(content(root), /待核验/)
-  assert.match(content(root), /没有明确的技能加点顺序/)
+  assert.match(content(root), /版本未确认/)
+  assert.match(content(root), /共鸣技能.*常态攻击.*共鸣回路/)
   assert.match(content(root), /V2\.0/)
   for (const link of nodes(root, 'a')) {
     assert.match(link.props.href, /^https:\/\/www\.kurobbs\.com\/forum\/post\/\d+$/)

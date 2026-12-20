@@ -1,0 +1,4350 @@
+{
+  "checked": "2026-12-20",
+  "sources": {
+    "560562": {
+      "game": "nte",
+      "pages": {
+        "1": {
+          "sha256": "614b91224e46d087149cf5c6264c67c600c5dad362d73abe7bfeff6837f96830",
+          "lines": 230
+        },
+        "2": {
+          "sha256": "fe5fb9f982dc30da248bb5025c99142697ac9b1c6fe6fad7625c175311e21af2",
+          "lines": 216
+        },
+        "3": {
+          "sha256": "931f82a91e4d5b47770c89c6e263e3689b40e00abbb2bb204384c348565717d7",
+          "lines": 223
+        },
+        "4": {
+          "sha256": "6caae3fe96a3384f1e9d1eec36efd2cd17f138e80b824827c8abaf3ad0db1338",
+          "lines": 219
+        },
+        "5": {
+          "sha256": "e53d13c860e1c595315cd95e02f42289214d4299a5bde83010a9f31d5ac928f3",
+          "lines": 222
+        },
+        "6": {
+          "sha256": "bc3562575c3a81bda2f5e08d603db6acc7ceaa3f09c45d446035f05350bab35a",
+          "lines": 218
+        },
+        "7": {
+          "sha256": "4643814b05523094299c93ded24cb3b5607283d73e95ab40b1385ac7eb3d4b99",
+          "lines": 114
+        }
+      },
+      "title": "异环V1.5全角色养成一图流",
+      "author": "轩儿Zero",
+      "url": "https://www.tajiduo.com/bbs/index.html#/post?postId=560562&id=2",
+      "version": "1.5",
+      "fingerprint": "6d181edf3d317bf03ddebdd8f45fa747debc954641eb588d5f60a7e9504b9075"
+    },
+    "875024549203151532": {
+      "game": "endfield",
+      "pages": {
+        "1": {
+          "sha256": "f8ff7241a5077be93579b5acce999e74abe23bd8c5df4bf8813b9e0cb67e069c",
+          "lines": 64
+        },
+        "5": {
+          "sha256": "15941fa760339c642e8e38d06c6ed0ffd2d13e91a0643ae495126a0caad2b1ce",
+          "lines": 60
+        },
+        "12": {
+          "sha256": "6287ad5a503900329cbea343e43dfb54ba9ac7af1f1c3307dbdf1a2c1d5edadb",
+          "lines": 71
+        },
+        "9": {
+          "sha256": "d2ba14894e223558d4d65579d33b22369da0579e6c3b5cf3bccfd2418e27593f",
+          "lines": 65
+        },
+        "2": {
+          "sha256": "e97f4e1287f5cb05869542adb53cd69e072259ecd5806c4e0366f0bb37f873cb",
+          "lines": 69
+        },
+        "7": {
+          "sha256": "a5aa493ddefdeb2a2dd0e66f200e0d02e96cb2dd03d25e580e184fed44291149",
+          "lines": 65
+        },
+        "4": {
+          "sha256": "61c2bb5409e0c4fa2b983dfb59d05f3adb21412e561556abde30c57b74b2a88f",
+          "lines": 64
+        },
+        "3": {
+          "sha256": "bb653a5e3f53717e392cf134c2cfaee9081aa1d4438cabcaaeaea4f7b2a6c146",
+          "lines": 69
+        },
+        "10": {
+          "sha256": "88aa0eec683302427e1a5fec821885718c28a47c0aee3753d7287a954f732cec",
+          "lines": 67
+        },
+        "11": {
+          "sha256": "afce04248620bb1e589db565293b651e9f4549339f302968fdd2f95478653dc9",
+          "lines": 60
+        },
+        "13": {
+          "sha256": "6bcb0177d585ca187197dfb9133f66f2e595bc8bdee847bc20cb41701548c274",
+          "lines": 64
+        },
+        "6": {
+          "sha256": "968c885078e41b35492ef3ad03a3247ee7eb4052b1f23df0ec626a82ed290235",
+          "lines": 61
+        },
+        "8": {
+          "sha256": "b119ce7f4ac2a218f0089e56cd2a4468abac9b275cbc6309ca3bdd26a6dff8ba",
+          "lines": 67
+        },
+        "14": {
+          "sha256": "07702f9a298acad33b2a7df5342e1709382ff75196b7428f73875afef66606be",
+          "lines": 32
+        }
+      },
+      "title": "终末地攻略｜全干员装备适配一图流",
+      "author": "塔卫二前哨站",
+      "url": "https://www.taptap.cn/moment/875024549203151532",
+      "version": "1.7（作者暂标）"
+    },
+    "874381685548909036": {
+      "game": "endfield",
+      "pages": {
+        "1": {
+          "sha256": "a3b01ea5e17857537eba9006900e41a173525fc90a257312a955a2074f8104b0",
+          "lines": 54
+        },
+        "5": {
+          "sha256": "a1f7ad0a564b1e2961e4fe93c1ac8400940ce6141aae84ce69a5a5c56f44395f",
+          "lines": 51
+        },
+        "13": {
+          "sha256": "f10a030e2eef3491d835a06bfeeb1fd6e028a97fa420b5c6c066a97950032bb7",
+          "lines": 54
+        },
+        "10": {
+          "sha256": "a20f57fa55b49444ee03925cb6b9eca1ba114e2d640f010446d82365af754717",
+          "lines": 51
+        },
+        "6": {
+          "sha256": "fb43674dfeac04c2a0eb83cf87a3b0c2a31621566faa83c6a13955ca56bab8f0",
+          "lines": 51
+        },
+        "2": {
+          "sha256": "00c1311cac0af83501248edf88d8003a531bc904344b1604aa8923476d72c9b4",
+          "lines": 56
+        },
+        "14": {
+          "sha256": "3b6a5c0dde323710ea9ff06b975f4332b901d66392f099aa514ec36181f2d217",
+          "lines": 52
+        },
+        "7": {
+          "sha256": "0d70ced20a5eee8eff3bf5b98dbeac24a7f99312adffb63ac98b34a4d466e11d",
+          "lines": 52
+        },
+        "3": {
+          "sha256": "1db307ce134af50037d1a48eeeb49dcfbaf9e244201f7efe5470bbe3818e3bdd",
+          "lines": 53
+        },
+        "4": {
+          "sha256": "b51197221caee87630fe0b2506beeee75fae3e27a54df5b3c52b90eaedc30847",
+          "lines": 55
+        },
+        "11": {
+          "sha256": "476fde6cd9617560d7f89714dd93988ce91211cb0c8e9464e86b644f384c4c1a",
+          "lines": 53
+        },
+        "8": {
+          "sha256": "e2974b4a024e95778f410cf0ad40ddb6f4961ee8c57c256f25113ea072a9c9b6",
+          "lines": 52
+        },
+        "12": {
+          "sha256": "ff1cb7e702b2b62d6cfe5950ea37208ba4d9abb0feebf8bd5a66139db7b727eb",
+          "lines": 51
+        },
+        "15": {
+          "sha256": "7056f653d09aec5b3def949d02393028ea76a9b50d7264847cab7e68e6da62fe",
+          "lines": 51
+        },
+        "9": {
+          "sha256": "51e9cf981d5068b94c8970923f74718d343c5a50bdcf8b72b0772a3a89bbdec2",
+          "lines": 51
+        }
+      },
+      "title": "终末地攻略｜全干员技能加点一图流",
+      "author": "塔卫二前哨站",
+      "url": "https://www.taptap.cn/moment/874381685548909036",
+      "version": "1.7（作者暂标）"
+    },
+    "877284467390025628": {
+      "game": "endfield",
+      "pages": {
+        "1": {
+          "sha256": "54fb69387304ae483657660020a2127b1dc7702b0311abb3737f61b44ae452eb",
+          "lines": 39
+        },
+        "3": {
+          "sha256": "bb9e273b7d9ebe768284d22b65eca00c2ef6152baee2f56ae45d62170a1f8ff7",
+          "lines": 38
+        },
+        "8": {
+          "sha256": "e12cfc6b3d1c4450b7d62a21cc1cf57f2d5925198e075da924b4ecbf88aaaf5d",
+          "lines": 43
+        },
+        "6": {
+          "sha256": "291a6bf33526c436b3197b458d48d3bfab907a41cf3eea7049d1582747ab2e68",
+          "lines": 37
+        },
+        "4": {
+          "sha256": "82dd778ad6daef63639f40280b9e4e262dd959bc3bd9b934d8a99be1c808c346",
+          "lines": 34
+        },
+        "5": {
+          "sha256": "44ffaf22377b28f64dc4cbfbc2b44962ab13b31f775a65195964e0fb5b23ebc7",
+          "lines": 38
+        },
+        "2": {
+          "sha256": "245955153779d0db4bc003f98c217347f8879319cd4139cec8bfb87938b32aeb",
+          "lines": 35
+        },
+        "7": {
+          "sha256": "de75116c0d2b8f811429ec30abfbe1289f358e467df750abcfef60235645e4ca",
+          "lines": 33
+        },
+        "9": {
+          "sha256": "680d7bf636f6e3ed226964edbad8d150a25eec69639bd06f26f7e23fe8130c33",
+          "lines": 39
+        }
+      },
+      "title": "终末地攻略｜全干员武器适配一图流",
+      "author": "塔卫二前哨站",
+      "url": "https://www.taptap.cn/moment/877284467390025628",
+      "version": "1.7（作者暂标）"
+    },
+    "877497410572517808": {
+      "game": "endfield",
+      "pages": {
+        "4": {
+          "sha256": "dab62cbf0b15cbc74f218c340faaa38015f1bb0406befa5c081c263022462e59",
+          "lines": 15
+        },
+        "1": {
+          "sha256": "fd2b0df1ed80878acf7f8d9b1401fc48f8e13012f96fa87e65e4234d5f00e6ad",
+          "lines": 17
+        },
+        "2": {
+          "sha256": "42b4720d6fdfb039e2ab7aa737f43d0bf986f470f26f046de535fe17ad9e2d1b",
+          "lines": 16
+        },
+        "5": {
+          "sha256": "b80ca69c0e04932ff34e9afa15c9c19841cdf434788b77717cad37687a45ecdb",
+          "lines": 20
+        },
+        "3": {
+          "sha256": "5f8d9d0582f5dbb11fbdc5759f83cbd64bb392f19819f734a9de5910db72bc68",
+          "lines": 18
+        }
+      },
+      "title": "〖终末地攻略〗干员配队推荐一图流",
+      "author": "梦弈笑",
+      "url": "https://www.taptap.cn/moment/877497410572517808",
+      "version": "1.7"
+    },
+    "873332417262257200": {
+      "game": "endfield",
+      "pages": {
+        "1": {
+          "sha256": "d9b5de3f653720e5ebe8cf313c9a6ce33b9b16058572f52c91c913a4bfb1a547",
+          "lines": 22
+        }
+      },
+      "title": "提前准备！小刻养成所需材料速览",
+      "author": "呆鹅锤子",
+      "url": "https://www.taptap.cn/moment/873332417262257200",
+      "version": null
+    },
+    "882254345364572329": {
+      "game": "endfield",
+      "pages": {
+        "1": {
+          "sha256": "09f1da2e46047a89fc52b6a642fa66af49e882ee0ec0a7def65b4c8565e8069e",
+          "lines": 115
+        }
+      },
+      "title": "〖米米诺〗配队/配装一图流",
+      "author": "苏祁风",
+      "url": "https://www.taptap.cn/moment/882254345364572329",
+      "version": null
+    },
+    "873507796916633783": {
+      "game": "endfield",
+      "pages": {
+        "1": {
+          "sha256": "bc7caa554952ead501b0d9cf0a0c89c50d10c9f98683121c7bab0c4c25e2b8a2",
+          "lines": 15
+        }
+      },
+      "title": "提前准备！米米诺养成所需材料速览",
+      "author": "呆鹅锤子",
+      "url": "https://www.taptap.cn/moment/873507796916633783",
+      "version": null
+    },
+    "856976276127222409": {
+      "game": "endfield",
+      "pages": {
+        "1": {
+          "sha256": "53a9833c830eb6614e02a26066594f8b274ad4cca7e3fef2cae96f2c1cca52b2",
+          "lines": 23
+        }
+      },
+      "title": "提前准备！明河养成所需材料速览",
+      "author": "呆鹅锤子",
+      "url": "https://www.taptap.cn/moment/856976276127222409",
+      "version": null
+    },
+    "859767676518533331": {
+      "game": "endfield",
+      "pages": {
+        "2": {
+          "sha256": "04c1b4d75d8862e44f4d654b9e8d28809a40ce85fc97992ed3a7ebc0e1d5339a",
+          "lines": 76
+        }
+      },
+      "title": "「终末地」祀 | 干员养成攻略",
+      "author": "十三天",
+      "url": "https://www.taptap.cn/moment/859767676518533331",
+      "version": "1.6"
+    },
+    "844276207867397199": {
+      "game": "endfield",
+      "pages": {
+        "2": {
+          "sha256": "31187c229708a4c34fae8b1ffd74ec3a9e741dae7a26947f73e97cc2586049f7",
+          "lines": 68
+        }
+      },
+      "title": "「终末地」提弗洛斯 | 干员养成攻略",
+      "author": "十三天",
+      "url": "https://www.taptap.cn/moment/844276207867397199",
+      "version": "1.5"
+    },
+    "840257981814671488": {
+      "game": "endfield",
+      "pages": {
+        "1": {
+          "sha256": "82c51d29a93dc9d6a4d372852852ea2d6a7e2cc10a54303bbbbc0eb696ca693a",
+          "lines": 14
+        }
+      },
+      "title": "提前准备！噗切娜养成所需材料速览",
+      "author": "呆鹅锤子",
+      "url": "https://www.taptap.cn/moment/840257981814671488",
+      "version": null
+    },
+    "827593308791376604": {
+      "game": "endfield",
+      "pages": {
+        "2": {
+          "sha256": "e274d3325c61eacae73259a8984b9a74deb456bf494684d240d8b7eb18aa9e3e",
+          "lines": 24
+        }
+      },
+      "title": "终末地诀养成一图流",
+      "author": "Sweetwater",
+      "url": "https://www.taptap.cn/moment/827593308791376604",
+      "version": null
+    },
+    "835482723853273518": {
+      "game": "endfield",
+      "pages": {
+        "2": {
+          "sha256": "dd790e55346d6ea0efe7447cd173f35f830130e67ffa76f09b5d889d11e81b72",
+          "lines": 72
+        }
+      },
+      "title": "「终末地」梨诺 | 干员养成攻略",
+      "author": "十三天",
+      "url": "https://www.taptap.cn/moment/835482723853273518",
+      "version": "1.4"
+    },
+    "826958693206592329": {
+      "game": "endfield",
+      "pages": {
+        "2": {
+          "sha256": "91fde6c635168850e7c3ff9049409facb09a73c60112b6f7787850d9360f766c",
+          "lines": 74
+        },
+        "3": {
+          "sha256": "7756f4ad9f54b9dcd521727926891e20dc7b1b632feede5534f6711be1f83162",
+          "lines": 98
+        },
+        "5": {
+          "sha256": "abe2a3c96c865e846bb57ef8881a225c87999a2767cec9380ec80819a67adaa4",
+          "lines": 84
+        },
+        "6": {
+          "sha256": "26e32f5743e815a213ac328486da1c9f8771394d0d3299b827c9ec55a9db4139",
+          "lines": 96
+        },
+        "4": {
+          "sha256": "435bc61cd3b7ffbdafffb5420c81e0177a7d08df371bc7860bb3e5a197673031",
+          "lines": 87
+        },
+        "8": {
+          "sha256": "eb24661bf75367842fc954f2825138d557999ba5a3f8abaf1a55c176cc4e8979",
+          "lines": 96
+        },
+        "9": {
+          "sha256": "83a79eb98d71ac5b9cd51f7b439f2c2dd1372ea3cd69933ab54459f1becec70e",
+          "lines": 97
+        },
+        "7": {
+          "sha256": "ccdd6cebf4b8369f92a81c02dbc27ab0259a9f5489dc8998ac474b2b2c673095",
+          "lines": 84
+        },
+        "10": {
+          "sha256": "4256551fedb862676663f11aa17374433aa0e0460a6b3bd8ad6cbc6d185ca9e0",
+          "lines": 98
+        },
+        "11": {
+          "sha256": "2422deecb3dabbbf3d0d383b01722fccf943c96b57cc3960cc0ed4b3ba7ea07b",
+          "lines": 92
+        }
+      },
+      "title": "「终末地」V1.4全干员一图流攻略 | 向渊行",
+      "author": "十三天",
+      "url": "https://www.taptap.cn/moment/826958693206592329",
+      "version": "1.4"
+    },
+    "882229679925232887": {
+      "game": "endfield",
+      "pages": {
+        "4": {
+          "sha256": "978aabf9cef2dcd60cebd6bb83f85342560c9854f9cbfde982acd9af7894b952",
+          "lines": 28
+        },
+        "3": {
+          "sha256": "1f511d5e4a2eeb6af5719375a866d5bf0e8a9778782e30cba1be10c14e985672",
+          "lines": 36
+        }
+      },
+      "title": "终末地攻略｜新寻访体系配队一图流",
+      "author": "塔卫二前哨站",
+      "url": "https://www.taptap.cn/moment/882229679925232887",
+      "version": "1.7（作者暂标）"
+    },
+    "763767930356763914": {
+      "game": "endfield",
+      "pages": {
+        "3": {
+          "sha256": "d37c42417d153efb5cb6e051f53b5c4f7589001fd14f9c2d6c08c3cb046ecc69",
+          "lines": 16
+        }
+      },
+      "title": "〖终末地〗三图介绍卡契尔➕养成攻略",
+      "author": "可以，这很魔王",
+      "url": "https://www.taptap.cn/moment/763767930356763914",
+      "version": null
+    },
+    "1409196509824118784": {
+      "game": "wuthering_waves",
+      "pages": {
+        "4": {
+          "sha256": "d5ee89762d24fe82ecffcdc97743efee024d792d6ef78f06675836c13d82d4a8",
+          "lines": 34
+        },
+        "5": {
+          "sha256": "bc45fb5d31484ecd332092cd010a4632a439913255ae4663b4e8fa1fad553e7a",
+          "lines": 36
+        },
+        "2": {
+          "sha256": "caa9d6f59ea0b4ef4bb9dba6bd3d4b862d0ade2ce334a3e7b27b518588dd59d8",
+          "lines": 49
+        },
+        "3": {
+          "sha256": "2a0b87ed81c5b3c3d2a2bdd849257c8a887ef802f0b3b7318fb79ddfd3f32275",
+          "lines": 43
+        }
+      },
+      "title": "鸣潮角色 | V2.5布兰特培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1409196509824118784",
+      "version": "2.5"
+    },
+    "1425841489135284224": {
+      "game": "wuthering_waves",
+      "pages": {
+        "4": {
+          "sha256": "9ea10ad4a00a1679709c727a1e298fa98e4fd39c2ac3effbe005725f29d7c6c0",
+          "lines": 31
+        },
+        "5": {
+          "sha256": "2ff7bdd7b2cae16975116d0ad5e065e1c5b5bf6f6f81668bfbbc06f42b48b645",
+          "lines": 35
+        },
+        "2": {
+          "sha256": "3a03580dd1969f77ba878cb9d32c9def5be43b4d5277b0dc71e51d38fca1d4e4",
+          "lines": 54
+        },
+        "3": {
+          "sha256": "fb9b242f087d57ccc9e17571e62cfedd988d43274f791d55264f4b05a49c074f",
+          "lines": 43
+        }
+      },
+      "title": "鸣潮角色 | V2.7嘉贝莉娜培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1425841489135284224",
+      "version": "2.7"
+    },
+    "1547593691415252992": {
+      "game": "wuthering_waves",
+      "pages": {
+        "5": {
+          "sha256": "87feeed074900af0c9e7564cbfadc381b7bac45fd7282926f824f7782d6f69b4",
+          "lines": 114
+        },
+        "6": {
+          "sha256": "11260e7bf4dd3ec4e38c447d4dadc63da6aced2a239b581c859af9b8f8fc7814",
+          "lines": 59
+        },
+        "2": {
+          "sha256": "0dbf35a3122abc187fb06da8e695f7c690411632fb41ff6ee2686cffb603c846",
+          "lines": 43
+        },
+        "3": {
+          "sha256": "35b2f4854a50e413228fd18ee538d96979406fc1d7002f5e7d60f824227eebe2",
+          "lines": 48
+        }
+      },
+      "title": "鸣潮角色 | V3.6景燃培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1547593691415252992",
+      "version": "3.6"
+    },
+    "1365624920739274752": {
+      "game": "wuthering_waves",
+      "pages": {
+        "4": {
+          "sha256": "fe5baa2944686e57d895fa579b5024c7bbd5b70f4172d6a567c9c25f4d7b2be9",
+          "lines": 34
+        },
+        "5": {
+          "sha256": "de5abdae0f06225645a7cb999f931595f8a90d7a9d4a9f6f84231b05e7e2bd2d",
+          "lines": 36
+        },
+        "2": {
+          "sha256": "cc629aa2dea9b92daa4ffc82aa98db62b1bf8e42003e3bce74a739f23e248fd5",
+          "lines": 46
+        },
+        "3": {
+          "sha256": "8aceb76f575f20d02cef8c4bbd92b00f8664566cc3f555f28563268b02d6c56d",
+          "lines": 45
+        }
+      },
+      "title": "鸣潮角色 | V2.3吟霖培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1365624920739274752",
+      "version": "2.3"
+    },
+    "1463145201967538176": {
+      "game": "wuthering_waves",
+      "pages": {
+        "4": {
+          "sha256": "c8736662ac6df797761a43fb6abeae07bb070434aa251ea9e7e15ddf6b40bafc",
+          "lines": 39
+        },
+        "5": {
+          "sha256": "e835ea37154c502f74e0596024dcf092c8309fc8d789e2a5089f6d033a44bfe3",
+          "lines": 38
+        },
+        "2": {
+          "sha256": "c7a1570758014b827c31b7eb5eaa5db42c84d20a053ccbed76fb0a07d9f60b7b",
+          "lines": 53
+        },
+        "3": {
+          "sha256": "d001be1ea9b3b9c3d812b209e8e74545dc2341eeeff82a343025a2f7212ede9d",
+          "lines": 43
+        }
+      },
+      "title": "鸣潮角色 | V3.0奥古斯塔培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1463145201967538176",
+      "version": "3.0"
+    },
+    "1530289317926682624": {
+      "game": "wuthering_waves",
+      "pages": {
+        "1": {
+          "sha256": "f5b7674c33bbbd7b0aa5aa57c1ef6baef1731e4e4a88ce963c1d446d2a5a124c",
+          "lines": 23
+        },
+        "2": {
+          "sha256": "39a1941e08622746a246ddd3fc0c30c9ead3ea2148b49fb7eb0046e660b51f86",
+          "lines": 14
+        }
+      },
+      "title": "天机万象 漂泊者.导电 角色攻略一图流",
+      "author": "是立恒啊",
+      "url": "https://www.kurobbs.com/forum/post/1530289317926682624",
+      "version": null
+    },
+    "1555005846752059392": {
+      "game": "wuthering_waves",
+      "pages": {
+        "5": {
+          "sha256": "d55b0f7c2ae250a44bc0c2c5e517baac4750366c5036e19a05f29bf5d9caa0d2",
+          "lines": 111
+        },
+        "6": {
+          "sha256": "850a6b350e27cf932071107ba5184675b224fc44ff84b7d6510f0adbf0704443",
+          "lines": 50
+        },
+        "2": {
+          "sha256": "1679e268c0d5c6886436458034dca832d1fc345fbdf3cdaf1e2103bc41eaed2b",
+          "lines": 27
+        },
+        "3": {
+          "sha256": "b00ae54812528d393ba9c59771179ba35c1ed55b9067ead6cf3e4e3e5ac55661",
+          "lines": 63
+        }
+      },
+      "title": "鸣潮角色 | V3.7心培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1555005846752059392",
+      "version": "3.7"
+    },
+    "1562786072660774912": {
+      "game": "wuthering_waves",
+      "pages": {
+        "5": {
+          "sha256": "ab95e391f519f033e53a10b8911f33f3bfc38a7330dc39766211636ea586f648",
+          "lines": 117
+        },
+        "6": {
+          "sha256": "f4914e5339f13024c10af786c6b69de1e2afb4cb1f79080fe36931fcf30c5d5a",
+          "lines": 54
+        },
+        "2": {
+          "sha256": "3bcfd7a67405651523bca717bf7fcf395e59acd8907cdadc0ceca5eee743a2ad",
+          "lines": 32
+        },
+        "3": {
+          "sha256": "669dbc80b67d552dd6ad5bf374bad7b49ccb20ff06952ad41b85e5ff94900336",
+          "lines": 58
+        }
+      },
+      "title": "鸣潮角色 | V3.7锁暝培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1562786072660774912",
+      "version": "3.7"
+    },
+    "1526251189796401152": {
+      "game": "wuthering_waves",
+      "pages": {
+        "2": {
+          "sha256": "4419ad83180d7b1b364997a38c1313a51c6ae42e2bad45853b8d0cf099fb431a",
+          "lines": 6
+        },
+        "7": {
+          "sha256": "aa8ebbab50a82131c66655dcd6dc0e66c745bc53bdd464e3d637660603227401",
+          "lines": 6
+        },
+        "4": {
+          "sha256": "2a9258c3e46ad8c53e4195e2dfa3847efc0f4523d91cf917a02f27935e1fd149",
+          "lines": 2
+        },
+        "6": {
+          "sha256": "192287d00c66db5a0a8dade47a967986069bd337d91a959523e931185fa843be",
+          "lines": 1
+        }
+      },
+      "title": "【鸣潮】忌炎的简单培养攻略",
+      "author": "暴走小宏",
+      "url": "https://www.kurobbs.com/forum/post/1526251189796401152",
+      "version": null
+    },
+    "1385769593704083456": {
+      "game": "wuthering_waves",
+      "pages": {
+        "4": {
+          "sha256": "008153e1c948bb2957495df70ebb5699252ae00079cb89235659a371fc0bdff0",
+          "lines": 33
+        },
+        "5": {
+          "sha256": "86d7c111581ef24501f767ef92a6276c0d224054e85bbd055f06fcf7daab184d",
+          "lines": 36
+        },
+        "2": {
+          "sha256": "30929a2f98f534bf44aa66df7f319e41ec0f86e34420375007b21cd79a7996c1",
+          "lines": 47
+        },
+        "3": {
+          "sha256": "42a1cce4a8d6baba1bc7d59d79a87f30067f5aea2460d01f51474391bcc5bc93",
+          "lines": 43
+        }
+      },
+      "title": "鸣潮角色 | V2.4气动漂泊者培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1385769593704083456",
+      "version": "2.4"
+    },
+    "1489239374864846848": {
+      "game": "wuthering_waves",
+      "pages": {
+        "4": {
+          "sha256": "f12401ec0a68c4f542717c5d2c0b81d5ec982566b6933318414f6f7b5691a94c",
+          "lines": 111
+        },
+        "5": {
+          "sha256": "a2a138dfc1e7b441a03f8a5f0d441b0184dc6f18d7ad1825215c81f079ee0bd5",
+          "lines": 39
+        },
+        "2": {
+          "sha256": "04810a44e05aea92bdf421b1e7a0418710a59752cc444f9d1f703654cfd8b9e7",
+          "lines": 60
+        },
+        "3": {
+          "sha256": "03e6062e4ef3dbc7a5c3453550dc656874bd50f4612706072966de9a60eff7e1",
+          "lines": 41
+        }
+      },
+      "title": "鸣潮角色 | V3.2仇远培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1489239374864846848",
+      "version": "3.2"
+    },
+    "1484106872952324096": {
+      "game": "wuthering_waves",
+      "pages": {
+        "4": {
+          "sha256": "8f7e85b4b3f706c4d684c2d3452b5fe20812e8efb1a64cadc2d7bacc7477af6b",
+          "lines": 38
+        },
+        "5": {
+          "sha256": "d45c81b441b1707e254caacca3d6a6b23ad67cc0252bb200b3a4c4d46f675cad",
+          "lines": 39
+        },
+        "2": {
+          "sha256": "bf2e0f223f1dcaf514072439fde222f4f5b3a0011baffec04c5e6086ddce4cac",
+          "lines": 42
+        },
+        "3": {
+          "sha256": "57b5e745c5ae053c3e0aa10e7c810f80483cda1828c2caa6dd9be62edefbeb8f",
+          "lines": 46
+        }
+      },
+      "title": "鸣潮角色 | V3.2西格莉卡培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1484106872952324096",
+      "version": "3.2"
+    },
+    "1329496629260201984": {
+      "game": "wuthering_waves",
+      "pages": {
+        "4": {
+          "sha256": "17546330105cef99b6e4bc8410400ae896bc565a62a05b96329ca3cc5885cbc5",
+          "lines": 56
+        },
+        "3": {
+          "sha256": "127b63f47a42448398d825d33983fc174ce1f11c97d09b06d9a32f6c00eab4d1",
+          "lines": 38
+        },
+        "2": {
+          "sha256": "857c94ba02f946352c17c29aeb981f2dc4b1d6c0e069adbbff9d84a3d508e3a5",
+          "lines": 89
+        }
+      },
+      "title": "鸣潮角色 | V2.0光主培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1329496629260201984",
+      "version": "2.0"
+    },
+    "1525102733102125056": {
+      "game": "wuthering_waves",
+      "pages": {
+        "2": {
+          "sha256": "c5be65b493a735a6ecc6580be75e4d9cf3baf98f08982152f26107ab1a14dae0",
+          "lines": 13
+        },
+        "3": {
+          "sha256": "12b2410945e63bd2c93eccc0604ede0898fe917ac276fd2c025e40b58792551d",
+          "lines": 17
+        }
+      },
+      "title": "最新版本陆·赫斯培养攻略",
+      "author": "果酱了个酱",
+      "url": "https://www.kurobbs.com/forum/post/1525102733102125056",
+      "version": "3.5"
+    },
+    "1581768994729197568": {
+      "game": "wuthering_waves",
+      "pages": {
+        "15": {
+          "sha256": "4404a7e44fab942a04ec6b531e2680aec341f3708e122016ed98504453a4ed55",
+          "lines": 8
+        },
+        "18": {
+          "sha256": "80411d0332e744c84e436bc025f38cb866d41313de79e076a66a2635dfe825d0",
+          "lines": 5
+        },
+        "16": {
+          "sha256": "a81c08b264c812542f091ccdf0ad601a5949592a9597f9ea0f957fd8c21abb0c",
+          "lines": 1
+        },
+        "17": {
+          "sha256": "0af68324f0bdbbc9dd61dd6564fa944a3516433aabe491985d4e49170a037ea7",
+          "lines": 1
+        }
+      },
+      "title": "【鸣潮】光主.暗主.风主的简单培养攻略",
+      "author": "暴走小宏",
+      "url": "https://www.kurobbs.com/forum/post/1581768994729197568",
+      "version": null
+    },
+    "1402046419387817984": {
+      "game": "wuthering_waves",
+      "pages": {
+        "5": {
+          "sha256": "19d0be41ca850360155346939d77fc113c34594423c4fc1512af386c22b9bb68",
+          "lines": 36
+        }
+      },
+      "title": "鸣潮V2.5白芷培养  |  还能复活队友？",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1402046419387817984",
+      "version": "2.5"
+    },
+    "1457337531674349568": {
+      "game": "wuthering_waves",
+      "pages": {
+        "2": {
+          "sha256": "da9cdea3324403e1a4f2fcb64c78130b3fc41000ec828f88eac0dd9983a6e01a",
+          "lines": 37
+        }
+      },
+      "title": "鸣潮角色 | V3.0卡提希娅培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1457337531674349568",
+      "version": "3.0"
+    },
+    "1298949140028260352": {
+      "game": "wuthering_waves",
+      "pages": {
+        "2": {
+          "sha256": "f64d0f1f37f26167410445348c3108b8cc8439e95a269caae4daf6099efcbb90",
+          "lines": 95
+        }
+      },
+      "title": "【鸣潮】V1.3釉瑚培养攻略",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1298949140028260352",
+      "version": "1.3"
+    },
+    "1450250581910937600": {
+      "game": "wuthering_waves",
+      "pages": {
+        "4": {
+          "sha256": "bf10962ed9dfc319375590ed70419ff470c4bdfcd79d56777fe27f18f51d1e68",
+          "lines": 15
+        }
+      },
+      "title": "【鸣潮2.8】弗洛洛培养攻略",
+      "author": "Lee小坏",
+      "url": "https://www.kurobbs.com/forum/post/1450250581910937600",
+      "version": "2.8"
+    },
+    "1246140711391916032": {
+      "game": "wuthering_waves",
+      "pages": {
+        "2": {
+          "sha256": "c666a3f6effc33c4d7cba4ec19233ad6bfb1c3dadb46eee0c39f9d8ea84c0714",
+          "lines": 324
+        }
+      },
+      "title": "【适用公测】「秧秧」一图流 | 角色培养攻略",
+      "author": "Moealkyne（图署名）",
+      "url": "https://www.kurobbs.com/forum/post/1246140711391916032",
+      "version": null
+    },
+    "1570399787381628928": {
+      "game": "wuthering_waves",
+      "pages": {
+        "5": {
+          "sha256": "d814389dcac552538b9be8bfc39f8dd52580eb9bcc496f15c1bac717dd271761",
+          "lines": 100
+        },
+        "6": {
+          "sha256": "f59259f8416dfc35253c6c9959035e6bc61e29a3163ddd2a1d1f176d9456b996",
+          "lines": 54
+        },
+        "2": {
+          "sha256": "588bb4dfc13476bd296778f607a55b8045483731bc6ebb863a77c7c9795c0bc0",
+          "lines": 55
+        },
+        "3": {
+          "sha256": "5e662ea4956dcac18e4be217397f3a2967eb360410b14557ff65652be37850cc",
+          "lines": 61
+        }
+      },
+      "title": "鸣潮角色 | V3.8莉莉培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1570399787381628928",
+      "version": "3.8"
+    },
+    "1243690552765030400": {
+      "game": "wuthering_waves",
+      "pages": {
+        "2": {
+          "sha256": "12420172086f7e8ef3321e791b4929d5d03b95932656ac62ab24c46acfda4eb0",
+          "lines": 304
+        }
+      },
+      "title": "【适用公测】「炽霞」一图流 | 角色培养攻略",
+      "author": "Moealkyne（图署名）",
+      "url": "https://www.kurobbs.com/forum/post/1243690552765030400",
+      "version": null
+    },
+    "1246926361535901696": {
+      "game": "wuthering_waves",
+      "pages": {
+        "2": {
+          "sha256": "e928879bb055d738bce06fe13f6edd3d46881e2a8337ec57ead42c840835c2b8",
+          "lines": 341
+        }
+      },
+      "title": "【适用公测】「秋水」一图流 | 角色培养攻略",
+      "author": "Moealkyne（图署名）",
+      "url": "https://www.kurobbs.com/forum/post/1246926361535901696",
+      "version": null
+    },
+    "1255658606971404288": {
+      "game": "wuthering_waves",
+      "pages": {
+        "2": {
+          "sha256": "64c87ec2b6fb84edb383bcd5309ca9b2c7df86a686938544e36c33df922e505c",
+          "lines": 347
+        }
+      },
+      "title": "【适用公测】「渊武」一图流 | 角色培养攻略",
+      "author": "Moealkyne（图署名）",
+      "url": "https://www.kurobbs.com/forum/post/1255658606971404288",
+      "version": null
+    },
+    "1259309786184110080": {
+      "game": "wuthering_waves",
+      "pages": {
+        "2": {
+          "sha256": "aceb93ab9c5c0d75a6237cc0a7a6a010ae666c0a20864030b1fe5d8e464dfb25",
+          "lines": 330
+        }
+      },
+      "title": "【适用公测】「鉴心」一图流 | 角色培养攻略",
+      "author": "Moealkyne（图署名）",
+      "url": "https://www.kurobbs.com/forum/post/1259309786184110080",
+      "version": null
+    },
+    "1316765770964029440": {
+      "game": "wuthering_waves",
+      "pages": {
+        "1": {
+          "sha256": "273dc790af00b196ed211b62b43585999f68b9a4c0cfe4ffa9dd71ce694e0196",
+          "lines": 256
+        }
+      },
+      "title": "【V1.4攻略】『灯灯』角色培养一图流攻略",
+      "author": "aaa阿啾",
+      "url": "https://www.kurobbs.com/forum/post/1316765770964029440",
+      "version": "1.4"
+    },
+    "1374665434224709632": {
+      "game": "wuthering_waves",
+      "pages": {
+        "3": {
+          "sha256": "22758b9b498d0919b0440dd3693d74d6f766d4cfe43054eddf0feb489bbd321e",
+          "lines": 43
+        }
+      },
+      "title": "鸣潮角色 | V2.3珂莱塔培养攻略一图流",
+      "author": "轩儿Xuaner",
+      "url": "https://www.kurobbs.com/forum/post/1374665434224709632",
+      "version": "2.3"
+    }
+  },
+  "nte": [
+    {
+      "id": "Exe",
+      "name": "Exe",
+      "teams": [
+        [
+          "Exe",
+          "黑羽",
+          "早雾",
+          "伊洛伊"
+        ],
+        [
+          "Exe",
+          "黑羽",
+          "早雾",
+          "哈尼娅"
+        ]
+      ],
+      "weapons": [
+        "虚线彼方",
+        "预备备",
+        "不屈之绵",
+        "焰魂狂飙"
+      ],
+      "element": "暗",
+      "role": "主 C",
+      "originalPages": [
+        1
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 1,
+          "summary": "优先虚线彼方，备选预备备、不屈之绵、焰魂狂飙。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "Exe、黑羽、早雾、伊洛伊；Exe、黑羽、早雾、哈尼娅。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 1,
+          "summary": "迪亚波罗斯。驱动块形状见原帖第 1 页第 1 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 1,
+          "summary": "主词条：专武选暴击率，其他选暴伤或暗伤；副词条：暴击率＝暴击伤害＞伤害增加＞攻击百分比。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 1,
+          "summary": "普通攻击＞变轨技能＞极轨终结＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "安魂曲",
+      "name": "安魂曲",
+      "teams": [
+        [
+          "安魂曲",
+          "早雾",
+          "哈尼娅",
+          "法帝娅"
+        ],
+        [
+          "安魂曲",
+          "残虹",
+          "早雾",
+          "灵可"
+        ]
+      ],
+      "weapons": [
+        "最后一朵玫瑰",
+        "漆黑青春妄想",
+        "极速之绵"
+      ],
+      "element": "暗",
+      "role": "主 C",
+      "originalPages": [
+        1
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 1,
+          "summary": "优先最后一朵玫瑰，备选漆黑青春妄想、极速之绵。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "安魂曲、早雾、哈尼娅、法帝娅；安魂曲、残虹、早雾、灵可。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 1,
+          "summary": "迪亚波罗斯。驱动块形状见原帖第 1 页第 2 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 1,
+          "summary": "主词条：暗伤＞暴击率；副词条：暴击率＝暴击伤害＞伤害增加＝攻击百分比。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 1,
+          "summary": "普通攻击＞极轨终结＝变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "达芙蒂尔",
+      "name": "达芙蒂尔",
+      "teams": [
+        [
+          "残虹",
+          "达芙蒂尔",
+          "早雾",
+          "灵可"
+        ],
+        [
+          "安魂曲",
+          "达芙蒂尔",
+          "早雾",
+          "哈尼娅"
+        ]
+      ],
+      "weapons": [
+        "漆黑青春妄想",
+        "最后一朵玫瑰",
+        "极速之绵"
+      ],
+      "element": "暗",
+      "role": "副 C",
+      "originalPages": [
+        1
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 1,
+          "summary": "优先漆黑青春妄想，备选最后一朵玫瑰、极速之绵。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "残虹、达芙蒂尔、早雾、灵可；安魂曲、达芙蒂尔、早雾、哈尼娅。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 1,
+          "summary": "迪亚波罗斯。驱动块形状见原帖第 1 页第 3 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 1,
+          "summary": "主词条：陷（3、5觉优先）＝暴击率＞暴击伤害；副词条：倾陷＝暴击率＝暴击伤害＞伤害增加＝攻击百分比。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 1,
+          "summary": "普通攻击＝极轨终结＞变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "曳尔沐",
+      "name": "曳尔沐",
+      "teams": [
+        [
+          "真红",
+          "明音",
+          "曳尔沐",
+          "伊洛伊"
+        ],
+        [
+          "娜娜莉",
+          "九原",
+          "曳尔沐",
+          "伊洛伊"
+        ]
+      ],
+      "weapons": [
+        "静候彩铃",
+        "引爆全场",
+        "行进于时间之外",
+        "倾世之雨"
+      ],
+      "element": "光",
+      "role": "副 C",
+      "originalPages": [
+        1
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 1,
+          "summary": "优先静候彩铃，备选引爆全场、行进于时间之外、倾世之雨。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "真红、明音、曳尔沐、伊洛伊；娜娜莉、九原、曳尔沐、伊洛伊。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 1,
+          "summary": "失落光芒。驱动块形状见原帖第 1 页第 4 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 1,
+          "summary": "主词条：盈蓄队暴伤优先于光伤，创生队选环合；副词条：暴击率＝暴击伤害＞伤害增加＞攻击百分比。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 1,
+          "summary": "极轨终结＞变轨技能＞普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "真红",
+      "name": "真红",
+      "teams": [
+        [
+          "真红",
+          "哈索尔",
+          "主角·零",
+          "伊洛伊"
+        ],
+        [
+          "真红",
+          "明音",
+          "曳尔沐",
+          "伊洛伊"
+        ]
+      ],
+      "weapons": [
+        "穿过胭红蜃景",
+        "众人追寻之物",
+        "凶猛之绵",
+        "终有时"
+      ],
+      "element": "光",
+      "role": "主 C",
+      "originalPages": [
+        2
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 2,
+          "summary": "优先穿过胭红蜃景，备选众人追寻之物、凶猛之绵、终有时。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "真红、哈索尔、主角·零、伊洛伊；真红、明音、曳尔沐、伊洛伊。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 2,
+          "summary": "失落光芒。驱动块形状见原帖第 2 页第 1 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "主词条：暴击率；副词条：暴击率＝暴击伤害＞伤害增加＞攻击百分比＞固定攻击。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 2,
+          "summary": "极轨终结＞变轨技能＞普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "小吱",
+      "name": "小吱",
+      "teams": [
+        [
+          "小吱",
+          "哈索尔",
+          "九原",
+          "主角·零"
+        ],
+        [
+          "小吱",
+          "哈索尔",
+          "薄荷",
+          "哈尼娅"
+        ]
+      ],
+      "weapons": [
+        "思考喵",
+        "灵敏之绵"
+      ],
+      "element": "光",
+      "role": "主 C",
+      "originalPages": [
+        2
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 2,
+          "summary": "优先思考喵，备选灵敏之绵。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "小吱、哈索尔、九原、主角·零；小吱、哈索尔、薄荷、哈尼娅。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 2,
+          "summary": "失落光芒。驱动块形状见原帖第 2 页第 2 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "主词条：光伤；副词条：伤害增加＞暴击伤害＞暴击率＝攻击百分比。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 2,
+          "summary": "变轨技能＞极轨终结＞普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "埃德嘉",
+      "name": "埃德嘉",
+      "teams": [
+        [
+          "薄荷",
+          "翳",
+          "主角·零",
+          "埃德嘉"
+        ],
+        [
+          "娜娜莉",
+          "薄荷",
+          "主角·零",
+          "埃德嘉"
+        ]
+      ],
+      "weapons": [
+        "扭曲之城的呼唤",
+        "灵感大逃杀"
+      ],
+      "element": "光",
+      "role": "辅助",
+      "originalPages": [
+        2
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 2,
+          "summary": "优先扭曲之城的呼唤，备选灵感大逃杀。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "薄荷、翳、主角·零、埃德嘉；娜娜莉、薄荷、主角·零、埃德嘉。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 2,
+          "summary": "缇娅的夜间酒馆，可选音速蓝刺猬。驱动块形状见原帖第 2 页第 3 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "主词条：治疗＞生命%＞环合＞倾陷；副词条：生命%＞固定生命＞环合＞倾陷。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 2,
+          "summary": "极轨终结＞变轨技能＞援护技＝普通攻击。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "浔",
+      "name": "浔",
+      "teams": [
+        [
+          "娜娜莉",
+          "九原",
+          "浔",
+          "主角·零"
+        ],
+        [
+          "娜娜莉",
+          "哈索尔",
+          "浔",
+          "主角·零"
+        ]
+      ],
+      "weapons": [
+        "行进于时间之外",
+        "无畏之绵",
+        "倾世之雨",
+        "海特洛的安宁"
+      ],
+      "element": "光",
+      "role": "副 C",
+      "originalPages": [
+        2
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 2,
+          "summary": "优先行进于时间之外，备选无畏之绵、倾世之雨、海特洛的安宁。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "娜娜莉、九原、浔、主角·零；娜娜莉、哈索尔、浔、主角·零。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 2,
+          "summary": "失落光芒。驱动块形状见原帖第 2 页第 4 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "主词条：暴击率＞光伤＞暴击伤害；副词条：暴击率＝暴击伤害＞伤害增加＞攻击百分比。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 2,
+          "summary": "极轨终结＞变轨技能＞援护技＞普通攻击。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "主角·零",
+      "name": "主角·零",
+      "teams": [
+        [
+          "娜娜莉",
+          "九原",
+          "浔",
+          "主角·零"
+        ],
+        [
+          "卡厄斯",
+          "哈索尔",
+          "主角·零",
+          "哈尼娅"
+        ]
+      ],
+      "weapons": [
+        "倾世之雨",
+        "休息日",
+        "行进于时间之外",
+        "无畏之绵"
+      ],
+      "element": "光",
+      "role": "副 C / 辅助",
+      "originalPages": [
+        3
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 3,
+          "summary": "优先倾世之雨，备选休息日、行进于时间之外、无畏之绵。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "娜娜莉、九原、浔、主角·零；卡厄斯、哈索尔、主角·零、哈尼娅。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 3,
+          "summary": "副 C 用失落光芒，辅助用音速蓝刺猬。驱动块形状见原帖第 3 页第 1 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 3,
+          "summary": "主词条：环合；副词条：环合＞暴击率＝暴击伤害＞伤害增加＞攻击百分比。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 3,
+          "summary": "变轨技能＝极轨终结＞援护技＞普通攻击。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "明音",
+      "name": "明音",
+      "teams": [
+        [
+          "明音",
+          "黑羽",
+          "早雾",
+          "伊洛伊"
+        ],
+        [
+          "真红",
+          "明音",
+          "曳尔沐",
+          "伊洛伊"
+        ]
+      ],
+      "weapons": [
+        "月的对跖点",
+        "最后一朵玫瑰",
+        "极速之绵",
+        "漆黑青春妄想"
+      ],
+      "element": "相",
+      "role": "主 C",
+      "originalPages": [
+        3
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 3,
+          "summary": "优先月的对跖点，备选最后一朵玫瑰、极速之绵、漆黑青春妄想。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "明音、黑羽、早雾、伊洛伊；真红、明音、曳尔沐、伊洛伊。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 3,
+          "summary": "街头拳王。驱动块形状见原帖第 3 页第 2 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 3,
+          "summary": "主词条：一阶专武选暴击，五阶专武选暴伤，也可考虑相伤；副词条：双暴＞伤害增加＞攻击百分比＞环合。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 3,
+          "summary": "普通攻击＝极轨终结＝变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "卡厄斯",
+      "name": "卡厄斯",
+      "teams": [
+        [
+          "卡厄斯",
+          "哈索尔",
+          "主角·零",
+          "哈尼娅"
+        ],
+        [
+          "卡厄斯",
+          "哈索尔",
+          "九原",
+          "主角·零"
+        ]
+      ],
+      "weapons": [
+        "众人追寻之物",
+        "凶猛之绵"
+      ],
+      "element": "相",
+      "role": "主 C",
+      "originalPages": [
+        3
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 3,
+          "summary": "优先众人追寻之物，备选凶猛之绵。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "卡厄斯、哈索尔、主角·零、哈尼娅；卡厄斯、哈索尔、九原、主角·零。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 3,
+          "summary": "街头拳王。驱动块形状见原帖第 3 页第 3 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 3,
+          "summary": "主词条：相伤≈攻＞暴击伤害；副词条：暴击率＝伤害增加＞暴击伤害＝攻击百分比＞固定攻击。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 3,
+          "summary": "普通攻击＞极轨终结＞变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "翳",
+      "name": "翳",
+      "teams": [
+        [
+          "翳",
+          "哈索尔",
+          "哈尼娅",
+          "主角·零"
+        ],
+        [
+          "翳",
+          "浔",
+          "主角·零",
+          "法帝娅"
+        ]
+      ],
+      "weapons": [
+        "好狗狗走四方"
+      ],
+      "element": "相",
+      "role": "主 C",
+      "originalPages": [
+        3
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 3,
+          "summary": "优先好狗狗走四方，备选当心头顶。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "翳、哈索尔、哈尼娅、主角·零；翳、浔、主角·零、法帝娅。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 3,
+          "summary": "街头拳王。驱动块形状见原帖第 3 页第 4 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 3,
+          "summary": "主词条：相伤＞暴击伤害＞暴击率；副词条：暴击率＝暴击伤害＞伤害增加＝攻击百分比＞固定攻击。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 3,
+          "summary": "极轨终结＞普通攻击＝变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "哈索尔",
+      "name": "哈索尔",
+      "teams": [
+        [
+          "卡厄斯",
+          "哈索尔",
+          "主角·零",
+          "哈尼娅"
+        ],
+        [
+          "真红",
+          "哈索尔",
+          "主角·零",
+          "伊洛伊"
+        ]
+      ],
+      "weapons": [
+        "焰魂狂飙",
+        "不屈之绵",
+        "鲸之歌",
+        "预备备"
+      ],
+      "element": "相",
+      "role": "副 C",
+      "originalPages": [
+        4
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "优先焰魂狂飙，备选不屈之绵、鲸之歌、预备备。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 4,
+          "summary": "卡厄斯、哈索尔、主角·零、哈尼娅；真红、哈索尔、主角·零、伊洛伊。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 4,
+          "summary": "街头拳王。驱动块形状见原帖第 4 页第 1 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 4,
+          "summary": "主词条：相伤＞暴击伤害＞暴击率；副词条：暴击率＝暴击伤害＞伤害增加＝攻击百分比＞固定攻击。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 4,
+          "summary": "变轨技能＝极轨终结＞普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "黑羽",
+      "name": "黑羽",
+      "teams": [
+        [
+          "明音",
+          "黑羽",
+          "早雾",
+          "伊洛伊"
+        ],
+        [
+          "安魂曲",
+          "残虹",
+          "黑羽",
+          "早雾"
+        ]
+      ],
+      "weapons": [
+        "罪与罚",
+        "噬心诡刃"
+      ],
+      "element": "魂",
+      "role": "主 C / 副 C / 辅助",
+      "originalPages": [
+        4
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "优先罪与罚，备选噬心诡刃。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 4,
+          "summary": "明音、黑羽、早雾、伊洛伊；安魂曲、残虹、黑羽、早雾。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 4,
+          "summary": "主副 C 用恶魔之血·诅咒，辅助用音速蓝刺猬。驱动块形状见原帖第 4 页第 2 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 4,
+          "summary": "主词条：暴击伤害＞魂伤；副词条：双暴＞伤害增加＞攻击百分比＞环合。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 4,
+          "summary": "极轨终结＝变轨技能＝普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "海月",
+      "name": "海月",
+      "teams": [
+        [
+          "海月",
+          "达芙蒂尔",
+          "白藏",
+          "哈尼娅"
+        ],
+        [
+          "海月",
+          "达芙蒂尔",
+          "哈尼娅",
+          "法帝娅"
+        ]
+      ],
+      "weapons": [
+        "银河暂留",
+        "预备备",
+        "不屈之绵",
+        "鲸之歌"
+      ],
+      "element": "魂",
+      "role": "主 C",
+      "originalPages": [
+        4
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "优先银河暂留，备选预备备、不屈之绵、鲸之歌。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 4,
+          "summary": "海月、达芙蒂尔、白藏、哈尼娅；海月、达芙蒂尔、哈尼娅、法帝娅。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 4,
+          "summary": "恶魔之血·诅咒。驱动块形状见原帖第 4 页第 3 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 4,
+          "summary": "主词条：暴击率＞魂伤＞攻击百分比＝暴击伤害；副词条：暴击率＝暴击伤害＞伤害增加＞攻击百分比＞固定攻击。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 4,
+          "summary": "普通攻击＞极轨终结＞变轨技能＝援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "哈尼娅",
+      "name": "哈尼娅",
+      "teams": [
+        [
+          "安魂曲",
+          "早雾",
+          "哈尼娅",
+          "法帝娅"
+        ],
+        [
+          "卡厄斯",
+          "哈索尔",
+          "主角·零",
+          "哈尼娅"
+        ]
+      ],
+      "weapons": [
+        "引爆全场",
+        "海特洛的安宁",
+        "休息日",
+        "被遗忘者"
+      ],
+      "element": "魂",
+      "role": "辅助",
+      "originalPages": [
+        4
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "优先引爆全场，备选海特洛的安宁、休息日、被遗忘者。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 4,
+          "summary": "安魂曲、早雾、哈尼娅、法帝娅；卡厄斯、哈索尔、主角·零、哈尼娅。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 4,
+          "summary": "音速蓝刺猬，可选恶魔之血·诅咒。驱动块形状见原帖第 4 页第 4 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 4,
+          "summary": "主词条：陷或环合＞魂伤＞暴击率＞暴击伤害；副词条：陷或环合＞双暴＞伤害增加。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 4,
+          "summary": "变轨技能＝极轨终结＞普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "法帝娅",
+      "name": "法帝娅",
+      "teams": [
+        [
+          "白藏",
+          "达芙蒂尔",
+          "早雾",
+          "法帝娅"
+        ],
+        [
+          "安魂曲",
+          "早雾",
+          "哈尼娅",
+          "法帝娅"
+        ]
+      ],
+      "weapons": [
+        "永恒圆舞曲",
+        "良药苦口",
+        "该死的邂逅",
+        "终有时"
+      ],
+      "element": "魂",
+      "role": "辅助 / 副 C",
+      "originalPages": [
+        5
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 5,
+          "summary": "优先永恒圆舞曲，备选良药苦口、该死的邂逅、终有时。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "白藏、达芙蒂尔、早雾、法帝娅；安魂曲、早雾、哈尼娅、法帝娅。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 5,
+          "summary": "辅助用小小大冒险，副 C 用静谧山庄。驱动块形状见原帖第 5 页第 1 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 5,
+          "summary": "主词条：生命%＞心灵伤害＞魂伤＞双暴；副词条：生命%＞固定生命＞伤害增加＞双暴。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 5,
+          "summary": "极轨终结＞变轨技能＞普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "灵可",
+      "name": "灵可",
+      "teams": [
+        [
+          "残虹",
+          "灵可",
+          "早雾",
+          "伊洛伊"
+        ],
+        [
+          "安魂曲",
+          "残虹",
+          "灵可",
+          "早雾"
+        ]
+      ],
+      "weapons": [
+        "远行者之声",
+        "不屈之绵",
+        "预备备",
+        "鲸之歌"
+      ],
+      "element": "灵",
+      "role": "副 C",
+      "originalPages": [
+        5
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 5,
+          "summary": "优先远行者之声，备选不屈之绵、预备备、鲸之歌。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "残虹、灵可、早雾、伊洛伊；安魂曲、残虹、灵可、早雾。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 5,
+          "summary": "森林萤火之心。驱动块形状见原帖第 5 页第 2 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 5,
+          "summary": "主词条：灵伤或暴击伤害；副词条：暴击率＝暴击伤害＞伤害增加＞攻击百分比。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 5,
+          "summary": "援护技＞极轨终结＞变轨技能＞普通攻击。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "伊洛伊",
+      "name": "伊洛伊",
+      "teams": [
+        [
+          "娜娜莉",
+          "曳尔沐",
+          "九原",
+          "伊洛伊"
+        ],
+        [
+          "真红",
+          "明音",
+          "曳尔沐",
+          "伊洛伊"
+        ]
+      ],
+      "weapons": [
+        "错误的门",
+        "漆黑青春妄想",
+        "极速之绵",
+        "开始净空"
+      ],
+      "element": "灵",
+      "role": "辅助",
+      "originalPages": [
+        5
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 5,
+          "summary": "优先错误的门，备选漆黑青春妄想、极速之绵、开始净空。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "娜娜莉、曳尔沐、九原、伊洛伊；真红、明音、曳尔沐、伊洛伊。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 5,
+          "summary": "音速蓝刺猬，可选森林萤火之心。驱动块形状见原帖第 5 页第 3 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 5,
+          "summary": "主词条：攻击百分比、治疗或暴击率；副词条：输出时双暴、伤害增加优先，之后攻击百分比、固定攻击。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 5,
+          "summary": "极轨终结＝变轨技能＝普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "娜娜莉",
+      "name": "娜娜莉",
+      "teams": [
+        [
+          "娜娜莉",
+          "九原",
+          "伊洛伊",
+          "主角·零"
+        ],
+        [
+          "娜娜莉",
+          "曳尔沐",
+          "九原",
+          "伊洛伊"
+        ]
+      ],
+      "weapons": [
+        "预备备",
+        "不屈之绵",
+        "焰魂狂飙"
+      ],
+      "element": "灵",
+      "role": "主 C",
+      "originalPages": [
+        5
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 5,
+          "summary": "优先预备备，备选不屈之绵、焰魂狂飙。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "娜娜莉、九原、伊洛伊、主角·零；娜娜莉、曳尔沐、九原、伊洛伊。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 5,
+          "summary": "森林萤火之心。驱动块形状见原帖第 5 页第 4 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 5,
+          "summary": "主词条：灵伤＞暴击伤害＞攻击百分比＞暴击率；副词条：暴击率＝暴击伤害＞伤害增加＞攻击百分比＞固定攻击。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 5,
+          "summary": "普通攻击＞极轨终结＞变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "九原",
+      "name": "九原",
+      "teams": [
+        [
+          "娜娜莉",
+          "九原",
+          "浔",
+          "主角·零"
+        ],
+        [
+          "娜娜莉",
+          "九原",
+          "主角·零",
+          "伊洛伊"
+        ]
+      ],
+      "weapons": [
+        "现实避难所",
+        "引爆全场",
+        "无畏之绵",
+        "海特洛的安宁"
+      ],
+      "element": "灵",
+      "role": "副 C",
+      "originalPages": [
+        6
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 6,
+          "summary": "优先现实避难所，备选引爆全场、无畏之绵、海特洛的安宁。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 6,
+          "summary": "娜娜莉、九原、浔、主角·零；娜娜莉、九原、主角·零、伊洛伊。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 6,
+          "summary": "森林萤火之心。驱动块形状见原帖第 6 页第 1 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 6,
+          "summary": "主词条：暴击率＞灵伤＞暴击伤害＞攻击百分比；副词条：暴击率＝暴击伤害＞伤害增加＝攻击百分比＞固定攻击。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 6,
+          "summary": "极轨终结＞普通攻击＝变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "薄荷",
+      "name": "薄荷",
+      "teams": [
+        [
+          "薄荷",
+          "九原",
+          "浔",
+          "主角·零"
+        ],
+        [
+          "薄荷",
+          "主角·零",
+          "九原",
+          "早雾"
+        ]
+      ],
+      "weapons": [
+        "最后一朵玫瑰",
+        "极速之绵",
+        "开始净空",
+        "灵感大逃杀"
+      ],
+      "element": "灵",
+      "role": "主 C",
+      "originalPages": [
+        6
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 6,
+          "summary": "优先最后一朵玫瑰，备选极速之绵、开始净空、灵感大逃杀。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 6,
+          "summary": "薄荷、九原、浔、主角·零；薄荷、主角·零、九原、早雾。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 6,
+          "summary": "森林萤火之心。驱动块形状见原帖第 6 页第 2 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 6,
+          "summary": "主词条：灵伤＞暴击率＞暴击伤害＞攻击百分比；副词条：暴击率＝暴击伤害＞伤害增加＞攻击百分比＞固定攻击。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 6,
+          "summary": "普通攻击＝极轨终结＞变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "残虹",
+      "name": "残虹",
+      "teams": [
+        [
+          "残虹",
+          "灵可",
+          "早雾",
+          "伊洛伊"
+        ],
+        [
+          "安魂曲",
+          "残虹",
+          "灵可",
+          "早雾"
+        ]
+      ],
+      "weapons": [
+        "噬心诡刃",
+        "灵敏之绵"
+      ],
+      "element": "咒",
+      "role": "主 C / 副 C",
+      "originalPages": [
+        6
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 6,
+          "summary": "优先噬心诡刃，备选灵敏之绵。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 6,
+          "summary": "残虹、灵可、早雾、伊洛伊；安魂曲、残虹、灵可、早雾。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 6,
+          "summary": "主 C 用真红·双生蝶，副 C 用失落光芒。驱动块形状见原帖第 6 页第 3 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 6,
+          "summary": "主词条：专武选咒伤，非专武选暴击率；副词条：暴击率＝暴击伤害＞伤害增加＞攻击百分比。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 6,
+          "summary": "普通攻击＝极轨终结＝变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "阿德勒",
+      "name": "阿德勒",
+      "teams": [
+        [
+          "娜娜莉",
+          "主角·零",
+          "九原",
+          "阿德勒"
+        ],
+        [
+          "安魂曲",
+          "早雾",
+          "哈尼娅",
+          "阿德勒"
+        ]
+      ],
+      "weapons": [
+        "勿忘伞",
+        "愚者种春",
+        "良药苦口",
+        "终有时"
+      ],
+      "element": "咒",
+      "role": "辅助",
+      "originalPages": [
+        6
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 6,
+          "summary": "优先勿忘伞，备选愚者种春、良药苦口、终有时。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 6,
+          "summary": "娜娜莉、主角·零、九原、阿德勒；安魂曲、早雾、哈尼娅、阿德勒。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 6,
+          "summary": "守卫王国，可选音速蓝刺猬。驱动块形状见原帖第 6 页第 4 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 6,
+          "summary": "主词条：防御%＞倾陷；副词条：防御%＞固定防御＞倾陷。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 6,
+          "summary": "变轨技能＞极轨终结＞普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "白藏",
+      "name": "白藏",
+      "teams": [
+        [
+          "白藏",
+          "达芙蒂尔",
+          "海月",
+          "哈尼娅"
+        ],
+        [
+          "白藏",
+          "达芙蒂尔",
+          "早雾",
+          "法帝娅"
+        ]
+      ],
+      "weapons": [
+        "茶花会",
+        "凶猛之绵",
+        "终有时",
+        "该死的邂逅"
+      ],
+      "element": "咒",
+      "role": "主 C",
+      "originalPages": [
+        7
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 7,
+          "summary": "优先茶花会，备选凶猛之绵、终有时、该死的邂逅。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 7,
+          "summary": "白藏、达芙蒂尔、海月、哈尼娅；白藏、达芙蒂尔、早雾、法帝娅。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 7,
+          "summary": "真红·双生蝶。驱动块形状见原帖第 7 页第 1 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 7,
+          "summary": "主词条：咒伤＞暴击率＞暴击伤害＞攻击百分比；副词条：暴击率＝暴击伤害＞伤害增加＝攻击百分比＞倾陷。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 7,
+          "summary": "普通攻击＞极轨终结＞变轨技能＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    },
+    {
+      "id": "早雾",
+      "name": "早雾",
+      "teams": [
+        [
+          "娜娜莉",
+          "主角·零",
+          "九原",
+          "早雾"
+        ],
+        [
+          "明音",
+          "黑羽",
+          "早雾",
+          "伊洛伊"
+        ]
+      ],
+      "weapons": [
+        "好狗狗走四方",
+        "挂你在心口难开",
+        "面具下的泪",
+        "灵敏之绵"
+      ],
+      "element": "咒",
+      "role": "辅助",
+      "originalPages": [
+        7
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 7,
+          "summary": "优先好狗狗走四方，备选挂你在心口难开、面具下的泪、灵敏之绵。",
+          "post": "560562"
+        },
+        "teams": {
+          "page": 7,
+          "summary": "娜娜莉、主角·零、九原、早雾；明音、黑羽、早雾、伊洛伊。",
+          "post": "560562"
+        },
+        "sets": {
+          "page": 7,
+          "summary": "音速蓝刺猬。驱动块形状见原帖第 7 页第 2 栏。",
+          "post": "560562"
+        },
+        "stats": {
+          "page": 7,
+          "summary": "主词条：输出可优先暴击率，其后倾陷与暴击伤害同级；副词条：输出可优先双暴，其后攻击百分比、伤害增加与倾陷同级。",
+          "post": "560562"
+        },
+        "skills": {
+          "page": 7,
+          "summary": "极轨终结＞变轨技能＞普通攻击＞援护技。",
+          "post": "560562"
+        }
+      },
+      "post": "560562"
+    }
+  ],
+  "endfield": [
+    {
+      "id": "kay",
+      "name": "小刻",
+      "blocks": {
+        "sets": {
+          "page": 1,
+          "summary": "辅助可用拓荒三件搭配涉渊白刃，或动火三件配旧锋手甲。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 1,
+          "summary": "辅助路线建议等级：终结技12、连携技12、战技9、普攻6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 1,
+          "summary": "可选甜美交易、突击流星。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 4,
+          "summary": "阵容示例：明河、诀（意）、小刻、洁尔佩塔。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 1,
+          "summary": "面板主能力为力量。",
+          "post": "873332417262257200"
+        }
+      }
+    },
+    {
+      "id": "mimino",
+      "name": "米米诺",
+      "blocks": {
+        "sets": {
+          "page": 5,
+          "summary": "生存路线选长息四件，或应龙三件配旧锋手甲。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 5,
+          "summary": "辅助路线建议等级：终结技12、连携技9、战技9、普攻6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 3,
+          "summary": "可选明日之星。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：大潘、祀、洛茜、米米诺。",
+          "post": "882254345364572329"
+        },
+        "stats": {
+          "page": 1,
+          "summary": "面板主能力为力量。",
+          "post": "873507796916633783"
+        }
+      }
+    },
+    {
+      "id": "argent-flow",
+      "name": "明河",
+      "blocks": {
+        "sets": {
+          "page": 12,
+          "summary": "脉冲式四件，或脉冲式三件配生物辅助护板。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 13,
+          "summary": "主控路线建议等级：终结技12、连携技12、战技9、普攻9。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 8,
+          "summary": "可选唤月、聚合工业。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 4,
+          "summary": "阵容示例：明河、诀（意）、小刻、洁尔佩塔。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 1,
+          "summary": "面板主能力为意志。",
+          "post": "856976276127222409"
+        }
+      }
+    },
+    {
+      "id": "si",
+      "name": "祀",
+      "blocks": {
+        "sets": {
+          "page": 9,
+          "summary": "主控选应龙三件配生物辅助护板，或长息三件配生物辅助护板。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 10,
+          "summary": "主控路线建议等级：连携技12、终结技12、战技9、普攻9。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 6,
+          "summary": "可选玉中身、悠久传承。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：莱万汀、卡缪、祀、诀。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "面板主能力为智识，副能力为力量。",
+          "post": "859767676518533331"
+        }
+      }
+    },
+    {
+      "id": "typhoeus",
+      "name": "提弗洛斯",
+      "blocks": {
+        "sets": {
+          "page": 1,
+          "summary": "主控用险关装甲、手甲和两件通信器。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 1,
+          "summary": "主控路线建议等级：战技12、连携技12、终结技9、普攻9。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 1,
+          "summary": "可选寒夜幽影、苦难的尽头。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 4,
+          "summary": "阵容示例：提弗洛斯、诀（智）、小刻、梨诺。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "面板主能力为敏捷，副能力为意志。",
+          "post": "844276207867397199"
+        }
+      }
+    },
+    {
+      "id": "purrchena",
+      "name": "噗切娜",
+      "blocks": {
+        "sets": {
+          "page": 5,
+          "summary": "长息三件配生物辅助手甲，或生物辅助四件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 6,
+          "summary": "辅助路线建议等级：终结技12、战技9、连携技6、普攻6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 4,
+          "summary": "可选点心时刻。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：伊冯、萤石、噗切娜、佩丽卡。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 1,
+          "summary": "面板主能力为力量。",
+          "post": "840257981814671488"
+        }
+      }
+    },
+    {
+      "id": "arcane",
+      "name": "诀",
+      "blocks": {
+        "sets": {
+          "page": 2,
+          "summary": "聚怪用长息四件；主控可用动火三件配生物辅助护板。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 2,
+          "summary": "辅助路线建议等级：终结技12、连携技9、战技9、普攻6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 1,
+          "summary": "可选四二式·肃阵、联结点。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：莱万汀、卡缪、祀、诀。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "意形态辅助的专武基质参考：智识提升、终结技充能效率提升、迸发。",
+          "post": "827593308791376604"
+        }
+      }
+    },
+    {
+      "id": "liino",
+      "name": "梨诺",
+      "blocks": {
+        "sets": {
+          "page": 12,
+          "summary": "增幅路线用长息三件配生物辅助护板，或长息轻护甲配生物辅助三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 14,
+          "summary": "增幅路线建议等级：战技12、终结技12、连携技9、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 8,
+          "summary": "可选曜夜的首演、黄金时代。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 4,
+          "summary": "阵容示例：提弗洛斯、诀（智）、小刻、梨诺。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "面板主能力为意志，副能力为敏捷。",
+          "post": "835482723853273518"
+        }
+      }
+    },
+    {
+      "id": "camille",
+      "name": "卡缪",
+      "blocks": {
+        "sets": {
+          "page": 7,
+          "summary": "拓荒三件配纾难印章，或纾难护甲配长息三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 7,
+          "summary": "辅助路线建议等级：终结技12、连携技10、战技7、普攻6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 5,
+          "summary": "可选镀红祝福、灯火使命。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：莱万汀、卡缪、祀、诀。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "面板主能力为敏捷，副能力为智识。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "mi-fu",
+      "name": "弭弗",
+      "blocks": {
+        "sets": {
+          "page": 4,
+          "summary": "涉渊重甲配旧锋三件，或旧锋三件配点剑定位信标。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 3,
+          "summary": "输出路线建议等级：战技12、连携技9、终结技9、普攻9。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 2,
+          "summary": "可选赤缨、幻想苦痛。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：弭弗、陈千语、骏卫、余烬。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 3,
+          "summary": "面板主能力为力量，副能力为意志。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "zhuang-fangyi",
+      "name": "庄方宜",
+      "blocks": {
+        "sets": {
+          "page": 12,
+          "summary": "主控选壤流三件搭配生物辅助护板，或改配长息辅助臂。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 14,
+          "summary": "主控路线建议等级：战技12、终结技12、连携技9、普攻9。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 8,
+          "summary": "可选孤舟、雾中微光。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "阵容示例：庄方宜、佩丽卡、梨诺、弧光。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 2,
+          "summary": "面板主能力为意志，副能力为智识。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "rossi",
+      "name": "洛茜",
+      "blocks": {
+        "sets": {
+          "page": 3,
+          "summary": "警用三件配纾难护手，或警用三件配生物辅助护板。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 4,
+          "summary": "输出路线建议等级：终结技12、连携技9、战技9、普攻9。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 2,
+          "summary": "可选狼之绯、光荣记忆。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "阵容示例：洛茜、卡缪、佩丽卡、洁尔佩塔。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 3,
+          "summary": "面板主能力为敏捷，副能力为智识。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "tangtang",
+      "name": "汤汤",
+      "blocks": {
+        "sets": {
+          "page": 9,
+          "summary": "强控路线可用清波重甲、清波手甲和两件清波定位仪。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 11,
+          "summary": "主控路线建议等级：战技12、终结技9、连携技6、普攻6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 6,
+          "summary": "可选落草、望乡。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：别礼、汤汤、祀、诀。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 3,
+          "summary": "面板主能力为敏捷，副能力为力量。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "ardelia",
+      "name": "艾尔黛拉",
+      "blocks": {
+        "sets": {
+          "page": 2,
+          "summary": "减益用长息四件；另一方案用涉渊重甲配动火三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 2,
+          "summary": "治疗路线建议等级：终结技9、战技9、连携技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 2,
+          "summary": "可选沧溟星梦。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：莱万汀、秋栗、狼卫、艾尔黛拉。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 5,
+          "summary": "面板主能力为智识，副能力为意志。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "last-rite",
+      "name": "别礼",
+      "blocks": {
+        "sets": {
+          "page": 10,
+          "summary": "点剑轻装甲配潮涌手甲和两件悬河供氧栓。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 11,
+          "summary": "主控路线建议等级：终结技12、战技9、普攻9、连携技6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 7,
+          "summary": "可选赫拉芬格、破碎君王。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：别礼、汤汤、祀、诀。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 6,
+          "summary": "面板主能力为力量，副能力为意志。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "endministrator",
+      "name": "管理员",
+      "blocks": {
+        "sets": {
+          "page": 4,
+          "summary": "旧锋装甲、手甲与两把旧锋刺刃；也可点剑三件配旧锋手甲。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 4,
+          "summary": "输出路线建议等级：战技12、终结技12、连携技9、普攻9。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 3,
+          "summary": "可选宏愿、遥望、显赫声名。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：陈千语、管理员、黎风、骏卫。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 6,
+          "summary": "面板主能力为敏捷，副能力为力量。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "gilberta",
+      "name": "洁尔佩塔",
+      "blocks": {
+        "sets": {
+          "page": 1,
+          "summary": "聚怪路线选长息四件，或点剑三件配长息裹手。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 1,
+          "summary": "辅助路线建议等级：终结技10、战技6、连携技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 1,
+          "summary": "可选使命必达。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "阵容示例：洛茜、卡缪、佩丽卡、洁尔佩塔。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 4,
+          "summary": "面板主能力为意志，副能力为智识。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "pogranichnik",
+      "name": "骏卫",
+      "blocks": {
+        "sets": {
+          "page": 4,
+          "summary": "拓荒三件配纾难印章，或涉渊重甲配动火三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 4,
+          "summary": "辅助路线建议等级：终结技10、战技10、连携技9、普攻6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 3,
+          "summary": "可选热熔切割器、不知归。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：陈千语、管理员、黎风、骏卫。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 5,
+          "summary": "面板主能力为意志，副能力为敏捷。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "laevatain",
+      "name": "莱万汀",
+      "blocks": {
+        "sets": {
+          "page": 7,
+          "summary": "纾难护甲配动火三件，或动火三件配生物辅助护板。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 8,
+          "summary": "主控路线建议等级：终结技12、战技12、普攻9、连携技6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 5,
+          "summary": "可选熔铸火焰、黯色火炬。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：莱万汀、卡缪、祀、诀。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 4,
+          "summary": "面板主能力为智识，副能力为力量。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "lifeng",
+      "name": "黎风",
+      "blocks": {
+        "sets": {
+          "page": 5,
+          "summary": "应龙重甲搭长息三件，或应龙重甲搭点剑三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 5,
+          "summary": "辅助路线建议等级：战技12、终结技9、连携技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 3,
+          "summary": "可选负山。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：陈千语、管理员、黎风、骏卫。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 6,
+          "summary": "面板主能力为敏捷，副能力为力量。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "ember",
+      "name": "余烬",
+      "blocks": {
+        "sets": {
+          "page": 7,
+          "summary": "生存路线以涉渊轻甲配生物辅助三件，也可用生物辅助四件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 8,
+          "summary": "生存路线建议等级：连携技12、终结技9、战技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 5,
+          "summary": "可选大雷斑、昔日精品。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：弭弗、陈千语、骏卫、余烬。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 5,
+          "summary": "面板主能力为力量，副能力为意志。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "alesh",
+      "name": "阿列什",
+      "blocks": {
+        "sets": {
+          "page": 11,
+          "summary": "纾难护甲配拓荒三件，或拓荒三件改搭纾难印章。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 12,
+          "summary": "回技路线建议等级：终结技10、连携技9、战技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 7,
+          "summary": "可选热熔切割器、逐鳞3.0。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "阵容示例：陈千语、埃特拉、阿列什、管理员。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 8,
+          "summary": "面板主能力为力量，副能力为智识。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "avywenna",
+      "name": "艾维文娜",
+      "blocks": {
+        "sets": {
+          "page": 13,
+          "summary": "碾骨三件配生物辅助护板，或碾骨三件配警用罩衣。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 15,
+          "summary": "全能路线建议等级：战技12、终结技10、连携技6、普攻6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 9,
+          "summary": "可选J.E.T.。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "阵容示例：艾维文娜、佩丽卡、洁尔佩塔、梨诺。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 9,
+          "summary": "面板主能力为意志，副能力为敏捷。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "chen-qianyu",
+      "name": "陈千语",
+      "blocks": {
+        "sets": {
+          "page": 6,
+          "summary": "应龙三件配纾难护手，或应龙重甲配点剑三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 5,
+          "summary": "主控路线建议等级：终结技12、连携技9、普攻9、战技6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 4,
+          "summary": "可选扶摇、光荣记忆。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：陈千语、管理员、黎风、骏卫。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 7,
+          "summary": "面板主能力为敏捷，副能力为力量。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "da-pan",
+      "name": "大潘",
+      "blocks": {
+        "sets": {
+          "page": 6,
+          "summary": "点剑三件配涉渊重甲，或旧锋三件配点剑定位信标。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 6,
+          "summary": "输出路线建议等级：连携技12、终结技9、战技6、普攻6。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 4,
+          "summary": "可选典范。",
+          "post": "877284467390025628"
+        },
+        "stats": {
+          "page": 9,
+          "summary": "面板主能力为力量，副能力为意志。",
+          "post": "826958693206592329"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：大潘、祀、洛茜、米米诺。",
+          "post": "882254345364572329"
+        }
+      }
+    },
+    {
+      "id": "arclight",
+      "name": "弧光",
+      "blocks": {
+        "sets": {
+          "page": 13,
+          "summary": "纾难三件配涉渊护手，或拓荒三件配纾难印章。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 15,
+          "summary": "回技路线建议等级：连携技10、终结技9、战技1、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 9,
+          "summary": "可选热熔切割器。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "阵容示例：庄方宜、佩丽卡、梨诺、弧光。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 8,
+          "summary": "面板主能力为敏捷，副能力为智识。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "wulfgard",
+      "name": "狼卫",
+      "blocks": {
+        "sets": {
+          "page": 8,
+          "summary": "涉渊三件配纾难护甲，或清波三件配涉渊白刃。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 9,
+          "summary": "副输出路线建议等级：战技9、终结技9、连携技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 5,
+          "summary": "可选同类相食、楔子。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：莱万汀、秋栗、狼卫、艾尔黛拉。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 7,
+          "summary": "面板主能力为力量，副能力为敏捷。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "perlica",
+      "name": "佩丽卡",
+      "blocks": {
+        "sets": {
+          "page": 13,
+          "summary": "清波三件配动火用手套，或脉冲式三件配动火用手套。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 14,
+          "summary": "易伤路线建议等级：战技9、连携技6、终结技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 9,
+          "summary": "可选悼亡诗。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：伊冯、萤石、噗切娜、佩丽卡。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 7,
+          "summary": "面板主能力为智识，副能力为意志。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "xaihi",
+      "name": "赛希",
+      "blocks": {
+        "sets": {
+          "page": 10,
+          "summary": "增幅路线用纾难护甲、涉渊护手与两件拓荒配件，或纾难护甲配长息三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 12,
+          "summary": "增幅路线建议等级：终结技12、战技9、连携技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 7,
+          "summary": "可选爆破单元、骑士精神。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：别礼、埃特拉、赛希、佩丽卡。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 10,
+          "summary": "面板主能力为意志，副能力为智识。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "snowshine",
+      "name": "昼雪",
+      "blocks": {
+        "sets": {
+          "page": 11,
+          "summary": "涉渊轻甲配长息三件，或涉渊轻甲配生物辅助三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 13,
+          "summary": "治疗路线建议等级：连携技9、战技6、终结技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 7,
+          "summary": "可选大雷斑、昔日精品。",
+          "post": "877284467390025628"
+        },
+        "stats": {
+          "page": 10,
+          "summary": "面板主能力为力量，副能力为意志。",
+          "post": "826958693206592329"
+        },
+        "teams": {
+          "page": 4,
+          "summary": "入坑示例：洛茜、管理员、陈千语、昼雪。",
+          "post": "882229679925232887"
+        }
+      }
+    },
+    {
+      "id": "estella",
+      "name": "埃特拉",
+      "blocks": {
+        "sets": {
+          "page": 11,
+          "summary": "点剑轻装甲配长息三件，或应龙三件配拓荒手套。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 13,
+          "summary": "辅助路线建议等级：终结技10、连携技10、战技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 8,
+          "summary": "可选J.E.T.。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "阵容示例：别礼、埃特拉、赛希、佩丽卡。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 10,
+          "summary": "面板主能力为意志，副能力为力量。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "antal",
+      "name": "安塔尔",
+      "blocks": {
+        "sets": {
+          "page": 14,
+          "summary": "拓荒三件配纾难印章，或纾难护甲配长息三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 15,
+          "summary": "增幅路线建议等级：终结技12、战技9、连携技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 9,
+          "summary": "可选爆破单元。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "回坑示例：洛茜、小刻、佩丽卡、安塔尔。",
+          "post": "882229679925232887"
+        },
+        "stats": {
+          "page": 11,
+          "summary": "面板主能力为智识，副能力为力量。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "catcher",
+      "name": "卡契尔",
+      "blocks": {
+        "sets": {
+          "page": 6,
+          "summary": "长息四件，或点剑轻装甲配生物辅助三件。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 7,
+          "summary": "格挡路线建议等级：终结技10、战技9、连携技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 4,
+          "summary": "可选昔日精品、破碎君王。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "阵容示例：骏卫、管理员、陈千语、卡契尔。",
+          "post": "763767930356763914"
+        },
+        "stats": {
+          "page": 11,
+          "summary": "面板主能力为力量，副能力为意志。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "akekuri",
+      "name": "秋栗",
+      "blocks": {
+        "sets": {
+          "page": 8,
+          "summary": "纾难三件配涉渊护手，或拓荒三件配纾难印章。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 9,
+          "summary": "回技路线建议等级：终结技12、连携技1、战技1、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 6,
+          "summary": "可选热熔切割器、O.B.J.轻芒。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：莱万汀、秋栗、狼卫、艾尔黛拉。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 8,
+          "summary": "面板主能力为敏捷，副能力为智识。",
+          "post": "826958693206592329"
+        }
+      }
+    },
+    {
+      "id": "fluorite",
+      "name": "萤石",
+      "blocks": {
+        "sets": {
+          "page": 3,
+          "summary": "拓荒三件配涉渊白刃，或警用三件配涉渊重手甲。",
+          "post": "875024549203151532"
+        },
+        "skills": {
+          "page": 3,
+          "summary": "辅助路线建议等级：终结技9、连携技6、战技6、普攻1。",
+          "post": "874381685548909036"
+        },
+        "weapons": {
+          "page": 2,
+          "summary": "可选楔子、领航者。",
+          "post": "877284467390025628"
+        },
+        "teams": {
+          "page": 1,
+          "summary": "阵容示例：伊冯、萤石、噗切娜、佩丽卡。",
+          "post": "877497410572517808"
+        },
+        "stats": {
+          "page": 9,
+          "summary": "面板主能力为敏捷，副能力为智识。",
+          "post": "826958693206592329"
+        }
+      }
+    }
+  ],
+  "wuthering_waves": [
+    {
+      "id": "1206",
+      "name": "布兰特",
+      "attribute": "热熔",
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "优先不灭航路，四星可用行进序曲补共鸣效率。",
+          "post": "1409196509824118784"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "布兰特、露帕、守岸人；长离、露帕、布兰特。",
+          "post": "1409196509824118784"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "共鸣效率达到 250% 可用无惧浪涛之勇五件，否则考虑熔山裂谷；辅助可用轻云出月。",
+          "post": "1409196509824118784"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 双暴，3C 共鸣效率搭配效率或热熔，1C 攻击。副词条先效率后双暴。",
+          "post": "1409196509824118784"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣回路＞共鸣解放＝常态攻击＝共鸣技能＞变奏技能。",
+          "post": "1409196509824118784"
+        }
+      }
+    },
+    {
+      "id": "1208",
+      "name": "嘉贝莉娜",
+      "attribute": "热熔",
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "首选光影双生。无专武可用停驻之烟，原帖提示死与舞提升不大。",
+          "post": "1425841489135284224"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "嘉贝莉娜、仇远、守岸人；嘉贝莉娜、露帕、布兰特。",
+          "post": "1425841489135284224"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "焚羽猎魔之影三件，配熔山裂谷或奔狼燎原之焰两件。",
+          "post": "1425841489135284224"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 双暴，专武优先暴击率。3C 双热熔，1C 攻击。副词条双暴优先于攻击百分比。",
+          "post": "1425841489135284224"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣回路＞共鸣解放＞常态攻击＞共鸣技能＞变奏技能。",
+          "post": "1425841489135284224"
+        }
+      }
+    },
+    {
+      "id": "1212",
+      "name": "景燃",
+      "attribute": "热熔",
+      "blocks": {
+        "weapons": {
+          "page": 5,
+          "summary": "千般渡优先，可用驭冕铸雷之权。",
+          "post": "1547593691415252992"
+        },
+        "teams": {
+          "page": 6,
+          "summary": "景燃、尤诺、守岸人；景燃、尤诺、莫宁。",
+          "post": "1547593691415252992"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "冥途夜行之灯五件。",
+          "post": "1547593691415252992"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "44111 搭配。专武配尤诺和守岸人时两件 4C 用暴击伤害，换其他武器时可用双生命。1C 生命。",
+          "post": "1547593691415252992"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣回路 10 级，解放和技能 8–10 级，常态 6 级，变奏 1–6 级。",
+          "post": "1547593691415252992"
+        }
+      }
+    },
+    {
+      "id": "1302",
+      "name": "吟霖",
+      "attribute": "导电",
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "掣傀之手优先，备选琼枝冰绡、漪澜浮录。",
+          "post": "1365624920739274752"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "相里要、吟霖、守岸人；今汐、吟霖、守岸人。",
+          "post": "1365624920739274752"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "副 C 用高天共奏之曲或轻云出月五件，高链主 C 可用彻空冥雷五件。",
+          "post": "1365624920739274752"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 双暴，3C 双导电，1C 攻击。副词条先双暴，再攻击百分比和技能伤害。",
+          "post": "1365624920739274752"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣回路＞共鸣技能＞共鸣解放＞常态攻击＞变奏技能。",
+          "post": "1365624920739274752"
+        }
+      }
+    },
+    {
+      "id": "1306",
+      "name": "奥古斯塔",
+      "attribute": "导电",
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "驭冕铸雷之权优先，可用苍鳞千嶂。",
+          "post": "1463145201967538176"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "奥古斯塔、尤诺、守岸人；奥古斯塔、琳奈、尤诺。",
+          "post": "1463145201967538176"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "荣斗铸锋之冠三件搭配彻空冥雷两件。",
+          "post": "1463145201967538176"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 暴击率，3C 双导电，1C 攻击。二链或六链需额外留意暴击率。",
+          "post": "1463145201967538176"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣解放＞共鸣回路＞常态攻击＞共鸣技能＞变奏技能。",
+          "post": "1463145201967538176"
+        }
+      }
+    },
+    {
+      "id": "1309",
+      "name": "漂泊者",
+      "attribute": "导电",
+      "blocks": {
+        "weapons": {
+          "page": 1,
+          "summary": "千古洑流优先，可用裁春或赫奕流明。",
+          "post": "1530289317926682624"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "导电漂泊者配琳奈、治疗位；也可与千咲辅助效应主 C。",
+          "post": "1530289317926682624"
+        },
+        "echo_sets": {
+          "page": 1,
+          "summary": "彻空冥雷五件，辅助时可用轻云出月。",
+          "post": "1530289317926682624"
+        },
+        "echo_stats": {
+          "page": 1,
+          "summary": "4C 双暴，3C 双导电或导电搭配攻击，1C 攻击。副词条先双暴，再攻击百分比。",
+          "post": "1530289317926682624"
+        },
+        "skill_priority": {
+          "page": 2,
+          "summary": "共鸣回路、固有技能优先，再升解放和常态，最后技能与变奏。",
+          "post": "1530289317926682624"
+        }
+      }
+    },
+    {
+      "id": "1310",
+      "name": "漂泊者",
+      "attribute": "导电",
+      "blocks": {
+        "weapons": {
+          "page": 1,
+          "summary": "千古洑流优先，可用裁春或赫奕流明。",
+          "post": "1530289317926682624"
+        },
+        "teams": {
+          "page": 2,
+          "summary": "导电漂泊者配琳奈、治疗位；也可与千咲辅助效应主 C。",
+          "post": "1530289317926682624"
+        },
+        "echo_sets": {
+          "page": 1,
+          "summary": "彻空冥雷五件，辅助时可用轻云出月。",
+          "post": "1530289317926682624"
+        },
+        "echo_stats": {
+          "page": 1,
+          "summary": "4C 双暴，3C 双导电或导电搭配攻击，1C 攻击。副词条先双暴，再攻击百分比。",
+          "post": "1530289317926682624"
+        },
+        "skill_priority": {
+          "page": 2,
+          "summary": "共鸣回路、固有技能优先，再升解放和常态，最后技能与变奏。",
+          "post": "1530289317926682624"
+        }
+      }
+    },
+    {
+      "id": "1311",
+      "name": "心",
+      "attribute": "导电",
+      "blocks": {
+        "weapons": {
+          "page": 5,
+          "summary": "首选玉阙玄华，海的呢喃、琼枝冰绡也可参考。",
+          "post": "1555005846752059392"
+        },
+        "teams": {
+          "page": 6,
+          "summary": "心、导电漂泊者、穗穗；心、千咲、穗穗。",
+          "post": "1555005846752059392"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "衔梦照世之心五件。",
+          "post": "1555005846752059392"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "搭配守岸人时 4C 优先暴伤，3C 同奏用攻击和导电，电磁用双攻击，1C 攻击。",
+          "post": "1555005846752059392"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "回路、解放、变奏按顺序升至 10，常态 6–10，技能 6。",
+          "post": "1555005846752059392"
+        }
+      }
+    },
+    {
+      "id": "1312",
+      "name": "锁暝",
+      "attribute": "导电",
+      "blocks": {
+        "weapons": {
+          "page": 5,
+          "summary": "沉冥优先，副 C 可考虑赫奕流明，主 C 可用裁春。",
+          "post": "1562786072660774912"
+        },
+        "teams": {
+          "page": 6,
+          "summary": "心、锁暝、守岸人；锁暝、琳奈、莫宁。",
+          "post": "1562786072660774912"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "衔梦照世之心五件，低链同奏副 C 可选轻云出月。",
+          "post": "1562786072660774912"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 暴伤，3C 攻击搭配导电或攻击，1C 攻击。配守岸人时留意暴击率上限。",
+          "post": "1562786072660774912"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣回路＞常态攻击＞变奏技能＝共鸣解放＞共鸣技能。主 C 优先常态。",
+          "post": "1562786072660774912"
+        }
+      }
+    },
+    {
+      "id": "1404",
+      "name": "忌炎",
+      "attribute": "气动",
+      "blocks": {
+        "weapons": {
+          "page": 2,
+          "summary": "五星首选苍鳞千嶂，可选时和岁稔、焰痕。",
+          "post": "1526251189796401152"
+        },
+        "teams": {
+          "page": 7,
+          "summary": "忌炎、莫特斐、维里奈。",
+          "post": "1526251189796401152"
+        },
+        "echo_sets": {
+          "page": 4,
+          "summary": "啸谷长风五件，首位飞廉之猩或梦魇·飞廉之猩。",
+          "post": "1526251189796401152"
+        },
+        "echo_stats": {
+          "page": 6,
+          "summary": "第 6 图后声骸段正文建议 4C 双暴，3C 双气动，1C 攻击。副词条先双暴，再共鸣效率和重击伤害。",
+          "post": "1526251189796401152"
+        },
+        "skill_priority": {
+          "page": 6,
+          "summary": "第 6 图后技能段正文优先回路，其次解放、技能、常态和变奏。",
+          "post": "1526251189796401152"
+        }
+      }
+    },
+    {
+      "id": "1406",
+      "name": "漂泊者",
+      "attribute": "气动",
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "血誓盟约可支援气动队，也可用赫奕流明或千古洑流。",
+          "post": "1385769593704083456"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "卡提希娅、夏空、气动漂泊者；卡提希娅、气动漂泊者、守岸人。",
+          "post": "1385769593704083456"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "卡提希娅队用愿戴荣光之旅五件，其他队可选隐世回光。",
+          "post": "1385769593704083456"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "副 C 的 4C 选双暴，3C 双气动或气动配攻击；治疗用治疗加成与双攻击。1C 攻击。",
+          "post": "1385769593704083456"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣回路＞共鸣技能＝共鸣解放＞变奏技能＞常态攻击。",
+          "post": "1385769593704083456"
+        }
+      }
+    },
+    {
+      "id": "1411",
+      "name": "仇远",
+      "attribute": "气动",
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "裁竹优先，备选永远的启明星、裁春。",
+          "post": "1489239374864846848"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "西格莉卡、仇远、守岸人；嘉贝莉娜、仇远、守岸人。",
+          "post": "1489239374864846848"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "息界同调之律三件搭配听唤语义之愿两件。",
+          "post": "1489239374864846848"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 双暴，专武优先暴伤。3C 双气动或气动配攻击，1C 攻击。",
+          "post": "1489239374864846848"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣回路＝共鸣解放＞共鸣技能＝变奏技能＞常态攻击。",
+          "post": "1489239374864846848"
+        }
+      }
+    },
+    {
+      "id": "1412",
+      "name": "西格莉卡",
+      "attribute": "气动",
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "首选昭日译注，备选焰光裁定。",
+          "post": "1484106872952324096"
+        },
+        "teams": {
+          "page": 5,
+          "summary": "西格莉卡、仇远、守岸人；西格莉卡、仇远、莫宁。",
+          "post": "1484106872952324096"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "听唤语义之愿五件，首位无铭探索者。",
+          "post": "1484106872952324096"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 双暴，专武优先暴击率。3C 攻击搭配攻击、共鸣效率或气动，1C 攻击。",
+          "post": "1484106872952324096"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣回路＞共鸣解放＝常态攻击＞共鸣技能＞变奏技能。",
+          "post": "1484106872952324096"
+        }
+      }
+    },
+    {
+      "id": "1501",
+      "name": "漂泊者",
+      "attribute": "衍射",
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "赫奕流明优先，备选千古洑流、裁春。",
+          "post": "1329496629260201984"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "衍射漂泊者、散华、守岸人，守岸人可换维里奈。",
+          "post": "1329496629260201984"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "此间永驻之光五件，替代可用浮星祛暗或轻云出月。",
+          "post": "1329496629260201984"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 双暴，3C 双衍射或衍射搭配共鸣效率，1C 攻击。副词条先双暴再攻击百分比。",
+          "post": "1329496629260201984"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣解放＞共鸣技能＞共鸣回路＞变奏技能＞常态攻击。",
+          "post": "1329496629260201984"
+        }
+      }
+    },
+    {
+      "id": "1502",
+      "name": "漂泊者",
+      "attribute": "衍射",
+      "blocks": {
+        "weapons": {
+          "page": 4,
+          "summary": "赫奕流明优先，备选千古洑流、裁春。",
+          "post": "1329496629260201984"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "衍射漂泊者、散华、守岸人，守岸人可换维里奈。",
+          "post": "1329496629260201984"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "此间永驻之光五件，替代可用浮星祛暗或轻云出月。",
+          "post": "1329496629260201984"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 双暴，3C 双衍射或衍射搭配共鸣效率，1C 攻击。副词条先双暴再攻击百分比。",
+          "post": "1329496629260201984"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣解放＞共鸣技能＞共鸣回路＞变奏技能＞常态攻击。",
+          "post": "1329496629260201984"
+        }
+      }
+    },
+    {
+      "id": "1510",
+      "name": "陆·赫斯",
+      "attribute": "衍射",
+      "blocks": {
+        "weapons": {
+          "page": 2,
+          "summary": "白昼之脊、脉冲协臂、擎渊怒涛。",
+          "post": "1525102733102125056"
+        },
+        "teams": {
+          "page": 3,
+          "summary": "陆·赫斯、莫宁、琳奈，琳奈可换达妮娅。",
+          "post": "1525102733102125056"
+        },
+        "echo_sets": {
+          "page": 3,
+          "summary": "流金溯真之式。",
+          "post": "1525102733102125056"
+        },
+        "echo_stats": {
+          "page": 3,
+          "summary": "4C 双暴，3C 衍射或衍射加攻击，1C 攻击。副词条依次双暴、攻击、普攻、共鸣效率。",
+          "post": "1525102733102125056"
+        },
+        "skill_priority": {
+          "page": 2,
+          "summary": "共鸣技能＝常态攻击＞共鸣回路＞共鸣解放＞变奏技能。",
+          "post": "1525102733102125056"
+        }
+      }
+    },
+    {
+      "id": "1604",
+      "name": "漂泊者",
+      "attribute": "湮灭",
+      "blocks": {
+        "weapons": {
+          "page": 15,
+          "summary": "千古洑流优先，备选赫奕流明、裁春。",
+          "post": "1581768994729197568"
+        },
+        "teams": {
+          "page": 18,
+          "summary": "湮灭漂泊者、散华、守岸人。",
+          "post": "1581768994729197568"
+        },
+        "echo_sets": {
+          "page": 16,
+          "summary": "沉日劫明套装，首位无妄者。",
+          "post": "1581768994729197568"
+        },
+        "echo_stats": {
+          "page": 17,
+          "summary": "第 17 图后暗主段正文建议 4C 双暴、3C 双湮灭、1C 攻击。副词条先双暴，再共鸣效率和解放伤害。",
+          "post": "1581768994729197568"
+        },
+        "skill_priority": {
+          "page": 17,
+          "summary": "第 17 图后暗主段正文优先回路，其次解放、技能、常态和变奏。",
+          "post": "1581768994729197568"
+        }
+      }
+    },
+    {
+      "id": "1605",
+      "name": "漂泊者",
+      "attribute": "湮灭",
+      "blocks": {
+        "weapons": {
+          "page": 15,
+          "summary": "千古洑流优先，备选赫奕流明、裁春。",
+          "post": "1581768994729197568"
+        },
+        "teams": {
+          "page": 18,
+          "summary": "湮灭漂泊者、散华、守岸人。",
+          "post": "1581768994729197568"
+        },
+        "echo_sets": {
+          "page": 16,
+          "summary": "沉日劫明套装，首位无妄者。",
+          "post": "1581768994729197568"
+        },
+        "echo_stats": {
+          "page": 17,
+          "summary": "第 17 图后暗主段正文建议 4C 双暴、3C 双湮灭、1C 攻击。副词条先双暴，再共鸣效率和解放伤害。",
+          "post": "1581768994729197568"
+        },
+        "skill_priority": {
+          "page": 17,
+          "summary": "第 17 图后暗主段正文优先回路，其次解放、技能、常态和变奏。",
+          "post": "1581768994729197568"
+        }
+      }
+    },
+    {
+      "id": "1103",
+      "name": "白芷",
+      "teams": [
+        [
+          "安可",
+          "散华",
+          "白芷"
+        ],
+        [
+          "椿",
+          "洛可可",
+          "白芷"
+        ],
+        [
+          "珂莱塔",
+          "折枝",
+          "白芷"
+        ],
+        [
+          "忌炎",
+          "莫特斐",
+          "白芷"
+        ],
+        [
+          "相里要",
+          "吟霖",
+          "白芷"
+        ]
+      ],
+      "weapons": [],
+      "originalPages": [
+        5
+      ],
+      "attribute": "冷凝",
+      "blocks": {
+        "teams": {
+          "page": 5,
+          "summary": "白芷作为通用治疗位，示例有安可／散华／白芷；椿／洛可可／白芷；珂莱塔／折枝／白芷；忌炎／莫特斐／白芷；相里要／吟霖／白芷。",
+          "post": "1402046419387817984"
+        }
+      }
+    },
+    {
+      "id": "1409",
+      "name": "卡提希娅",
+      "teams": [],
+      "weapons": [],
+      "originalPages": [
+        2
+      ],
+      "attribute": "气动",
+      "blocks": {
+        "echo_stats": {
+          "page": 2,
+          "summary": "44111 方案中 4C 暴击伤害和暴击率各一，1C 生命。副词条暴击率＝暴击伤害＞生命百分比＞普攻伤害加成＞固定生命。",
+          "post": "1457337531674349568"
+        }
+      }
+    },
+    {
+      "id": "1106",
+      "name": "釉瑚",
+      "teams": [],
+      "weapons": [],
+      "originalPages": [
+        2
+      ],
+      "attribute": "冷凝",
+      "blocks": {
+        "echo_stats": {
+          "page": 2,
+          "summary": "输出向 4C 双暴择一，两个 3C 都选冷凝伤害。保生存用 4C 治疗加成、3C 共鸣效率与攻击百分比各一。两套 1C 都选攻击百分比。副词条双暴＞共鸣效率＞攻击百分比＞共鸣技能伤害＞固定攻击。",
+          "post": "1298949140028260352"
+        }
+      }
+    },
+    {
+      "id": "1608",
+      "name": "弗洛洛",
+      "teams": [],
+      "weapons": [],
+      "originalPages": [
+        4
+      ],
+      "attribute": "湮灭",
+      "blocks": {
+        "echo_stats": {
+          "page": 4,
+          "summary": "4C 暴击率或暴击伤害，3C 一个湮灭伤害、另一个湮灭伤害或攻击，1C 攻击。副词条关注双暴、攻击百分比、共鸣技能伤害和固定攻击。",
+          "post": "1450250581910937600"
+        }
+      }
+    },
+    {
+      "id": "1402",
+      "name": "秧秧",
+      "teams": [],
+      "weapons": [],
+      "originalPages": [
+        2
+      ],
+      "attribute": "气动",
+      "blocks": {
+        "echo_stats": {
+          "page": 2,
+          "summary": "公测期普通秧秧方案，4C 暴击率或暴击伤害，3C 气动伤害或共鸣效率，1C 攻击。副词条双暴同级，其后共鸣效率、攻击加成。",
+          "post": "1246140711391916032"
+        }
+      }
+    },
+    {
+      "id": "1512",
+      "name": "莉莉",
+      "attribute": "衍射",
+      "teams": [
+        [
+          "心",
+          "锁暝",
+          "莉莉"
+        ],
+        [
+          "西格莉卡",
+          "仇远",
+          "莉莉"
+        ],
+        [
+          "嘉贝莉娜",
+          "洛瑟菈",
+          "莉莉"
+        ]
+      ],
+      "weapons": [
+        "安魂",
+        "华彩乐段",
+        "停驻之烟"
+      ],
+      "blocks": {
+        "weapons": {
+          "page": 5,
+          "summary": "专武安魂提供共鸣效率，四星可选华彩乐段，常驻可选停驻之烟。",
+          "post": "1570399787381628928"
+        },
+        "teams": {
+          "page": 6,
+          "summary": "心／锁暝／莉莉；西格莉卡／仇远／莉莉；嘉贝莉娜／洛瑟菈／莉莉。",
+          "post": "1570399787381628928"
+        },
+        "echo_sets": {
+          "page": 2,
+          "summary": "同奏队优先茜染怀想之花五件套，声骸队优先隐世回光五件套。",
+          "post": "1570399787381628928"
+        },
+        "echo_stats": {
+          "page": 2,
+          "summary": "4C 生命或治疗，3C 共鸣效率与衍射伤害，非专武可带双效率，1C 生命。效率目标约 260%，副词条再选生命百分比、暴伤和固定生命。",
+          "post": "1570399787381628928"
+        },
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣回路＞共鸣解放＞变奏技能＞常态攻击＞共鸣技能。前三项推荐 10 级，后两项 1–6 级。",
+          "post": "1570399787381628928"
+        }
+      }
+    },
+    {
+      "id": "1202",
+      "name": "炽霞",
+      "attribute": "热熔",
+      "blocks": {
+        "skill_priority": {
+          "page": 2,
+          "summary": "共鸣技能＞常态攻击＞共鸣回路＞共鸣解放＞变奏技能。",
+          "post": "1243690552765030400"
+        }
+      }
+    },
+    {
+      "id": "1403",
+      "name": "秋水",
+      "attribute": "气动",
+      "blocks": {
+        "teams": {
+          "page": 2,
+          "summary": "忌炎主 C、秋水副 C，搭配维里奈治疗增伤。",
+          "post": "1246926361535901696"
+        }
+      }
+    },
+    {
+      "id": "1303",
+      "name": "渊武",
+      "attribute": "导电",
+      "blocks": {
+        "weapons": {
+          "page": 2,
+          "summary": "防御向优先袍泽之固，备选呼啸重音或远行者臂铠·破障。",
+          "post": "1255658606971404288"
+        }
+      }
+    },
+    {
+      "id": "1405",
+      "name": "鉴心",
+      "attribute": "气动",
+      "blocks": {
+        "echo_stats": {
+          "page": 2,
+          "summary": "输出路线 4C 暴伤，3C 攻击与气动伤害，1C 攻击，副词条优先双暴。治疗路线 4C 治疗，3C 攻击与效率，1C 攻击，副词条优先共鸣效率。",
+          "post": "1259309786184110080"
+        },
+        "skill_priority": {
+          "page": 2,
+          "summary": "共鸣回路＞共鸣解放＞共鸣技能＞常态攻击＞变奏技能。",
+          "post": "1259309786184110080"
+        }
+      }
+    },
+    {
+      "id": "1504",
+      "name": "灯灯",
+      "attribute": "衍射",
+      "blocks": {
+        "teams": {
+          "page": 1,
+          "summary": "协同合轴可选今汐／灯灯／维里奈；合轴双 C 可选灯灯／散华／守岸人。",
+          "post": "1316765770964029440"
+        },
+        "skill_priority": {
+          "page": 1,
+          "summary": "共鸣回路＞共鸣解放＞常态攻击＞共鸣技能＞变奏技能。",
+          "post": "1316765770964029440"
+        }
+      }
+    },
+    {
+      "id": "1107",
+      "name": "珂莱塔",
+      "attribute": "冷凝",
+      "blocks": {
+        "skill_priority": {
+          "page": 3,
+          "summary": "共鸣解放＞共鸣技能＞共鸣回路＞变奏技能＞常态攻击。",
+          "post": "1374665434224709632"
+        }
+      }
+    }
+  ]
+}

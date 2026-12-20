@@ -1,3 +1,4 @@
+import batch from '../../src/game_assistant/guide_batch.json' with { type: 'json' }
 // Public guide summaries checked against Kurobbs sources; see docs/wuwa-guides.md.
 import checks from '../../src/game_assistant/guide_image_reviews.json' with { type: 'json' }
 const catalog = {
@@ -474,11 +475,11 @@ const catalog = {
         },
         {
           "key": "teams",
-          "text": "清宵／达妮娅或琳奈／莫宁；爱弥斯／琳奈／莫宁；嘉贝莉娜／露帕／莫宁；莫宁／琳奈／绯雪。",
+          "text": "清宵／达妮娅／莫宁；清宵／琳奈／莫宁；爱弥斯／琳奈／莫宁；嘉贝莉娜／露帕／莫宁。",
           "sourceId": "1548505398750740480",
-          "locator": "原帖正文／配图",
+          "locator": "正文第 19—23 段",
           "status": "reviewed",
-          "note": "绯雪队来自 10 月原帖第 8 张图。"
+          "note": ""
         },
         {
           "key": "echo_sets",
@@ -494,7 +495,7 @@ const catalog = {
           "sourceId": "1548505398750740480",
           "locator": "原帖正文／配图",
           "status": "reviewed",
-          "note": "10 月原帖副词条顺序：共鸣效率＞共鸣解放＞防御百分比＞暴击／暴伤。"
+          "note": ""
         },
         {
           "key": "skill_priority",
@@ -858,9 +859,9 @@ const catalog = {
         },
         {
           "key": "teams",
-          "text": "弗洛洛／坎特蕾拉／洛可可；今汐／坎特蕾拉／守岸人；坎特蕾拉／柯莱塔／散华或守岸人。",
+          "text": "弗洛洛／坎特蕾拉／洛可可；今汐／坎特蕾拉／守岸人。",
           "sourceId": "1405488970391773184",
-          "locator": "原帖正文／配图",
+          "locator": "原帖第 10、11 张图",
           "status": "reviewed",
           "note": ""
         },
@@ -870,7 +871,7 @@ const catalog = {
           "sourceId": "1405488970391773184",
           "locator": "原帖正文／配图",
           "status": "reviewed",
-          "note": "另一原帖：输出幽夜隐匿之帷（首位罗蕾莱），辅助轻云出月或高天共奏之曲（首位无常凶鹭或赫卡忒）。"
+          "note": ""
         },
         {
           "key": "echo_stats",
@@ -1124,9 +1125,9 @@ const catalog = {
         },
         {
           "key": "teams",
-          "text": "弗洛洛／坎特蕾拉／守岸人。原帖列仇远、湮灭漂泊者为二号位替代，洛可可、卜灵、维里奈为三号位替代；另一原帖：弗洛洛／洛可可／坎特蕾拉，弗洛洛／西格莉卡／坎特蕾拉。",
+          "text": "弗洛洛／坎特蕾拉／守岸人。二号位可换仇远或湮灭漂泊者，三号位可换洛可可、卜灵或维里奈。",
           "sourceId": "1506945498058407936",
-          "locator": "原帖正文／配图",
+          "locator": "正文第 27 段",
           "status": "reviewed",
           "note": ""
         },
@@ -1152,7 +1153,7 @@ const catalog = {
           "sourceId": "1506945498058407936",
           "locator": "原帖正文／配图",
           "status": "reviewed",
-          "note": "另一原帖顺序：常态攻击＞共鸣解放＞共鸣回路＞变奏技能＞共鸣技能。"
+          "note": ""
         }
       ]
     },
@@ -1193,9 +1194,9 @@ const catalog = {
         },
         {
           "key": "teams",
-          "text": "集谐：陆·赫斯／琳奈／莫宁，清宵／琳奈／莫宁；震谐：爱弥斯／琳奈／莫宁，绯雪／琳奈／千咲或穗穗；另有琳奈／秧秧·玄翎／千咲。",
+          "text": "集谐可选陆·赫斯或清宵搭配琳奈和莫宁。震谐可用爱弥斯／琳奈／莫宁，或绯雪／琳奈／千咲或穗穗。",
           "sourceId": "1563374474371829760",
-          "locator": "正文第 16—25 段",
+          "locator": "正文第 17—22 段",
           "status": "reviewed",
           "note": ""
         },
@@ -1213,7 +1214,7 @@ const catalog = {
           "sourceId": "1563374474371829760",
           "locator": "正文第 12—15 段",
           "status": "reviewed",
-          "note": "旧原帖副词条顺序为双暴＞攻击百分比＞普攻伤害＞效率。"
+          "note": ""
         },
         {
           "key": "skill_priority",
@@ -1278,13 +1279,13 @@ const catalog = {
           "sourceId": "1505188550595227648",
           "locator": "原帖正文／配图",
           "status": "reviewed",
-          "note": "10 月原帖另列焰光裁定、擎渊怒涛，未标先后。"
+          "note": ""
         },
         {
           "key": "teams",
-          "text": "奥古斯塔／尤诺／守岸人；忌炎／尤诺／治疗；尤诺／莫宁／琳奈；尤诺／景燃／守岸人。",
+          "text": "奥古斯塔／尤诺／守岸人；忌炎／尤诺／维里奈；尤诺／莫宁／琳奈；尤诺／鉴心／守岸人。",
           "sourceId": "1505188550595227648",
-          "locator": "原帖正文／配图",
+          "locator": "正文第 31—34 段",
           "status": "reviewed",
           "note": ""
         },
@@ -1371,7 +1372,7 @@ const catalog = {
           "sourceId": "1531919072346259456",
           "locator": "原帖正文／配图",
           "status": "reviewed",
-          "note": "另一原帖副词条：双暴＞共鸣效率＞攻击＞共鸣解放。"
+          "note": ""
         },
         {
           "key": "skill_priority",
@@ -1440,9 +1441,9 @@ const catalog = {
         },
         {
           "key": "teams",
-          "text": "千咲／卡提希娅／夏空；千咲／琳奈／绯雪；千咲／爱弥斯／达妮娅；千咲／赞妮／菲比；千咲／洛瑟菈／绯雪。",
+          "text": "千咲／卡提希娅／夏空；千咲／琳奈／绯雪；千咲／爱弥斯／达妮娅；千咲／赞妮／菲比。",
           "sourceId": "1509863200259584000",
-          "locator": "原帖正文／配图",
+          "locator": "正文第 22—25 段",
           "status": "reviewed",
           "note": ""
         },
@@ -1755,7 +1756,7 @@ const catalog = {
         },
         {
           "key": "teams",
-          "text": "秧秧·玄翎／丽贝卡／千咲；也可用莫特斐或弗洛洛替代丽贝卡；另一原帖第三位也可用琳奈、守岸人或维里奈。",
+          "text": "秧秧·玄翎／丽贝卡／千咲；秧秧·玄翎／莫特斐／千咲；秧秧·玄翎／弗洛洛／千咲。",
           "sourceId": "1525073254006886400",
           "locator": "原帖第 6 张图",
           "status": "reviewed",
@@ -1783,7 +1784,7 @@ const catalog = {
           "sourceId": "1525073254006886400",
           "locator": "原帖第 3 张图",
           "status": "reviewed",
-          "note": "另一原帖（鹄耀）先给回路＞解放＞常态≈技能≈变奏，下一段又称共鸣技能永远第一优先，前后矛盾，未采用。"
+          "note": ""
         }
       ]
     },
@@ -2991,5 +2992,33 @@ for (const review of checks.filter(r => r.game === 'wuthering_waves')) {
     section.text = block.summary
     section.locator = '原帖第 ' + block.page + ' 张图'
   }
+}
+
+// A checked image can fill an unresolved field. Keep its own provenance even
+// when the other four fields come from a newer edition.
+const fields = ['weapons','teams','echo_sets','echo_stats','skill_priority']
+catalog.updatedAt = batch.checked
+for (const row of batch.wuthering_waves) {
+  let guide = catalog.guides.find(g => g.id === row.id)
+  if (guide && guide.name !== row.name) throw new Error('攻略角色不匹配')
+  if (!guide) {
+    guide = {id:row.id,name:row.name,attribute:row.attribute || '',sources:[],sections:[]}
+    catalog.guides.push(guide)
+  }
+  const sections = new Map(guide.sections.map(section=>[section.key,section]))
+  for (const key of fields) {
+    const block = row.blocks[key]
+    if (!block || sections.get(key)?.status==='reviewed') continue
+    const source = batch.sources[block.post]
+    if (!guide.sources.some(s=>s.id===block.post)) {
+      guide.sources.push({id:block.post,title:source.title,author:source.author,url:source.url,
+        version:source.version,kind:'article'})
+    }
+    sections.set(key,{key,text:block.summary,sourceId:block.post,status:'reviewed',
+      locator:'原帖第 '+block.page+' 张图',note:source.version ? '' : '原帖未标版本，请留意适用条件。'})
+  }
+  guide.sections = fields.map(key=>sections.get(key) || {key,status:'pending',text:'',
+    sourceId:guide.sources[0].id,note:'原图未能确认，待核验。'})
+  guide.reviewedAt = batch.checked
 }
 export default catalog

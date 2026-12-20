@@ -16,13 +16,13 @@ test('forms stay distinct and gear matches actual observations only',()=>{
 })
 
 test('exact alias and zero form match a complete team, no cross-account carryover',()=>{
-  const roles=[{id:1057},{name:'黑羽'},{name:'哈妮娅'},{name:'伊洛伊',weapon:{name:'预备备'}}]
-  const result=guideFit('nte',{id:'明音'},roles)
-  assert.deepEqual(result.teams[0].names,['明音','黑羽','哈尼娅','伊洛伊'])
+  const roles=[{name:'卡厄斯'},{name:'哈索尔'},{name:'哈妮娅'},{id:1051}]
+  const result=guideFit('nte',{id:'哈索尔'},roles)
+  assert.deepEqual(result.teams[0].names,['卡厄斯','哈索尔','主角·零','哈尼娅'])
   assert.deepEqual(result.teams[0].missing,[])
-  roles[2]={id:1046}
-  assert.deepEqual(guideFit('nte',{id:'明音'},roles).teams[0].missing,[])
-  assert.equal(guideFit('nte',{id:'明音'},[]).hasRoster,false)
+  roles[3]={id:1046}
+  assert.deepEqual(guideFit('nte',{id:'哈索尔'},roles).teams[0].missing,[])
+  assert.equal(guideFit('nte',{id:'哈索尔'},[]).hasRoster,false)
 })
 
 test('Endfield matches exact names, independent of instance ID',()=>{

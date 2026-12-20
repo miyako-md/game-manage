@@ -91,20 +91,44 @@ def test_roster_is_static_entries_then_default_weight_roles():
         (g['id'], g['name'], g['attribute']) for g in static]
     assert all(r['static'] for r in rows[:len(static)])
     extra = rows[len(static):]
-    assert extra and all(not r['static'] for r in extra)
-    assert {'character_id': '1311', 'name': '心', 'attribute': '', 'static': False} in extra
+    defaults = json.loads((guide_jobs.ROOT / 'assessment-defaults-wuwa.json').read_text(encoding='utf-8'))['characters']
+    assert {r['character_id'] for r in extra} == set(defaults) - {g['id'] for g in static}
+    assert all(not r['static'] for r in extra)
+    assert {'character_id': '1311', 'name': '心', 'attribute': '导电', 'static': True} in rows
     # Rover forms are searched as 漂泊者 + attribute, the only form the title filter accepts.
-    assert {'character_id': '1501', 'name': '漂泊者', 'attribute': '衍射', 'static': False} in extra
+    assert {'character_id': '1501', 'name': '漂泊者', 'attribute': '衍射', 'static': True} in rows
     assert all(r['attribute'] == '' for r in extra if r['name'] != '漂泊者')
     assert len({r['character_id'] for r in rows}) == len(rows)
     for row in rows:  # every entry is a valid search key
         Search(character_id=row['character_id'], name=row['name'], attribute=row['attribute'])
-    assert '1482734021209260032' in static_sources('1102') and static_sources('1311') == frozenset()
+    assert '1482734021209260032' in static_sources('1102') and '1555005846752059392' in static_sources('1311')
     rows[0]['name'] = 'changed'
     assert guide_roster()[0]['name'] != 'changed'
 
 
-def test_pending_needs_a_post_newer_than_the_guide_on_display():
+@pytest.fixture
+def partial_catalog(tmp_path, monkeypatch):
+    # Keep a role and a Rover form in the defaults only, even when production is complete.
+    (tmp_path / 'qq').mkdir()
+    guide = dict(id='1102', name='散华', attribute='冷凝',
+                 sources=[dict(id='1482734021209260032', publishedAt='2026-03-15 13:35')])
+    defaults = {'1102': {'name': '散华'}, '1311': {'name': '心'}, '1501': {'name': '漂泊者·衍射'}}
+    (tmp_path / 'qq/role_guides.json').write_text(json.dumps({'guides': {'wuthering_waves': [guide]}}), encoding='utf-8')
+    (tmp_path / 'assessment-defaults-wuwa.json').write_text(json.dumps({'characters': defaults}), encoding='utf-8')
+    monkeypatch.setattr(guide_jobs, 'ROOT', tmp_path)
+    monkeypatch.setattr(guide_jobs, '_roster', guide_jobs._roster.__wrapped__)
+
+
+def test_default_weight_roles_are_appended_once_with_searchable_form_names(partial_catalog):
+    assert guide_roster() == [
+        dict(character_id='1102', name='散华', attribute='冷凝', static=True),
+        dict(character_id='1311', name='心', attribute='', static=False),
+        dict(character_id='1501', name='漂泊者', attribute='衍射', static=False),
+    ]
+    assert static_sources('1311') == frozenset()
+
+
+def test_pending_needs_a_post_newer_than_the_guide_on_display(partial_catalog):
     def value(published, active=None):
         return {'candidates': [{'id': '7', 'kind': 'article', 'author_id': '10525366', 'published_at': published}],
                 'active_guide': active}
@@ -287,7 +311,7 @@ def test_status_shape_with_empty_caches(tmp_path):
     assert all(p['fetched_at'] is None and p['stale'] and not p['error'] for p in status['nte']['posts'])
 
 
-def test_pending_ignores_static_and_active_sources(tmp_path):
+def test_pending_ignores_static_and_active_sources(tmp_path, partial_catalog):
     path = tmp_path / 'public.wuwa-guides.sqlite3'
     updates = GuideUpdates(path)
     job = GuideJob(updates, TowerGuides(path), GuideService(tmp_path / 'nte.sqlite3'))

@@ -73,4 +73,15 @@ def test_new_post_does_not_relabel_reviewed_summary():
     assert role['source_id']==561880
     assert next(s for s in catalog['sources'] if s['id']==role['source_id'])['version']=='1.6'
     card,_=reply('nte','安魂曲',datetime.now(timezone.utc))
+    assert len(card['sections'])==5 and '待核验' not in card_to_text(card)
+
+
+def test_blank_sections_are_not_counted_as_advice(monkeypatch):
+    from game_assistant.qq import guides
+    catalog = deepcopy(guides.catalog())
+    row = next(g for g in catalog['guides']['nte'] if g['name']=='安魂曲')
+    for part in row['sections'][-2:]:
+        part.update(text='', items=[], note='待核验')
+    monkeypatch.setattr(guides, 'catalog', lambda:catalog)
+    card,_=reply('nte','安魂曲',datetime.now(timezone.utc))
     assert len(card['sections'])==3 and '待核验' in card_to_text(card)
