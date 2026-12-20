@@ -11,7 +11,7 @@ def catalog():
 
 def guide_fit(game, guide, roles):
     index = catalog().get(game, {})
-    data = (guide if game == 'endfield' or guide.get('supplement_url')
+    data = (guide if game == 'endfield' or guide.get('image_review') or guide.get('supplement_url')
             else index.get('guides', {}).get(str(guide.get('id'))))
     if not data or not roles:
         return None

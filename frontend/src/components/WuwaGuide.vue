@@ -56,7 +56,7 @@ function receiveGuide(value) {
           <details data-render-collapsed><summary>资料详情</summary><p>{{ stateLabel(section.status) }}</p><p v-if="section.note" class="guide-note">{{ section.note }}</p><p v-if="section.locator" class="wuwa-meta guide-locator">出处：{{ section.locator }}</p></details>
           <footer v-if="sourceFor(section)">
             <span class="guide-version">{{ guideVersion(sourceFor(section)) }}</span>
-            <span>{{ sourceFor(section).author }}</span>
+            <span>{{ sourceFor(section).author }}</span><span v-if="section.locator">{{ section.locator }}</span>
             <a v-if="guideSourceUrl(sourceFor(section).url)" :href="guideSourceUrl(sourceFor(section).url)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">查看原帖 ↗</a>
           </footer>
         </article>

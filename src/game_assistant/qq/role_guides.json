@@ -379,7 +379,7 @@
         "sections": [
           {
             "key": "weapons",
-            "text": "可选栖霞饮露；原帖另比较星序协响、奇幻变奏、渊海回声等充能武器，需结合队伍与治疗需求。",
+            "text": "栖霞饮露提供队伍增益。星序协响无法触发队伍增益，四星可选奇幻变奏，亦可参考渊海回声。",
             "sourceId": "1533054619949035520",
             "locator": "原帖第 5 张图",
             "status": "reviewed",
@@ -397,7 +397,7 @@
           },
           {
             "key": "echo_sets",
-            "text": "羽落空尘之歌五件套；隐世回光五件套也是原帖提供的治疗方案。",
+            "text": "羽落空尘之歌五件套，或选隐世回光五件套。",
             "sourceId": "1533054619949035520",
             "locator": "原帖第 2 张图",
             "status": "reviewed",
@@ -406,7 +406,7 @@
           },
           {
             "key": "echo_stats",
-            "text": "优先满足约 260% 效率；4C 治疗或生命，3C 补效率，1C 生命。低链治疗方向优先生命。",
+            "text": "低链治疗先满足约 260% 共鸣效率。4C 治疗或生命，3C 补效率，1C 生命。副词条达标后优先生命百分比或暴击伤害。",
             "sourceId": "1533054619949035520",
             "locator": "原帖第 2 张图",
             "status": "reviewed",
@@ -415,7 +415,7 @@
           },
           {
             "key": "skill_priority",
-            "text": "解放＞变奏＞技能＞回路＞常态；原图建议解放、变奏 10 级，技能 8–10 级。",
+            "text": "解放＞变奏＞技能＞回路＞常态。对应推荐等级为 10、10、8–10、6–8、1–6。",
             "sourceId": "1533054619949035520",
             "locator": "原帖第 3 张图",
             "status": "reviewed",
@@ -423,6 +423,7 @@
             "title": "技能加点优先级"
           }
         ],
+        "reviewedAt": "2026-12-20",
         "game": "wuthering_waves",
         "image": "https://web-static.kurobbs.com/adminConfig/27/role_icon/1785377968800.png",
         "asset_hints": [
@@ -439,9 +440,10 @@
           "https://web-static.kurobbs.com/adminConfig/27/role_icon/1779251630175.png",
           "https://web-static.kurobbs.com/adminConfig/88/element_group_pic/1783653420139.png",
           "https://web-static.kurobbs.com/adminConfig/88/element_group_pic/1735783150223.png",
-          "https://web-static.kurobbs.com/adminConfig/114/role_attribute_icon/1766625923096.png",
           "https://web-static.kurobbs.com/adminConfig/114/role_attribute_icon/1766625436697.png",
+          "https://web-static.kurobbs.com/adminConfig/114/role_attribute_icon/1766625923096.png",
           "https://web-static.kurobbs.com/adminConfig/114/role_attribute_icon/1766625484466.png",
+          "https://web-static.kurobbs.com/adminConfig/114/role_attribute_icon/1766625791807.png",
           "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1784984003290.png",
           "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1784983957441.png",
           "https://web-static.kurobbs.com/adminConfig/36/role_skill_icon/1784983528954.png",
@@ -6659,6 +6661,147 @@
           "https://webstatic.tajiduo.com/bbs/pic/player_027_256.png",
           "https://webstatic.tajiduo.com/bbs/yh-game-records-web-source/character/fork/fork_arachne.png",
           "https://webstatic.tajiduo.com/bbs/yh-game-records-web-source/character/suit/detail/suit10.png",
+          "https://webstatic.tajiduo.com/bbs/yh-game-records-web-source/character/suit/detail/suit12.png"
+        ]
+      },
+      {
+        "id": "妮夏",
+        "name": "妮夏",
+        "aliases": [],
+        "element": "魂",
+        "role": "主 C",
+        "status": "reviewed",
+        "reviewed_at": "2026-12-20",
+        "source_id": 561880,
+        "pages": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "sections": [
+          {
+            "key": "weapons",
+            "title": "弧盘推荐",
+            "items": [
+              "首选限定弧盘 e8=Q#，备选依次为行进于时间之外、海特洛的安宁、无畏之绵。"
+            ],
+            "pages": [
+              4
+            ],
+            "note": "",
+            "sourceId": 561880,
+            "text": "首选限定弧盘 e8=Q#，备选依次为行进于时间之外、海特洛的安宁、无畏之绵。"
+          },
+          {
+            "key": "teams",
+            "title": "配队推荐",
+            "items": [
+              "妮夏、达芙蒂尔、早雾、伊洛伊；达芙蒂尔可换安魂曲，早雾可换黑羽。"
+            ],
+            "pages": [
+              4
+            ],
+            "note": "",
+            "sourceId": 561880,
+            "text": "妮夏、达芙蒂尔、早雾、伊洛伊；达芙蒂尔可换安魂曲，早雾可换黑羽。"
+          },
+          {
+            "key": "sets",
+            "title": "卡带配装",
+            "items": [
+              "首选恶魔之血·诅咒。零觉且该套词条不佳时可用静谧山庄。驱动块拼法见原帖第 2 页。"
+            ],
+            "pages": [
+              2
+            ],
+            "note": "",
+            "sourceId": 561880,
+            "text": "首选恶魔之血·诅咒。零觉且该套词条不佳时可用静谧山庄。驱动块拼法见原帖第 2 页。"
+          },
+          {
+            "key": "stats",
+            "title": "卡带词条",
+            "items": [
+              "主词条优先暴击率，二觉或五阶专武可优先暴击伤害。副词条双暴同级，其次伤害增加、攻击力百分比。"
+            ],
+            "pages": [
+              2
+            ],
+            "note": "",
+            "sourceId": 561880,
+            "text": "主词条优先暴击率，二觉或五阶专武可优先暴击伤害。副词条双暴同级，其次伤害增加、攻击力百分比。"
+          },
+          {
+            "key": "skills",
+            "title": "技能加点",
+            "items": [
+              "变轨技能（E）＞极轨终结（Q）＞普通攻击（A）＞援护技。"
+            ],
+            "pages": [
+              3
+            ],
+            "note": "",
+            "sourceId": 561880,
+            "text": "变轨技能（E）＞极轨终结（Q）＞普通攻击（A）＞援护技。"
+          }
+        ],
+        "teams": [
+          [
+            "妮夏",
+            "达芙蒂尔",
+            "早雾",
+            "伊洛伊"
+          ],
+          [
+            "妮夏",
+            "达芙蒂尔",
+            "黑羽",
+            "伊洛伊"
+          ],
+          [
+            "妮夏",
+            "安魂曲",
+            "早雾",
+            "伊洛伊"
+          ],
+          [
+            "妮夏",
+            "安魂曲",
+            "黑羽",
+            "伊洛伊"
+          ]
+        ],
+        "weapons": [
+          "e8=Q#",
+          "行进于时间之外",
+          "海特洛的安宁",
+          "无畏之绵"
+        ],
+        "image_review": true,
+        "game": "nte",
+        "image": "",
+        "sources": [
+          {
+            "id": 561880,
+            "title": "异环角色 | V1.6妮夏培养攻略一图流",
+            "author": "轩儿Zero",
+            "version": "1.6",
+            "fingerprint": "0d17b7f256b1640dbd97f44e02adbf53b30c33a253241857d8cbd7a5b96f63db",
+            "url": "https://www.tajiduo.com/bbs/index.html#/post?postId=561880&id=2"
+          }
+        ],
+        "asset_hints": [
+          "https://webstatic.tajiduo.com/bbs/yh-game-records-web-source/character/fork/fork_time.png",
+          "https://webstatic.tajiduo.com/bbs/yh-game-records-web-source/character/fork/fork_policerat.png",
+          "https://webstatic.tajiduo.com/bbs/yh-game-records-web-source/character/fork/fork_blastcandy.png",
+          "https://webstatic.tajiduo.com/bbs/pic/player_005_256.png",
+          "https://webstatic.tajiduo.com/bbs/pic/player_003_256.png",
+          "https://webstatic.tajiduo.com/bbs/pic/player_075_256.png",
+          "https://webstatic.tajiduo.com/bbs/pic/player_004_256.png",
+          "https://webstatic.tajiduo.com/bbs/pic/player_042_256.png",
+          "https://webstatic.tajiduo.com/bbs/yh-game-records-web-source/character/suit/detail/suit3.png",
           "https://webstatic.tajiduo.com/bbs/yh-game-records-web-source/character/suit/detail/suit12.png"
         ]
       }

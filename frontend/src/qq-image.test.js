@@ -791,3 +791,11 @@ test('Poster calendar merges same-day milestones into one marker; display numera
  const label=css.match(/\.ov-pcal-point-copy strong \{[^}]*\}/)?.[0]||''
  assert.ok(label&&!/text-overflow|white-space: nowrap|overflow: hidden/.test(label),label)
 })
+
+test('image-only placeholders do not count as guide advice',()=>{
+ const guide={id:'示例',name:'示例',sources:[],sections:[
+  {key:'teams',text:'   ',note:'请查看原图'}, {key:'stats',text:''}, {key:'skills',text:'优先战技'},
+ ]}
+ const model=viewModel({command:'异环 攻略 示例',snapshot:{kind:'guide',game:'nte',as_of:'2026-12-20T08:00:00+08:00',display_data:{guide}}})
+ assert.deepEqual(model.panels.filter(p=>p.type==='guide_visual').map(p=>p.sectionKey),['skills'])
+})

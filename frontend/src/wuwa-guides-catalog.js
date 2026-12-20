@@ -1,5 +1,6 @@
 // Public guide summaries checked against Kurobbs sources; see docs/wuwa-guides.md.
-export default {
+import checks from '../../src/game_assistant/guide_image_reviews.json' with { type: 'json' }
+const catalog = {
   "updatedAt": "2026-09-25",
   "selection": "较新优先，旧版标注",
   "guides": [
@@ -2979,3 +2980,16 @@ export default {
     }
   ]
 }
+
+for (const review of checks.filter(r => r.game === 'wuthering_waves')) {
+  const guide = catalog.guides.find(g => g.id === review.id && g.name === review.name)
+  const source = guide?.sources.find(s => s.id === review.post && s.version === review.version && s.url === review.url)
+  if (!source || !guide.sections.every(s => s.sourceId === source.id && review.blocks[s.key]?.verified)) continue
+  guide.reviewedAt = review.checked
+  for (const section of guide.sections) {
+    const block = review.blocks[section.key]
+    section.text = block.summary
+    section.locator = '原帖第 ' + block.page + ' 张图'
+  }
+}
+export default catalog

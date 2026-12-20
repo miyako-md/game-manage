@@ -18,9 +18,9 @@ def post(content='<p>配装说明</p>', image='https://bbs-upload.tajiduo.com/te
 
 def test_catalog_covers_source_pages_and_distinguishes_reviewed_from_original_only():
     catalog = guide_catalog()
-    assert len(catalog['guides']) == 24
+    assert len(catalog['guides']) == 25
     reviewed = [g for g in catalog['guides'] if g['status'] == 'reviewed']
-    assert len(reviewed) == 6
+    assert len(reviewed) == 7
     # 明音 (V1.4, post 515374) was checked later than the V1.3 catalog and says so.
     mingyin = next(g for g in catalog['guides'] if g['name'] == '明音')
     assert (mingyin['aliases'], mingyin['source_id'], mingyin['reviewed_at']) == (['明音凛'], 515374, '2026-10-28')

@@ -1,0 +1,373 @@
+[
+  {
+    "game": "nte",
+    "id": "妮夏",
+    "name": "妮夏",
+    "post": "561880",
+    "title": "异环角色 | V1.6妮夏培养攻略一图流",
+    "author": "轩儿Zero",
+    "url": "https://www.tajiduo.com/bbs/index.html#/post?postId=561880&id=2",
+    "version": "1.6",
+    "checked": "2026-12-20",
+    "pages": {
+      "1": {
+        "file": "1.jpg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "d26798ee46cdce7a0667e38704f17a108e14439bc6b43edc3257ee4717107534"
+      },
+      "4": {
+        "file": "4.jpg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "ccc1846fc41853dedaeb8f970884108a7a2e555773f94ec91660f1f63ea55f53"
+      },
+      "2": {
+        "file": "2.jpg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "cda6e63b823289c1a895286aca7bb34301eaf7f3417768bd4eedf276a406b48e"
+      },
+      "3": {
+        "file": "3.jpg",
+        "width": 1200,
+        "height": 1600,
+        "sha256": "a11932f9c38ecb737b0160239be2e7491e933786ba2e6b15e0b378fc45ddafdf"
+      }
+    },
+    "blocks": {
+      "identity": {
+        "page": 1,
+        "box": [
+          0,
+          0,
+          1200,
+          1600
+        ],
+        "summary": "妮夏 · 魂属性主 C",
+        "verified": true,
+        "ocr": "uncertain"
+      },
+      "weapons": {
+        "page": 4,
+        "box": [
+          45,
+          150,
+          1150,
+          530
+        ],
+        "summary": "首选限定弧盘 e8=Q#，备选依次为行进于时间之外、海特洛的安宁、无畏之绵。",
+        "verified": true,
+        "ocr": "review"
+      },
+      "teams": {
+        "page": 4,
+        "box": [
+          45,
+          680,
+          1150,
+          1500
+        ],
+        "summary": "妮夏、达芙蒂尔、早雾、伊洛伊；达芙蒂尔可换安魂曲，早雾可换黑羽。",
+        "verified": true,
+        "ocr": "uncertain"
+      },
+      "sets": {
+        "page": 2,
+        "box": [
+          40,
+          180,
+          465,
+          400
+        ],
+        "summary": "首选恶魔之血·诅咒。零觉且该套词条不佳时可用静谧山庄。驱动块拼法见原帖第 2 页。",
+        "verified": true,
+        "ocr": "review"
+      },
+      "stats": {
+        "page": 2,
+        "box": [
+          45,
+          1010,
+          455,
+          1490
+        ],
+        "summary": "主词条优先暴击率，二觉或五阶专武可优先暴击伤害。副词条双暴同级，其次伤害增加、攻击力百分比。",
+        "verified": true,
+        "ocr": "review"
+      },
+      "skills": {
+        "page": 3,
+        "box": [
+          46,
+          164,
+          860,
+          490
+        ],
+        "summary": "变轨技能（E）＞极轨终结（Q）＞普通攻击（A）＞援护技。",
+        "verified": true,
+        "ocr": "review"
+      }
+    },
+    "teams": [
+      [
+        "妮夏",
+        "达芙蒂尔",
+        "早雾",
+        "伊洛伊"
+      ],
+      [
+        "妮夏",
+        "达芙蒂尔",
+        "黑羽",
+        "伊洛伊"
+      ],
+      [
+        "妮夏",
+        "安魂曲",
+        "早雾",
+        "伊洛伊"
+      ],
+      [
+        "妮夏",
+        "安魂曲",
+        "黑羽",
+        "伊洛伊"
+      ]
+    ],
+    "weapons": [
+      "e8=Q#",
+      "行进于时间之外",
+      "海特洛的安宁",
+      "无畏之绵"
+    ],
+    "fingerprint": "0d17b7f256b1640dbd97f44e02adbf53b30c33a253241857d8cbd7a5b96f63db",
+    "element": "魂",
+    "role": "主 C",
+    "originalPages": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "approval": "2937f42f2768832e23dfe32f2d2ad17914b242ca4207dd56b02309e703aa9bbd"
+  },
+  {
+    "game": "wuthering_waves",
+    "id": "1110",
+    "name": "穗穗",
+    "post": "1533054619949035520",
+    "title": "鸣潮角色 | V3.5穗穗培养攻略一图流",
+    "author": "轩儿Xuaner",
+    "url": "https://www.kurobbs.com/forum/post/1533054619949035520",
+    "version": "3.5",
+    "checked": "2026-12-20",
+    "pages": {
+      "1": {
+        "file": "1.jpg",
+        "width": 1073,
+        "height": 1417,
+        "sha256": "ec575f9aef4000d241428b50cd9e3c8c251b4a99419b07ed2c110f74c4933fcd"
+      },
+      "5": {
+        "file": "5.jpg",
+        "width": 1073,
+        "height": 1417,
+        "sha256": "7a7dca5b2942c89aaeb1b16379db1029302c0653fdced9a8ff3a75820664f717"
+      },
+      "6": {
+        "file": "6.jpg",
+        "width": 1073,
+        "height": 1417,
+        "sha256": "256eebb3c81c00daa93c65133e86333ed07b9a923e5c0fd17180d8adb6d80021"
+      },
+      "2": {
+        "file": "2.jpg",
+        "width": 1073,
+        "height": 1417,
+        "sha256": "4e096f7e480cc9dfe00ab1d4bbcfe751b00dda40d1876eea0e3a7cca5713c934"
+      },
+      "3": {
+        "file": "3.jpg",
+        "width": 1073,
+        "height": 1417,
+        "sha256": "55794bca770dc163d6a71ef96a9824a8b964171c22f8b06b7c283eefe36d6a99"
+      }
+    },
+    "blocks": {
+      "identity": {
+        "page": 1,
+        "box": [
+          0,
+          0,
+          1073,
+          1417
+        ],
+        "summary": "穗穗 · 冷凝",
+        "verified": true,
+        "ocr": "uncertain"
+      },
+      "weapons": {
+        "page": 5,
+        "box": [
+          44,
+          135,
+          1034,
+          503
+        ],
+        "summary": "栖霞饮露提供队伍增益。星序协响无法触发队伍增益，四星可选奇幻变奏，亦可参考渊海回声。",
+        "verified": true,
+        "ocr": "review"
+      },
+      "teams": {
+        "page": 6,
+        "box": [
+          43,
+          145,
+          1032,
+          1311
+        ],
+        "summary": "秧秧·玄翎／千咲／穗穗；绯雪／洛瑟菈／穗穗；爱弥斯／达妮娅／穗穗。",
+        "verified": true,
+        "ocr": "uncertain"
+      },
+      "echo_sets": {
+        "page": 2,
+        "box": [
+          235,
+          145,
+          1035,
+          674
+        ],
+        "summary": "羽落空尘之歌五件套，或选隐世回光五件套。",
+        "verified": true,
+        "ocr": "uncertain"
+      },
+      "echo_stats": {
+        "page": 2,
+        "box": [
+          46,
+          145,
+          1035,
+          1200
+        ],
+        "summary": "低链治疗先满足约 260% 共鸣效率。4C 治疗或生命，3C 补效率，1C 生命。副词条达标后优先生命百分比或暴击伤害。",
+        "verified": true,
+        "ocr": "uncertain"
+      },
+      "skill_priority": {
+        "page": 3,
+        "box": [
+          45,
+          1018,
+          1034,
+          1335
+        ],
+        "summary": "解放＞变奏＞技能＞回路＞常态。对应推荐等级为 10、10、8–10、6–8、1–6。",
+        "verified": true,
+        "ocr": "uncertain"
+      }
+    },
+    "approval": "cd09fda1e5db072578063e12af8c10d55d64acd2653dc30c790e322b2abddce3"
+  },
+  {
+    "game": "endfield",
+    "id": "yvonne",
+    "name": "伊冯",
+    "post": "775333288578384886",
+    "title": "伊冯培养一图流攻略",
+    "author": "梦弈笑",
+    "url": "https://www.taptap.cn/moment/775333288578384886",
+    "version": null,
+    "checked": "2026-12-20",
+    "pages": {
+      "1": {
+        "file": "1.png",
+        "width": 1500,
+        "height": 2800,
+        "sha256": "b885231ce5ed99e26bde131cca41ee15718e8e398a86406a6bd089b348224a10"
+      }
+    },
+    "blocks": {
+      "identity": {
+        "page": 1,
+        "box": [
+          31,
+          330,
+          670,
+          590
+        ],
+        "summary": "伊冯",
+        "verified": true,
+        "ocr": "uncertain"
+      },
+      "weapons": {
+        "page": 1,
+        "box": [
+          150,
+          720,
+          1370,
+          995
+        ],
+        "summary": "首选艺术暴君，月卡备选领航者。已有高精楔子时可优先考虑。",
+        "verified": true,
+        "title": "武器选择",
+        "ocr": "uncertain"
+      },
+      "teams": {
+        "page": 1,
+        "box": [
+          150,
+          1340,
+          960,
+          1720
+        ],
+        "summary": "伊冯主控，洁尔佩塔聚怪增幅，阿列什回复技力，生存位原帖称“小羊”。",
+        "verified": true,
+        "title": "配队分工",
+        "ocr": "uncertain"
+      },
+      "sets": {
+        "page": 1,
+        "box": [
+          150,
+          1030,
+          1370,
+          1300
+        ],
+        "summary": "警用罩衣、警用手环、两件警用工具组。具体型号前缀待核验。",
+        "verified": true,
+        "title": "装备套装",
+        "ocr": "uncertain"
+      },
+      "stats": {
+        "page": 1,
+        "box": [
+          150,
+          1030,
+          1370,
+          1300
+        ],
+        "summary": "装备关注智识与敏捷，并提高暴击率。",
+        "verified": true,
+        "title": "装备属性",
+        "ocr": "uncertain"
+      },
+      "skills": {
+        "page": 1,
+        "box": [
+          150,
+          1750,
+          960,
+          2075
+        ],
+        "summary": "战技和终结技优先专三，普通攻击、连携技各升到 9 级。",
+        "verified": true,
+        "title": "技能优先级",
+        "ocr": "uncertain"
+      }
+    },
+    "approval": "7b20dfd9bc891a2046b70f931a07f9f169596a44320221578ea63099bac64fcf"
+  }
+]

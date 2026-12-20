@@ -2,6 +2,10 @@
 from copy import deepcopy
 import re
 
+from .guide_ocr import reviews
+
+IMAGE_GUIDES = [r for r in reviews() if r['game']=='nte']
+
 REVIEWED_AT = '2026-09-26'
 SECTIONS = {'weapons': '弧盘推荐', 'teams': '配队推荐', 'sets': '卡带配装', 'stats': '卡带词条', 'skills': '技能加点'}
 SOURCES = {
@@ -17,6 +21,11 @@ SOURCES = {
 def post_url(post_id):
     return f"https://www.tajiduo.com/bbs/index.html#/post?postId={post_id}&id=2"
 
+
+for image in IMAGE_GUIDES:
+    pid = int(image['post'])
+    SOURCES[pid] = dict(id=pid, title=image['title'], author=image['author'], version=image['version'],
+                        fingerprint=image['fingerprint'])
 
 for _source in SOURCES.values():
     _source['url'] = post_url(_source['id'])
@@ -148,10 +157,6 @@ REVIEWED_DATES = {'明音': '2026-10-28'}
 # Supplementary text, independent of the illustration pages. Never attach a
 # role's old recommendations to a replacement post with a matching name.
 SUPPLEMENTS = {
-    (561880, '妮夏', '1.6'): (
-        'https://shouyou.3dmgame.com/gl/646718.html',
-        ['海特洛的安宁'], '输出优先专属弧盘，所列为替代选项。',
-        [['妮夏', '达芙蒂尔', '早雾', '伊洛伊']], '黯星队需暗属性队友。示例从攻略列出的辅助和治疗中各取一人。'),
     (548038, 'Exe', '1.5'): (
         'https://www.taptap.cn/moment/875122838418228627',
         ['虚线彼方', '预备备', '不屈之绵', '焰魂狂飙'], '优先虚线彼方，其余可供过渡。',
@@ -182,10 +187,23 @@ def guide_catalog(discovered=()):
             guide['sections'] = partial_sections(guide)
             guide['partial_reviewed_at'] = PARTIAL_REVIEWED_AT
             guide['gap_note'] = '已核对部分弧盘、卡带与词条文字；配队头像、完整技能或布局未全部核实，不标记为完整摘要。'
+    for entry in IMAGE_GUIDES:
+        sections = [section(key, [block['page']], block['summary'])
+                    for key, block in entry['blocks'].items() if key in SECTIONS]
+        guides.append(dict(id=entry['id'], name=entry['name'], aliases=[], element=entry['element'],
+                           role=entry['role'], status='reviewed', reviewed_at=entry['checked'],
+                           source_id=int(entry['post']), pages=entry['originalPages'], sections=sections,
+                           teams=entry['teams'], weapons=entry['weapons'], image_review=True))
     sources = list(SOURCES.values())
     names = {name: g for g in guides for name in [g['name'], *g['aliases']]}
     for post in discovered:
         meta = {k: post[k] for k in ('id', 'title', 'author', 'version', 'url', 'published_at')}
+        if post['id'] in SOURCES:
+            if post['version'] != SOURCES[post['id']]['version']:
+                for existing in guides:
+                    if existing['source_id'] == post['id']:
+                        existing['source_conflict'] = True
+            continue
         sources.append({**meta, 'discovered': True})
         if post['role'] is None:
             continue

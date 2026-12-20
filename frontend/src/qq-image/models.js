@@ -255,7 +255,7 @@ export function viewModel(c){
   const portrait=g.image||(s.game==='nte'?nteRoleIcon(g.id||g.name):s.game==='endfield'?null:wuwaIcons.characters[String(g.id)]?.icon)
   const coverage=g.status==='original_only'?(g.review?.includes('部分核查')?'部分核查':'仅原图索引'):'已整理的社区建议'
   result.hero={name:g.name+' · 攻略',image:asset(portrait),meta:[g.attribute||g.element,g.role,[...new Set(g.sources?.map(s=>version(s.version)))].join(' / '),g.freshness?.mark||coverage].filter(Boolean)}
-  result.panels=g.sections.map(sec=>({title:sec.title,type:'guide_visual',game:s.game,characterId:g.id,roleName:g.name,sectionKey:sec.key,text:sec.text||sec.items?.join('\n')||'暂无已核验文字摘要，请查看来源原图。',caption:sec.note,plain:s.game==='endfield'||(s.game==='wuthering_waves'&&!g.asset_hints?.length),source:g.sources?.find(s=>String(s.id)===String(sec.sourceId))?.title||g.sources?.[0]?.title}))
+  result.panels=g.sections.filter(sec=>(sec.text||sec.items?.join('\n')||'').trim()).map(sec=>({title:sec.title,type:'guide_visual',game:s.game,characterId:g.id,roleName:g.name,sectionKey:sec.key,text:sec.text||sec.items?.join('\n'),caption:sec.note,plain:s.game==='endfield'||(s.game==='wuthering_waves'&&!g.asset_hints?.length),source:g.sources?.find(s=>String(s.id)===String(sec.sourceId))?.title||g.sources?.[0]?.title}))
   // Cache-only freshness (new post 待核查, summary 待复核, check time) leads the page.
   const status=[g.suggestion,g.review,...(g.freshness?.lines||[])].filter(Boolean)
   if(status.length)result.panels.unshift({title:'攻略状态',type:'textlines',lines:status.map(text=>({text}))})

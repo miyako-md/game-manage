@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 from urllib.parse import urlsplit
+from ..guide_ocr import reviews
 from . import render_snapshot as shared
 from . import presentation as view
 from .assets import safe_public_url
@@ -47,6 +48,17 @@ def endfield_catalog():
         if row['teams']:
             sections.append(dict(key='teams', title='配队推荐', text='；'.join(' + '.join(team) for team in row['teams']),
                                  sourceId=sources[-1]['id']))
+        for sheet in reviews():
+            if (sheet['game'], sheet['id'], sheet['name']) != ('endfield', row['id'], row['name']):
+                continue
+            sources.append(dict(id=sheet['post'], author=sheet['author'], title=sheet['title'],
+                                version=sheet['version'], url=sheet['url']))
+            for key, block in sheet['blocks'].items():
+                if key != 'identity' and block['verified']:
+                    sections.append(dict(key='sheet_'+key, title='一图流 · '+block['title'],
+                                         text=block['summary'], sourceId=sheet['post'],
+                                         locator=f"第 {block['page']} 页 · {sheet['author']} · " +
+                                                 ('V'+sheet['version'] if sheet['version'] else '版本未确认')))
         image = roles.get(row['name'])
         result.append({**row, 'game':'endfield', 'sections':sections, 'sources':sources,
                        **({'image':image, 'asset_hints':[image]} if image else {})})
@@ -162,12 +174,20 @@ def _guide(row):
     # A missing version stays null: str(None) printed "VNone" in the image.
     guide['sources']=[{key:(str(source[key]) if key=='id' else None if source[key] is None else shared.display_text(source[key])) for key in ('id','title','author','version','url') if key in source} for source in row.get('sources',[])]
     guide['sections']=[{key:(str(section[key]) if key=='sourceId' else shared.display_text(section[key])) for key in ('key','title','text','note','sourceId') if key in section} for section in row.get('sections',[])]
+    for part, section in zip(guide['sections'], row.get('sections', [])):
+        locator = section.get('locator')
+        pages = section.get('pages')
+        if pages and part.get('sourceId') not in ('disc', 'supplement'):
+            locator = '原帖第 ' + '、'.join(str(n) for n in pages) + ' 页'
+        if locator:
+            part['note'] = ' · '.join(filter(None, (shared.display_text(locator), part.get('note'))))
     return guide
+
 
 def _live_row(base,live):
     """A stored extraction projected onto the static entry shape (titles as the website names them)."""
     titles={s.get('key'):s.get('title') for s in base.get('sections',[])}
-    sections=[{key:s[key] for key in ('key','text','note','sourceId') if isinstance(s.get(key),str)}|{'title':titles.get(s.get('key')) or WUWA_TITLES.get(s.get('key'),'培养建议')}
+    sections=[{key:s[key] for key in ('key','text','note','sourceId','locator') if isinstance(s.get(key),str)}|{'title':titles.get(s.get('key')) or WUWA_TITLES.get(s.get('key'),'培养建议')}
               for s in live['sections'] if isinstance(s,dict)]
     sources=[{key:s.get(key) for key in ('id','title','author','version','url')} for s in live['sources'] if isinstance(s,dict)]
     return {**base,'sources':sources,'sections':sections}
@@ -277,7 +297,6 @@ def reply(game,name,now,page=1,sources=None,match=None):
             # A fully reviewed extraction (e.g. a registered fingerprint) is not a draft.
             if overlay:guide,lines,live=overlay;mark=None if _reviewed(live) else DRAFT_MARK
         if len(found)==1 or overlay:
-            if lines or mark:guide['freshness']={'mark':mark,'lines':lines}
             base = _guide(found[0]) if found else {}
             static = guide['sections'] == base.get('sections') and guide['sources'] == base.get('sources')
             reviewed_row = found[0] if static else {}
@@ -291,14 +310,33 @@ def reply(game,name,now,page=1,sources=None,match=None):
                 review += ' · '+view.text(found[0]['gap_note'],95)
             elif not any(s.get('text') for s in guide['sections']):
                 review += ' · 文字摘要待补全，请查看原图'
-            guide['review'] = review
+            missing = [part['title'] for part in guide['sections'] if not part.get('text','').strip()]
+            if missing:
+                review += ' · 待核验：' + '、'.join(missing)
+            if game=='nte' and guide['sources'] and found and found[0].get('image_review'):
+                lines.append('网站 → 异环 → 攻略 → '+guide['name']+' → 原图与来源')
+            elif game=='endfield' and any(p['key'].startswith('sheet_') for p in guide['sections']):
+                lines.append('网站 → 终末地 → 全员练度 → '+guide['name']+' → 查看攻略 → 一图流')
+            elif game=='wuthering_waves' and any(src['id']==r['post'] for src in guide['sources'] for r in reviews() if r['game']==game):
+                lines.append('网站 → 鸣潮 → 公开角色攻略 → '+guide['name']+' → 查看原帖')
+            if lines or mark:
+                guide['freshness']={'mark':mark,'lines':lines[:4]}
+            guide['review'] = view.text(review, 170)
             reviewed = reviewed_row and (reviewed_row.get('status')!='original_only' or reviewed_row.get('partial_reviewed_at'))
             suggestion = recommendation(match(reviewed_row),game) if reviewed and match and not mark else ''
             if suggestion:
                 guide['suggestion'] = suggestion
             versions = list(dict.fromkeys((s.get('author') or s.get('title') or '社区')+' '+('V'+s['version'].lstrip('vV') if s.get('version') else '版本未确认') for s in guide['sources']))
             heading=title+' · '+guide['name']+(' · '+mark if mark else '')
-            card=view.document('detail',game,heading,sections=[{'title':s['title'],'fields':[view.field('建议',s.get('text') or s.get('note') or '暂无已核验文字摘要，请查看来源原图。')]} for s in guide['sections']],
+            sections = []
+            for part in guide['sections']:
+                if not part.get('text', '').strip():
+                    continue
+                fields = [view.field('建议',part['text'])]
+                if part.get('note'):
+                    fields.append(view.field('说明',part['note']))
+                sections.append({'title':part['title'],'fields':fields})
+            card=view.document('detail',game,heading,sections=sections,
                                subtitle=suggestion, footer=view.text('来源 · '+' / '.join(versions),160), notices=[review]+lines)
             return card,shared.snapshot('guide',game,{'guide':guide},now,page,heading,command)
         if len(found)>1:

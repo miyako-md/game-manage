@@ -302,7 +302,7 @@ def test_bound_recommendations_only_expose_short_public_choices(monkeypatch,game
     assert ' + '.join(team) in guide_of(snapshot)['suggestion'] and weapon in result['text']
     assert all(word not in str(snapshot)+str(result) for word in ('私有角色','private-user','secret-account','private-role','secret-grant'))
 
-@pytest.mark.parametrize('role,post_id,version', [('妮夏',561880,'1.6'), ('Exe',548038,'1.5'), ('曳尔沐',531670,'1.5')])
+@pytest.mark.parametrize('role,post_id,version', [('Exe',548038,'1.5'), ('曳尔沐',531670,'1.5')])
 def test_nte_discovered_supplement_matches_reviewed_post_only(role,post_id,version):
     from types import SimpleNamespace
     from game_assistant.guide_fit import guide_fit

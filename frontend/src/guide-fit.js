@@ -9,7 +9,7 @@ export const wuwaForms = Object.entries(catalog.wuthering_waves.ids).map(([id, l
 
 export function guideFit(game, guide, roles = []) {
   const index = catalog[game]
-  const data = game === 'endfield' || guide?.supplement_url ? guide : index?.guides[guide?.id]
+  const data = game === 'endfield' || guide?.image_review || guide?.supplement_url ? guide : index?.guides[guide?.id]
   const names = new Set(), equipment = new Set()
   for (const role of Array.isArray(roles) ? roles : []) {
     if (!role || typeof role !== 'object') continue

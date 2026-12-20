@@ -128,7 +128,7 @@ const extraTextPanels = computed(() =>
     </div>
     <div v-else class="ov-ds-card">
       <p class="ov-ds-muted" style="margin: 0">
-        本条目当前为仅原图索引，暂未收录结构化文字摘要，请查看下方原帖来源链接。
+        本条目当前为仅原图索引，暂未收录结构化文字摘要，可在网站对应角色的攻略页查看原帖。
       </p>
     </div>
 
