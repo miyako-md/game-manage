@@ -11,10 +11,10 @@ OneBot account (``qq_app_id`` starts with ``onebot:``). It reads
   less than 24 h remain).
 * ``event_started``: an activity with an explicit start has started and is not
   over, and was not already started when the game was first seen (baseline).
-* ``announcement``: a news item first seen after the baseline whose title
-  contains one of ``ANNOUNCEMENT_KEYWORDS``. Its link is appended verbatim
-  (only official hosts, only with approved URLs): ``safe_text`` would turn the
-  post id (7+ digits) into ``***`` and break the link.
+* ``announcement``: a news item first seen after the baseline whose title passes
+  ``keyword_hit``, minus repeats of the same run (``without_repeats``). Its
+  link is appended verbatim (only official hosts, only with approved URLs):
+  ``safe_text`` would turn the post id (7+ digits) into ``***`` and break it.
 
 Defaults are code constants on purpose: older releases reject unknown TOML keys,
 so no configuration key is added.
@@ -22,6 +22,7 @@ so no configuration key is added.
 from datetime import datetime, timedelta, timezone
 import hashlib
 import logging
+import re
 from urllib.parse import urlsplit
 
 from .qq.commands import GAME_NAMES, mask_links, safe_text
@@ -36,10 +37,15 @@ ENDING_BUCKETS = (('24h', 24, 0, 6), ('72h', 72, 24, 12))
 STARTED_VALID_HOURS = 24
 ANNOUNCEMENT_VALID_HOURS = 48
 ANNOUNCEMENT_KEYWORDS = {
-    '版本更新/前瞻': ('版本更新', '版本内容', '前瞻', '更新说明', '新版本'),
+    '版本更新/前瞻': ('版本更新', '版本内容', '前瞻', '更新说明', '更新预告', '新版本'),
     '停服维护': ('停服', '维护'),
-    '新角色/新卡池': ('唤取', '寻访', '卡池', '限定', '新角色'),
+    '新角色/新卡池': ('唤取', '寻访', '卡池', '限定棋盘', '限定S级角色', '新角色'),
 }
+# A pool title naming only the weapon side is left out; the character side is announced.
+POOL_KIND = '新角色/新卡池'
+WEAPON_WORDS = ('武器', '弧盘', '申领')
+CHARACTER_WORDS = ('角色', '寻访')
+PHASE_SUMMARY = re.compile(r'唤取.*第[一二三四五六七八九十\d]+阶段')
 POOL_WORDS = ('唤取', '寻访', '卡池', '调频', '限定')
 MAX_LINES = 10
 # Hosts of the news links the collectors build (kurobbs, B站 dynamics, Hypergryph, Skland, Tajiduo).
@@ -88,7 +94,24 @@ def official_link(url):
 
 
 def keyword_hit(title):
-    return any(word in title for words in ANNOUNCEMENT_KEYWORDS.values() for word in words)
+    kinds = {kind for kind, words in ANNOUNCEMENT_KEYWORDS.items() if any(word in title for word in words)}
+    if kinds == {POOL_KIND}:
+        return not any(word in title for word in WEAPON_WORDS) or any(word in title for word in CHARACTER_WORDS)
+    return bool(kinds)
+
+
+def without_repeats(items):
+    """Drop repeats among one game's ``(published, title, ...)`` hits of a single run.
+
+    Only the latest preview recap stays, and a phase summary replaces the single
+    character banners it lists. Collaboration banners stay: a summary may omit them.
+    """
+    recaps = [item for item in items if '前瞻' in item[1] and '回顾' in item[1]]
+    latest = max(recaps, key=lambda item: item[0]) if recaps else None
+    summary = any(PHASE_SUMMARY.search(item[1]) for item in items)
+    return [item for item in items
+            if not (item in recaps and item is not latest)
+            and not (summary and '角色活动唤取' in item[1] and not PHASE_SUMMARY.search(item[1]))]
 
 
 class BotNoticeGenerator:
@@ -218,14 +241,20 @@ class BotNoticeGenerator:
             self.store.enqueue(now=now, seen=[(game, 'announcement', BASELINE)] +
                                [(game, 'announcement', key) for key, *_ in fresh])
             return 0
-        queued = 0
+        hits = []
         for key, title, row in fresh:
-            item = [(game, 'announcement', key)]
             published = self._published(row.get('published_at'))
             expires_at = (published or now) + timedelta(hours=ANNOUNCEMENT_VALID_HOURS)
-            if not keyword_hit(title) or expires_at <= now:
-                self.store.enqueue(now=now, seen=item)
-                continue
+            if keyword_hit(title) and expires_at > now:
+                hits.append((published or now, title, key, row, published, expires_at))
+        kept = without_repeats(hits)
+        kept_keys = {key for _, _, key, *_ in kept}
+        skipped = [(game, 'announcement', key) for key, *_ in fresh if key not in kept_keys]
+        if skipped:
+            self.store.enqueue(now=now, seen=skipped)
+        queued = 0
+        for _, title, key, row, published, expires_at in kept:
+            item = [(game, 'announcement', key)]
             lines = [f'【{GAME_NAMES[game]}】重要公告', f'《{title[:80]}》' + (f' {_when(published)}' if published else '')]
             url = row.get('url')
             link = None

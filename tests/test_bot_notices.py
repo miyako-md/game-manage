@@ -239,10 +239,56 @@ def test_only_official_https_links_are_appended(store, url, kept):
 
 
 @pytest.mark.parametrize('title,hit', [('「某」角色唤取开启', True), ('限定寻访', True), ('新版本内容', True), ('更新维护预告', True),
-                                       ('社区活动公告', False), ('同人征集', False)])
+                                       ('社区活动公告', False), ('同人征集', False),
+                                       ('「穿越甚大蘑境与你相逢」版本预下载与更新预告', True),
+                                       ('限定S级角色「伊洛伊」即将返场', True), ('「流形理论」限定棋盘即将开启', True),
+                                       ('限定周边开售', False), ('「魇欲」武器活动唤取', False), ('新弧盘卡池开启', False),
+                                       ('武器调整与停服维护公告', True)])
 def test_keyword_match(title, hit):
     from game_assistant.bot_notices import keyword_hit
     assert keyword_hit(title) is hit
+
+
+# Titles announced on the live service from 2026-12-09 to 12-22, one list per run.
+HISTORY = [
+    (['《异环》1.6版本前瞻特别节目回顾', '《异环》1.6版本前瞻特别节目 | 情报回顾'], [0]),
+    (['《鸣潮》× 《赛博朋克：边缘行者》联动唤取返场资讯'], [0]),
+    (['《鸣潮》4.0版本更新维护预告'], [0]),
+    (['「流形理论」限定棋盘即将开启'], [0]),
+    (['限定S级角色「伊洛伊」即将返场'], [0]),
+    (['「绯红瑰宝」重构寻访1与「赤獠申领」重构申领1开放'], [0]),
+    (['活动期间，5星武器「碎骨」，4星武器「异响空灵」、「不归孤军」、「今州守望」唤取概率限时提升！',
+      '[怒 烬中重燃]角色联动唤取', '「蜃影」武器联动唤取', '[梦 行于月畔]角色联动唤取',
+      '【4.0版本】[角色/武器活动唤取・第一阶段]', '「魇欲」武器活动唤取', '[沉溺猩红夜色]角色活动唤取',
+      '「碎骨」武器联动唤取'], [1, 3, 4]),
+    (['「归于暮乡的旧痂」4.0版本内容说明'], [0]),
+]
+
+
+@pytest.mark.parametrize('titles,kept', HISTORY)
+def test_announcements_drop_weapon_posts_and_repeats(store, titles, kept):
+    public = Public(news=[])
+    gen = generator(store, public)
+    gen.run()
+    # Newest first, as collected: the first recap is the latest one.
+    public.data[('wuthering_waves','news')] = [news(title, published=NOW-timedelta(minutes=5*index)) for index, title in enumerate(titles)]
+    gen.run()
+    assert [row['text'].splitlines()[1] for row in queued(store)] == [
+        f"《{titles[index]}》 {(NOW-timedelta(minutes=5*index)).strftime('%m-%d %H:%M')}" for index in kept]
+    # Dropped posts count as seen: they are not announced once the summary is gone.
+    public.data[('wuthering_waves','news')] = [news(title) for index, title in enumerate(titles) if index not in kept]
+    gen.run()
+    assert len(queued(store)) == len(kept)
+
+
+def test_character_banners_are_announced_without_a_live_phase_summary(store):
+    public = Public(news=[])
+    gen = generator(store, public)
+    gen.run()
+    public.data[('wuthering_waves','news')] = [news('[甲]角色活动唤取'), news('[乙]角色活动唤取'),
+        news('[角色/武器活动唤取・第一阶段]', published=NOW-timedelta(days=3))]
+    gen.run()
+    assert [row['text'].splitlines()[1].rsplit(' ', 2)[0] for row in queued(store)] == ['《[甲]角色活动唤取》', '《[乙]角色活动唤取》']
 
 
 # ---- scheduler ----
