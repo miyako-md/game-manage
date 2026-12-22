@@ -129,8 +129,8 @@ def _heading(line, game):
     if game == 'wuthering_waves':
         m = re.match(r'^\[([^\]]+)\]([^\s]*)', line)
         if m: return m[1], m[2].split('——')[0] or '限时活动'
-        m = re.match(r'^「([^」]+)」.*?(角色|武器)活动唤取', line)
-        return (m[1], m[2] + '活动唤取') if m else None
+        m = re.match(r'^「([^」]+)」.*?(角色|武器)(活动|联动)唤取', line)
+        return (m[1], m[2] + m[3] + '唤取') if m else None
     # Only heading-like lines. Excludes activity description paragraphs and tasks.
     if not re.match(r'^(?:●|[一二三四五六七八九十]+[、.]|「|轨外之境|全新|限定)', line):
         return None
@@ -151,6 +151,21 @@ def _heading(line, game):
     elif '活动' in line: category = '限时活动'
     else: return None
     return m[1], category
+
+
+def _untitled_weapon_pool(lines):
+    """(line index, heading) for a weapon pool notice posted without its title line.
+
+    Weapon pools are named after their 5-star weapon, so the text names the pool.
+    Character pools have a name of their own and are never derived this way."""
+    for index, line in enumerate(lines):
+        if _heading(line, 'wuthering_waves'):
+            return None
+        match = re.match(r'^活动期间，5星武器「([^」]+)」.*唤取概率限时提升', line)
+        if match:
+            kinds = set(re.findall(r'【武器(活动|联动)唤取】', '\n'.join(lines[index:])))
+            return (index, (match[1], f'武器{kinds.pop()}唤取')) if len(kinds) == 1 else None
+    return None
 
 
 def event_evidence(lines):
@@ -188,8 +203,9 @@ def parse_post_events(post, game, version):
         explicit = next((m[1] for m in DATE.finditer(post.get('body', '')) if m[1]), None)
         year = int(explicit) if explicit else None
     events = []
+    untitled = _untitled_weapon_pool(lines) if game == 'wuthering_waves' else None
     for i, line in enumerate(lines):
-        heading = _heading(line, game)
+        heading = untitled[1] if untitled and untitled[0] == i else _heading(line, game)
         # Mixed version notes can mention external promotions. They still
         # delimit sections below, so their dates cannot leak to another event.
         if not heading or PROMOTION.search(line.replace('网页活动', '') if official_version else line):
@@ -226,7 +242,7 @@ def parse_post_events(post, game, version):
                     found = True
                     headings = [heading]
                     if game == 'wuthering_waves' and line.startswith('「'):
-                        headings = [(name, category+'活动唤取') for names, category in re.findall(r'((?:「[^」]+」[、]?)+)(角色|武器)活动唤取', line)
+                        headings = [(name, category) for names, category in re.findall(r'((?:「[^」]+」[、]?)+)((?:角色|武器)(?:活动|联动)唤取)', line)
                                     for name in re.findall(r'「([^」]+)」', names)] or headings
                     elif game == 'nte' and line.startswith('「'):
                         headings = [(name, '角色卡池' if kind == '限定棋盘' else '弧盘研募') for name,kind in re.findall(r'「([^」]+)」(限定棋盘|弧盘研募)', line)] or headings

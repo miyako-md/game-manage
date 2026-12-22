@@ -110,23 +110,29 @@ def planned_opening(item):
     return None
 
 
-def pool_labels(name, category):
-    """「name」category, one per pool kind when a notice packed several pools into the category."""
+def packed_pools(name, category):
+    """[(names, kind)] when a notice packed several pools into one row's category, else []."""
     if not QUOTED.search(category):
-        return [f'「{name}」{category}']
-    labels, names = [], [name]
+        return []
+    groups, names = [], [name]
     for part in re.split('[，,]', category):
         names += QUOTED.findall(part)
         kind = re.search(r'(?:角色|武器)(?:活动|联动)?唤取', part)
         if kind and names:
-            labels.append(''.join(f'「{value}」' for value in names) + kind.group())
+            groups.append((names, kind.group()))
             names = []
-    return labels or [f'「{name}」']
+    return groups
+
+
+def pool_labels(name, category):
+    if not QUOTED.search(category):
+        return [f'「{name}」{category}']
+    return [''.join(f'「{value}」' for value in names) + kind for names, kind in packed_pools(name, category)] or [f'「{name}」']
 
 
 def _until(item, end):
     if end is not None:
-        return _when(end)
+        return ('预计 ' if item.get('end_estimated') else '') + _when(end)
     date = day(item.get('end_at') or item.get('end_date'))
     return date.strftime('%m-%d') if date is not None else str(item.get('end_text') or '结束时间未公布')[:40]
 
@@ -232,6 +238,10 @@ class BotNoticeGenerator:
                 text='\n'.join([title, *lines]), card=None, expires_at=max(expiry for *_, expiry in items))
         return queued
 
+    @staticmethod
+    def _pool_key(game, name, item):
+        return f'event_start:{game}:{_md5(name + "|" + str(item.get("version") or "") + "|planned")[:12]}'
+
     def _started(self, game, entries, now):
         seen = self.store.notice_seen(game, 'event_started')
         started = []
@@ -241,7 +251,7 @@ class BotNoticeGenerator:
                 continue
             start, end = endpoint(item, 'start'), endpoint(item, 'end')
             # Once per pool and version, also when a later notice gives the exact time.
-            once = f'event_start:{game}:{_md5(name + "|" + str(item.get("version") or "") + "|planned")[:12]}'
+            once = self._pool_key(game, name, item)
             planned = start is None and is_pool(name, category)
             if planned:
                 start = planned_opening(item)
@@ -265,6 +275,13 @@ class BotNoticeGenerator:
 
         fresh = sorted((entry for entry in started if expiry(entry) > now), key=lambda entry: (entry[0], not is_pool(entry[1], entry[3]), *entry[1:3]))
         seen_now = [(game, 'event_started', entry[2]) for entry in started]
+        # Both public sources may list a pool on its own next to the row that packs its phase.
+        packed = set()
+        for start, name, _, category, item, *_ in started:
+            for names, kind in packed_pools(name, category):
+                packed.update((start, kind, value) for value in names)
+                seen_now += [(game, 'event_started', self._pool_key(game, value, item)) for value in names]
+        fresh = [entry for entry in fresh if (entry[0], entry[3], entry[1]) not in packed]
         if not fresh:
             if seen_now:
                 self.store.enqueue(now=now, seen=seen_now)

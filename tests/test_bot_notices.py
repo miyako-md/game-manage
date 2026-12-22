@@ -211,6 +211,29 @@ def test_wuwa_pools_after_maintenance_are_split_and_marked_as_planned(store):
     assert row['expires_at'] == datetime(2026, 12, 23, 11, 0, tzinfo=BJ).timestamp()
 
 
+def test_a_pool_listed_alone_and_in_a_packed_row_is_announced_once(store):
+    # 2026-12-22 on the live service: Bilibili has one post per pool and one for the phase.
+    maintenance, end = '2026年12月22日04:00 ~ 2026年12月22日11:00', '2027-01-14T09:59:00+08:00'
+    packed = planned_pool('甲', '、[乙]角色活动唤取，「丙」、「丁」武器活动唤取限时开启！', maintenance, '2026-12-22', end)
+    alone = [planned_pool('甲', '角色活动唤取', maintenance, '2026-12-22', end), planned_pool('丙', '武器活动唤取', maintenance, '2026-12-22', end)]
+    linked = planned_pool('戊', '武器联动唤取', maintenance, '2026-12-22', '2027-02-01T11:59:00+08:00')
+    now = datetime(2026, 12, 22, 11, 0, tzinfo=BJ)
+    [row] = opened(store, [*alone, packed, linked], now)
+    assert row['text'].splitlines()[1:-1] == ['「戊」武器联动唤取 预计 12-22 11:00 – 02-01 11:59',
+        '「甲」「乙」角色活动唤取 预计 12-22 11:00 – 01-14 09:59', '「丙」「丁」武器活动唤取 预计 12-22 11:00 – 01-14 09:59']
+    # A single post that is collected later belongs to the phase already announced.
+    late = Public(events=[planned_pool('丁', '武器活动唤取', maintenance, '2026-12-22', end)])
+    generator(store, late, now=now+timedelta(hours=1)).run()
+    assert len([row for row in queued(store, now+timedelta(hours=1)) if row['kind'] == 'event_started']) == 1
+
+
+def test_an_estimated_end_is_marked(store):
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=BJ)
+    item = {**event('绯红瑰宝', now, datetime(2027, 1, 7, 4, 0, tzinfo=BJ), '角色寻访'), 'end_estimated':True, 'end_basis':'参考本版多期理智补给的最后截止时间预计'}
+    [row] = opened(store, [item], now)
+    assert row['text'].splitlines()[1] == '「绯红瑰宝」角色寻访 12-16 12:00 – 预计 01-07 04:00'
+
+
 def test_nte_pools_after_maintenance_are_merged_without_the_other_activities(store):
     # 2026-12-17: the maintenance line repeats no date for its end.
     line = '● 更新维护时间：2026年12月17日06:00 - 11:00'
