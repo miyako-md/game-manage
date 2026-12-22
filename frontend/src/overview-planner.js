@@ -1,4 +1,5 @@
 import { DAY_MS, parseBeijingTime } from './calendar.js'
+import { storedObject } from './preference-sync.js'
 
 export const modules = {
   hero: '主卡', tasks: '日常进度', games: '游戏状态', deadlines: '活动截止',
@@ -28,11 +29,11 @@ export function reorder(games, index, step) {
   return ids
 }
 
-const storageKey = scope => 'gm-overview-v1:' + (scope ? 'cloud:' + scope : 'local')
+export const overviewStorageKey = scope => 'gm-overview-v1:' + (scope ? 'cloud:' + scope : 'local')
 const strings = values => Array.isArray(values) ? values.filter(x => typeof x === 'string') : []
 export function loadPreferences(scope, storage) {
   try {
-    const raw = JSON.parse((storage || globalThis.localStorage).getItem(storageKey(scope)) || '{}')
+    const raw = JSON.parse((storage || globalThis.localStorage).getItem(overviewStorageKey(scope)) || '{}')
     const tasks = Array.isArray(raw.tasks) ? raw.tasks.filter(t => typeof t?.id === 'string' &&
       typeof t.name === 'string' && t.name.trim() && typeof t.daily === 'boolean') : []
     return { order: strings(raw.order), hidden: strings(raw.hidden).filter(k => Object.hasOwn(modules,k)), tasks }
@@ -41,10 +42,14 @@ export function loadPreferences(scope, storage) {
   }
 }
 
+/** What is stored now, for applying one change to; `current` when nothing usable is stored. */
+export const latestPreferences = (scope, current, storage) =>
+  storedObject(overviewStorageKey(scope), storage) ? loadPreferences(scope, storage) : current
+
 export function savePreferences(scope, prefs, storage) {
   try {
     const target = storage || globalThis.localStorage
-    target.setItem(storageKey(scope), JSON.stringify(prefs))
+    target.setItem(overviewStorageKey(scope), JSON.stringify(prefs))
     return true
   } catch {
     return false

@@ -16,6 +16,7 @@ import { collectionState, hasFreshPublicFallback } from '../snapshot-state.js'
 import CloudSnapshotStatus from './CloudSnapshotStatus.vue'
 import CalendarOverride from './CalendarOverride.vue'
 import { requestJson } from '../http-client.js'
+import { onOtherTab, storedObject } from '../preference-sync.js'
 import { calendarEventKey, calendarStorageKey, categoryOf, categoryOptions, alarmTime, eventCountdown, exportCalendar } from '../calendar-tools.js'
 
 const emit = defineEmits(['refresh'])
@@ -54,8 +55,9 @@ function fitWindow() {
   boardTop.value = Math.round(bounds.top + window.scrollY)
   boardWidth.value = Math.round(bounds.width)
 }
-let timer
+let timer, stopListening
 onMounted(() => {
+  stopListening = onOtherTab(key => { if ((key === null || key === storageKey.value) && !storageWarning.value) prefs.value = storedObject(storageKey.value) || {} })
   timer = setInterval(() => { now.value = Date.now() }, 60000)
   fitWindow()
   if (typeof window !== 'undefined') window.addEventListener('resize', fitWindow)
@@ -65,6 +67,7 @@ onMounted(() => {
   }
 })
 onUnmounted(() => {
+  stopListening?.()
   clearInterval(timer)
   if (typeof window !== 'undefined') window.removeEventListener('resize', fitWindow)
   layoutObserver?.disconnect()
@@ -101,18 +104,18 @@ watch(storageKey, key => {
     followedOnly.value = view?.followed === true
     hideDone.value = view?.hide === true
   }
-  prefs.value = {}
+  // Restricted browsers retain changes only for this view.
+  prefs.value = storedObject(key) || {}
   storageWarning.value = ''
-  try {
-    const saved = JSON.parse(localStorage.getItem(key))
-    if (saved && typeof saved === 'object' && !Array.isArray(saved)) prefs.value = saved
-  } catch { /* Restricted browsers retain changes only for this view. */ }
 }, {immediate:true})
 watch([listView, mode, filter, category, followedOnly, hideDone], ([list,mode,game,category,followed,hide]) => {
   saveView(props.userScope,'calendar',{list,mode,game,category,followed,hide})
 })
 function changePreference(event, patch) {
   const key = calendarEventKey(event)
+  // Another tab may have saved marks since this copy was read. After a failed save the copy in
+  // memory is the newer one.
+  if (!storageWarning.value) prefs.value = storedObject(storageKey.value) || prefs.value
   const next = {...preference(event), ...patch}
   if (next.follow || next.done || next.hours) prefs.value[key] = next
   else delete prefs.value[key]
