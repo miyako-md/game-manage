@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, useId, watch } from 'vue'
+import { onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import { ChevronDownIcon, PlusIcon, SlidersHorizontalIcon, Trash2Icon, XIcon } from '@lucide/vue'
 import { gradeLabel, isDefaultScore } from '../../assessment-display.js'
@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import Notice from '@/components/Notice.vue'
 import { confirm } from '@/app/confirm.js'
 import { readAt } from '@/app/format.js'
+import { useWorkspace } from '@/app/workspace.js'
 import { KIND_NAMES, SOURCE_NAMES, STAT_NAMES, UNIT_NAMES, isDecimal, lacksDefault, reasonText, scoredItems, statusText, useAssessment, weightSource } from './assessment.js'
 
 /**
@@ -27,6 +28,7 @@ const props = defineProps({ game: { type: String, required: true }, characterId:
 const emit = defineEmits(['assessment', 'state'])
 const tool = reactive(useAssessment(props, emit))
 defineExpose({ open: tool.open, close: tool.close })
+onBeforeUnmount(useWorkspace().guard(() => tool.opened && tool.modelChanged))
 
 const id = useId(), nte = () => props.game === 'nte'
 const tab = ref('weights'), newStat = ref(''), newQuality = ref(''), editing = ref(''), referencesOpen = ref(false)

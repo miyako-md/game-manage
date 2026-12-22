@@ -7,12 +7,14 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import Notice from '@/components/Notice.vue'
 import { readAt } from '@/app/format.js'
+import { useWorkspace } from '@/app/workspace.js'
 import Guide from './Guide.vue'
 import RoleDetail from './RoleDetail.vue'
 
 /** One character: the panel, read from the game when opened, and the guide, which does not need it. */
 const props = defineProps({ role: Object, roles: { type: Array, default: () => [] }, accountKey: { type: String, default: '' }, now: Number })
 const emit = defineEmits(['close', 'guide'])
+const { mayLeave } = useWorkspace()
 const shown = ref(null), tab = ref('panel'), detail = ref(null), error = ref(''), loading = ref(false)
 function reset() { detail.value = null; error.value = ''; loading.value = false }
 const request = useWuwaRequest(() => props.accountKey, () => { reset(); if (props.role) emit('close') })
@@ -35,7 +37,7 @@ const guideRoles = computed(() => {
 })
 </script>
 <template>
-  <Sheet :open="!!role" @update:open="open => { if (!open) emit('close') }">
+  <Sheet :open="!!role" @update:open="async open => { if (!open && await mayLeave()) emit('close') }">
     <SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
       <template v-if="shown">
         <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="text-xl [overflow-wrap:anywhere]">{{ shown.name || `角色 ${shown.role_id}` }}</SheetTitle><SheetDescription>{{ detail?.fetched_at ? `面板读取于 ${readAt(detail.fetched_at, now)}` : loading ? '正在读取面板' : '角色面板和培养攻略' }}</SheetDescription></SheetHeader>

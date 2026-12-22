@@ -20,7 +20,8 @@ import ScreenshotImport from './ScreenshotImport.vue'
  */
 const open = defineModel('open', { type: Boolean })
 const emit = defineEmits(['done'])
-const { scope } = useGame()
+const { scope, workspace } = useGame()
+onBeforeUnmount(workspace.guard(() => draft.value))
 // The same name the current site gives a remembered file.
 const account = computed(() => scope.value.account_id && scope.value.role_id ? `${scope.value.account_id}:${scope.value.role_id}` : '')
 const MAX = 8 * 1024 * 1024

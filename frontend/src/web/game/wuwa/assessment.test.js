@@ -4,8 +4,9 @@ import assert from 'node:assert/strict'
 import { loadWeb, mount } from '../../test-utils/mount.js'
 import { h, nextTick, reactive } from 'vue'
 
-const { RoleAssessment, configureHttpClient, invalidateSession, contributionRows } = await loadWeb(`
+const { RoleAssessment, provideWorkspace, configureHttpClient, invalidateSession, contributionRows } = await loadWeb(`
   export { default as RoleAssessment } from '@/tools/RoleAssessment.vue'
+  export { provideWorkspace } from '@/app/workspace.js'
   export { contributionRows } from '@/tools/assessment.js'
   export { configureHttpClient, invalidateSession } from '@/../http-client.js'
 `)
@@ -31,7 +32,7 @@ function tool(t, { props = {}, answers = {}, held = [] } = {}) {
     return Promise.resolve(reply(typeof answer === 'function' ? answer(body) : answer))
   })
   const given = reactive({ game: 'wuthering_waves', characterId: 'one', scopeKey: 's', ...props }), handle = {}
-  const page = mount(t, { render: () => h(RoleAssessment, { ...given, ref: value => { handle.tool = value }, onAssessment: value => events.push(['assessment', value?.value]), onState: value => events.push(['state', value.opened]) }) })
+  const page = mount(t, { setup() { provideWorkspace({ guard: () => () => {} }) }, render: () => h(RoleAssessment, { ...given, ref: value => { handle.tool = value }, onAssessment: value => events.push(['assessment', value?.value]), onState: value => events.push(['state', value.opened]) }) })
   const find = name => [...page.querySelectorAll('button, input, textarea')].find(node => (node.getAttribute('aria-label') || text(node)) === name || page.querySelector(`label[for="${node.id}"]`)?.textContent.trim() === name)
   const press = async name => { assert.ok(find(name), `no control ${name}`); find(name).click(); await later() }
   const tab = async name => { [...page.querySelectorAll('[role=tab]')].find(node => text(node) === name).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); await later() }
@@ -55,6 +56,14 @@ test('an answer counts only for the input it was asked for', async t => {
   await tab('对比'); await press('按同一份权重对比'); await tab('权重'); await fill('攻击 的权重', '0.2')
   await release('POST /compare', { model_version: 'v1', a: scored('1'), b: scored('2'), delta: '1', percent_delta: '100.00' })
   await tab('对比'); assert.doesNotMatch(text(page), /100\.00%/)
+})
+
+test('saving a configuration keeps weights that are still being edited', async t => {
+  const { page, press, tab, fill, find } = tool(t)
+  await press(OPEN); await fill('攻击 的权重', '0.9')
+  await tab('装备与评分'); await press('保存这套配置')
+  assert.match(text(page), /权重有改动还没有保存/)
+  await tab('权重'); assert.equal(find('攻击 的权重').value, '0.9')
 })
 
 test('a comparison belongs to its pair and names what cannot be compared', async t => {

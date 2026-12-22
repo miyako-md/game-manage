@@ -35,11 +35,13 @@ const reminder = computed({
   set(value) {
     if (estimated.value && !accepted.value) return
     const chosen = value === 'none' ? 0 : Number(value)
-    marks.change(event.value, { hours: chosen, estimateAccepted: chosen && estimated.value ? event.value.end_at : null })
+    marks.change(event.value, { hours: chosen, estimateAccepted: null })
     if (chosen) save()
   },
 })
 function save() {
+  // The file carries no alarm unless the consent names the estimate it is made for, which may have moved since.
+  if (estimated.value) marks.change(event.value, { estimateAccepted: event.value.end_at })
   downloadCalendar([event.value], marks.all.value)
   toast.success('提醒文件已下载', { description: '导入系统日历后生效。修改或取消已导入的提醒，请在系统日历中操作。' })
 }

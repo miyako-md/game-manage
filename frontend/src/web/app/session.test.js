@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { button, openApp, question, settleQuestion, text, until } from '../test-utils/app.js'
 import { createFakeCloud } from '../test-utils/fake-cloud.js'
 
-const signedIn = () => until(() => /时刻表/.test(text()), 'the first page')
+// The sign-in page mentions the 时刻表 as well, so wait for something only the site itself has.
+const signedIn = () => until(() => button('更新显示'), 'the first page')
 const asked = (cloud, pattern) => cloud.requests.filter(request => pattern.test(request))
 
 test('someone who is not signed in sees the sign-in form and no data is asked for', async t => {
@@ -20,6 +21,7 @@ test('someone who is not signed in sees the sign-in form and no data is asked fo
   enter('password', 'right-password')
   document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   await signedIn()
+  await until(() => /24 小时内/.test(text()))
   assert.doesNotMatch(text(), /站点运行/, 'administrator tools stay hidden')
 })
 

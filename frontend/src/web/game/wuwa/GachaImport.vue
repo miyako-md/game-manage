@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useWuwaRequest } from '../../../wuwa-api.js'
 import { cleanWuwaLink } from '../../../wuwa-clipboard.js'
 import { gachaReason } from '../../../wuwa-gacha.js'
@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import Notice from '@/components/Notice.vue'
+import { confirm } from '@/app/confirm.js'
+import { useWorkspace } from '@/app/workspace.js'
 import LinkedFile from '@/tools/LinkedFile.vue'
 import ScreenshotImport from './ScreenshotImport.vue'
 import { KINDS, SOURCES, poolList, poolNames } from './gacha.js'
@@ -24,7 +26,7 @@ import { KINDS, SOURCES, poolList, poolNames } from './gacha.js'
 const props = defineProps({ accountKey: { type: String, required: true } })
 const open = defineModel('open', { type: Boolean }), emit = defineEmits(['imported'])
 const MAX = 2 * 1024 * 1024
-const url = ref(''), source = ref('json_import'), file = ref(null), picker = ref(null), latest = ref(false), continuous = ref(false), reading = ref(false)
+const url = ref(''), source = ref('json_import'), file = ref(null), picker = ref(null), latest = ref(false), continuous = ref(false), reading = ref(false), draft = ref(false)
 const preview = ref(null), busy = ref(false), error = ref(''), result = ref(null)
 let ticket = 0
 const request = useWuwaRequest(() => props.accountKey, clear)
@@ -32,7 +34,12 @@ const request = useWuwaRequest(() => props.accountKey, clear)
 function invalidate() { if (preview.value || busy.value) request.cancel(); ticket++; preview.value = null; busy.value = false; error.value = '' }
 function clearFile() { invalidate(); file.value = null; latest.value = continuous.value = false; if (picker.value) picker.value.value = '' }
 function clear() { clearFile(); url.value = '' }
-watch(open, now => { if (!now) { clear(); reading.value = false } })
+watch(open, now => { if (!now) { clear(); reading.value = draft.value = false } })
+// Rows read from pictures were corrected by hand, so they never go without a question.
+onBeforeUnmount(useWorkspace().guard(() => draft.value))
+async function mayDrop() { return !draft.value || confirm({ title: '放弃识别的记录？', text: '已经识别和核对的截图记录不会保留。', action: '放弃' }) }
+async function close(next) { if (next || await mayDrop()) open.value = next }
+async function togglePictures() { if (reading.value && !await mayDrop()) return; reading.value = !reading.value; draft.value = false; clearFile() }
 /** Runs one input to its preview. `prepare` gives the request body; what it throws is shown to the reader. */
 async function show(kind, prepare) {
   invalidate()
@@ -73,7 +80,7 @@ async function commit() {
 defineExpose({ paste })
 </script>
 <template>
-  <Sheet v-model:open="open">
+  <Sheet :open="open" @update:open="close">
     <SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
       <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="text-xl">导入抽卡记录</SheetTitle><SheetDescription>先看预览，确认后才写入。记录保存在你的账号里，只有你能看到。</SheetDescription></SheetHeader>
       <div class="flex flex-1 flex-col gap-7 overflow-y-auto overscroll-contain px-5 py-5">
@@ -106,8 +113,8 @@ defineExpose({ paste })
           <FieldDescription class="mt-2">单个文件最大 2 MiB。{{ source === 'json_import' ? '两项都确认后，才能推算垫抽。' : '这种文件只有五星汇总，没有逐抽明细，不计入抽数。' }}</FieldDescription>
         </section>
 
-        <section><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-semibold">截图或录屏</h3><Button size="sm" variant="outline" :disabled="busy" :aria-expanded="reading" @click="reading = !reading; clearFile()">{{ reading ? '收起' : '从截图或录屏识别' }}</Button></div>
-          <ScreenshotImport v-if="reading" class="mt-3" :account-key="accountKey" :busy="busy" @clear="clearFile" @preview="fromData" />
+        <section><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-semibold">截图或录屏</h3><Button size="sm" variant="outline" :disabled="busy" :aria-expanded="reading" @click="togglePictures">{{ reading ? '收起' : '从截图或录屏识别' }}</Button></div>
+          <ScreenshotImport v-if="reading" class="mt-3" :account-key="accountKey" :busy="busy" @clear="clearFile" @draft="value => draft = value" @preview="fromData" />
           <p v-else class="text-muted-foreground mt-1 text-[13px]">图片只在这台设备上识别，不会上传。</p>
         </section>
       </div>

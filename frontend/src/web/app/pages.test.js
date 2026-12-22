@@ -101,6 +101,18 @@ test('an estimated deadline needs consent before a reminder can be set', async t
   assert.equal(choice.disabled, false)
 })
 
+test('downloading a reminder again accepts the estimate that is shown now', async t => {
+  const cloud = createFakeCloud(), row = cloud.feeds.nte.events[3], key = calendarEventKey({ ...row, gameId: 'nte' }), files = []
+  t.mock.method(URL, 'createObjectURL', blob => { files.push(blob); return 'blob:sample' }); t.mock.method(URL, 'revokeObjectURL', () => {}); t.mock.method(HTMLAnchorElement.prototype, 'click', () => {})
+  await openApp(t, { cloud, hash: `#/calendar?event=${encodeURIComponent(key)}`, storage: { [calendarStorageKey('user-1')]: JSON.stringify({ [key]: { hours: 24, estimateAccepted: '2026-01-01T00:00:00+08:00' } }) } })
+  const sheet = await until(() => document.querySelector('[role=dialog]'))
+  assert.equal(button('重新下载', sheet), undefined, 'an old consent is not enough')
+  sheet.querySelector('[role=checkbox]').click()
+  ;(await until(() => button('重新下载', sheet))).click(); await later()
+  assert.equal(JSON.parse(localStorage.getItem(calendarStorageKey('user-1')))[key].estimateAccepted, row.end_at)
+  assert.match(await files[0].text(), /BEGIN:VALARM/)
+})
+
 test('leaving a changed draw plan asks first and keeps the input when declined', async t => {
   const { visit, cloud } = await openApp(t, { hash: '#/game/wuthering_waves?tab=gacha' })
   const known = await until(() => [...document.querySelectorAll('label')].find(label => /我知道这个池的保底进度/.test(label.textContent)))
@@ -114,6 +126,25 @@ test('leaving a changed draw plan asks first and keeps the input when declined',
   visit('#/'); await until(() => question.open); settleQuestion(true)
   await until(() => /时刻表/.test(text()))
   assert.deepEqual(asked(cloud, /^PUT/), [])
+})
+
+test('signing out with a changed draw plan asks as well', async t => {
+  const { cloud } = await openApp(t, { hash: '#/game/wuthering_waves?tab=gacha' })
+  const known = await until(() => [...document.querySelectorAll('label')].find(label => /我知道这个池的保底进度/.test(label.textContent)))
+  known.querySelector('[role=checkbox]').click()
+  await until(() => document.getElementById('odds-pity'))
+  const leave = async () => {
+    const menu = document.querySelector('[data-slot=sidebar-footer] button')
+    menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); menu.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const item = await until(() => [...document.querySelectorAll('[role=menuitem]')].find(element => text(element) === '退出登录'))
+    item.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); item.click()
+    await until(() => question.open)
+  }
+  await leave(); settleQuestion(false); await later()
+  assert.ok(document.getElementById('odds-pity'))
+  assert.deepEqual(asked(cloud, /logout/), [])
+  await leave(); settleQuestion(true)
+  await until(() => button('登录'))
 })
 
 test('a plan changed elsewhere is not overwritten', async t => {

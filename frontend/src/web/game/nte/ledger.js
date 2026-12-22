@@ -7,14 +7,15 @@ export const PAGE = 100
  * Answers that arrive after leaving, or for another page of records, are dropped.
  */
 export function useLedger() {
-  const state = reactive({ summary: null, rules: [], records: [], total: null, pool: '', offset: 0, loading: false, error: '', recordsError: '' })
+  const state = reactive({ summary: null, rules: [], records: [], recordsLoading: false, total: null, pool: '', offset: 0, loading: false, error: '', recordsError: '' })
   let ticket = 0, page = 0
   onScopeDispose(() => { ticket++; page++ })
   async function readRecords() {
     const mine = ++page
-    state.recordsError = ''
+    state.recordsError = ''; state.recordsLoading = true
     try { const answer = await getLedgerRecords(state.pool, state.offset); if (mine === page) { state.records = answer.records || []; state.total = answer.total ?? null } }
     catch (failure) { if (mine === page && failure.name !== 'AbortError') state.recordsError = failure.message }
+    finally { if (mine === page) state.recordsLoading = false }
   }
   async function read() {
     const mine = ++ticket
@@ -27,6 +28,11 @@ export function useLedger() {
     } catch (failure) { if (mine === ticket && failure.name !== 'AbortError') state.error = failure.message }
     finally { if (mine === ticket) state.loading = false }
   }
-  function show(pool, offset = 0) { state.pool = pool; state.offset = offset; return readRecords() }
+  /** Another pool or page: its rows replace the shown ones at once, so none stands under a wrong heading. */
+  function show(pool, offset = 0) {
+    if (pool !== state.pool) state.total = null
+    state.pool = pool; state.offset = offset; state.records = []
+    return readRecords()
+  }
   return { state, read, readRecords, show }
 }

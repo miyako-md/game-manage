@@ -176,6 +176,20 @@ test('an empty ledger, a failed one and one that answers after leaving', async t
   await until(() => /还没有逐抽记录/.test(text()))
 })
 
+test('rows of one pool never stand under another one that could not be read', async t => {
+  let broken = false
+  await open(t, 'gacha', cloud => {
+    const read = cloud.routes[`GET ${OWN}nte/gacha/records`] ?? fakeNte(cloud.now)[0].routes['GET nte/gacha/records']
+    cloud.routes[`GET ${OWN}nte/gacha/records`] = (body, url) => broken ? 503 : read(body, url)
+  })
+  await until(() => block('逐抽记录')?.querySelector('tbody tr'))
+  broken = true
+  const [first, second] = await (async () => { const trigger = document.querySelector('button[aria-label="逐抽记录的卡池"]'); trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); return until(() => { const found = all('[role=option]'); return found.length > 1 && found }) })()
+  assert.ok(first); second.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
+  await until(() => /没有可以显示的记录/.test(text(block('逐抽记录'))))
+  assert.equal(block('逐抽记录').querySelector('tbody tr'), null)
+})
+
 test('an import is written only after a preview and a confirmation; changing a statement voids the preview', async t => {
   const { cloud } = await open(t, 'gacha'), sent = []
   const handle = cloud.handle

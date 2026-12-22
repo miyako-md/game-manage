@@ -118,10 +118,11 @@ export function useAssessment(props, emit) {
     return data
   }
   /** The built-in default serves as the template of a personal model; saving it makes it the user's own. */
-  async function read() {
-    const { model, configurations } = await call('')
+  async function read({ keepDraft = false } = {}) {
+    const { model, configurations } = await call(''), draft = keepDraft && modelChanged.value ? modelJson.value : null
     userModel.value = model.source === 'user_configured' && model.version !== 'unconfigured'
     readModel.value = modelJson.value = json(model.version === 'unconfigured' ? template() : { ...model, source: 'user_configured', attribution: null })
+    if (draft != null) modelJson.value = draft
     saved.value = configurations
     a.value ||= configurations[0]?.id || ''; b.value ||= configurations[1]?.id || ''
   }
@@ -136,10 +137,10 @@ export function useAssessment(props, emit) {
   const saveModel = () => run(async () => { await call('/model', { method: 'PUT', body: parseJson(modelJson.value) }); result.value = null; comparison.value = null; await read(); loadEquipped() })
   /** Deletes the personal model: the default is back, so the editor closes and the equipped score is read again. */
   const restoreDefault = () => run(async () => { await call('/model', { method: 'DELETE' }); edited(); userModel.value = false; opened.value = false; loadEquipped() })
-  const saveConfig = () => run(async () => { const data = await call('/configurations', { method: 'POST', body: configuration() }); await read(); b.value = data.id })
+  const saveConfig = () => run(async () => { const data = await call('/configurations', { method: 'POST', body: configuration() }); await read({ keepDraft: true }); b.value = data.id })
   const score = () => run(async () => { result.value = await call('/score', { method: 'POST', body: { configuration: configuration() } }, true) })
   const compare = () => run(async () => { comparison.value = await call('/compare', { method: 'POST', body: { a: a.value, b: b.value } }, true) })
-  const removeConfig = id => run(async () => { await call('/configurations/' + encodeURIComponent(id), { method: 'DELETE' }); a.value = b.value = ''; comparison.value = null; await read() })
+  const removeConfig = id => run(async () => { await call('/configurations/' + encodeURIComponent(id), { method: 'DELETE' }); a.value = b.value = ''; comparison.value = null; await read({ keepDraft: true }) })
   function loadConfig(row) { name.value = row.data.name; itemsJson.value = json(row.data.items); observedAt.value = row.data.observed_at || null; edited() }
 
   // --- The form. It reads the JSON and writes changes back into it. ---------------------------------

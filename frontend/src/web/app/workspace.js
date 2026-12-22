@@ -217,7 +217,7 @@ export function createWorkspace() {
     await readPage()
   }
   async function signOut() {
-    if (signingOut.value) return
+    if (signingOut.value || !await router.mayLeave()) return
     signingOut.value = true; clearPublic()
     try { await dashboard.logout() } finally { signingOut.value = false }
   }
@@ -257,7 +257,7 @@ export function createWorkspace() {
   })
 
   return {
-    state, route, go: router.go, replaceQuery: router.replaceQuery, guard: router.guard, now, user, marks, planner, dashboard,
+    state, route, go: router.go, replaceQuery: router.replaceQuery, guard: router.guard, mayLeave: router.mayLeave, now, user, marks, planner, dashboard,
     isAdmin: computed(() => state.user?.is_admin === true), gameOf,
     publicSnapshots, publicErrors, calendarLoading, loadCalendar, allEvents, openedKey, openedEvent, openEvent, closeEvent,
     games, cards, characters, entries, selected, choose, endfieldCandidates,

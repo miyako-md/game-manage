@@ -13,7 +13,7 @@ import Notice from '@/components/Notice.vue'
 
 /** Reads pictures or a recording of the in-game history on this device. The reader checks every uncertain row before a preview is asked for. */
 const props = defineProps({ accountKey: { type: String, required: true }, busy: Boolean })
-const emit = defineEmits(['preview', 'clear'])
+const emit = defineEmits(['preview', 'clear', 'draft'])
 const IMAGES = ['image/png', 'image/jpeg', 'image/webp'], VIDEOS = ['video/webm', 'video/mp4', 'video/quicktime'], PAGES = 30, MIB = 1024 * 1024
 const pages = ref([]), pool = ref(''), progress = ref(''), error = ref(''), agreed = ref(false), opened = ref(0), large = ref(false)
 const merged = computed(() => mergePages(pages.value, pool.value, props.accountKey)), locked = computed(() => props.busy || !!progress.value)
@@ -24,6 +24,7 @@ function reset() {
   pages.value = []; pool.value = error.value = progress.value = ''; agreed.value = false; opened.value = 0
 }
 onBeforeUnmount(reset)
+watch(() => pages.value.length, count => emit('draft', count > 0))
 // The agreement covers exactly what is on screen.
 watch([pages, pool], () => { agreed.value = false; emit('clear') }, { deep: true })
 watch(agreed, value => { if (!value) emit('clear') })

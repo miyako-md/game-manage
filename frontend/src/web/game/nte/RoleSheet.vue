@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import Notice from '@/components/Notice.vue'
+import { useWorkspace } from '@/app/workspace.js'
 import GuideArticle from './GuideArticle.vue'
 import RolePanel from './RolePanel.vue'
 import Thumb from './Thumb.vue'
@@ -15,6 +16,7 @@ import { guideOf, rolePictures, show } from './model.js'
 const props = defineProps({ role: Object, roles: { type: Array, required: true }, favorites: { type: Object, required: true }, catalog: { type: Object, required: true } })
 const part = defineModel('part', { type: String })
 const emit = defineEmits(['close', 'role', 'browse'])
+const { mayLeave } = useWorkspace()
 // The last character stays while the sheet slides out.
 const shown = shallowRef(null)
 watch(() => props.role, role => { if (role) shown.value = role }, { immediate: true })
@@ -24,7 +26,7 @@ const guide = computed(() => catalog.value && id.value ? guideOf(catalog.value.g
 const starred = computed(() => props.favorites.has(id.value))
 </script>
 <template>
-  <Sheet :open="!!role" @update:open="open => { if (!open) emit('close') }">
+  <Sheet :open="!!role" @update:open="async open => { if (!open && await mayLeave()) emit('close') }">
     <SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
       <template v-if="shown">
         <SheetHeader class="border-b px-5 pt-4 pb-3">
