@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { readView } from '../workspace-view.js'
 import { calendarEventKey, calendarStorageKey } from '../calendar-tools.js'
-import { cycle, customTasks, ordered, reorder, loadPreferences, savePreferences, expiredAccess, refillAt, modules } from '../overview-planner.js'
+import { cycle, customTasks, ordered, reorder, latestPreferences, loadPreferences, overviewStorageKey, savePreferences, expiredAccess, refillAt, modules } from '../overview-planner.js'
+import { onOtherTab, storedObject } from '../preference-sync.js'
 import OverviewDrawPlans from './OverviewDrawPlans.vue'
 import AppIcon from './AppIcon.vue'
 import GameIcon from './GameIcon.vue'
@@ -57,32 +58,49 @@ watch(() => props.userScope, scope => {
   featuredId.value = readView(props.userScope,'last') || ''
   gachaId.value = newsFilter.value = sourceFilter.value = ''
 }, { flush: 'sync' })
-function persist() { saveFailed.value = !savePreferences(props.userScope, prefs.value) }
+// Each change is applied to what is stored now, which another tab may have saved. After a failed
+// save the copy in memory is the newer one, so it stays the base until saving works again.
+function change(apply) {
+  if (!saveFailed.value) prefs.value = latestPreferences(props.userScope, prefs.value)
+  apply(prefs.value)
+  saveFailed.value = !savePreferences(props.userScope, prefs.value)
+}
+const marksRead = ref(0)
+let stopListening
+onMounted(() => { stopListening = onOtherTab(key => {
+  if ((key === null || key === overviewStorageKey(props.userScope)) && !saveFailed.value) prefs.value = loadPreferences(props.userScope)
+  if (key === null || key === calendarStorageKey(props.userScope)) marksRead.value++
+}) })
+onBeforeUnmount(() => stopListening?.())
 const shown = key => !prefs.value.hidden.includes(key)
 function toggleModule(key) {
-  if (shown(key)) prefs.value.hidden.push(key)
-  else prefs.value.hidden = prefs.value.hidden.filter(k => k !== key)
-  persist()
+  const hide = shown(key)
+  change(saved => {
+    saved.hidden = saved.hidden.filter(k => k !== key)
+    // At least one module stays, also when another tab hid the rest.
+    if (hide && Object.keys(modules).length - saved.hidden.length > 1) saved.hidden.push(key)
+  })
 }
 function move(index, step) {
-  prefs.value.order = reorder(cards.value, index, step)
-  persist()
+  const order = reorder(cards.value, index, step)
+  change(saved => { saved.order = order })
 }
 function addTask() {
   const name = draft.value.trim().slice(0, 48)
   if (!name || prefs.value.tasks.length >= 30) return
-  prefs.value.tasks.push({ id: crypto.randomUUID(), name, daily: daily.value, priority: priority.value })
-  resetDraft()
-  persist()
+  const task = { id: crypto.randomUUID(), name, daily: daily.value, priority: priority.value }
+  let added = false
+  change(saved => { if (saved.tasks.length < 30) { saved.tasks.push(task); added = true } })
+  if (added) resetDraft()
 }
 function toggleTask(task) {
-  const item = prefs.value.tasks.find(t => t.id === task.id)
-  if (item) item.checked = task.done ? null : cycle(props.now, task.daily)
-  persist()
+  change(saved => {
+    const item = saved.tasks.find(t => t.id === task.id)
+    if (item) item.checked = task.done ? null : cycle(props.now, task.daily)
+  })
 }
 function removeTask(id) {
-  prefs.value.tasks = prefs.value.tasks.filter(t => t.id !== id)
-  persist()
+  change(saved => { saved.tasks = saved.tasks.filter(t => t.id !== id) })
 }
 const cards = computed(() => ordered(props.games, prefs.value.order).map(game => {
   const id = game.game_id, auth = props.accounts[id], source = sourceForGame(id, props.collection)
@@ -91,10 +109,7 @@ const cards = computed(() => ordered(props.games, prefs.value.order).map(game =>
 }))
 const expiredGames = computed(() => cards.value.filter(c => c.expired))
 const events = computed(() => upcomingEvents(props.games, props.snapshots, props.now))
-const calendarMarks = computed(() => {
-  const key = calendarStorageKey(props.userScope)
-  try { return JSON.parse(globalThis.localStorage.getItem(key)) || {} } catch { return {} }
-})
+const calendarMarks = computed(() => (marksRead.value, storedObject(calendarStorageKey(props.userScope)) || {}))
 const eventDone = event => !!calendarMarks.value[calendarEventKey(event)]?.done
 const deadlines = computed(() => events.value.filter(event => !eventDone(event)).sort((a,b) => a.endBoundary - b.endBoundary))
 const nearEvents = computed(() => deadlines.value.filter(event => event.remainingDays <= 3))

@@ -58,6 +58,12 @@ it; the source records do not supply that evidence. See the
 
 The web interface bundles the Geist typeface (Copyright 2024 The Geist Project Authors, <https://github.com/vercel/geist-font>) through the npm package `@fontsource-variable/geist` 5.3.0. The built frontend contains its WOFF2 files. Geist is licensed under the SIL Open Font License 1.1, reproduced in [licenses/Geist-OFL-1.1.txt](licenses/Geist-OFL-1.1.txt). Chinese text falls back to the system font; bot images keep their own render font.
 
+The redesigned cloud site (`frontend/src/web`) bundles the Latin 400, 500 and 600 weights of Barlow (Copyright 2017 The Barlow Project Authors, <https://github.com/jpt/barlow>) through the npm package `@fontsource/barlow` 5.3.1, under the SIL Open Font License 1.1, reproduced in [licenses/Barlow-OFL-1.1.txt](licenses/Barlow-OFL-1.1.txt).
+
+## Bundled interface components
+
+`frontend/src/web/components/ui` and `frontend/src/web/shadcn-variants.css` are copied from [shadcn-vue](https://github.com/unovue/shadcn-vue) 2.9.0 (style `reka-nova`), a Vue port of [shadcn/ui](https://github.com/shadcn-ui/ui). Both are MIT licensed; the shadcn-vue notice is reproduced in [licenses/shadcn-vue-MIT.txt](licenses/shadcn-vue-MIT.txt). Changes: unused components left out, English labels for screen readers translated. The components build on Reka UI, VueUse, Vue Sonner, vue-input-otp (MIT), class-variance-authority (Apache-2.0) and Lucide icons (ISC), which are installed as npm packages.
+
 ## Package dependencies
 
 Python and npm dependencies are installed separately. Their copyright notices and license files remain in the installed distributions. `pyproject.toml`, `uv.lock` and `frontend/package-lock.json` identify the dependencies; consult each package's included license for redistribution obligations. CI checks installation, tests and build; dependency availability or a passing check is not a publisher endorsement.

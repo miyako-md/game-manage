@@ -807,14 +807,21 @@ class LinuxPlatform(Platform):
                 if self.property(service, 'ActiveState') not in {'inactive', 'failed'}:
                     fail('service_did_not_stop')
 
+    def allow_start(self, service):
+        # A release that keeps crashing uses up the unit's start limit, and systemd would then refuse
+        # to start the previous release as well.
+        self.run(['systemctl', 'reset-failed', service], check=False, timeout=30)
+
     def start(self, state):
         if state['api_active']:
+            self.allow_start(self.config.api_service)
             self.run(['systemctl', 'start', self.config.api_service], timeout=120)
             if self.property(self.config.api_service, 'ActiveState') != 'active':
                 fail('service_did_not_start')
 
     def start_qq(self, state):
         if state['qq_active']:
+            self.allow_start(self.config.qq_service)
             self.run(['systemctl', 'start', self.config.qq_service], timeout=120)
             if self.property(self.config.qq_service, 'ActiveState') != 'active':
                 fail('service_did_not_start')
@@ -1061,10 +1068,9 @@ class Updater:
                   ref + ':refs/remotes/official/main'], timeout=180)
         bundle.unlink()
 
-    def prepare(self, current, target):
+    def fetch_target(self, cache, target):
+        """Bring the branch head into the cache as refs/remotes/official/main; returns its source."""
         c = self.config
-        cache = self.private / 'repository.git'
-        if not cache.exists(): self.run(['git', 'init', '--bare', cache], timeout=30)
         # Never use the checkout's origin, refspec, hooks or credential helpers.
         # The host's link to GitHub drops intermittently; retry before failing.
         source = 'github'
@@ -1081,7 +1087,23 @@ class Updater:
                     source = 'bundle'
                     break
                 time.sleep(FETCH_RETRY_SECONDS)
-        self.current_job['fetch_source'] = source
+        return source
+
+    def build_frontend(self, release, python, environment, options, dependency_step):
+        """Leave the finished site of this commit in frontend/dist."""
+        c = self.config
+        npm = 'npm.cmd' if c.platform == 'windows' else 'npm'
+        self.run([npm, *NPM_CI], cwd=release / 'frontend', **dependency_step('npm', 'npm_config_cache'))
+        if c.platform == 'linux':
+            self.run([python, 'scripts/cloud/build_frontend.py', '--frontend', 'frontend'], cwd=release, env=environment, **options)
+        else:
+            self.run([npm, 'run', 'build'], cwd=release / 'frontend', env=environment, **options)
+
+    def prepare(self, current, target):
+        c = self.config
+        cache = self.private / 'repository.git'
+        if not cache.exists(): self.run(['git', 'init', '--bare', cache], timeout=30)
+        self.current_job['fetch_source'] = self.fetch_target(cache, target)
         official = self.run(['git', '-C', cache, 'rev-parse', 'refs/remotes/official/main'], timeout=30).stdout.strip()
         if official != target: fail('official_main_changed')
         if current == target: fail('already_current')
@@ -1136,13 +1158,8 @@ class Updater:
         argv = ['uv', 'sync', '--locked', '--no-dev']
         for extra in self.platform.dependency_extras(): argv += ['--extra', extra]
         self.run(argv, cwd=release, **dependency_step('uv', 'UV_CACHE_DIR'))
-        npm = 'npm.cmd' if c.platform == 'windows' else 'npm'
-        self.run([npm, *NPM_CI], cwd=release / 'frontend', **dependency_step('npm', 'npm_config_cache'))
         python = release / ('.venv/Scripts/python.exe' if c.platform == 'windows' else '.venv/bin/python')
-        if c.platform == 'linux':
-            self.run([python, 'scripts/cloud/build_frontend.py', '--frontend', 'frontend'], cwd=release, env=environment, **options)
-        else:
-            self.run([npm, 'run', 'build'], cwd=release / 'frontend', env=environment, **options)
+        self.build_frontend(release, python, environment, options, dependency_step)
         build = read_json(release / 'frontend/dist/build-info.json')
         if build.get('commit') != target or not (release / 'frontend/dist/index.html').is_file():
             fail('frontend_commit_mismatch')

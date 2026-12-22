@@ -110,6 +110,9 @@ jobs:
       - name: Build dashboard
         working-directory: frontend
         run: npm run build
+      - name: Build redesigned cloud site
+        working-directory: frontend
+        run: npm run build:web
 
   browser-render:
     needs: revision
@@ -163,10 +166,16 @@ jobs:
           PY
           sudo install -m 0644 "$RUNNER_TEMP/game-manage-qq-browser" /etc/apparmor.d/game-manage-qq-browser
           sudo apparmor_parser -r /etc/apparmor.d/game-manage-qq-browser
-      - name: Build shared cloud components
+      - name: Install and build shared cloud components
         run: |
           npm ci --prefix frontend --registry=https://registry.npmjs.org
           .venv/bin/python scripts/cloud/build_frontend.py --frontend frontend
+      - name: Rehearse installing a packaged release with real services
+        # On this disposable host: publish, roll back a release that does not start, survive a kill.
+        run: |
+          sudo install -m 0755 "$(command -v uv)" /usr/local/bin/uv
+          sudo env GA_RUN_RELEASE_REHEARSAL=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$GITHUB_WORKSPACE/src" \
+            "$GITHUB_WORKSPACE/.venv/bin/python" -m pytest tests/test_release_rehearsal_linux.py -p no:cacheprovider -q -x --durations=10
       - name: Verify isolated web update contracts on Linux
         run: >-
           .venv/bin/python -m pytest
