@@ -75,8 +75,9 @@ def machine(tmp_path_factory):
     import pwd
     for path in (ROOT, ETC, DATA, STATE, QQ, Path('/etc/game-manage-qq'), Path('/etc/systemd/system') / API):
         assert not path.exists(), f'{path} exists: this is not a disposable machine'
-    # Hosted CI images leave /opt writable for everyone; the updater rightly refuses to live there.
-    os.chmod('/opt', 0o755)
+    # Hosted CI images give /opt a default ACL that makes everything created there writable for
+    # everyone, whatever the umask. The updater rightly refuses to live in such a folder.
+    sh('setfacl', '-b', '-k', '/opt'); os.chmod('/opt', 0o755)
     os.umask(0o022)
     for user in ('game-manage-cloud', 'game-manage-qq', 'game-manage-build'):
         sh('useradd', '--system', '--user-group', '--no-create-home', '--shell', '/usr/sbin/nologin', user)
@@ -91,6 +92,7 @@ def machine(tmp_path_factory):
 
     release = ROOT / 'releases' / live
     release.parent.mkdir(parents=True)
+    assert not release.parent.stat().st_mode & 0o022, sh('getfacl', '/opt', release.parent)
     sh('git', 'clone', '-q', origin, release)
     cache = ROOT / 'releases/.build-cache' / ('uv-' + digest(release / 'uv.lock')[:16])
     cache.mkdir(parents=True)
@@ -131,7 +133,6 @@ frontend_dist = "{release}/frontend/dist"
     for name in ('game-manage.service', 'game-manage-qq.service'):
         shutil.copyfile(SOURCE / 'deploy/cloud' / name, Path('/etc/systemd/system') / name)
     installer = release / 'scripts/system-update-install-linux.py'
-    print(sh('namei', '-l', installer))
     sh('/usr/bin/python3', '-I', '-S', installer, '--config', ETC / 'updater.json', '--install')
     sh('systemctl', 'daemon-reload'); sh('systemctl', 'start', API)
     assert health() == {'commit': live, 'frontend_commit': live}
