@@ -807,14 +807,21 @@ class LinuxPlatform(Platform):
                 if self.property(service, 'ActiveState') not in {'inactive', 'failed'}:
                     fail('service_did_not_stop')
 
+    def allow_start(self, service):
+        # A release that keeps crashing uses up the unit's start limit, and systemd would then refuse
+        # to start the previous release as well.
+        self.run(['systemctl', 'reset-failed', service], check=False, timeout=30)
+
     def start(self, state):
         if state['api_active']:
+            self.allow_start(self.config.api_service)
             self.run(['systemctl', 'start', self.config.api_service], timeout=120)
             if self.property(self.config.api_service, 'ActiveState') != 'active':
                 fail('service_did_not_start')
 
     def start_qq(self, state):
         if state['qq_active']:
+            self.allow_start(self.config.qq_service)
             self.run(['systemctl', 'start', self.config.qq_service], timeout=120)
             if self.property(self.config.qq_service, 'ActiveState') != 'active':
                 fail('service_did_not_start')

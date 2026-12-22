@@ -77,6 +77,7 @@ def machine(tmp_path_factory):
         assert not path.exists(), f'{path} exists: this is not a disposable machine'
     # Hosted CI images leave /opt writable for everyone; the updater rightly refuses to live there.
     os.chmod('/opt', 0o755)
+    os.umask(0o022)
     for user in ('game-manage-cloud', 'game-manage-qq', 'game-manage-build'):
         sh('useradd', '--system', '--user-group', '--no-create-home', '--shell', '/usr/sbin/nologin', user)
     api = pwd.getpwnam('game-manage-cloud')
@@ -129,7 +130,9 @@ frontend_dist = "{release}/frontend/dist"
     (ETC / 'updater.json').write_text(json.dumps({**example, 'branch': BRANCH}))
     for name in ('game-manage.service', 'game-manage-qq.service'):
         shutil.copyfile(SOURCE / 'deploy/cloud' / name, Path('/etc/systemd/system') / name)
-    sh('/usr/bin/python3', '-I', '-S', release / 'scripts/system-update-install-linux.py', '--config', ETC / 'updater.json', '--install')
+    installer = release / 'scripts/system-update-install-linux.py'
+    print(sh('namei', '-l', installer))
+    sh('/usr/bin/python3', '-I', '-S', installer, '--config', ETC / 'updater.json', '--install')
     sh('systemctl', 'daemon-reload'); sh('systemctl', 'start', API)
     assert health() == {'commit': live, 'frontend_commit': live}
     assert active(HELPER)
@@ -151,15 +154,17 @@ def upload(machine, commit):
 
 
 def install(machine, folder):
-    publish.start(machine['server'], machine['installed'], folder)
-    return publish.follow(machine['server'], machine['installed'])
+    run = publish.start(machine['server'], machine['installed'], folder)
+    result = publish.follow(machine['server'], machine['installed'], run)
+    assert result is None or result.pop('run') == run
+    return result
 
 
 def test_1_checking_an_uploaded_package_changes_nothing(machine):
     machine['next'] = commit_change(machine['origin'], 'next', 'CHANGELOG.md', 'rehearsal\n')
     machine['folder'] = upload(machine, machine['next'])
     before = sorted(path.name for path in (ROOT / 'releases').iterdir())
-    result = json.loads(publish.start(machine['server'], machine['installed'], machine['folder'], '--check', wait=True).splitlines()[-1])
+    result = publish.start(machine['server'], machine['installed'], machine['folder'], check=True)
     assert (result['phase'], result['current'], result['target']) == ('checked', machine['live'], machine['next'])
     assert result['services'] == {'api_active': True, 'qq_active': False}
     assert sorted(path.name for path in (ROOT / 'releases').iterdir()) == before
@@ -200,7 +205,7 @@ def test_4_a_killed_installation_leaves_the_site_alone_and_can_be_repeated(machi
         time.sleep(1)
         assert json.loads(journal.read_text())['phase'] == 'preparing'
         sh('systemctl', 'kill', '--signal=KILL', publish.INSTALL_UNIT)
-        running.result(timeout=60)
+        assert running.result(timeout=60) is None, 'a killed run must not report the previous result'
     until = time.monotonic() + 30
     while not (active(HELPER) and json.loads(journal.read_text())['phase'] == 'failed'):
         assert time.monotonic() < until, 'the web updater did not come back and settle the interrupted job'

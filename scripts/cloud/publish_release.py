@@ -22,6 +22,7 @@ import tarfile
 import tempfile
 import time
 import urllib.request
+import uuid
 
 try:
     from .package_release import PackageError, archive_tree, export_source, sha256
@@ -180,17 +181,25 @@ printf '%s\\n' {shlex.quote(hashes)} | sudo sh -c 'cd {folder} && sha256sum -c -
     return folder
 
 
-def start(server, installed, folder, *arguments, wait=False):
-    """Run install_release.py on the server as a service that outlives this connection."""
-    python = f"/usr/bin/python3 -I -S {folder}/install_release.py --config {installed['config']} --unit {INSTALL_UNIT} {' '.join(arguments)}"
-    return server.read(f'''
+def start(server, installed, folder, check=False):
+    """Run install_release.py on the server as a service that outlives this connection.
+
+    A check is waited for and its result returned; an installation returns its run ID for follow().
+    """
+    run = uuid.uuid4().hex
+    python = f"/usr/bin/python3 -I -S {folder}/install_release.py --config {installed['config']} --unit {INSTALL_UNIT} --run {run}{' --check' if check else ''}"
+    printed = server.read(f'''
 if systemctl is-active --quiet {INSTALL_UNIT}; then echo '已有一次安装正在进行' >&2; exit 1; fi
 sudo systemctl reset-failed {INSTALL_UNIT} 2>/dev/null || true
 restart=()
 if systemctl is-active --quiet {HELPER_UNIT}; then restart=("--property=ExecStopPost=/usr/bin/systemctl start {HELPER_UNIT}"); fi
-sudo systemd-run --quiet --unit={INSTALL_UNIT} --service-type=exec {'--wait --pipe' if wait else ''} --setenv=PATH={installed['path']} \\
-  --property=KillMode=control-group --property=MemoryMax=256M --property=UMask=0077 "${{restart[@]}}" {python} {'|| true' if wait else ''}
+sudo systemd-run --quiet --unit={INSTALL_UNIT} --service-type=exec {'--wait --pipe' if check else ''} --setenv=PATH={installed['path']} \\
+  --property=KillMode=control-group --property=MemoryMax=256M --property=UMask=0077 "${{restart[@]}}" {python} {'|| true' if check else ''}
 ''')
+    if not check:
+        return run
+    results = [json.loads(line) for line in printed.splitlines() if line.startswith('{')]
+    return results[-1] if results else None
 
 
 def journal(server, installed):
@@ -198,8 +207,8 @@ def journal(server, installed):
     return json.loads(text)
 
 
-def follow(server, installed):
-    """Print each phase until the installation service ends; returns its last result line."""
+def follow(server, installed, run=None):
+    """Print each phase until the installation service ends; returns the result of this run, if it gave one."""
     read = 'import json,sys; print(json.load(open(sys.argv[1])).get("phase",""))'
     last = result = None
     for line in server.lines(f'''
@@ -209,7 +218,7 @@ while :; do
   case "$state" in active|activating|deactivating) sleep 2;; *) break;; esac
 done
 sudo journalctl --sync
-echo "result $(sudo journalctl -u {INSTALL_UNIT} -o cat -n 40 --no-pager | grep '^{{"phase"' | tail -1)"
+echo "result $(sudo journalctl -u {INSTALL_UNIT} -o cat -n 200 --no-pager | grep '^{{"run": "{run or 'none'}"' | tail -1)"
 '''):
         kind, _, value = line.partition(' ')
         if kind == 'phase' and value and value != last:
@@ -243,9 +252,9 @@ def main(argv=None):
         parser.error('--server is required')
     if args.action == 'status':
         server = Server(args.server); installed = server.installation()
-        result = follow(server, installed); job = journal(server, installed)
-        print(f"最近一次更新：{PHASES.get(job.get('phase'), '没有记录')}，{str(job.get('previous_sha'))[:7]} → {str(job.get('target_sha'))[:7]}")
-        return report(result) if result else 0
+        follow(server, installed); job = journal(server, installed)
+        print(f"最近一次更新：{str(job.get('previous_sha'))[:7]} → {str(job.get('target_sha'))[:7]}")
+        return report({'phase': job.get('phase'), 'error': job.get('error_code')})
     commit = published_commit()
     package = build_package(commit, args.output)
     print(f'发布包 {commit[:7]}：{package}（{sum(path.stat().st_size for path in package.iterdir()) / 1048576:.1f} MB）')
@@ -254,16 +263,16 @@ def main(argv=None):
     server = Server(args.server); installed = server.installation()
     folder = upload(server, installed, package)
     print('已上传，正在核对')
-    lines = start(server, installed, folder, '--check', wait=True).splitlines()
-    checked = json.loads(lines[-1]) if lines else None
+    checked = start(server, installed, folder, check=True)
     if args.action == 'check' or not checked or checked['phase'] != 'checked':
         return report(checked)
     print(f"将把线上从 {checked['current'][:7]} 更新到 {commit[:7]}。切换时网站和 QQ 查询会短暂中断。")
     if input(f'输入 {commit[:7]} 确认：').strip() != commit[:7]:
         print('已取消，没有改动线上版本')
         return 1
-    start(server, installed, folder)
-    code = report(follow(server, installed))
+    run = start(server, installed, folder)
+    # A run that was killed prints no result; the journal then says where it ended.
+    code = report(follow(server, installed, run) or {'phase': journal(server, installed).get('phase')})
     if code == 0:
         server.read(f'sudo rm -rf -- {folder}')
         version = live_version()

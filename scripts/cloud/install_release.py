@@ -58,6 +58,9 @@ def unpack_site(worker, archive, dist):
             with target.open('xb') as output:
                 shutil.copyfileobj(incoming.extractfile(member), output)
             target.chmod(0o644)
+    # Readable for the unprivileged check that follows, whatever umask this service runs with.
+    for folder in (dist, *(path for path in dist.rglob('*') if path.is_dir())):
+        folder.chmod(0o755)
 
 
 def packaged_updater(worker):
@@ -159,6 +162,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--unit', required=True, help='The transient unit this process runs in')
+    parser.add_argument('--run', default='', help='Repeated in the result, to tell runs apart')
     parser.add_argument('--check', action='store_true', help='Verify the package and the installation, change nothing')
     args = parser.parse_args(argv)
     here = Path(__file__).absolute().parent
@@ -175,7 +179,7 @@ def main(argv=None):
             result = install(worker, updater, lambda *command: subprocess.run(['systemctl', *command], check=False).returncode)
     except (worker.UpdateError, worker.ProtocolError) as error:
         result = {'phase': 'refused', 'error': str(error)}
-    print(json.dumps(result), flush=True)
+    print(json.dumps({'run': args.run, **result}), flush=True)
     return 0 if result['phase'] in ('checked', 'completed') else 1
 
 

@@ -322,16 +322,21 @@ def test_linux_adapter_orders_both_writers_and_separates_api_from_qq_start():
     calls = []
     platform = LinuxPlatform.__new__(LinuxPlatform)
     platform.config = SimpleNamespace(api_service='game-manage.service', qq_service='game-manage-qq.service')
-    platform.run = lambda argv, **kwargs: calls.append(argv)
+    checked = {}
+    def run(argv, **kwargs):
+        calls.append(argv); checked[argv[1]] = kwargs.get('check', True)
+    platform.run = run
     platform.property = lambda service, name: 'inactive'
     state = {'api_active':True,'qq_active':True}
     platform.stop(state)
     assert calls == [['systemctl','stop','game-manage-qq.service'], ['systemctl','stop','game-manage.service']]
     calls.clear(); platform.property = lambda service, name: 'active'
     platform.start(state)
-    assert calls == [['systemctl','start','game-manage.service']]
+    # The start limit a crashing release used up is cleared first, or a rollback could not start.
+    assert calls == [['systemctl','reset-failed','game-manage.service'], ['systemctl','start','game-manage.service']]
+    assert checked == {'stop': True, 'reset-failed': False, 'start': True}
     platform.start_qq(state)
-    assert calls[-1] == ['systemctl','start','game-manage-qq.service']
+    assert calls[-2:] == [['systemctl','reset-failed','game-manage-qq.service'], ['systemctl','start','game-manage-qq.service']]
     calls.clear(); platform.start_qq({'api_active':True,'qq_active':False})
     assert calls == []
 
