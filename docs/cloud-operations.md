@@ -40,6 +40,15 @@ systemctl show game-manage-cloud-trial-backup.service -p Result -p ExecMainStatu
 4. 若失败，先查助手状态、当前目录和健康响应，确认是否已经恢复。若需人工恢复，先确认写入是否恢复、有无新增数据和数据库兼容性。保留现有数据，隔离恢复与目标程序匹配的备份后再安排切换。不要直接用旧程序打开新结构。
 5. 服务器连不上 github.com 时，更新会在“准备”阶段重试约 10 分钟。可按[备用来源](../deploy/cloud/updater-setup.md)放入目标提交的离线包，同一任务会自动采用。前端构建通常在 2 分钟内完成，明显超时先查构建单元是否顶到内存软上限。构建脚本已限制 Node 堆内存，不足时直接报错。
 
+### 新旧界面切换
+
+重新设计期间发布两个界面，由 [build_frontend.py](../scripts/cloud/build_frontend.py) 的 `STAGE` 决定网址。更新助手不会安装较旧的提交，要撤回切换就把 `STAGE` 改回 `trial`，作为新提交发布。
+
+| STAGE | `/` | `/next.html` | `/classic.html` |
+| --- | --- | --- | --- |
+| `trial`（当前） | 现有界面 | 新界面 | 无 |
+| `switched` | 新界面 | 新界面 | 原界面 |
+
 ### P3-C5 提醒兼容性
 
 提醒沿用 reminders.db 的个人规则、投递和站内消息表，未新增表。启用卡池提醒后，规则 JSON 含 draw_deadline_hours。旧版本模型严格拒绝未知字段，人工回退前须检查规则兼容性，在隔离副本验证并保留升级后增量。不要直接用旧版改写新规则。未启用该提醒的规则不保存此字段。发布助手自动恢复与人工回退应分开处理。
@@ -82,7 +91,7 @@ python -m game_assistant.cloud_runtime --config /etc/game-manage-cloud/cloud.tom
 python -m game_assistant.cloud_runtime --config /etc/game-manage-cloud/cloud.toml
 ```
 
-前端构建工具显式设置 `VITE_SERVICE_MODE=cloud`，成功后只在构建产物 index 添加模式标记。专用静态 helper 只公开实际 dist 文件的精确路径，拒绝符号链接、数据目录和未知 artifact；JSON 仅允许已知图标来源 `game-icons/sources.json` 与不含私密配置的版本标记 `build-info.json`。它不公开配置、密钥、数据库或源码，不使用 catch-all 覆盖运行时账户 API。
+前端构建工具显式设置 `VITE_SERVICE_MODE=cloud`，依次执行 `npm run build` 和 `npm run build:web`，成功后给每个网站页面添加模式标记，并在首页写入其他页面的入口文件清单 `companion-assets`。更新助手靠这份清单保留旧标签页还要用的文件，不要删除。专用静态 helper 只公开实际 dist 文件的精确路径，拒绝符号链接、数据目录和未知 artifact；JSON 仅允许已知图标来源 `game-icons/sources.json` 与不含私密配置的版本标记 `build-info.json`。它不公开配置、密钥、数据库或源码，不使用 catch-all 覆盖运行时账户 API。
 
 管理员可在网页右上角打开“系统更新”，检查受保护配置指定的分支。执行更新需先安装独立助手，配置和首次接入步骤见[网页更新助手说明](../deploy/cloud/updater-setup.md)。普通网站用户无此入口和接口权限；网站进程不获得写程序目录或启停服务的权限。现有无 Git 发布记录的安装需先经人工建立可核验版本，不会直接改造线上目录。
 

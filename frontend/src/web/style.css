@@ -1,0 +1,181 @@
+/* The redesigned cloud site. Only src/web is scanned, and nothing here is loaded by the current site,
+   the Windows version or the QQ image pages. */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "./shadcn-variants.css";
+@source "./";
+@source not "./**/*.test.js";
+
+/* Digits and Latin only; Chinese text uses the system font. */
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url("@fontsource/barlow/files/barlow-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url("@fontsource/barlow/files/barlow-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url("@fontsource/barlow/files/barlow-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* public/theme-boot.js and src/theme.js set data-theme before the first paint. */
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+@theme inline {
+  --font-sans: "Barlow", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-heading: var(--font-sans);
+  --color-now: var(--now);
+  --color-ok: var(--ok);
+  --color-board: var(--board);
+  --color-board-foreground: var(--board-foreground);
+  --color-board-muted: var(--board-muted);
+  --color-board-line: var(--board-line);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --radius: 0.375rem;
+  --background: #f3f5f7;
+  --foreground: #14202e;
+  --card: #ffffff;
+  --card-foreground: #14202e;
+  --popover: #ffffff;
+  --popover-foreground: #14202e;
+  --primary: #14202e;
+  --primary-foreground: #ffffff;
+  --secondary: #e6ebf0;
+  --secondary-foreground: #14202e;
+  --muted: #e9edf1;
+  --muted-foreground: #4f5d6c;
+  --accent: #e6ebf0;
+  --accent-foreground: #14202e;
+  --destructive: #b3261e;
+  --border: #d5dce3;
+  --input: #bcc6d0;
+  --ring: #1668c7;
+  --chart-1: #1668c7;
+  --chart-2: #c22a7a;
+  --chart-3: #b87900;
+  --chart-4: #4f5d6c;
+  --chart-5: #9aa7b4;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #14202e;
+  --sidebar-primary: #14202e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9edf1;
+  --sidebar-accent-foreground: #14202e;
+  --sidebar-border: #d5dce3;
+  --sidebar-ring: #1668c7;
+  --now: #c8281e;
+  --ok: #1c7a4a;
+  --board: #14202e;
+  --board-foreground: #f4f7fa;
+  --board-muted: #a7b4c2;
+  --board-line: #2c3b4c;
+  --line-wuwa: #1668c7;
+  --line-nte: #c22a7a;
+  --line-endfield: #b87900;
+  --badge-wuwa: #1668c7;
+  --badge-wuwa-fg: #ffffff;
+  --badge-nte: #c22a7a;
+  --badge-nte-fg: #ffffff;
+  --badge-endfield: #f0b323;
+  --badge-endfield-fg: #14202e;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0e1319;
+  --foreground: #e8edf2;
+  --card: #171b22;
+  --card-foreground: #e8edf2;
+  --popover: #1d232c;
+  --popover-foreground: #e8edf2;
+  --primary: #e8edf2;
+  --primary-foreground: #14202e;
+  --secondary: #262e38;
+  --secondary-foreground: #e8edf2;
+  --muted: #222933;
+  --muted-foreground: #a3afbc;
+  --accent: #262e38;
+  --accent-foreground: #e8edf2;
+  --destructive: #ff8a80;
+  --border: #2b3440;
+  --input: #3d4855;
+  --ring: #4a97ea;
+  --chart-1: #4a97ea;
+  --chart-2: #e0559c;
+  --chart-3: #c98a0e;
+  --chart-4: #a3afbc;
+  --chart-5: #5b6877;
+  --sidebar: #12171e;
+  --sidebar-foreground: #e8edf2;
+  --sidebar-primary: #e8edf2;
+  --sidebar-primary-foreground: #14202e;
+  --sidebar-accent: #222933;
+  --sidebar-accent-foreground: #e8edf2;
+  --sidebar-border: #2b3440;
+  --sidebar-ring: #4a97ea;
+  --now: #ff7a6e;
+  --ok: #5cc48d;
+  --board: #171b22;
+  --board-foreground: #f4f7fa;
+  --board-muted: #a3afbc;
+  --board-line: #2b3440;
+  --line-wuwa: #4a97ea;
+  --line-nte: #e0559c;
+  --line-endfield: #c98a0e;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { scroll-padding-top: 4.5rem; }
+  body { @apply bg-background text-foreground font-sans text-sm antialiased; font-variant-numeric: tabular-nums; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+/* Each game is a line: marks use --line, badges use --badge. */
+.line-wuthering_waves { --line: var(--line-wuwa); --badge: var(--badge-wuwa); --badge-fg: var(--badge-wuwa-fg); }
+.line-nte { --line: var(--line-nte); --badge: var(--badge-nte); --badge-fg: var(--badge-nte-fg); }
+.line-endfield { --line: var(--line-endfield); --badge: var(--badge-endfield); --badge-fg: var(--badge-endfield-fg); }
+/* The board stays dark by day and by night, so its marks always take the dark steps. */
+.board { --line-wuwa: #4a97ea; --line-nte: #e0559c; --line-endfield: #c98a0e; --now: #ff7a6e; }
+
+@media (hover: none) and (pointer: coarse) {
+  [data-slot="button"], [data-slot="tabs-trigger"], [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="input-group"], [data-slot="input"] { min-height: 2.75rem; }
+  [data-slot="tabs-list"] { height: auto !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

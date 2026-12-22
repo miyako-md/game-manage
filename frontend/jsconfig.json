@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["./src/web/*"] } },
+  "include": ["src/web/**/*"]
+}
