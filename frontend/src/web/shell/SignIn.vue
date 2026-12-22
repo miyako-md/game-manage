@@ -36,7 +36,7 @@ async function submit() {
       <i class="bg-now absolute inset-y-0 left-[27%] w-1" />
     </div>
     <div class="flex flex-col justify-center gap-6 px-6 py-12 sm:px-12">
-      <div><p class="mb-4 flex items-center gap-2 font-semibold lg:hidden"><Logo class="size-6" />游戏管家</p><h1 class="text-2xl font-semibold">{{ registering ? '使用邀请码注册' : '登录游戏管家' }}</h1><p class="text-muted-foreground mt-1">鸣潮、异环、终末地的体力、活动和抽卡，放在一张时刻表里。</p></div>
+      <div><p class="mb-4 flex items-center gap-2 font-semibold lg:hidden"><Logo class="size-6" />游戏管家</p><h1 class="text-2xl font-semibold">{{ registering ? '使用邀请码注册' : '登录游戏管家' }}</h1><p class="text-muted-foreground mt-1">鸣潮、异环和终末地，放在一张时刻表里。</p></div>
       <form class="flex flex-col gap-6" @submit.prevent="submit">
         <FieldGroup>
           <Field><FieldLabel for="sign-in-name">用户名</FieldLabel><Input id="sign-in-name" v-model="username" name="username" autocomplete="username" required maxlength="64" class="text-base" :aria-describedby="registering ? 'sign-in-name-hint' : undefined" /><FieldDescription v-if="registering" id="sign-in-name-hint">3–64 位字母、数字、下划线、点或短横线</FieldDescription></Field>
