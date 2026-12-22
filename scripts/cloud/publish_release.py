@@ -42,6 +42,7 @@ SERVER_FILES = {'install_release.py': 'scripts/cloud/install_release.py', 'entry
 PHASES = {'queued': '已开始', 'preparing': '准备新版本（网站照常运行）', 'stopping': '停止服务', 'backing_up': '备份数据', 'activating': '切换版本',
           'restarting': '启动服务', 'verifying': '检查网站', 'completed': '已完成', 'failed': '准备失败，网站没有变化',
           'rolled_back': '新版本检查未通过，已退回原版本和原数据', 'recovery_required': '需要人工恢复，不要重复安装'}
+FINISHED = {'completed', 'failed', 'rolled_back', 'recovery_required'}
 SERVER_PATH = re.compile(r'/[A-Za-z0-9._/-]+')
 
 
@@ -222,6 +223,8 @@ echo "result $(sudo journalctl -u {INSTALL_UNIT} -o cat -n 200 --no-pager | grep
 '''):
         kind, _, value = line.partition(' ')
         if kind == 'phase' and value and value != last:
+            if run and last is None and value in FINISHED:
+                continue  # still the previous installation; this one has not written its first phase
             last = value
             print(f"{time.strftime('%H:%M:%S')} {PHASES.get(value, value)}", flush=True)
         elif kind == 'result' and value:

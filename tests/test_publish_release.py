@@ -98,3 +98,11 @@ def test_paths_come_from_the_installed_updater_and_are_checked():
 def test_only_success_ends_with_zero_and_every_end_is_explained(capsys, result, code, text):
     assert publish.report(result) == code
     assert text in capsys.readouterr().out
+
+
+def test_following_an_installation_does_not_repeat_the_result_of_the_previous_one(capsys):
+    class Lines:
+        def lines(self, script):
+            return iter(['phase completed', 'phase preparing', 'phase preparing', 'phase completed', 'result {"run": "r1", "phase": "completed"}'])
+    assert publish.follow(Lines(), {'root': '/srv/app'}, 'r1') == {'run': 'r1', 'phase': 'completed'}
+    assert [line.split(' ', 1)[1] for line in capsys.readouterr().out.splitlines()] == [publish.PHASES['preparing'], publish.PHASES['completed']]

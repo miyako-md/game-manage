@@ -1,6 +1,5 @@
 <script setup>
 import {
-  defaultDocument,
   useEventListener,
   useMediaQuery,
   useVModel,
@@ -10,10 +9,9 @@ import { TooltipProvider } from "reka-ui";
 import { computed, ref } from "vue";
 import {
   provideSidebarContext,
-  SIDEBAR_COOKIE_MAX_AGE,
-  SIDEBAR_COOKIE_NAME,
   SIDEBAR_KEYBOARD_SHORTCUT,
   SIDEBAR_MOBILE_BREAKPOINT,
+  SIDEBAR_STORAGE_KEY,
   SIDEBAR_WIDTH,
   SIDEBAR_WIDTH_ICON,
 } from "./utils";
@@ -22,7 +20,9 @@ const props = defineProps({
   defaultOpen: {
     type: Boolean,
     required: false,
-    default: !defaultDocument?.cookie.includes(`${SIDEBAR_COOKIE_NAME}=false`),
+    default: () => {
+      try { return localStorage.getItem(SIDEBAR_STORAGE_KEY) !== "false"; } catch { return true; }
+    },
   },
   open: { type: Boolean, required: false, default: undefined },
   class: {
@@ -47,8 +47,7 @@ const open = useVModel(props, "open", emits, {
 function setOpen(value) {
   open.value = value;
 
-  // This sets the cookie to keep the sidebar state.
-  document.cookie = `${SIDEBAR_COOKIE_NAME}=${open.value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+  try { localStorage.setItem(SIDEBAR_STORAGE_KEY, String(open.value)); } catch { /* Storage may be off. */ }
 }
 
 function setOpenMobile(value) {

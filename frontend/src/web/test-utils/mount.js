@@ -18,7 +18,7 @@ export async function loadWeb(source) {
   const { output } = await build({
     root, configFile: path.join(root, 'vite.web.config.js'), logLevel: 'error',
     plugins: [{ name: 'test-entry', resolveId: id => id === 'test-entry' ? '\0test-entry' : null, load: id => id === '\0test-entry' ? source : null }],
-    build: { write: false, minify: false, rolldownOptions: { input: 'test-entry', external: SHARED, preserveEntrySignatures: 'strict' } },
+    build: { write: false, minify: false, cssCodeSplit: false, rolldownOptions: { input: 'test-entry', external: SHARED, preserveEntrySignatures: 'strict' } },
   })
   // Inside node_modules, so that the external packages resolve to the copies the tests use.
   const cache = path.join(root, 'node_modules/.cache')
