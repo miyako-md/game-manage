@@ -10,7 +10,9 @@ OneBot account (``qq_app_id`` starts with ``onebot:``). It reads
   already ends soon when first seen is still reminded (only its 24 h bucket if
   less than 24 h remain).
 * ``event_started``: an activity with an explicit start has started and is not
-  over, and was not already started when the game was first seen (baseline).
+  over, and was not already started when the game was first seen (baseline). Its
+  end may be unknown. A pool that opens "after the version update" counts from
+  the scheduled end of the official maintenance and is marked 预计.
 * ``announcement``: a news item first seen after the baseline whose title passes
   ``keyword_hit``, minus repeats of the same run (``without_repeats``). Its
   link is appended verbatim (only official hosts, only with approved URLs):
@@ -26,7 +28,7 @@ import re
 from urllib.parse import urlsplit
 
 from .qq.commands import GAME_NAMES, mask_links, safe_text
-from .qq.event_views import day, endpoint, moment, normalized
+from .qq.event_views import day, endpoint, moment, normalized, window_endpoint
 from .qq.presentation import BEIJING
 
 logger = logging.getLogger(__name__)
@@ -46,7 +48,11 @@ POOL_KIND = '新角色/新卡池'
 WEAPON_WORDS = ('武器', '弧盘', '申领')
 CHARACTER_WORDS = ('角色', '寻访')
 PHASE_SUMMARY = re.compile(r'唤取.*第[一二三四五六七八九十\d]+阶段')
-POOL_WORDS = ('唤取', '寻访', '卡池', '调频', '限定')
+POOL_WORDS = ('唤取', '寻访', '卡池', '调频', '限定', '研募', '申领')
+FULL_TIME = re.compile(r'(\d{4})[年/-](\d{1,2})[月/-](\d{1,2})日?\s*(\d{1,2})[:：](\d{2})')
+CLOCK = re.compile(r'(\d{1,2})[:：](\d{2})')
+QUOTED = re.compile(r'[「\[]([^」\]]+)[」\]]')
+PLANNED_NOTE = '预计时间为官方公告的计划维护结束时间，以实际开服为准。'
 MAX_LINES = 10
 # Hosts of the news links the collectors build (kurobbs, B站 dynamics, Hypergryph, Skland, Tajiduo).
 LINK_HOSTS = ('kurobbs.com', 'bilibili.com', 'hypergryph.com', 'skland.com', 'tajiduo.com')
@@ -78,6 +84,51 @@ def _lines(lines):
     if len(lines) <= MAX_LINES:
         return lines
     return lines[:MAX_LINES] + [f'……等共 {len(lines)} 项，发送「活动」查看全部。']
+
+
+def is_pool(name, category):
+    return any(word in name + category for word in POOL_WORDS)
+
+
+def planned_opening(item):
+    """Scheduled maintenance end for a start like 版本更新后, else None (never guessed)."""
+    source = item.get('start_source')
+    text = str(source.get('time_text') or '') if isinstance(source, dict) else ''
+    if (item.get('start_precision') != 'relative' or item.get('start_basis') != 'scheduled_maintenance'
+            or '期间' in str(item.get('start_text') or '')):
+        return None
+    full, clocks = FULL_TIME.findall(text), CLOCK.findall(text)
+    date = day(item.get('start_date'))
+    try:
+        if len(full) == 2:
+            return datetime(*map(int, full[1]), tzinfo=BEIJING)
+        # 12月17日06:00 - 11:00: start_date is already the day the maintenance ends.
+        if len(clocks) == 2 and date is not None:
+            return datetime(date.year, date.month, date.day, *map(int, clocks[1]), tzinfo=BEIJING)
+    except ValueError:
+        pass
+    return None
+
+
+def pool_labels(name, category):
+    """「name」category, one per pool kind when a notice packed several pools into the category."""
+    if not QUOTED.search(category):
+        return [f'「{name}」{category}']
+    labels, names = [], [name]
+    for part in re.split('[，,]', category):
+        names += QUOTED.findall(part)
+        kind = re.search(r'(?:角色|武器)(?:活动|联动)?唤取', part)
+        if kind and names:
+            labels.append(''.join(f'「{value}」' for value in names) + kind.group())
+            names = []
+    return labels or [f'「{name}」']
+
+
+def _until(item, end):
+    if end is not None:
+        return _when(end)
+    date = day(item.get('end_at') or item.get('end_date'))
+    return date.strftime('%m-%d') if date is not None else str(item.get('end_text') or '结束时间未公布')[:40]
 
 
 def official_link(url):
@@ -185,36 +236,57 @@ class BotNoticeGenerator:
         seen = self.store.notice_seen(game, 'event_started')
         started = []
         for item in entries:
-            start, end = endpoint(item, 'start'), endpoint(item, 'end')
-            name = _name(item)
-            if start is None or end is None or not name or start >= end or start > now:
+            name, category = _name(item), str(item.get('category') or '')
+            if not name:
                 continue
-            category = str(item.get('category') or '')
-            key = f'event_start:{game}:{_md5(name + "|" + category + "|" + start.isoformat())[:12]}'
-            if key not in seen:
-                started.append((start, end, name, category, key))
+            start, end = endpoint(item, 'start'), endpoint(item, 'end')
+            # Once per pool and version, also when a later notice gives the exact time.
+            once = f'event_start:{game}:{_md5(name + "|" + str(item.get("version") or "") + "|planned")[:12]}'
+            planned = start is None and is_pool(name, category)
+            if planned:
+                start = planned_opening(item)
+            # A day-precision end lasts until 23:59:59; without any end only the start decides.
+            last = window_endpoint(item, 'end')
+            if start is None or start > now or (last is not None and start >= last):
+                continue
+            key = once if planned else f'event_start:{game}:{_md5(name + "|" + category + "|" + start.isoformat())[:12]}'
+            if key not in seen and once not in seen:
+                started.append((start, name, key, category, item, end, last, planned))
         if BASELINE not in seen:
             # First snapshot for this game: what has already started is old news.
             # Activities that start later are still announced when they start.
             self.store.enqueue(now=now, seen=[(game, 'event_started', BASELINE)] +
-                               [(game, 'event_started', key) for *_, key in started])
+                               [(game, 'event_started', entry[2]) for entry in started])
             return 0
-        current = [entry for entry in started if entry[1] > now]
-        fresh = [entry for entry in current if min(entry[0] + timedelta(hours=STARTED_VALID_HOURS), entry[1]) > now]
-        seen_now = [(game, 'event_started', key) for *_, key in started]
+
+        def expiry(entry):
+            limit = entry[0] + timedelta(hours=STARTED_VALID_HOURS)
+            return limit if entry[6] is None else min(limit, entry[6])
+
+        fresh = sorted((entry for entry in started if expiry(entry) > now), key=lambda entry: (entry[0], not is_pool(entry[1], entry[3]), *entry[1:3]))
+        seen_now = [(game, 'event_started', entry[2]) for entry in started]
         if not fresh:
             if seen_now:
                 self.store.enqueue(now=now, seen=seen_now)
             return 0
-        fresh.sort()
-        pools = [any(word in name + category for word in POOL_WORDS) for _, _, name, category, _ in fresh]
+        pools = [is_pool(name, category) for _, name, _, category, *_ in fresh]
         label = '新卡池开始' if all(pools) else '新活动开始' if not any(pools) else '新活动和卡池开始'
-        lines = _lines([f'「{name}」' + (category + ' ' if category else '') + f'{_when(start)} – {_when(end)}'
-                        for start, end, name, category, _ in fresh])
-        keys = sorted(key for *_, key in fresh)
+        lines = []
+        for (start, name, _, category, item, end, _, planned), pool in zip(fresh, pools):
+            period = f'{"预计 " if planned else ""}{_when(start)} – {_until(item, end)}'
+            if pool:
+                lines += [f'{title} {period}' for title in pool_labels(name, category)]
+            else:
+                lines.append(f'「{name}」' + (category + ' ' if category else '') + period)
+        lines = _lines(lines)
+        if any(entry[7] for entry in fresh):
+            lines.append(PLANNED_NOTE)
+        # The card lists activities with two exact times; it would leave out all others.
+        card = 'events' if any(entry[5] is not None and not entry[7] for entry in fresh) else None
+        keys = sorted(entry[2] for entry in fresh)
         return self._queue(now=now, seen=seen_now, dedupe_key=f'event_start:{game}:{_md5("|".join(keys))[:12]}',
-            kind='event_started', game=game, text='\n'.join([f'【{GAME_NAMES[game]}】{label}', *lines]), card='events',
-            expires_at=max(min(start + timedelta(hours=STARTED_VALID_HOURS), end) for start, end, *_ in fresh))
+            kind='event_started', game=game, text='\n'.join([f'【{GAME_NAMES[game]}】{label}', *lines]), card=card,
+            expires_at=max(map(expiry, fresh)))
 
     @staticmethod
     def _published(value):

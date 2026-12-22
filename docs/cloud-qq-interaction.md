@@ -10,7 +10,7 @@ P3-C6 需配套插件 v0.2.0。先更新云端，再重载插件。插件在 One
 | --- | --- | --- |
 | 收消息 | [POST /internal/qq/message](../src/game_assistant/qq/message_routes.py) | `matched=false` 时插件应静默，让其他指令继续处理 |
 | 查询 | [指令表](../src/game_assistant/qq/commands.py) · [查询与回图](../src/game_assistant/qq/query_routes.py) | 公共日历可免绑定查询。私人数据以当前应用、场景和用户绑定为准，换应用后旧绑定不自动迁移 |
-| 主动通知 | [通知生成](../src/game_assistant/bot_notices.py) · [队列存储](../src/game_assistant/scoped_reminders.py) | 应用 ID 前缀为 `onebot:` 时每 5 分钟读取公共快照。新活动和公告首轮建立基线，72/24 小时临期提醒可在首轮触发。重要公告按标题筛选，不推纯武器卡池帖。同一轮有分阶段卡池汇总时省略单个角色活动唤取，前瞻回顾只留最新一条。略过的帖子记为已处理，不补发 |
+| 主动通知 | [通知生成](../src/game_assistant/bot_notices.py) · [队列存储](../src/game_assistant/scoped_reminders.py) | 应用 ID 前缀为 `onebot:` 时每 5 分钟读取公共快照。新活动和公告首轮建立基线，72/24 小时临期提醒可在首轮触发。开始时间明确即提醒，结束时间可以未定。“版本更新后”开放的卡池取官方公告的计划维护结束时间并标明“预计”，普通活动不推算，维护延长时提醒会早于实际开服。重要公告按标题筛选，不推纯武器卡池帖。同一轮有分阶段卡池汇总时省略单个角色活动唤取，前瞻回顾只留最新一条。略过的帖子记为已处理，不补发 |
 | 投递 | `GET /internal/qq/notices/pending` 与 `POST /internal/qq/notices/{notice_id}/ack` | 插件拉取待发项，发送后确认，重复确认幂等。过期项不应发送。拉取会影响尝试次数，不能当健康检查。每项带入队时间 `created_at`（UTC 秒），插件据此把同游戏同类型的通知合并发送。重要公告的原文链接只在允许展示网址时附上，且只附官方域名（`LINK_HOSTS`）的 https 链接，原样保留帖子 ID，不做长数字脱敏 |
 
 **排查顺序**

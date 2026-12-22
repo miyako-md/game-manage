@@ -217,6 +217,14 @@ def calendar_from_posts(posts, now=None):
     if not bases:
         return dict(version=None, events=[])
     started, base, version = max(bases, key=lambda item: item[0])
+    window = maintenance_window(base)
+    opening = {}
+    if window and window[1] and window[1] > window[0]:
+        # The planned end only backs the QQ pool notice; start_at stays unknown in the calendar.
+        opening = dict(start_basis='scheduled_maintenance', start_source=dict(
+            post_id=base['id'], title=content_title(base), url=base.get('url'),
+            source_name=base.get('source_name', 'B站官方动态'), published_at=base['published_at'],
+            time_text=' - '.join(value.astimezone(BJ).strftime('%Y/%m/%d %H:%M') for value in window)))
     release_day = started.astimezone(BJ).date().isoformat()
     next_start = None
     for post in accepted:
@@ -244,6 +252,8 @@ def calendar_from_posts(posts, now=None):
     for event in sorted(relevant + parse_post_events(base, version), key=lambda e: e['published_at'], reverse=True):
         if event['start_precision'] == 'relative' and not event['start_date']:
             event['start_date'] = release_day
+            if not event['start_text'].endswith('版本期间'):
+                event.update(opening)
         if event['end_precision'] == 'version_end' and next_start:
             event['end_at'] = next_start.isoformat()
         if not any(_same_event(kept, event) for kept in result):

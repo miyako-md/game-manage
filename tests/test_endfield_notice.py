@@ -169,6 +169,19 @@ def test_next_version_notice_fills_version_end_times():
     assert after[('春雷动，万物生', None)]['start_date'] == '2026-04-17'
 
 
+def test_planned_opening_is_kept_apart_from_the_unknown_start():
+    from game_assistant.bot_notices import planned_opening
+    events = by_name(calendar_from_posts([post(XIANGYUAN, '1', '2026-07-15T04:00:00+00:00')], 'endfield',
+                                         datetime(2026, 7, 17, tzinfo=timezone.utc))['events'])
+    pool = events[('临渊望北', None)]
+    assert (pool['start_at'], pool['start_precision'], pool['start_basis']) == (None, 'relative', 'scheduled_maintenance')
+    assert pool['start_source']['time_text'] == '2026/07/16 06:00 - 2026/07/16 12:00'
+    assert planned_opening(pool).isoformat() == '2026-07-16T12:00:00+08:00'
+    # Activities "during the version" and starts with an exact time get no planned opening.
+    events = calendar_from_posts([post(CHUNXIAO, '1', '2026-04-17T04:00:00+00:00')], 'endfield', datetime(2026, 5, 1, tzinfo=timezone.utc))['events']
+    assert all('start_source' not in e for e in events if e['start_at'] or e['start_text'].endswith('版本期间'))
+
+
 def test_future_version_notes_do_not_replace_the_current_version():
     current = post(CHUNXIAO, '1', '2026-04-17T04:00:00+00:00')
     future = post(XUESONG, '2', '2026-09-02T04:00:00+00:00')

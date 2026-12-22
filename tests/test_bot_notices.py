@@ -173,6 +173,91 @@ def test_started_long_ago_but_first_seen_now_is_not_pushed(store):
     assert any(key.startswith('event_start:') for key in store.notice_seen('wuthering_waves', 'event_started'))
 
 
+def planned_pool(name, category, maintenance, start_date, end, version='4.0', **changes):
+    """A pool that opens after the version update, as the public parsers store it."""
+    return {'name':name,'category':category,'version':version,'start_at':None,'start_date':start_date,'start_precision':'relative',
+            'start_text':version+'版本更新后','start_basis':'scheduled_maintenance','start_source':{'time_text':maintenance},
+            'end_at':end,'end_precision':'minute', **changes}
+
+
+def opened(store, events, now, before=timedelta(minutes=1)):
+    """Lines queued when ``now`` is reached, after a run ``before`` it that must stay quiet."""
+    public = Public(events=[])
+    gen = generator(store, public, now=now-timedelta(days=2))
+    gen.run()
+    public.data[('wuthering_waves','events')] = events
+    gen.now[0] = now-before
+    gen.run()
+    assert [row for row in queued(store, gen.now[0]) if row['kind'] == 'event_started'] == []
+    gen.now[0] = now
+    gen.run()
+    gen.run()
+    return [row for row in queued(store, now) if row['kind'] == 'event_started']
+
+
+def test_wuwa_pools_after_maintenance_are_split_and_marked_as_planned(store):
+    # 2026-12-22: the calendar packs both pool kinds of the phase into one row.
+    category = '、[飞星自春天启航]、[纵使星光于无穷远]角色活动唤取，「魇欲」、「永远的启明星」、「宙算仪轨」武器活动唤取限时开启！'
+    events = [planned_pool('沉溺猩红夜色', category, '✦更新维护时间：2026年12月22日04:00 ~ 2026年12月22日11:00（UTC+8）',
+                           '2026-12-22', '2027-01-14T09:59:00+08:00'),
+              {'name':'沙与泪的晨曲','category':'角色活动唤取','version':'4.0','start_at':None,'end_at':None,'announced_pool':True,
+               'start_precision':'unknown','end_precision':'unknown','start_text':'分项唤取公告时间待确认'}]
+    [row] = opened(store, events, datetime(2026, 12, 22, 11, 0, tzinfo=BJ))
+    assert row['text'].splitlines() == ['【鸣潮】新卡池开始',
+        '「沉溺猩红夜色」「飞星自春天启航」「纵使星光于无穷远」角色活动唤取 预计 12-22 11:00 – 01-14 09:59',
+        '「魇欲」「永远的启明星」「宙算仪轨」武器活动唤取 预计 12-22 11:00 – 01-14 09:59',
+        '预计时间为官方公告的计划维护结束时间，以实际开服为准。']
+    assert row['card'] is None  # the activity card has no row for these pools
+    assert row['expires_at'] == datetime(2026, 12, 23, 11, 0, tzinfo=BJ).timestamp()
+
+
+def test_nte_pools_after_maintenance_are_merged_without_the_other_activities(store):
+    # 2026-12-17: the maintenance line repeats no date for its end.
+    line = '● 更新维护时间：2026年12月17日06:00 - 11:00'
+    rows = [('妮夏','角色卡池'), ('错误的门','弧盘研募'), ('环期赠礼','签到活动')]
+    events = [planned_pool(name, category, line, '2026-12-17', '2027-01-07T05:59:00+08:00', '1.6') for name, category in rows]
+    [row] = opened(store, events, datetime(2026, 12, 17, 11, 0, tzinfo=BJ))
+    assert row['text'].splitlines()[:3] == ['【鸣潮】新卡池开始', '「妮夏」角色卡池 预计 12-17 11:00 – 01-07 05:59',
+                                            '「错误的门」弧盘研募 预计 12-17 11:00 – 01-07 05:59']
+    assert '环期赠礼' not in row['text']
+
+
+def test_an_exact_start_is_announced_when_the_end_is_not_known_yet(store):
+    # 2026-12-16: Endfield pools and activities that last until the next version.
+    def until_update(name, category):
+        return {'name':name,'category':category,'start_at':'2026-12-16T12:00:00+08:00','start_precision':'minute',
+                'end_at':None,'end_text':'版本更新维护前','end_precision':'version_end'}
+    [row] = opened(store, [until_update('绯红瑰宝','角色寻访'), until_update('赤獠申领','武器申领'), until_update('方兴！竞技大会！','限时活动')],
+                   datetime(2026, 12, 16, 12, 0, tzinfo=BJ))
+    lines = row['text'].splitlines()
+    # Pools come before activities that start at the same time.
+    assert lines == ['【鸣潮】新活动和卡池开始', '「绯红瑰宝」角色寻访 12-16 12:00 – 版本更新维护前',
+                     '「赤獠申领」武器申领 12-16 12:00 – 版本更新维护前', '「方兴！竞技大会！」限时活动 12-16 12:00 – 版本更新维护前']
+    assert '预计' not in row['text'] and row['card'] is None
+
+
+@pytest.mark.parametrize('changes', [
+    {'start_source':None}, {'start_source':{'time_text':'更新维护时间另行通知'}}, {'start_basis':'notice_relative_date'},
+    {'start_text':'4.0版本期间'}, {'start_source':{'time_text':'2026年12月22日04:00起'}},
+    {'start_source':{'time_text':'2026年12月22日04:00 ~ 2026年12月22日25:00'}}, {'end_at':'2026-12-22T10:00:00+08:00'}])
+def test_a_pool_without_a_scheduled_maintenance_end_is_not_guessed(store, changes):
+    pool = planned_pool('甲', '角色活动唤取', '2026年12月22日04:00 ~ 2026年12月22日11:00', '2026-12-22', '2027-01-14T09:59:00+08:00')
+    assert opened(store, [{**pool, **changes}], datetime(2026, 12, 22, 11, 0, tzinfo=BJ)) == []
+
+
+def test_a_planned_pool_is_announced_once_when_the_exact_time_follows(store):
+    now = datetime(2026, 12, 22, 11, 0, tzinfo=BJ)
+    pool = planned_pool('甲', '角色活动唤取', '2026年12月22日04:00 ~ 2026年12月22日11:00', '2026-12-22', '2027-01-14T09:59:00+08:00')
+    public = Public(events=[])
+    gen = generator(store, public, now=now)
+    gen.run()
+    for item in (pool, {**pool,'end_at':'2027-01-15T09:59:00+08:00'}, {**pool,'start_at':'2026-12-22T11:30:00+08:00','start_precision':'minute'}):
+        public.data[('wuthering_waves','events')] = [item]
+        gen.run()
+        gen.now[0] += timedelta(hours=1)
+    assert len([row for row in queued(store, gen.now[0]) if row['kind'] == 'event_started']) == 1
+
+
 def test_missing_snapshot_skips_and_takes_no_baseline(store):
     gen = generator(store, Public(events=None, news=None))
     assert gen.run() == 0
