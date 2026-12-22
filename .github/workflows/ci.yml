@@ -170,48 +170,12 @@ jobs:
         run: |
           npm ci --prefix frontend --registry=https://registry.npmjs.org
           .venv/bin/python scripts/cloud/build_frontend.py --frontend frontend
-      - name: Measure both builds against the production build limits
-        # Temporary: finds out why the current site's build stalls here at the updater's 320 MiB soft
-        # limit (LinuxPlatform.run in system_update_worker.py). Reports only; the limit check follows.
-        working-directory: frontend
+      - name: Rehearse installing a packaged release with real services
+        # On this disposable host: publish, roll back a release that does not start, survive a kill.
         run: |
-          node --version; nproc; free -m | head -2
-          cat > "$RUNNER_TEMP/measure.sh" <<'SH'
-          # Samples anonymous memory, the part the kernel cannot reclaim without swap.
-          cg="/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)"; echo 0 > "$OUT.max"
-          ( max=0; while sleep 0.2; do a=$(awk '$1=="anon"{print $2}' "$cg/memory.stat"); if [ "$a" -gt "$max" ]; then max=$a; echo "$max" > "$OUT.max"; fi; done ) & sampler=$!
-          start=$SECONDS; timeout -k 5 90 "$@" --outDir "$OUT" --emptyOutDir > "$OUT.log" 2>&1; code=$?; kill $sampler
-          echo "RESULT $LABEL exit=$code seconds=$((SECONDS-start)) anon_mb=$(($(cat "$OUT.max")/1048576)) peak_mb=$(($(cat "$cg/memory.peak")/1048576)) $(tr '\n' ' ' < "$cg/memory.events")"
-          SH
-          limits=(--property=MemoryHigh=320M --property=MemoryMax=384M --property=MemorySwapMax=0)
-          few=(MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1 UV_THREADPOOL_SIZE=2)
-          current=(node --max-old-space-size=128 node_modules/vite/bin/vite.js build)
-          redesigned=(node --max-old-space-size=128 node_modules/vite/bin/vite.js build -c vite.web.config.js)
-          # measure LABEL [systemd property...] -- [VARIABLE=value...] command...
-          measure() {
-            local label=$1 properties=(); shift
-            while [ "$1" != -- ]; do properties+=("$1"); shift; done; shift
-            sudo systemd-run --quiet --wait --pipe --service-type=exec --uid="$(id -u)" --gid="$(id -g)" \
-              --working-directory="$PWD" --property=CPUQuota=50% --property=TasksMax=64 "${properties[@]}" \
-              /usr/bin/env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 VITE_SERVICE_MODE=cloud LABEL="$label" OUT="$RUNNER_TEMP/out-$label" \
-              "${variables[@]}" bash "$RUNNER_TEMP/measure.sh" "$@" || true
-          }
-          variables=()
-          measure current-free -- "${current[@]}" &
-          measure redesigned-free -- "${redesigned[@]}" &
-          measure current-limited "${limits[@]}" -- "${current[@]}" &
-          measure redesigned-limited "${limits[@]}" -- "${redesigned[@]}" &
-          wait
-          measure current-limited-2cpu "${limits[@]}" --property=AllowedCPUs=0-1 -- "${current[@]}" &
-          measure current-limited-heap96 "${limits[@]}" -- node --max-old-space-size=96 "${current[@]:2}" &
-          variables=(MALLOC_ARENA_MAX=2)
-          measure current-limited-arena "${limits[@]}" -- "${current[@]}" &
-          variables=("${few[@]}")
-          measure current-limited-few "${limits[@]}" -- "${current[@]}" &
-          wait
-          measure current-free-few -- "${current[@]}" &
-          measure redesigned-limited-few "${limits[@]}" -- "${redesigned[@]}" &
-          wait
+          sudo install -m 0755 "$(command -v uv)" /usr/local/bin/uv
+          sudo env GA_RUN_RELEASE_REHEARSAL=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$GITHUB_WORKSPACE/src" \
+            "$GITHUB_WORKSPACE/.venv/bin/python" -m pytest tests/test_release_rehearsal_linux.py -p no:cacheprovider -q -x --durations=10
       - name: Verify isolated web update contracts on Linux
         run: >-
           .venv/bin/python -m pytest
