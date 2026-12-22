@@ -31,7 +31,8 @@ def install_qq_notice_routes(app, store, service, *, app_id, clock=None):
         cards = {}
         notices = []
         for row in store.pending(limit, now()):
-            notice = {key: row[key] for key in ('id', 'kind', 'game_id', 'text', 'card', 'expires_at', 'attempts')}
+            # created_at lets the bot plugin merge notices queued close together.
+            notice = {key: row[key] for key in ('id', 'kind', 'game_id', 'text', 'card', 'created_at', 'expires_at', 'attempts')}
             card = row['card']
             if card == 'events':
                 # One render per game and pull, so the request stays bounded by the game count.

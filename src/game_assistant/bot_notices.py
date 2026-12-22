@@ -12,7 +12,9 @@ OneBot account (``qq_app_id`` starts with ``onebot:``). It reads
 * ``event_started``: an activity with an explicit start has started and is not
   over, and was not already started when the game was first seen (baseline).
 * ``announcement``: a news item first seen after the baseline whose title
-  contains one of ``ANNOUNCEMENT_KEYWORDS``.
+  contains one of ``ANNOUNCEMENT_KEYWORDS``. Its link is appended verbatim
+  (only official hosts, only with approved URLs): ``safe_text`` would turn the
+  post id (7+ digits) into ``***`` and break the link.
 
 Defaults are code constants on purpose: older releases reject unknown TOML keys,
 so no configuration key is added.
@@ -20,8 +22,9 @@ so no configuration key is added.
 from datetime import datetime, timedelta, timezone
 import hashlib
 import logging
+from urllib.parse import urlsplit
 
-from .qq.commands import GAME_NAMES, safe_text
+from .qq.commands import GAME_NAMES, mask_links, safe_text
 from .qq.event_views import day, endpoint, moment, normalized
 from .qq.presentation import BEIJING
 
@@ -39,6 +42,9 @@ ANNOUNCEMENT_KEYWORDS = {
 }
 POOL_WORDS = ('唤取', '寻访', '卡池', '调频', '限定')
 MAX_LINES = 10
+# Hosts of the news links the collectors build (kurobbs, B站 dynamics, Hypergryph, Skland, Tajiduo).
+LINK_HOSTS = ('kurobbs.com', 'bilibili.com', 'hypergryph.com', 'skland.com', 'tajiduo.com')
+LINK_MAX = 300
 BASELINE = '__baseline__'
 
 
@@ -66,6 +72,19 @@ def _lines(lines):
     if len(lines) <= MAX_LINES:
         return lines
     return lines[:MAX_LINES] + [f'……等共 {len(lines)} 项，发送「活动」查看全部。']
+
+
+def official_link(url):
+    """The URL unchanged when it is an https link on an official host, else None."""
+    if not isinstance(url, str) or len(url) > LINK_MAX or not url.startswith('https://'):
+        return None
+    if any(c.isspace() or ord(c) < 32 or c in '<>"\'' for c in url):
+        return None
+    try:
+        host = (urlsplit(url).hostname or '').lower()
+    except ValueError:
+        return None
+    return url if any(host == domain or host.endswith('.' + domain) for domain in LINK_HOSTS) else None
 
 
 def keyword_hit(title):
@@ -105,9 +124,11 @@ class BotNoticeGenerator:
         self.store.purge(now)
         return queued
 
-    def _queue(self, *, now, seen, dedupe_key, kind, game, text, card, expires_at):
+    def _queue(self, *, now, seen, dedupe_key, kind, game, text, card, expires_at, link=None):
+        # ``link`` was checked by official_link and must skip safe_text's digit masking.
+        text = self._safe(text) + (f'\n{link}' if link else '')
         return 1 if self.store.enqueue(now=now, seen=seen, dedupe_key=dedupe_key, kind=kind, game_id=game,
-                                       text=self._safe(text), card=card, expires_at=expires_at) else 0
+                                       text=text, card=card, expires_at=expires_at) else 0
 
     def _ending(self, game, entries, now):
         seen = self.store.notice_seen(game, 'event_ending')
@@ -207,8 +228,12 @@ class BotNoticeGenerator:
                 continue
             lines = [f'【{GAME_NAMES[game]}】重要公告', f'《{title[:80]}》' + (f' {_when(published)}' if published else '')]
             url = row.get('url')
+            link = None
             if isinstance(url, str) and url.startswith(('https://', 'http://')):
-                lines.append(url)
+                if not getattr(self.settings, 'qq_dashboard_urls_approved', False):
+                    lines.append(mask_links(url))
+                else:
+                    link = official_link(url)
             queued += self._queue(now=now, seen=item, dedupe_key=key, kind='announcement', game=game,
-                                  text='\n'.join(lines), card=None, expires_at=expires_at)
+                                  text='\n'.join(lines), card=None, expires_at=expires_at, link=link)
         return queued

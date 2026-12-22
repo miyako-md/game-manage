@@ -199,12 +199,13 @@ def test_announcement_baseline_keywords_dedupe_and_links(store):
     gen = generator(store, public, qq_dashboard_urls_approved=True)
     gen.run()
     assert queued(store) == []
-    public.data[('wuthering_waves','news')] = [news('2.8 版本更新说明'), news('3.0 前瞻特别节目', url='https://example.com/a?id=1'),
+    public.data[('wuthering_waves','news')] = [news('2.8 版本更新说明'), news('3.0 前瞻特别节目', url='https://www.kurobbs.com/forum/post/1450123456789012'),
         news('周末摄影大赛'), news('停服维护公告 12345678', published=None), news('旧卡池回顾', published=NOW-timedelta(days=3))]
     gen.run()
     rows = queued(store)
     assert [row['text'] for row in rows] == [
-        '【鸣潮】重要公告\n《3.0 前瞻特别节目》 12-06 11:00\nhttps://example.com/a?id=1',
+        # The post id stays intact: safe_text would turn its digits into ***.
+        '【鸣潮】重要公告\n《3.0 前瞻特别节目》 12-06 11:00\nhttps://www.kurobbs.com/forum/post/1450123456789012',
         '【鸣潮】重要公告\n《停服维护公告 ***》']
     assert rows[0]['expires_at'] == (NOW+timedelta(hours=47)).timestamp() and rows[1]['expires_at'] == (NOW+timedelta(hours=48)).timestamp()
     gen.run()
@@ -218,6 +219,23 @@ def test_announcement_links_are_masked_unless_approved(store):
     public.data[('wuthering_waves','news')] = [news('新角色卡池', url='https://example.com/x')]
     gen.run()
     assert queued(store)[0]['text'].splitlines()[-1] == '[链接未启用]'
+
+
+@pytest.mark.parametrize('url,kept', [
+    ('https://t.bilibili.com/1012345678901234567', True), ('https://endfield.hypergryph.com/news/1234567', True),
+    ('https://www.kurobbs.com/forum/post/1', True), ('https://example.com/a?id=1', False),
+    ('https://www.kurobbs.com@evil.example/x', False), ('https://evilkurobbs.com/x', False),
+    ('http://www.kurobbs.com/forum/post/1', False), ('https://www.kurobbs.com/a b', False),
+    ('https://www.kurobbs.com/' + 'a' * 300, False)])
+def test_only_official_https_links_are_appended(store, url, kept):
+    public = Public(news=[])
+    gen = generator(store, public, qq_dashboard_urls_approved=True)
+    gen.run()
+    public.data[('wuthering_waves','news')] = [news('新角色卡池 1234567', url=url)]
+    gen.run()
+    lines = queued(store)[0]['text'].splitlines()
+    assert lines[1].startswith('《新角色卡池 ***》')
+    assert lines[2:] == ([url] if kept else [])
 
 
 @pytest.mark.parametrize('title,hit', [('「某」角色唤取开启', True), ('限定寻访', True), ('新版本内容', True), ('更新维护预告', True),
@@ -309,6 +327,7 @@ def test_notice_routes_need_service_auth_and_render_cards_once_per_game(cloud):
     assert client.get('/internal/qq/notices/pending?limit=0', headers=AUTH).status_code == 422
     notices = client.get('/internal/qq/notices/pending?limit=10', headers=AUTH).json()['notices']
     assert [(n['text'], n.get('image')) for n in notices] == [('text a','aW1n'),('text b',None),('text c','aW1n'),('text d',None)]
+    assert all(abs(n['created_at'] - now.timestamp()) < 1 for n in notices)
     assert renders == [('onebot:10000','events','nte',dict(image_requested=True,budget_seconds=8)),
                        ('onebot:10000','events','endfield',dict(image_requested=True,budget_seconds=8))]
     first = notices[0]['id']
