@@ -46,7 +46,8 @@ def finish_pages(dist, stage=STAGE):
         text = text.replace('<html ', f'<html {CLOUD_MARK} ', 1)
         if page == 'index.html':
             text = text.replace('</head>', f'  <meta name="companion-assets" content="{" ".join(companions)}" />\n  </head>', 1)
-        (dist / page).write_text(text, encoding='utf-8')
+        # The same bytes wherever it is built: releases are also packaged on Windows.
+        (dist / page).write_text(text, encoding='utf-8', newline='\n')
     return sorted(pages)
 
 

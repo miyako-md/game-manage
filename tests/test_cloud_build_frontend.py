@@ -70,6 +70,7 @@ def test_each_stage_answers_its_addresses_with_marked_pages(tmp_path, stage, pag
     for page in pages:
         text = (dist / page).read_text(encoding='utf-8')
         assert text.count(build.CLOUD_MARK) == 1
+        assert b'\r' not in (dist / page).read_bytes()
         assert ('companion-assets' in text) == (page == 'index.html')
     validate_dist(dist)
 
