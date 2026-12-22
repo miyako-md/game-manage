@@ -1,12 +1,15 @@
 import { loadWeb, mount } from './mount.js'
 import { createFakeCloud } from './fake-cloud.js'
 
-const { App, configureHttpClient, settleQuestion, question } = await loadWeb(`
+const { App, configureHttpClient } = await loadWeb(`
   export { default as App } from '@/App.vue'
   export { configureHttpClient } from '@/../http-client.js'
-  export { question, settleQuestion } from '@/app/confirm.js'
 `)
-export { question, settleQuestion }
+
+const asking = () => document.querySelector('[role=alertdialog][data-state=open]')
+/** The question on screen, and the reader's click on one of its two buttons. */
+export const question = { get open() { return !!asking() }, get title() { return text(asking().querySelector('[data-slot=alert-dialog-title]')) } }
+export function settleQuestion(agreed) { const [cancel, action] = asking().querySelectorAll('[data-slot=alert-dialog-footer] button'); (agreed ? action : cancel).click() }
 
 /** Repeats a check until it returns something truthy; the pages load their own code on demand. */
 export async function until(check, what = 'the expected state') {
@@ -26,7 +29,7 @@ export async function openApp(t, { hash = '#/', cloud = createFakeCloud(), stora
   localStorage.clear()
   for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value)
   configureHttpClient({ mode: 'cloud' })
-  t.mock.method(globalThis, 'fetch', (path, init) => cloud.fetch(path, init))
+  t.mock.method(globalThis, 'fetch', (path, init) => cloud.respond(path, init))
   history.replaceState(null, '', '/next.html' + hash)
   const page = mount(t, App)
   return { page, cloud, visit(next) { history.pushState(null, '', next); dispatchEvent(new HashChangeEvent('hashchange')) } }

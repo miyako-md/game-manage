@@ -19,7 +19,7 @@ async function open(t, change = () => {}, user) {
   const cloud = createFakeCloud({ now, games: fakeEndfield(now), ...(user && { user }) })
   change(cloud)
   localStorage.clear(); configureHttpClient({ mode: 'cloud' }); history.replaceState(null, '', '/next.html#/game/endfield?tab=news')
-  t.mock.method(globalThis, 'fetch', (path, init) => cloud.fetch(path, init))
+  t.mock.method(globalThis, 'fetch', (path, init) => cloud.respond(path, init))
   return { page: mount(t, Page), cloud }
 }
 async function until(check) { for (let i = 0; i < 300; i++) { if (check()) return; await new Promise(resolve => setTimeout(resolve, 10)) } throw new Error('Timed out: ' + document.body.textContent.slice(0, 400)) }

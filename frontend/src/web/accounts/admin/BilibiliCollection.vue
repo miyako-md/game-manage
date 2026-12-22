@@ -40,6 +40,6 @@ const count = value => value ?? '未知'
       <p class="text-muted-foreground mt-1 text-[13px]">{{ [RESULT[source.status] || '等待首次更新', source.last_success && `最近成功 ${formatTime(source.last_success)}`, `已收录公告 ${count(source.article_count)} 条`, source.queue_state === 'backoff' && `${formatTime(source.next_retry * 1000)} 可以重试`, source.queue_state === 'cooldown' && `${formatTime(source.next_retry * 1000)} 再更新`].filter(Boolean).join('，') }}</p>
       <details class="text-muted-foreground text-[13px]"><summary class="cursor-pointer">详情</summary><p>{{ [`来源 UID ${count(source.uid)}`, `读取 ${count(source.pages)} 页`, `保存 ${count(source.total)} 条`, source.history_complete ? '历史已补全' : '历史还没有补全', `连续失败 ${count(source.failures)} 次`, source.http_status && `HTTP ${source.http_status}`, source.business_code !== undefined && `业务码 ${source.business_code}`, source.last_attempt && `最近尝试 ${formatTime(source.last_attempt)}`].filter(Boolean).join('，') }}</p></details>
     </li></ul>
-    <p v-if="!sources.length && !error" class="text-muted-foreground py-3">正在读取采集状态</p><p v-if="paused && !error" class="text-muted-foreground mt-2 text-[13px]">已停止自动刷新，点“检查状态”继续。</p>
+    <p v-if="!sources.length && !error" class="text-muted-foreground py-3">{{ status ? '没有配置采集来源。' : '正在读取采集状态' }}</p><p v-if="paused && !error" class="text-muted-foreground mt-2 text-[13px]">已停止自动刷新，点“检查状态”继续。</p>
   </section>
 </template>

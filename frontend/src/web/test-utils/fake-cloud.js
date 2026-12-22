@@ -145,7 +145,7 @@ export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', 
     return answers(method, parts, body) || { status: 404, body: { detail: 'fake: ' + key } }
   }
   /** Replaces fetch. Answers are real Response objects, so the HTTP client runs unchanged. */
-  cloud.fetch = async (path, init = {}) => {
+  cloud.respond = async (path, init = {}) => {
     init.signal?.throwIfAborted()
     const { status, body } = await cloud.handle((init.method || 'GET').toUpperCase(), String(path), init.body ? JSON.parse(init.body) : undefined)
     init.signal?.throwIfAborted()

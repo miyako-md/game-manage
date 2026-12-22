@@ -68,6 +68,9 @@ test('a to-do another tab saved survives a change made here', async t => {
   button('删除待办 我的待办').click()
   await until(() => question.open); settleQuestion(false); await later()
   assert.equal(JSON.parse(localStorage.getItem(key)).tasks.length, 2, 'declining keeps it')
+  button('删除待办 我的待办').click()
+  await until(() => question.open); settleQuestion(true)
+  await until(() => JSON.parse(localStorage.getItem(key)).tasks.length === 1)
 })
 
 test('a calendar link opens its event, closing it cleans the address, and a gone event is explained', async t => {
@@ -123,8 +126,7 @@ test('a plan changed elsewhere is not overwritten', async t => {
   save.click()
   await until(() => /没有覆盖原来的数据/.test(text()))
   assert.ok(document.getElementById('odds-pity'), 'the input stays')
-  settleQuestion(false)
-  button('保存') && button('撤销改动').click()
+  button('撤销改动').click()
 })
 
 test('without a grant the first page leads to adding one, and a game page offers it', async t => {
