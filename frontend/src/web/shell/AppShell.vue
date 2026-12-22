@@ -96,7 +96,7 @@ watch(() => `${route.value.page}:${route.value.page === 'game' ? route.value.gam
     <SidebarInset id="main" ref="main" tabindex="-1" class="min-w-0 outline-none">
       <header class="bg-background sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 md:px-6">
         <SidebarTrigger class="-ml-1.5 hidden md:inline-flex" />
-        <a href="#/" class="flex items-center gap-2 font-semibold md:hidden"><Logo class="size-5" />游戏管家</a>
+        <a href="#/" class="flex h-11 items-center gap-2 font-semibold md:hidden"><Logo class="size-5" />游戏管家</a>
         <button type="button" class="border-input bg-card text-muted-foreground hover:border-foreground/40 focus-visible:ring-ring/50 ml-2 hidden h-8 w-72 items-center gap-2 rounded-md border px-2.5 text-left outline-none focus-visible:ring-3 md:flex" aria-haspopup="dialog" :aria-keyshortcuts="macKeys ? 'Meta+K' : 'Control+K'" @click="searching = true"><SearchIcon class="size-4" aria-hidden="true" /><span class="flex-1">搜索页面、角色、活动</span><kbd class="text-xs" aria-hidden="true">{{ macKeys ? '⌘ K' : 'Ctrl K' }}</kbd></button>
         <div class="ml-auto flex items-center gap-1">
           <Button variant="ghost" :disabled="refreshing" :aria-busy="refreshing || undefined" @click="refresh"><RefreshCwIcon data-icon="inline-start" :class="refreshing && 'animate-spin'" />{{ refreshing ? '正在读取' : '更新显示' }}</Button>
