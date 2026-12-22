@@ -31,7 +31,9 @@ EXTRAS = ['--extra', 'qq', '--extra', 'qq-render']
 
 
 def sh(*args, **kwargs):
-    return subprocess.run([str(x) for x in args], check=True, capture_output=True, text=True, **kwargs).stdout.strip()
+    result = subprocess.run([str(x) for x in args], capture_output=True, text=True, **kwargs)
+    assert result.returncode == 0, f'{args}\n{result.stdout[-1500:]}\n{result.stderr[-3000:]}'
+    return result.stdout.strip()
 
 
 def git(root, *args):
@@ -73,6 +75,8 @@ def machine(tmp_path_factory):
     import pwd
     for path in (ROOT, ETC, DATA, STATE, QQ, Path('/etc/game-manage-qq'), Path('/etc/systemd/system') / API):
         assert not path.exists(), f'{path} exists: this is not a disposable machine'
+    # Hosted CI images leave /opt writable for everyone; the updater rightly refuses to live there.
+    os.chmod('/opt', 0o755)
     for user in ('game-manage-cloud', 'game-manage-qq', 'game-manage-build'):
         sh('useradd', '--system', '--user-group', '--no-create-home', '--shell', '/usr/sbin/nologin', user)
     api = pwd.getpwnam('game-manage-cloud')
