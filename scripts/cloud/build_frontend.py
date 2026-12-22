@@ -4,13 +4,19 @@ import os
 from pathlib import Path
 import subprocess
 
+# The updater builds under a 320 MiB soft limit, where an unbounded heap once stalled
+# for 30 minutes. A smaller heap collects earlier and gives the same files. CI builds
+# with this script too, so a heap that has become too small fails there first.
+NODE_HEAP = '--max-old-space-size=128'
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--frontend', required=True, help='Repository frontend directory')
     args = parser.parse_args(argv)
     frontend = Path(args.frontend).resolve(strict=True)
-    environment = dict(os.environ, VITE_SERVICE_MODE='cloud')
+    options = f"{os.environ.get('NODE_OPTIONS', '')} {NODE_HEAP}".strip()
+    environment = dict(os.environ, VITE_SERVICE_MODE='cloud', NODE_OPTIONS=options)
     result = subprocess.run(['npm.cmd' if os.name == 'nt' else 'npm','run','build'],
                             cwd=frontend, env=environment, check=False)
     if result.returncode:
