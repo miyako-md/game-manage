@@ -6,5 +6,7 @@ export const GAMES = [
 ]
 /** Every signed-in user may read these for each game, with or without an account of their own. */
 export const PUBLIC_CAPABILITIES = ['news', 'events']
+/** Where a grant's data comes from, as the reader knows it. */
+export const sourceName = account => ({ kuro: '库街区', tajiduo: '塔吉多', hypergryph: '鹰角寻访', skland: '森空岛档案' })[account?.provider] || '游戏授权'
 export const gameOf = id => GAMES.find(game => game.game_id === id)
 export const gameOfAccount = account => GAMES.find(game => game.providers.includes(account?.provider))?.game_id || ''

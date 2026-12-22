@@ -1,7 +1,7 @@
 import { computed, inject, onScopeDispose, provide, ref, watch } from 'vue'
 import { collectCalendarEvents } from '../../calendar.js'
 import { calendarEventKey } from '../../calendar-tools.js'
-import { accountCapabilities, getPublicSnapshot, providerName } from '../../accounts-api.js'
+import { accountCapabilities, getPublicSnapshot } from '../../accounts-api.js'
 import { createCloudDashboard } from '../../cloud-dashboard.js'
 import { dataReadIssue } from '../../cloud-display.js'
 import { endfieldChannelLabel, endfieldFallbackCandidates, endfieldRoleChoices } from '../../endfield-accounts.js'
@@ -10,7 +10,7 @@ import { getMe, revokeSession } from '../../identity-api.js'
 import { expiredAccess, ordered } from '../../overview-planner.js'
 import { collectionState } from '../../snapshot-state.js'
 import { sourceForGame } from '../../source-status.js'
-import { GAMES, PUBLIC_CAPABILITIES, gameOf, gameOfAccount } from './games.js'
+import { GAMES, PUBLIC_CAPABILITIES, gameOf, gameOfAccount, sourceName } from './games.js'
 import { createRouter } from './router.js'
 import { staminaOf } from './stamina.js'
 import { useMarks, usePlanner } from './stored.js'
@@ -87,7 +87,7 @@ export function createWorkspace() {
     const accounts = state.accounts.filter(account => usable(account) && gameOfAccount(account) === game_id)
     return [game_id, accounts.flatMap((account, index) => (account.roles?.length ? account.roles : [{ role_id: '' }]).map((role, number) => ({
       key: `${account.account_id}:${role.role_id}`, account, role: role.role_id, sources: {}, name: role.display_name || (role.role_id ? `角色 ${number + 1}` : '暂无角色'),
-      server: accounts.length > 1 ? `授权 ${index + 1}` : '', uid: '', source: providerName(account).split(' · ')[1], isDefault: role.role_id === defaultRole(account) && index === 0,
+      server: accounts.length > 1 ? `授权 ${index + 1}` : '', uid: '', source: sourceName(account), isDefault: role.role_id === defaultRole(account) && index === 0,
     })))]
   })))
   const games = computed(() => GAMES.filter(game => state.accounts.some(account => usable(account) && gameOfAccount(account) === game.game_id)))

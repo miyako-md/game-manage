@@ -1,5 +1,7 @@
 // A cloud backend made of invented data, for tests and for `npm run dev:web -- --mode demo`.
 // It answers the same paths with the same envelopes; nothing in it belongs to a real person.
+import { accountAnswers } from './fake-accounts.js'
+
 const HOUR = 3600000, DAY = 24 * HOUR
 export const beijing = time => new Date(time + 8 * HOUR).toISOString().slice(0, 19) + '+08:00'
 const midnight = now => Math.floor((now + 8 * HOUR) / DAY) * DAY - 8 * HOUR
@@ -96,6 +98,7 @@ export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', 
     now, user, requests: [], routes: {}, saves: 1, accounts: fakeAccounts(), snapshots: fakeSnapshots(now), feeds: fakePublic(now), overrides: {}, credentials: { username: 'demo', password: 'demo-password' },
     sessions: [{ session_id: 's1', created_at: beijing(now - 3 * HOUR), expires_at: beijing(now + 27 * DAY) }, { session_id: 's2', created_at: beijing(now - 52 * HOUR), expires_at: beijing(now + 25 * DAY) }], ...given,
   }
+  const answers = accountAnswers(cloud, beijing)
   for (const game of games) { cloud.snapshots[game.role] = { ...cloud.snapshots[game.role], ...game.snapshots }; Object.assign(cloud.routes, game.publicRoutes) }
   const own = (role, key) => games.find(game => game.role === role)?.routes?.[key]
   const envelope = (account_id, role_id, capability) => {
@@ -139,7 +142,7 @@ export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', 
     if (key === 'GET /api/admin/dashboard-status') return { status: 200, body: { games: Object.fromEntries(Object.keys(cloud.feeds).map(game => [game, { state: 'ok', issues: [], checked_at: beijing(now - 900000) }])),
       queue: { state: 'ok', message: '通知服务在线', checked_at: beijing(now - 60000) }, backup: { state: 'warning', message: '最近一次备份早于 48 小时', recovery: '请检查备份任务', checked_at: beijing(now - 50 * HOUR) } } }
     if (parts[0] === 'public' && parts[1] === 'games') return { status: 200, body: feed(parts[2], parts[3]) }
-    return { status: 404, body: { detail: 'fake: ' + key } }
+    return answers(method, parts, body) || { status: 404, body: { detail: 'fake: ' + key } }
   }
   /** Replaces fetch. Answers are real Response objects, so the HTTP client runs unchanged. */
   cloud.fetch = async (path, init = {}) => {
