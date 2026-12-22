@@ -16,7 +16,7 @@ const plans = useDrawPlans({ cards: toRef(props, 'cards'), user, now: toRef(prop
 const digests = computed(() => Object.fromEntries(gachaDigests(props.cards, overview.snapshots.value, overview.accounts.value).map(digest => [digest.gameId, digest])))
 const rows = computed(() => plans.value.map(plan => ({ ...plan, card: props.cards.find(card => card.game_id === plan.game), digest: digests.value[plan.game] })))
 // The plan shown here is that of the default character, so the game page must open on it.
-function open(game) { choose(game, props.cards.find(card => card.game_id === game).entry.key); go(gameAddress(game, 'gacha')) }
+async function open(game) { await choose(game, props.cards.find(card => card.game_id === game).entry.key); go(gameAddress(game, 'gacha')) }
 </script>
 <template>
   <Block title="抽卡">

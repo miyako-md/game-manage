@@ -8,12 +8,15 @@ const at = path => fileURLToPath(new URL(path, import.meta.url))
 
 /** `npm run dev:web -- --mode demo`: the page with invented data and no backend. Sign in as demo / demo-password. */
 const demoCloud = () => ({ name: 'demo-cloud', async configureServer(server) {
-  const { createDemo } = await import('./src/web/test-utils/demo.js'), cloud = createDemo()
+  // Loaded through Vite, so edited data shows after reloading the page.
+  let loaded, cloud
   server.middlewares.use('/api', async (request, response) => {
     const chunks = []
     for await (const chunk of request) chunks.push(chunk)
     let body
     try { body = JSON.parse(Buffer.concat(chunks)) } catch { /* no JSON body */ }
+    const { createDemo } = await server.ssrLoadModule('/src/web/test-utils/demo.js')
+    if (createDemo !== loaded) { loaded = createDemo; cloud = createDemo() }
     const answer = await cloud.handle(request.method, '/api' + request.url, body)
     response.writeHead(answer.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer.body))
   })

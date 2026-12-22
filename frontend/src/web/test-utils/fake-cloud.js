@@ -46,6 +46,12 @@ export function fakeSnapshots(now) {
   }
 }
 
+const rule = (label, extra) => ({ label, hard: 80, cap: 160, base: 0.008, up: 0.5, step: 1, fields: ['pity', 'guaranteed'], note: '合成规则，用来检查界面。', source: 'https://example.invalid/rules', ...extra })
+/** A saved plan with one goal that is covered and one that is not. */
+export const fakePlan = now => ({ revision: 'r1', rules: { limited: rule('活动角色'), standard: rule('常驻', { up: null, fields: ['pity'] }), weapon: rule('活动武器') }, plan: {
+  balances: { currency: 9920, limited: 12, standard: 30, weapon: 0, moon: null }, calibratedAt: now - 5 * HOUR, useMoon: false,
+  targets: [{ name: '示例角色', pool: 'limited', pulls: 60, deadline: now + 9 * DAY }, { name: '示例武器', pool: 'weapon', pulls: 40, deadline: now + 20 * HOUR }], income: [{ resource: 'currency', amount: 1600, at: now + 4 * DAY }] } })
+
 const event = (name, category, start, end, extra = {}) => ({ event_key: 'key-' + name, name, category, start_at: start == null ? null : beijing(start), start_precision: 'minute', end_at: end == null ? null : beijing(end), end_precision: 'minute',
   source: 'bilibili', source_name: 'B站官号', source_title: `关于「${name}」的公告`, source_url: 'https://example.invalid/notice/' + encodeURIComponent(name), ...extra })
 export function fakePublic(now) {
@@ -82,12 +88,16 @@ export function fakePublic(now) {
 /**
  * `requests` lists what was asked. Tests change `accounts`, `snapshots`, `feeds` or `routes`
  * (`'GET /api/…': (body, url) => value`, a number for a status, or a Promise) to stage a case.
+ * `games` adds what one game's pages read: { role, snapshots: { capability: payload }, routes: { 'GET gacha': … }, publicRoutes: { 'GET /api/public/…': … } };
+ * a key of `routes` is the path below /api/accounts/<account>/roles/<role>/.
  */
-export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', is_admin: true }, ...given } = {}) {
+export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', is_admin: true }, games = [], ...given } = {}) {
   const cloud = {
-    now, user, requests: [], routes: {}, accounts: fakeAccounts(), snapshots: fakeSnapshots(now), feeds: fakePublic(now), overrides: {}, credentials: { username: 'demo', password: 'demo-password' },
+    now, user, requests: [], routes: {}, saves: 1, accounts: fakeAccounts(), snapshots: fakeSnapshots(now), feeds: fakePublic(now), overrides: {}, credentials: { username: 'demo', password: 'demo-password' },
     sessions: [{ session_id: 's1', created_at: beijing(now - 3 * HOUR), expires_at: beijing(now + 27 * DAY) }, { session_id: 's2', created_at: beijing(now - 52 * HOUR), expires_at: beijing(now + 25 * DAY) }], ...given,
   }
+  for (const game of games) { cloud.snapshots[game.role] = { ...cloud.snapshots[game.role], ...game.snapshots }; Object.assign(cloud.routes, game.publicRoutes) }
+  const own = (role, key) => games.find(game => game.role === role)?.routes?.[key]
   const envelope = (account_id, role_id, capability) => {
     const payload = cloud.snapshots[role_id]?.[capability]
     const status = { state: payload === undefined ? 'never' : 'ok', refresh_state: 'idle', last_success_at: payload === undefined ? null : beijing(now - 180000), consecutive_failures: 0, error: null, error_kind: null }
@@ -99,7 +109,7 @@ export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', 
   cloud.handle = async (method, path, body) => {
     const url = new URL(path, 'http://fake'), key = `${method} ${url.pathname}`, parts = url.pathname.split('/').slice(2).map(decodeURIComponent)
     cloud.requests.push(`${method} ${path}`)
-    const custom = cloud.routes[key]
+    const custom = cloud.routes[key] ?? (parts[0] === 'accounts' && parts[2] === 'roles' ? own(parts[3], `${method} ${parts.slice(4).join('/')}`) : undefined)
     if (custom !== undefined) {
       const value = await (typeof custom === 'function' ? custom(body, url) : custom)
       return typeof value === 'number' ? { status: value, body: {} } : value?.status && value.body ? value : { status: 200, body: value }
@@ -120,7 +130,11 @@ export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', 
     if (parts[0] === 'accounts' && parts[2] === 'roles') {
       if (parts[4] === 'snapshot' && method === 'GET') return { status: 200, body: envelope(parts[1], parts[3], parts[5]) }
       if (parts[4] === 'refresh' && method === 'POST') return { status: 202, body: { state: 'queued' } }
-      if (parts[4] === 'draw-plan' && method === 'GET') return { status: 200, body: { revision: 'r1', plan: null, rules: null } }
+      if (parts[4] === 'draw-plan' && method === 'GET') return { status: 200, body: parts[3] === 'wuwa-1' ? cloud.plan ??= fakePlan(now) : { revision: 'r0', plan: null, rules: fakePlan(now).rules } }
+      if (parts[4] === 'draw-plan' && method === 'PUT') return { status: 200, body: cloud.plan = { ...fakePlan(now), revision: `r${++cloud.saves}`, plan: body.plan } }
+      if (parts[4] === 'draw-plan' && method === 'POST') return { status: 200, body: { selected: { pulls: body.pulls, probability: 0.634, next: 0.004, remaining: 43, targetRemaining: 123 }, joint: 0.41, targets: body.plan.targets.map((goal, index) => ({ index, name: goal.name, pool: goal.pool, current: 40, projected: 50, required: goal.pulls, probability: 0.7 - index * 0.3, uncertain: false, reset: false, calibrated: !!body.plan.pity?.[goal.pool], advice: index ? '资源不足' : '可以抽', targetRemaining: 100 })),
+        ...(body.simulate && { simulation: { pulls: body.pulls, hit: true, state: { pity: 12, guaranteed: false }, events: [{ pull: 38, up: true }] } }) } }
+      if (parts[4] === 'reminders' && method === 'GET') return { status: 200, body: parts[5] === 'inbox' ? { messages: [{ id: 'm1', title: '卡池即将截止', body: '“示例武器”还有 20 小时截止。', delivered_at: beijing(now - 2 * HOUR) }] } : parts[5] === 'qq-draw' ? { bound: true, enabled: false, hours: 24, quiet_start: '23:00', quiet_end: '08:00' } : { rule: { draw_deadline_hours: 24, quiet_start: '23:00', quiet_end: '08:00' } } }
     }
     if (key === 'GET /api/admin/dashboard-status') return { status: 200, body: { games: Object.fromEntries(Object.keys(cloud.feeds).map(game => [game, { state: 'ok', issues: [], checked_at: beijing(now - 900000) }])),
       queue: { state: 'ok', message: '通知服务在线', checked_at: beijing(now - 60000) }, backup: { state: 'warning', message: '最近一次备份早于 48 小时', recovery: '请检查备份任务', checked_at: beijing(now - 50 * HOUR) } } }

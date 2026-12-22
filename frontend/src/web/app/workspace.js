@@ -102,9 +102,9 @@ export function createWorkspace() {
     return game === 'endfield' ? characters.value[game].find(row => isChoice(row, state.selected, state.role)) : characters.value[game]?.find(row => sameSource(row, state.selected, state.role))
   })
   const chosen = ref({})
-  function choose(game, key) {
+  async function choose(game, key) {
     const row = characters.value[game]?.find(other => other.key === key)
-    if (!row) return
+    if (!row || !await router.mayLeave()) return
     chosen.value[game] = key
     dashboard.selectAccount(row.account, row.role)
   }
@@ -257,7 +257,7 @@ export function createWorkspace() {
   })
 
   return {
-    state, route, go: router.go, replaceQuery: router.replaceQuery, now, user, marks, planner, dashboard,
+    state, route, go: router.go, replaceQuery: router.replaceQuery, guard: router.guard, now, user, marks, planner, dashboard,
     isAdmin: computed(() => state.user?.is_admin === true), gameOf,
     publicSnapshots, publicErrors, calendarLoading, loadCalendar, allEvents, openedKey, openedEvent, openEvent, closeEvent,
     games, cards, characters, entries, selected, choose, endfieldCandidates,

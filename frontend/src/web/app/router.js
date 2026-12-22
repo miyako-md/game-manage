@@ -1,4 +1,5 @@
 import { shallowRef } from 'vue'
+import { confirm } from './confirm.js'
 import { gameOf } from './games.js'
 
 // The addresses are those of the current site: #/, #/calendar?game=&event=, #/game/<id>?tab=, #/accounts, #/sessions.
@@ -25,9 +26,22 @@ export const gameAddress = (id, tab) => address('/game/' + encodeURIComponent(id
 export const calendarAddress = (game, event) => address('/calendar', { game: game === 'all' ? '' : game, event })
 
 export function createRouter() {
-  const route = shallowRef(parseRoute(location.hash))
-  const changed = () => { route.value = parseRoute(location.hash) }
+  const route = shallowRef(parseRoute(location.hash)), unsaved = new Set()
+  let shown = location.hash
+  const hasUnsaved = () => [...unsaved].some(check => check())
+  const read = () => { shown = location.hash; route.value = parseRoute(shown) }
+  /** Asks before unsaved input is lost; true at once when there is none. */
+  const mayLeave = async () => !hasUnsaved() || confirm({ title: '放弃未保存的修改？', text: '离开后，刚才填写的内容不会保留。', action: '放弃修改' })
+  async function changed() {
+    const wanted = location.hash
+    if (wanted === shown || !hasUnsaved()) { read(); return }
+    // The browser has moved already: put the address back, and go again once the reader agrees.
+    history.replaceState(history.state, '', shown || '#/')
+    if (await mayLeave()) { unsaved.clear(); location.hash = wanted }
+  }
+  const closing = event => { if (hasUnsaved()) { event.preventDefault(); event.returnValue = true } }
   addEventListener('hashchange', changed)
+  addEventListener('beforeunload', closing)
   return {
     route,
     go(hash) { location.hash = hash },
@@ -36,8 +50,11 @@ export function createRouter() {
       const [path, query] = (location.hash || '#/').split('?'), params = new URLSearchParams(query)
       for (const [key, value] of Object.entries(changes)) value ? params.set(key, value) : params.delete(key)
       history.replaceState(history.state, '', path + (params.size ? '?' + params : ''))
-      changed()
+      read()
     },
-    dispose() { removeEventListener('hashchange', changed) },
+    mayLeave,
+    /** Registers a check for unsaved input; returns its removal. Closing or reloading the browser tab asks as well. */
+    guard(check) { unsaved.add(check); return () => unsaved.delete(check) },
+    dispose() { removeEventListener('hashchange', changed); removeEventListener('beforeunload', closing) },
   }
 }
