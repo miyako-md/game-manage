@@ -169,8 +169,14 @@
 .line-wuthering_waves { --line: var(--line-wuwa); --badge: var(--badge-wuwa); --badge-fg: var(--badge-wuwa-fg); }
 .line-nte { --line: var(--line-nte); --badge: var(--badge-nte); --badge-fg: var(--badge-nte-fg); }
 .line-endfield { --line: var(--line-endfield); --badge: var(--badge-endfield); --badge-fg: var(--badge-endfield-fg); }
+/* A question can come from a sheet, whose portal may be later in the page. */
+[data-slot="alert-dialog-overlay"], [data-slot="alert-dialog-content"] { z-index: 60; }
 /* The board stays dark by day and by night, so its marks always take the dark steps. */
 .board { --line-wuwa: #4a97ea; --line-nte: #e0559c; --line-endfield: #c98a0e; --now: #ff7a6e; }
+
+/* The row a stop on the line map leads to. */
+@keyframes flash-row { from { background: color-mix(in oklab, var(--line, var(--foreground)) 22%, transparent); } to { background: transparent; } }
+.flash-row { animation: flash-row 1.6s ease-out; }
 
 @media (hover: none) and (pointer: coarse) {
   [data-slot="button"], [data-slot="tabs-trigger"], [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="input-group"], [data-slot="input"] { min-height: 2.75rem; }

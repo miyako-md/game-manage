@@ -8,7 +8,8 @@ import { clock, dayName } from './format.js'
 export function staminaOf(summary, { outdated, now }) {
   const { value, maximum, percent, hasStamina } = summary, known = value != null && maximum != null
   const result = (state, text, at = null) => ({ state, text, at, value, maximum, percent })
-  if (!hasStamina) return result('none', '此授权不提供体力')
+  // Without stamina the summary counts pulls instead, which must never be read as stamina.
+  if (!hasStamina) return { state: 'none', text: '此授权不提供体力', at: null, value: null, maximum: null, percent: null }
   if (!known) return result('unknown', summary.fetchedAt ? '来源未提供' : '尚未同步')
   if (outdated || summary.stale) return result('old', '上次读取的数据，待更新')
   if (value >= maximum) return result('full', '已满')

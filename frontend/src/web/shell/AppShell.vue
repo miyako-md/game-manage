@@ -63,7 +63,7 @@ watch(() => `${route.value.page}:${route.value.page === 'game' ? route.value.gam
                     <LineBadge :game="card.game_id" />
                     <span class="flex min-w-0 flex-1 items-baseline justify-between gap-2 group-data-[collapsible=icon]:hidden"><span>{{ card.display_name }}</span>
                       <span v-if="card.expired" class="text-destructive text-[13px]">授权过期</span>
-                      <span v-else-if="card.stamina.value != null" class="text-muted-foreground text-[13px]"><span class="sr-only">{{ gameOf(card.game_id).resource }}</span><b class="font-medium" :class="card.stamina.state === 'full' ? 'text-now' : card.stamina.state === 'old' ? '' : 'text-foreground'">{{ card.stamina.value }}</b> / {{ card.stamina.maximum ?? '—' }}</span>
+                      <span v-else-if="card.stamina.state !== 'none' && card.stamina.value != null" class="text-muted-foreground text-[13px]"><span class="sr-only">{{ gameOf(card.game_id).resource }}</span><b class="font-medium" :class="card.stamina.state === 'full' ? 'text-now' : card.stamina.state === 'old' ? '' : 'text-foreground'">{{ card.stamina.value }}</b> / {{ card.stamina.maximum ?? '—' }}</span>
                     </span>
                   </a>
                 </SidebarMenuButton>

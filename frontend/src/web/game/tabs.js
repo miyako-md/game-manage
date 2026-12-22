@@ -15,7 +15,7 @@ const PAGES = {
   endfield: {
     overview: () => import('./endfield/OverviewTab.vue'), operators: () => import('./endfield/OperatorsTab.vue'), gacha: () => import('./endfield/GachaTab.vue'),
     regions: () => import('./endfield/RegionsTab.vue'), ship: () => import('./endfield/ShipTab.vue'), honor: () => import('./endfield/HonorTab.vue'),
-    challenges: () => import('./endfield/ChallengesTab.vue'), news: () => import('./NewsTab.vue'), map: () => import('./endfield/MapTab.vue'), blueprints: () => import('./endfield/BlueprintsTab.vue'),
+    challenges: () => import('./endfield/ChallengesTab.vue'), news: () => import('./endfield/NewsTab.vue'), map: () => import('./endfield/MapTab.vue'), blueprints: () => import('./endfield/BlueprintsTab.vue'),
   },
 }
 const COMPONENTS = Object.fromEntries(Object.entries(PAGES).map(([game, pages]) => [game, Object.fromEntries(Object.entries(pages).map(([tab, load]) => [tab, lazyPage(load)]))]))

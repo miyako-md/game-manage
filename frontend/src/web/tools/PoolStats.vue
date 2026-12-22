@@ -20,6 +20,7 @@ const updated = computed(() => {
   if (!raw) return '未知'
   return !/(Z|[+-]\d\d:\d\d)$/.test(raw) || !Number.isFinite(Date.parse(raw)) ? raw : new Date(raw).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) + '（北京时间）'
 })
+const sentence = value => value ? /[。！？]$/.test(value.trim()) ? value.trim() : value.trim() + '。' : ''
 const facts = computed(() => [[month.value === 'all' ? '累计抽数' : '当月抽数', countText(stats.value.total, pool.value.coverage)], [`记录到的 ${props.rarity}`, stats.value.events.length], ['平均间隔', stats.value.average ?? '—'], ['最短 / 最长', `${stats.value.min ?? '—'} / ${stats.value.max ?? '—'}`], ['已垫', countText(pool.value.pity, pool.value.pity_status)]])
 </script>
 <template>
@@ -35,6 +36,6 @@ const facts = computed(() => [[month.value === 'all' ? '累计抽数' : '当月�
       <tbody><tr v-for="(event, index) in stats.events.slice(0, limit)" :key="index" class="border-b"><th scope="row" class="w-40 py-1.5 pr-3 text-left font-normal"><span class="block font-medium">{{ event.name || '未知物品' }}</span><span class="text-muted-foreground text-xs">{{ event.time || '时间未知' }}</span></th><td class="py-1.5"><span v-if="event.interval > 0" class="flex items-center gap-2"><i class="h-4 rounded-r-[4px]" :class="event.up === false ? 'bg-[color-mix(in_oklab,var(--line)_38%,var(--background))]' : 'bg-(--line)'" :style="{ width: event.interval / longest * 78 + '%' }" />{{ event.interval }}</span><span v-else class="text-muted-foreground">间隔未知</span></td><td class="w-16 py-1.5 text-right"><Badge v-if="event.up != null" :variant="event.up ? 'secondary' : 'outline'">{{ event.up ? 'UP' : '非 UP' }}</Badge></td></tr></tbody></table>
     <p v-else class="text-muted-foreground border-b py-4">这个范围里没有 {{ rarity }} 记录。</p>
     <Button v-if="limit < stats.events.length" size="sm" variant="outline" class="mt-3" @click="limit += 20">再显示 {{ Math.min(20, stats.events.length - limit) }} 条</Button>
-    <p class="text-muted-foreground mt-3 max-w-prose text-[13px]">{{ [pool.source, `更新于 ${updated}`].filter(Boolean).join('，') }}。{{ pool.note }}{{ hint }}间隔按出货月份统计，垫抽不随月份变化。缺少当期 UP 或继承依据时，不推算目标保底和歪率。</p>
+    <p class="text-muted-foreground mt-3 max-w-prose text-[13px]">{{ [pool.source, `更新于 ${updated}`].filter(Boolean).join('，') }}。{{ sentence(pool.note) }}{{ sentence(hint) }}间隔按出货月份统计，垫抽不随月份变化。缺少当期 UP 或继承依据时，不推算目标保底和歪率。</p>
   </Block>
 </template>
