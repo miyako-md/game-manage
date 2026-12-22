@@ -103,8 +103,8 @@ export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', 
   const own = (role, key) => games.find(game => game.role === role)?.routes?.[key]
   const envelope = (account_id, role_id, capability) => {
     const payload = cloud.snapshots[role_id]?.[capability]
-    const status = { state: payload === undefined ? 'never' : 'ok', refresh_state: 'idle', last_success_at: payload === undefined ? null : beijing(now - 180000), consecutive_failures: 0, error: null, error_kind: null }
-    return { account_id, role_id, capability, payload: payload ?? null, fetched_at: payload === undefined ? null : beijing(now - 180000), state: status.state, stale: false, poll_status: status, ...cloud.overrides[`${role_id}:${capability}`] }
+    const status = { state: payload === undefined ? 'never' : 'ok', refresh_state: 'idle', last_success_at: payload === undefined ? null : beijing(now - 1000), consecutive_failures: 0, error: null, error_kind: null }
+    return { account_id, role_id, capability, payload: payload ?? null, fetched_at: payload === undefined ? null : beijing(now - 1000), state: status.state, stale: false, poll_status: status, ...cloud.overrides[`${role_id}:${capability}`] }
   }
   const feed = (game, capability) => ({ game_id: game, capability, payload: cloud.feeds[game]?.[capability] ?? null, state: cloud.feeds[game]?.[capability] ? 'ok' : 'never', stale: false, fetched_at: beijing(now - 600000), primary_source: 'bilibili',
     version: cloud.feeds[game]?.version, poll_status: { state: 'ok', consecutive_failures: 0, source_statuses: { bilibili: { state: 'ok', stale: false } } }, ...cloud.overrides[`${game}:${capability}`] })

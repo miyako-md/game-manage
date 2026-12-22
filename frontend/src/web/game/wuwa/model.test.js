@@ -1,0 +1,92 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { ownSnapshots } from './account.js'
+import { activitySections } from './activities.js'
+import { bossGroups, floorStars, towerSummary } from './combat.js'
+import { fieldsOf, oneLine } from './fields.js'
+import { poolRows } from './gacha.js'
+import { changesOf, growthFacts, historyRows } from './history.js'
+import { collections, cycleRows, explorationOf } from './overview.js'
+import { categoryRows, changeOf, currencies, periodGroups, periodName } from './resources.js'
+import { filterRoles, statRows } from './roles.js'
+import { fakeTower } from '../../test-utils/fake-wuwa.js'
+
+const NOW = Date.parse('2026-12-23T12:00:00+08:00')
+const owned = (id, server = 's') => ({ role_id: id, server_id: server })
+
+test('data that names another account than the profile is not shown, and waits while the profile is still being read', () => {
+  const snapshots = { account: { payload: { extra: owned('1') } }, roles: { payload: [null, { extra: { account_role_id: '2', server_id: 's' } }] }, combat: { payload: owned('1') }, resources: { payload: owned('1', 'other') }, stamina: { payload: { current: 1 } } }
+  const own = ownSnapshots(snapshots)
+  assert.deepEqual(Object.keys(own).filter(cap => own[cap].payload), ['account', 'combat', 'stamina'])
+  assert.equal(own.roles.reading, false)
+  assert.equal(ownSnapshots({ ...snapshots, account: { payload: null, reading: true } }).combat.reading, true)
+})
+
+test('a cycle is finished only by current, complete data whose reset has not passed', () => {
+  const rows = [{ name: '甲', cur: 100, total: 100, refresh_at: '2026-12-24T04:00:00+08:00' }, { name: '乙', cur: 100, total: 100, refresh_at: '2026-12-23T04:00:00+08:00' }, { name: '丙', cur: null, total: 30 }, { name: '丁', cur: 0, total: 0 }]
+  const read = current => cycleRows(rows, { current, now: NOW }).map(row => [row.value, row.total, row.done, row.note])
+  assert.deepEqual(read(true), [[100, 100, true, '明日重置'], [100, 100, false, '已可重置，等待同步'], [null, 30, false, ''], [0, null, false, '']])
+  assert.ok(read(false).every(row => row[2] === false), 'kept data finishes nothing')
+})
+
+test('a missing count stays unknown and a zero stays a zero', () => {
+  assert.deepEqual(collections({ box_list: [null, { box_name: '箱', num: 0 }, { id: 3, num: null }] }).map(group => group.rows), [[{ label: '箱', value: 0 }, { label: '分类 3', value: null }], null, null])
+  const map = explorationOf({ country_groups: [{ name: '甲', progress: null, areas: [{ name: '乙', progress: 0 }] }], detections: { total: 0, by_level: {} } })
+  assert.deepEqual([map.regions[0].progress, map.regions[0].areas[0].progress, map.total, map.empty], [null, 0, 0, false])
+  assert.equal(explorationOf({ country_groups: [], detections: { total: null } }).empty, true)
+})
+
+test('the roster is searched by alias and pinyin, filtered and sorted with unknown values last', () => {
+  const roles = [{ role_id: 1102, name: '散华', level: 70, chain: 6, attribute: '冷凝', weapon: '迅刀', star_level: 4, extra: { total_skill_level: 28 } }, { role_id: 1304, name: '今汐', level: 90, chain: 2, attribute: '衍射', weapon: '长刃', star_level: 5, extra: { total_skill_level: 46 } }, { role_id: 1202, name: '炽霞', level: null, chain: null, attribute: '热熔', weapon: '佩枪', star_level: 4 }]
+  const names = options => filterRoles(roles, options).map(role => role.name)
+  assert.deepEqual(names({ search: 'jinxi' }), ['今汐'])
+  assert.deepEqual(names({ search: '没有这个人' }), [])
+  assert.deepEqual(names({ rarity: '4', sort: 'level' }), ['散华', '炽霞'])
+  assert.deepEqual(names({ sort: 'chain' }), ['散华', '今汐', '炽霞'])
+  assert.deepEqual(names({ attribute: '衍射', weapon: '迅刀' }), [])
+  assert.deepEqual(statRows([null, { attribute_name: '暴击', attribute_value: null }]), [{ name: '暴击', value: '未知', index: 1 }], 'a row keeps its place in the source, because the score names it by that')
+})
+
+test('combat records keep unknown stars unknown and name a boss once with its hardest clear', () => {
+  const tower = towerSummary(fakeTower(NOW + 86400000 * 5, 2), NOW)
+  assert.deepEqual([tower.stars, tower.floors, tower.ends, tower.others.map(zone => [zone.name, zone.got, zone.cap])], [{ got: 30, cap: 36 }, { full: 10, total: 12 }, '5 天后结束', [['稳定区', 12, 12], ['实验区', 20, 24]]])
+  assert.equal(towerSummary(null, NOW).stars.got, null)
+  assert.deepEqual([floorStars({ star: 2 }), floorStars({ star: null, max_star: 3 }), floorStars({ star: 0, max_star: 3 })], ['已得 2 星', '未知 / 3 星', '0 / 3 星'])
+  const bosses = bossGroups({ challenge_info: { a: [{ boss_name: '甲', difficulty: 2 }, { boss_name: '甲', difficulty: 6 }], b: [{ difficulty: 1 }], c: [{ difficulty: 1 }] } })
+  assert.deepEqual(bosses.map(boss => [boss.name, boss.best.difficulty, boss.records.length]), [['甲', 6, 2], ['未知首领', 1, 1], ['未知首领', 1, 1]])
+})
+
+test('only a number beside its own limit becomes a progress row', () => {
+  const [first, second] = activitySections({ b: { title: '乙', sort: 2, level: 4, max_level: 8, exp: 5, next_exp: null, end_time: '2026-12-25 04:00:00', items: [1] }, a: { sort: 1, high: { count: 0, total: 10 }, num: null, max_num: null, name: '文字' } }, NOW)
+  assert.deepEqual([first.title, first.rows.map(row => [row.label, row.value, row.max])], ['未命名玩法', [['高难进度', 0, 10]]])
+  assert.deepEqual([second.rows.map(row => [row.label, row.value, row.max, row.percent]), second.ends, second.facts], [[['等级', 4, 8, 50], ['经验', 5, null, null]], '2 天后结束', ['等级 4']])
+})
+
+test('reports name their period, keep unknown sources visible and never guess a change', () => {
+  assert.deepEqual([periodName('month', '202611'), periodName('month', '202613'), periodName('version', '3.8'), periodName('week', 4)], ['2026 年 11 月', '月周期 202613', '3.8 版本', '周周期 4'])
+  assert.deepEqual(periodGroups({ periods: { week: [{ period: 4 }], month: null } }).map(group => group.periods.map(period => period.key)), [['week:4'], [], []])
+  const [coin, star] = currencies({ total_coin: 0, coin_inc: '-15%', coin_list: [{ type: '甲', num: null }, { type: '乙', num: 3 }], total_star: null })
+  assert.deepEqual([coin.total, coin.rows, star.total, star.rows], [0, [{ label: '乙', value: 3 }, { label: '甲', value: null }], null, []])
+  assert.deepEqual([changeOf('-15%').up, changeOf(12).text, changeOf(0).up, changeOf(null).text], [false, '与上一期相比 +12', null, '与上一期相比：未知'])
+  assert.equal(categoryRows({ item_list: [{ type: '甲', num: 1, extra: 2 }] }), null, 'another shape is shown field by field')
+})
+
+test('history tells what changed; a first record claims no change and one season makes no comparison', () => {
+  const delta = { 'extra.total_skill_level': { before: 40, after: 46, delta: 6 }, chain: { before: null, after: 2, delta: null }, items: { before: [], after: [{ level: 1 }], delta: null } }
+  assert.deepEqual(changesOf(delta).plain.map(change => [change.label, change.before, change.after, change.change]), [['技能总等级', '40', '46', '+6'], ['共鸣链', '未知', '2', '—']])
+  const [changed, first] = historyRows([{ id: 2, subject: '1', observed_at: '2026-12-02', payload: { name: '甲', level: 90 }, delta }, { id: 1, subject: '1', observed_at: '2026-12-01', payload: { name: '甲', level: 80 }, delta: null }], { kind: 'roles' })
+  assert.equal(changed.summary, '技能总等级 40 → 46，共鸣链 未知 → 2，收集项目有变化')
+  assert.deepEqual([changed.trend.map(point => point.value), first.summary, historyRows([{ id: 1, subject: '1', observed_at: '2026-12-01', payload: { level: 80 }, delta: null }], { kind: 'roles' })[0].trend], [[80, 90], '首次记录', null], 'one reading draws no line')
+  assert.deepEqual(growthFacts({ combat: null, archive: null }), [['本期深境区', '未知', '']])
+})
+
+test('fields without a Chinese name are kept apart, and pictures are left out', () => {
+  const parts = fieldsOf({ level: 0, unlock: false, badge: { count: 3, total: null }, strange: 1, icon_url: 'x', sort: 2 })
+  assert.deepEqual([parts.flat, parts.nested.map(([label]) => label), parts.other], [[['等级', '0'], ['已解锁', '否']], ['徽章'], [['strange', 1]]])
+  assert.equal(oneLine({ count: 3, total: null }), '数量 3，总量 未知')
+})
+
+test('pity shows a lower bound as one, and a limit only by the reader’s own rule', () => {
+  const pool = pity => poolRows({ pools: [{ pool: 1, name: '甲', total: 5, pity }] })[0]
+  assert.deepEqual([pool({ status: 'lower_bound', count: 30 }).pity, pool({ status: 'unknown', count: null }).pity, pool({ status: 'exact', count: 0, hard_pity_remaining: 80 }).pity, pool({ status: 'lower_bound', count: 30, hard_pity_remaining: null }).gauge], ['≥30', '未知', '0', null])
+})

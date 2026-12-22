@@ -1,0 +1,201 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { button, openApp, question, settleQuestion, text, until } from '../../test-utils/app.js'
+import { createFakeCloud } from '../../test-utils/fake-cloud.js'
+import { SERVER, fakeArchive, fakeDetail, fakeWuwa } from '../../test-utils/fake-wuwa.js'
+
+const NOW = Date.now(), ROLE = '/api/accounts/acc-wuwa/roles/wuwa-1/'
+const later = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms))
+const main = () => text(document.getElementById('main')), sheet = () => document.querySelector('[role=dialog]')
+const asked = (cloud, pattern) => cloud.requests.filter(request => pattern.test(request))
+const fill = (selector, value) => { const field = document.querySelector(selector); field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })) }
+const showTab = name => [...document.querySelectorAll('[role=tab]')].find(tab => text(tab) === name).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+async function pick(label, wanted) {
+  document.querySelector(`button[aria-label="${label}"], button#${CSS.escape(label)}`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+  const option = await until(() => [...document.querySelectorAll('[role=option]')].find(item => text(item).includes(wanted)), `the option ${wanted}`)
+  option.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })); await later()
+}
+async function open(t, tab, change) {
+  const cloud = createFakeCloud({ now: NOW, games: fakeWuwa(NOW) })
+  change?.(cloud)
+  const app = await openApp(t, { cloud, hash: `#/game/wuthering_waves?tab=${tab}` })
+  await until(() => document.querySelector('nav[aria-label="鸣潮的栏目"]') && !/正在读取(?!站内提醒| QQ 提醒)/.test(main()), 'the tab')
+  return { ...app, cloud }
+}
+/** A route that waits: `answer()` lets it reply. */
+function held(cloud, key, value) { const gate = {}; cloud.routes[key] = () => new Promise(resolve => { gate.answer = () => resolve(value) }); return gate }
+
+test('the overview names what is unknown instead of showing a zero, and lists the whole profile on demand', async t => {
+  await open(t, 'profile', cloud => { cloud.snapshots['wuwa-1'].stamina = { current: null, maximum: 240, expected_full_at: null } })
+  assert.match(main(), /结晶波片.*未知 \/ 240.*来源未提供/)
+  assert.match(main(), /活跃度.*100 \/ 100.*已完成/); assert.match(main(), /冥歌海墟.*已可重置，等待同步/)
+  assert.match(main(), /来源没有给出数值的示例周期玩法未知 \/ 30/); assert.match(main(), /罗伊冰原未知/)
+  assert.match(main(), /成就星数未提供/); assert.match(main(), /当前主角是今汐/)
+  button('完整档案').click()
+  const box = await until(sheet)
+  assert.match(text(box), /UID100000001/); assert.match(text(box), /辉光奇藏箱0 个/); assert.match(text(box), /潮汐宝箱未知/); assert.match(text(box), /潮汐之遗未提供/); assert.match(text(box), /结晶单质312/)
+})
+
+test('data kept after a failure is called old and finishes nothing', async t => {
+  await open(t, 'profile', cloud => { cloud.overrides['wuwa-1:progress'] = { stale: true, state: 'error', error: '来源请求超时' }; cloud.overrides['wuwa-1:exploration'] = { payload: null, state: 'error', error: '来源请求超时', fetched_at: null } })
+  assert.match(main(), /周期进度没有更新.*读取超时/); assert.doesNotMatch(main(), /已完成/)
+  assert.match(main(), /探索进度读取失败/)
+})
+
+test('another character starts empty: nothing of the first one stays, not even in data that still names it', async t => {
+  await open(t, 'combat')
+  assert.match(main(), /逆境深塔.*30 \/ 36 星/)
+  await pick('切换角色', '示例小号甲')
+  await until(() => /还没有挑战记录/.test(main()), 'the empty combat page')
+  assert.doesNotMatch(main(), /36 星|示例首领/)
+  assert.ok(button('逆境深塔的社区攻略'), 'public guides stay available')
+})
+
+test('the roster is filtered and searched, and says so when nothing is left', async t => {
+  await open(t, 'roles')
+  const names = () => [...document.querySelectorAll('tbody th button')].map(text)
+  assert.equal(names().length, 14); assert.match(main(), /等级分布1 位未知，没有计入/)
+  await pick('属性', '衍射'); assert.equal(names().length, 4); assert.match(main(), /筛选出 4 位，共 14 位/)
+  await pick('排序', '共鸣链优先'); assert.equal(names()[0], '维里奈')
+  fill('input[aria-label=搜索角色]', 'changli'); await later(); assert.deepEqual(names(), []); assert.match(main(), /没有符合条件的角色/)
+  button('清除筛选').click(); await later(); assert.equal(names().length, 14)
+})
+
+test('a panel shows its character only: a late answer to the one closed before is dropped, a failure can be retried', async t => {
+  const { cloud } = await open(t, 'roles')
+  const first = held(cloud, `GET ${ROLE}wuwa/roles/1304`, { payload: { role_id: '100000001', server_id: SERVER, character_id: '1304', data: fakeDetail([1304, '迟到的今汐', '衍射', '长刃', 5, 90, 2, 6]) } })
+  button('今汐').click(); await until(() => first.answer)
+  button('关闭', sheet()).click(); await until(() => !sheet())
+  cloud.routes[`GET ${ROLE}wuwa/roles/1505`] = 502
+  button('守岸人').click(); await until(() => /面板读取失败.*来源暂时不可用/.test(text(sheet() || document.body)))
+  first.answer(); await later()
+  assert.doesNotMatch(text(sheet()), /迟到的今汐/)
+  delete cloud.routes[`GET ${ROLE}wuwa/roles/1505`]
+  button('重试', sheet()).click()
+  await until(() => /总 COST 12/.test(text(sheet())))
+  // The last echo has no substats, so the set has no score while the other four do.
+  await until(() => /整套声骸还不能评分，下面是单件的分数/.test(text(sheet())))
+  assert.match(text(sheet()), /默认权重，非官方。权重来自 XWUID/); assert.match(text(sheet()), /角.*38\.52 \/ 50等级 SS/); assert.match(text(sheet()), /副词条未提供/)
+})
+
+test('the guide opens without the private panel, compares with the last seen weapon and names every source', async t => {
+  await open(t, 'roles', cloud => { cloud.routes[`GET ${ROLE}wuwa/roles/1304`] = 502 })
+  button('今汐').click(); await until(() => /面板读取失败/.test(text(sheet() || document.body)))
+  showTab('培养攻略')
+  await until(() => /武器推荐.*已核对原帖/.test(text(sheet())) && sheet().querySelector('[aria-label=已佩戴]'))
+  assert.match(text(sheet()), /配队，按你拥有的角色数排序/); assert.match(text(sheet()), /社区里的新攻略.*检索到 2 篇/)
+  for (const link of sheet().querySelectorAll('article a')) { assert.match(link.href, /^https:\/\/www\.kurobbs\.com\/forum\/post\/\d+$/); assert.equal(link.rel, 'noopener noreferrer') }
+})
+
+test('the guide browser never lends a guide to a namesake, and only administrators can search the community again', async t => {
+  await open(t, 'roles', cloud => { cloud.user = { user_id: 'user-1', is_admin: false } })
+  button('公开攻略').click(); await until(() => sheet() && /个角色形态/.test(text(sheet())))
+  fill('input[aria-label=搜索攻略]', '漂泊者'); await later()
+  assert.ok([...sheet().querySelectorAll('li button')].every(item => /编号 \d+/.test(text(item))), 'forms of the lead are told apart by number')
+  fill('input[aria-label=搜索攻略]', '今汐'); await later()
+  sheet().querySelector('li button').click(); await until(() => /技能加点优先级/.test(text(sheet())))
+  await until(() => /社区里的新攻略/.test(text(sheet()))); assert.ok(!button('检查更新', sheet()))
+  button('我的今汐', sheet()).click(); await until(() => /总 COST 12/.test(text(sheet() || document.body)))
+})
+
+test('a link is previewed first, sent once and cleared; only confirming writes', async t => {
+  const { cloud } = await open(t, 'gacha'); await until(() => /已导入200 抽/.test(main()))
+  assert.match(main(), /武器精准调谐.*已垫 ≥30 抽/); assert.match(main(), /未知卡池 12.*垫抽未知/); assert.match(main(), /不代表完整历史/)
+  button('导入记录').click(); await until(sheet)
+  fill('#gacha-link', 'https://example.invalid/?record_id=SECRET'); await later()
+  button('预览链接').click(); await until(() => document.querySelector('[aria-label=导入预览]'))
+  assert.match(text(document.querySelector('[aria-label=导入预览]')), /收到32 条新增4 条重复28 条还没有写入.*读取失败：角色新旅唤取/)
+  assert.equal(document.querySelector('#gacha-link').value, ''); assert.doesNotMatch(document.body.innerHTML, /SECRET/)
+  assert.deepEqual(asked(cloud, /gacha\/import/), [])
+  button('确认导入').click(); await until(() => !sheet() && /已导入204 抽/.test(main()))
+  assert.match(main(), /收到 32 条，新增 4 条.*部分卡池没有读到/)
+})
+
+test('a changed input drops the preview of the old one, and a closed sheet keeps nothing', async t => {
+  const { cloud } = await open(t, 'gacha'); await until(() => button('导入记录')); button('导入记录').click(); await until(sheet)
+  const choose = content => { const input = document.querySelector('#gacha-file'); Object.defineProperty(input, 'files', { configurable: true, value: [new File([content], 'a.json')] }); input.dispatchEvent(new Event('change', { bubbles: true })) }
+  choose('{bad'); await later(); assert.deepEqual(asked(cloud, /preview/), [], 'a chosen file is not read yet')
+  button('预览文件').click(); await until(() => /文件不是有效的 JSON/.test(text(sheet())))
+  choose('{"info":{"uid":"100000001"},"list":[1,2]}'); await later(); button('预览文件').click()
+  await until(() => button('确认导入')); assert.match(text(sheet()), /预览：逐抽记录/)
+  sheet().querySelector('label [role=checkbox]').click(); await later()
+  assert.ok(!button('确认导入'), 'the confirmation about coverage changed')
+  button('预览文件').click(); await until(() => button('确认导入'))
+  button('关闭', sheet()).click(); await until(() => !sheet()); button('导入记录').click(); await until(sheet)
+  assert.ok(!button('确认导入')); assert.deepEqual(asked(cloud, /gacha\/import/), [])
+})
+
+test('the clipboard is read on request and only a link of this account is sent', async t => {
+  let clip = `https://aki-gm-resources.aki-game.com/aki/gacha/index.html#/record?player_id=999&svr_id=${SERVER}&record_id=abc`
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => clip } })
+  const { cloud } = await open(t, 'gacha'); await until(() => button('从剪贴板读取链接'))
+  button('从剪贴板读取链接').click(); await until(() => sheet() && /没有当前角色和区服的官方记录链接/.test(text(sheet())))
+  assert.deepEqual(asked(cloud, /preview/), [])
+  clip = clip.replace('999', '100000001'); button('从剪贴板读取', sheet()).click()
+  await until(() => button('确认导入')); assert.equal(asked(cloud, /preview/).length, 1)
+})
+
+test('an empty archive offers the import, a failed one a retry', async t => {
+  const { cloud } = await open(t, 'gacha', cloud => { cloud.routes[`GET ${ROLE}wuwa/gacha`] = 502 })
+  await until(() => /抽卡记录读取失败.*来源暂时不可用/.test(main()))
+  cloud.routes[`GET ${ROLE}wuwa/gacha`] = fakeArchive(NOW, { pulls: [] }); button('重新读取').click()
+  await until(() => /还没有抽卡记录/.test(main())); assert.doesNotMatch(main(), /各卡池/)
+})
+
+test('combat parts fail on their own, and a boss opens every record it has', async t => {
+  await open(t, 'combat')
+  assert.match(main(), /战术全息.*暂时无法读取.*的旧数据/); assert.doesNotMatch(main().split('战术全息')[0], /暂时无法读取/)
+  assert.match(main(), /禁忌海域未知 \/ 6,000/); assert.match(main(), /示例海隙第三关未知未评级/)
+  button('示例首领·角').click(); await until(sheet)
+  assert.match(text(sheet()), /2 条记录.*难度 6.*难度 5/)
+  assert.match(text(sheet()), /散华/, 'a number alone is named by the own roster')
+})
+
+test('a chosen report stays through polling, and a slower one never replaces a newer choice', async t => {
+  const { cloud } = await open(t, 'resources'), report = (kind, period, coin) => ({ payload: { role_id: '100000001', server_id: SERVER, kind, period, data: { total_coin: coin, total_star: null } }, fetched_at: null })
+  assert.match(main(), /贝币 1,843,200/); assert.match(main(), /版本补偿未知/)
+  const slow = held(cloud, `GET ${ROLE}wuwa/resources/week/4`, report('week', '4', 11))
+  cloud.routes[`GET ${ROLE}wuwa/resources/version/3.8`] = report('version', '3.8', 22)
+  await pick('报告周期', '示例第四周'); assert.match(main(), /正在读取示例第四周，下面仍是上一份报告/)
+  await pick('报告周期', '3.8 版本'); await until(() => /贝币 22/.test(main()))
+  slow.answer(); await later(); assert.match(main(), /贝币 22/); assert.match(main(), /星声 未知/)
+  button('更新显示').click(); await later(150); assert.match(main(), /贝币 22/)
+  cloud.routes[`GET ${ROLE}wuwa/resources/week/4`] = 502; await pick('报告周期', '示例第四周')
+  await until(() => /示例第四周读取失败.*下面仍是上一份报告/.test(main())); assert.match(main(), /贝币 22/)
+})
+
+test('activities keep every field the source sends', async t => {
+  await open(t, 'activities')
+  assert.match(main(), /示例赏令等级 43，19 天后结束/); assert.match(main(), /地图数未知 \/ 9/); assert.match(main(), /没有进度数字/)
+  button('千道门扉的异想的详情').click(); await until(sheet)
+  assert.match(text(sheet()), /名称 示例收藏二，已解锁 否/); assert.match(text(sheet()), /来源的其他内容（1）strange_key/)
+})
+
+test('the archive compares seasons, opens a record and never turns an old request into the new list', async t => {
+  const { cloud } = await open(t, 'history'); await until(() => /每期深境区星数/.test(main()))
+  assert.match(main(), /本期深境区30 \/ 36 星比上一期 \+3 星/); assert.match(main(), /首次记录/)
+  const slow = held(cloud, `GET ${ROLE}wuwa/history`, null), tab = name => [...document.querySelectorAll('[aria-label=记录的类型] button')].find(item => text(item) === name)
+  tab('完整面板变化').click(); await until(() => slow.answer)
+  const stale = slow.answer; delete cloud.routes[`GET ${ROLE}wuwa/history`]
+  tab('角色练度变化').click(); await until(() => /等级 80 → 90/.test(main()))
+  stale(); await later(); assert.match(main(), /等级 80 → 90，共鸣链 1 → 2，技能总等级 40 → 46，另有 1 项数值变化/)
+  document.querySelector('#main ul li button').click(); await until(sheet)
+  assert.match(text(sheet()), /等级变化.*数值变化.*等级8090\+10/)
+})
+
+test('the scoring tool saves, compares and restores for the character on screen', async t => {
+  const { cloud } = await open(t, 'roles')
+  button('守岸人').click(); await until(() => button('评分设置')); button('评分设置').click()
+  await until(() => /现在用的是声骸公式/.test(text(sheet())))
+  button('改用自己的权重').click(); await until(() => document.querySelector('[aria-label=要添加的词条]'))
+  await pick('要添加的词条', '暴击率'); button('添加', sheet()).click(); await until(() => document.querySelector('[aria-label="暴击率 的权重"]'))
+  fill('[aria-label="暴击率 的权重"]', '0.5'); await later(); assert.match(text(sheet()), /有改动，保存后才会用于评分/)
+  const path = `PUT ${ROLE}assessment/wuthering_waves/1505/model`; let sent; cloud.routes[path] = body => { sent = body; return {} }
+  button('保存权重', sheet()).click(); await until(() => sent)
+  assert.deepEqual([sent.wuwa_weights, sent.wuwa_echo_profile, sent.source, sent.attribution], [{ crit_rate: '0.5' }, undefined, 'user_configured', null], 'one formula per model')
+  delete cloud.routes[path]; await until(() => !button('保存权重', sheet()).disabled)
+  button('改用自己的权重').click(); await later(); button('保存权重', sheet()).click(); await until(() => button('恢复默认', sheet()))
+  button('恢复默认', sheet()).click(); await until(() => question.open); assert.deepEqual(asked(cloud, /^DELETE/), [])
+  settleQuestion(true); await until(() => asked(cloud, /^DELETE .*1505\/model/).length === 1)
+  await until(() => /默认权重，非官方/.test(text(sheet())) && !/保存权重/.test(text(sheet())))
+})
