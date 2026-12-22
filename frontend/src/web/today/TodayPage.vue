@@ -33,12 +33,12 @@ const side = computed(() => ['games', 'gacha', 'deadlines', 'news'].some(planner
     <Notice v-if="planner.failed.value || marks.failed.value" tone="warning">浏览器无法保存，更改只在这个页面有效。</Notice>
     <Notice v-for="card in cards.filter(card => card.expired)" :key="'expired-' + card.game_id" tone="warning" :title="`${card.display_name}授权已过期${card.summary.fetchedAt ? `，数据停在${readAt(card.summary.fetchedAt, now)}` : ''}`">重新验证后会继续同步，已有记录不受影响。<template #action><Button as="a" size="sm" :href="`#/accounts?login=${card.game_id}`">重新授权</Button></template></Notice>
     <Notice v-for="card in failures" :key="'failed-' + card.game_id" tone="warning" :title="`${card.display_name}同步失败，显示上次的数据`">{{ friendlyDataError(card.error) || '来源暂时没有响应。' }}<template v-if="card.source?.consecutive_failures">已连续失败 {{ card.source.consecutive_failures }} 次。</template><template #action><Button as="a" size="sm" variant="outline" :href="gameAddress(card.game_id)">查看</Button></template></Notice>
-    <Notice v-for="issue in publicIssues" :key="issue.card.game_id + issue.capability">{{ issue.card.display_name }}的{{ capabilityLabel(issue.capability) }}：{{ issue.message }}{{ issue.retained ? '正在显示已有资料。' : '' }}</Notice>
 
     <Empty v-if="!cards.length && !loading" class="border"><EmptyHeader><EmptyTitle>先添加一个游戏授权</EmptyTitle><EmptyDescription>登录鸣潮、异环或终末地后，体力、日常、活动和抽卡会排进同一张时刻表。</EmptyDescription></EmptyHeader><EmptyContent><Button as="a" href="#/accounts">添加授权</Button></EmptyContent></Empty>
     <template v-else>
       <Board v-if="planner.shows('hero')" :cards="cards" :rows="rows" :events="events" :now="now" :loading="loading" @jump="id => list?.jump(id)" />
       <h1 v-else class="text-2xl font-semibold">今日</h1>
+      <Notice v-for="issue in publicIssues" :key="issue.card.game_id + issue.capability">{{ issue.card.display_name }}的{{ capabilityLabel(issue.capability) }}：{{ issue.message }}{{ issue.retained ? '正在显示已有资料。' : '' }}</Notice>
       <div class="grid items-start gap-8" :class="inTimetable && side && 'xl:grid-cols-[minmax(0,1fr)_23rem]'">
         <Timetable v-if="inTimetable" ref="list" :rows="rows" :now="now" :loading="loading" :can-add="planner.shows('tasks')" />
         <div v-if="side" class="grid gap-8 md:max-xl:grid-cols-2" :class="!inTimetable && 'xl:grid-cols-2'">

@@ -16,18 +16,18 @@ import AddTask from './AddTask.vue'
 
 const props = defineProps({ rows: { type: Array, required: true }, now: { type: Number, required: true }, loading: Boolean, canAdd: Boolean })
 const { planner, openEvent } = useWorkspace()
-const LATER = 8
-const kind = ref('全部'), adding = ref(false), flash = ref(''), expanded = ref(false)
+const LIMITS = { week: 12, later: 8 }
+const kind = ref('全部'), adding = ref(false), flash = ref(''), expanded = ref([])
 const groups = computed(() => grouped(props.rows.filter(row => kind.value === '全部' || row.kind === kind.value)).map(entry => {
-  const hidden = entry.group === 'later' && !expanded.value ? Math.max(0, entry.rows.length - LATER) : 0
-  return { ...entry, hidden, open: entry.rows.filter(row => !row.done).length, shown: hidden ? entry.rows.slice(0, LATER) : entry.rows }
+  const limit = expanded.value.includes(entry.group) ? Infinity : LIMITS[entry.group] ?? Infinity, hidden = Math.max(0, entry.rows.length - limit)
+  return { ...entry, hidden, open: entry.rows.filter(row => !row.done).length, shown: entry.rows.slice(0, limit) }
 }))
 async function remove(task) {
   if (await confirm({ title: `删除待办“${task.name}”？`, text: '只从这个浏览器中删除，不能恢复。', action: '删除' })) planner.removeTask(task.id)
 }
 /** Brings one row into view and hands it the focus; the map calls this. */
 async function jump(id) {
-  kind.value = '全部'; expanded.value = true; flash.value = ''
+  kind.value = '全部'; expanded.value = Object.keys(LIMITS); flash.value = ''
   await nextTick(); flash.value = id; await nextTick()
   const row = document.getElementById('row-' + id)
   row?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
@@ -65,7 +65,7 @@ defineExpose({ jump })
           </div>
         </li>
       </ul>
-      <Button v-if="entry.hidden" variant="ghost" size="sm" class="mt-1" @click="expanded = true">再显示 {{ entry.hidden }} 项</Button>
+      <Button v-if="entry.hidden" variant="ghost" size="sm" class="mt-1" @click="expanded.push(entry.group)">再显示 {{ entry.hidden }} 项</Button>
     </div>
     <AddTask v-model:open="adding" />
   </Block>
