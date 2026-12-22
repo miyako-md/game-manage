@@ -24,6 +24,8 @@ SSH 固定使用 Windows 内置 OpenSSH、现有 `C:/GPT/LOLhelper/reki2.pem` �
 
 新建数据根禁用继承，仅当前用户、SYSTEM、Administrators 拥有完整控制。子项仅允许这三个主体的完整控制，并须由当前用户所有且允许当前用户访问；支持继承 ACL 和 Windows `mkdir(0700)` 生成的显式或受保护 ACL。该 API 的标准 OWNER RIGHTS 规则仅在 owner 为当前用户时按当前用户权限核验。额外主体、拒绝规则、其他所有者、reparse point、未知顶层文件会阻止继续，不修改已有 ACL 或删除原数据。脚本不需要管理员提权。失败暂存和异常中断留下的 `.pull.lock` 必须确认无运行进程后人工检查；只处理此专用根内的明确目标，不递归删除计算得到的任意路径。子树安全检查最多 65536 项；长时间积累后可由用户人工归档，工具不自行清理。
 
+**过期提醒**：最新集合超过 30 小时或云端没有完整集合时，`--execute` 返回 3，已有副本照常保留和复核。计划任务据此弹出 Windows 通知，拉取失败（返回 2）同样提醒。输出中的 `stale` 表示是否过期。
+
 终端日志仅包含状态、集合名称、数量、体积和 `key_included=false`。失败统一 `local_pull_failed`，不会打印原始异常、SSH stderr、数据库行、社区授权或凭据。文件校验不打开 SQLite 查询或解密 grant；它验证传输完整性，不能替代 SQLite/schema/授权实际恢复检查。备份仍是 `per_file_online`，不是跨库同一事务的整机快照。
 
 ## Windows 计划任务
@@ -46,7 +48,18 @@ Set-Location C:/Zcode/game-manage-cloud-qq
 .venv/Scripts/python.exe -m scripts.cloud.local_key_backup --verify
 ```
 
-保存命令为 `--execute`，默认无参数只说明需显式操作；已有目标时在服务器读取之前拒绝。密钥更换和恢复需要另行处理，本工具不提供明文导出。
+### 另存密钥与恢复演练
+
+```powershell
+# 密钥以 44 个字符的 Base64 放入剪贴板 60 秒，粘贴到密码管理器。不显示、不写文件、不进剪贴板历史和云同步
+.venv/Scripts/python.exe -m scripts.cloud.local_key_backup --copy
+# 粘贴密码管理器里的密钥，把最新集合恢复到临时目录，检查后删除临时目录
+.venv/Scripts/python.exe -m scripts.cloud.local_restore_drill
+```
+
+演练不读取 DPAPI 副本，也不连接服务器，成功时输出 `restored` 和 `credential_readability: verified`。只有用密码管理器里的密钥演练成功，才能说明换机后可以恢复授权。密钥只加密游戏账号授权。丢失密钥时其他数据仍在，但用户需要重新授权，现有恢复工具也会因密钥不匹配而拒绝执行。
+
+保存命令为 `--execute`，默认无参数只说明需显式操作；已有目标时在服务器读取之前拒绝。密钥更换和恢复需要另行处理，除上面的 `--copy` 外，本工具不提供明文导出。
 
 DPAPI `CurrentUser` 依赖原 Windows 用户及其 DPAPI 主密钥/恢复材料。同账号同系统的可用性不代表换机、重装、管理员重置密码后的可恢复性；单独复制 DPAPI 密文不能作为跨账户恢复方案。用户仍需选择独立可信的离线恢复方式及联系人，例如用户自行掌握口令的加密恢复包和受控离线介质。明确该方式并做新目录真实恢复演练后，才能宣称完整灾难恢复可用；本轮只确认当前用户可解密，未做授权数据库恢复。
 

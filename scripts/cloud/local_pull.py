@@ -1,5 +1,6 @@
 """Pull only the latest completed cloud set; no key export or automatic pruning."""
 import argparse
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,9 @@ from scripts.cloud import local_pull_remote as remote
 
 TIMEOUT_SECONDS = 900
 MAX_ARCHIVE_BYTES = remote.MAX_BYTES + 16 * 1024**2
+# The server makes one set a night; anything older means its backup is failing.
+MAX_AGE = timedelta(hours=30)
+STALE_EXIT = 3
 DEFAULT_ROOT = 'C:/Zcode/game-manage-cloud-backups/data'
 DEFAULT_KEY = 'C:/GPT/LOLhelper/reki2.pem'
 DEFAULT_HOST = 'ubuntu@111.229.64.119'
@@ -255,6 +259,11 @@ def pull_latest(root, transport):
         lock.unlink()
 
 
+def is_stale(name, now=None):
+    created = datetime.strptime(name[:16], '%Y%m%dT%H%M%SZ').replace(tzinfo=timezone.utc)
+    return (now or datetime.now(timezone.utc)) - created > MAX_AGE
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--destination', default=DEFAULT_ROOT)
@@ -265,8 +274,11 @@ def main(argv=None):
         transport = SSHTransport(args.ssh_key)
         result = pull_latest(prepare_root(args.destination), transport) if args.execute else {
             'status': 'metadata_only', 'latest': transport.latest(), 'key_included': False}
+        name = result.get('name') or (result.get('latest') or {}).get('name')
+        result['stale'] = name is None or is_stale(name)
         print(json.dumps(result))
-        return 0
+        # The newest set is kept either way; the exit code tells the task to warn.
+        return STALE_EXIT if args.execute and result['stale'] else 0
     except Exception:
         print('local_pull_failed', file=sys.stderr)
         return 2

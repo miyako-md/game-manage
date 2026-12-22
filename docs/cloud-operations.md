@@ -45,11 +45,11 @@ systemctl show game-manage-cloud-trial-backup.service -p Result -p ExecMainStatu
 
 ### 每日备份故障排查（2026-12-22 更新）
 
-12 月 6 日上线 OneBot 后，旧备份任务仍从 10 月发布目录导入代码，无法识别 `reminders.db` 新表。12 月 7 日至 19 日连续失败，返回码 2。12 月 19 日改用已演练的 `ec9cad0` 备份程序，并在 `2cb929e` 发布后再次验证成功。**备份程序独立固定版本，不随网页更新自动切换。**
+12 月 6 日上线 OneBot 后，旧备份任务仍从 10 月发布目录导入代码，无法识别 `reminders.db` 新表。12 月 7 日至 19 日连续失败，返回码 2。12 月 19 日改用已演练的 `ec9cad0` 备份程序，并在 `2cb929e` 发布后再次验证成功。当时备份程序固定版本，不随网页更新切换。
 
 12 月 20 日至 22 日再次连续失败。P3-C6 为 `reminders.db` 新增 `qq_draw_rules` 和 `qq_draw_delivery`，`ec9cad0` 的检查报 `unsupported_auxiliary_schema`。12 月 22 日用 `d6f2b0d` 完成隔离备份和恢复，17 个数据库的完整性和行数核对通过，随后切换定时任务并手动触发成功。切换后的首次夜间定时执行尚待核对。
 
-- **发布含表结构变更的版本时，同时切换备份程序**，手动触发一次并校验新集合。复制现用包装脚本，只改发布目录，再新增序号更大的 systemd 覆盖文件。回退时删除新覆盖文件并执行 `systemctl daemon-reload`。备份程序引用的发布目录不能清理。
+- **备份程序跟随线上版本**：[run-nightly-backup.sh](../deploy/cloud/run-nightly-backup.sh) 每次执行时取 `current` 指向的发布目录，并从 API 服务的启动参数读取实际配置和数据位置。目录不是 root 所有或可被他人改写时拒绝执行。线上副本由 systemd 覆盖文件启用，修改脚本后需另行安装。用 `--check-target` 只核对目标，不备份。发布含表结构变更的版本后，仍应手动触发一次并校验新集合。
 - 先看有效的 `ExecStart` 和覆盖配置。单看仓库里的 service 模板会漏掉线上覆盖项。按实际运行配置定位身份库和数据根目录，不能靠目录名猜。当前备份集合在 `/var/lib/game-manage-cloud-trial-backups/`。
 - 最近一次服务结果应为 `success`、退出码 0，且时间与最新完整集合一致。核对 `complete.json`、`cloud/manifest.json`、`qq-state.db` 和校验值。`.pending-*` 是未发布的暂存集合，排查时保留。
 - 新增数据文件或修改表结构时，对照 [inventory 和辅助表检查](../scripts/cloud/backup.py)、[定时任务](../scripts/cloud/nightly_backup.py) 和 [恢复校验](../scripts/cloud/restore.py)。先在受限新目录建集，使用集合的 `cloud/` 子目录隔离恢复，单独检查 QQ 状态库。验证后才更换定时任务，复查正式执行结果。不要关闭结构检查来消除报错。

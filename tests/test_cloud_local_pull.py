@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import hashlib
 import io
 import json
@@ -348,3 +349,32 @@ $after=$acl.GetSecurityDescriptorSddlForm('All')
     assert result.returncode==0,case
     observed=json.loads(result.stdout)
     assert observed=={'accepted':expected,'unchanged':True},case
+
+
+@pytest.mark.parametrize('hours,stale', [(1, False), (30, False), (30.01, True), (400, True)])
+def test_a_set_older_than_thirty_hours_is_stale(hours, stale):
+    now = datetime(2026, 10, 14, tzinfo=timezone.utc) + timedelta(hours=hours)
+    assert pull.is_stale(NAME, now) is stale
+
+
+@pytest.mark.parametrize('age,code', [(timedelta(hours=2), 0), (timedelta(days=5), pull.STALE_EXIT), (None, pull.STALE_EXIT)])
+def test_execute_reports_a_missing_or_old_cloud_backup(monkeypatch, capsys, age, code):
+    name = age and (datetime.now(timezone.utc) - age).strftime('%Y%m%dT%H%M%SZ') + '-12345678'
+    result = {'status': 'already_present', 'name': name} if name else {'status': 'no_complete_set'}
+    monkeypatch.setattr(pull, 'SSHTransport', lambda *args: None)
+    monkeypatch.setattr(pull, 'prepare_root', lambda value: value)
+    monkeypatch.setattr(pull, 'pull_latest', lambda *args: dict(result))
+    assert pull.main(['--execute']) == code
+    assert json.loads(capsys.readouterr().out)['stale'] is (code != 0)
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows PowerShell scheduled task')
+def test_task_warning_texts_and_toast_are_built_without_showing():
+    script = Path(__file__).parents[1] / 'scripts/cloud/local_pull_task.ps1'
+    command = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8; . '" + str(script) + "'; "
+               "0,2,3 | ForEach-Object { \"$_=\" + (Get-BackupWarning $_) }; (New-BackupToast '<测试>').Content.GetXml()")
+    result = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command],
+                            capture_output=True, encoding='utf-8', timeout=60)
+    lines = result.stdout.splitlines()
+    assert lines[0] == '0=' and lines[1].startswith('2=拉取云端备份失败') and '30 小时' in lines[2], result.stderr
+    assert '游戏管家备份' in lines[3] and '&lt;测试&gt;' in lines[3]

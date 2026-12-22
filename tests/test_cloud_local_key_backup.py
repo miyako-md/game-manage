@@ -1,5 +1,7 @@
 import json
 import os
+from pathlib import Path
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -88,3 +90,51 @@ def test_secret_pipe_is_bounded_to_exactly_32_bytes(monkeypatch, length):
         value = keys.fetch_key()
         assert len(value) == 32
         keys.wipe(value)
+
+
+# A separate window station has its own clipboard; the user's one is never touched.
+CLIPBOARD_CASE = """
+import base64, ctypes, sys
+from ctypes import wintypes
+sys.path.insert(0, sys.argv[1])
+user = ctypes.WinDLL('user32', use_last_error=True)
+user.CreateWindowStationW.restype = wintypes.HANDLE
+user.CreateWindowStationW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p]
+user.SetProcessWindowStation.argtypes = [wintypes.HANDLE]
+station = user.CreateWindowStationW(None, 0, 0x37F, None)
+assert station and user.SetProcessWindowStation(station), ctypes.get_last_error()
+from scripts.cloud import local_key_backup as keys
+def read():
+    api, kernel = keys._clipboard()
+    try:
+        api.GetClipboardData.restype = wintypes.HANDLE
+        handle = api.GetClipboardData(13)
+        text = ctypes.wstring_at(kernel.GlobalLock(handle)) if handle else None
+        excluded = [bool(api.IsClipboardFormatAvailable(api.RegisterClipboardFormatW(name))) for name in
+                    ('ExcludeClipboardContentFromMonitorProcessing', 'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard')]
+        return text, excluded
+    finally:
+        api.CloseClipboard()
+seen = []
+def wait(seconds):
+    seen.append(read())
+    if sys.argv[3] == 'other':
+        keys.set_clipboard('copied later')
+result = keys.copy_key(sys.argv[2], wait=wait)
+assert seen == [(base64.b64encode(bytes(range(32))).decode(), [True] * 3)]
+assert result == {'status': 'copied', 'clipboard_cleared': sys.argv[3] == 'clear', 'characters': 44}
+assert read()[0] == (None if sys.argv[3] == 'clear' else 'copied later')
+print('case ok')
+"""
+
+
+@pytest.mark.parametrize('case', ['clear', 'other'])
+def test_copied_key_stays_out_of_history_and_is_cleared(tmp_path, case):
+    root = tmp_path / 'key'
+    keys.save(root, lambda: bytearray(range(32)))
+    result = subprocess.run([sys.executable, '-c', CLIPBOARD_CASE, str(Path(__file__).parents[1]), str(root), case],
+                            capture_output=True, encoding='utf-8', timeout=60, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
+    assert result.stdout.strip() == 'case ok', result.stderr
+    # Neither stream carries the key.
+    assert 'AAECAwQF' not in result.stdout + result.stderr
+    assert [entry.name for entry in root.iterdir()] == [keys.BLOB_NAME]

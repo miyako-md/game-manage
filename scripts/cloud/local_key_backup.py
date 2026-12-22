@@ -1,5 +1,6 @@
 """One-time CurrentUser DPAPI key copy; no plaintext file, key hash or secret logs."""
 import argparse
+import base64
 import ctypes
 from ctypes import wintypes
 import hmac
@@ -8,6 +9,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import uuid
 
 from scripts.cloud.local_pull import SSHTransport, prepare_root, safe_path
@@ -15,6 +17,7 @@ from scripts.cloud.local_pull import SSHTransport, prepare_root, safe_path
 KEY_ROOT = 'C:/Zcode/game-manage-cloud-backups/key'
 BLOB_NAME = 'grants.key.dpapi'
 MAX_CIPHER_BYTES = 8192
+CLIPBOARD_SECONDS = 60
 REMOTE = b'''
 import os, pathlib, pwd, stat, sys
 try:
@@ -72,6 +75,81 @@ def dpapi(value, *, decrypt=False):
     finally:
         ctypes.memset(target.data, 0, target.size)
         kernel.LocalFree(ctypes.cast(target.data, ctypes.c_void_p))
+
+
+def _clipboard():
+    user = ctypes.WinDLL('user32', use_last_error=True)
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    user.OpenClipboard.argtypes = [wintypes.HWND]
+    user.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+    user.SetClipboardData.restype = wintypes.HANDLE
+    user.RegisterClipboardFormatW.argtypes = [wintypes.LPCWSTR]
+    user.RegisterClipboardFormatW.restype = wintypes.UINT
+    kernel.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    kernel.GlobalAlloc.restype = wintypes.HANDLE
+    kernel.GlobalLock.argtypes = kernel.GlobalUnlock.argtypes = kernel.GlobalFree.argtypes = [wintypes.HANDLE]
+    kernel.GlobalLock.restype = ctypes.c_void_p
+    for _ in range(20):
+        if user.OpenClipboard(None):
+            return user, kernel
+        time.sleep(0.05)
+    raise ValueError('clipboard_busy')
+
+
+def set_clipboard(text):
+    """Put text on the clipboard, out of the Win+V history and cloud sync. Returns its sequence."""
+    user, kernel = _clipboard()
+    try:
+        user.EmptyClipboard()
+        zero = (0).to_bytes(4, 'little')
+        # The exclusions come first, so no reader sees the text without them.
+        for kind, data in ((user.RegisterClipboardFormatW('ExcludeClipboardContentFromMonitorProcessing'), zero),
+                           (user.RegisterClipboardFormatW('CanIncludeInClipboardHistory'), zero),
+                           (user.RegisterClipboardFormatW('CanUploadToCloudClipboard'), zero),
+                           (13, text.encode('utf-16-le') + b'\0\0')):  # 13: CF_UNICODETEXT
+            handle = kernel.GlobalAlloc(2, len(data))
+            pointer = kernel.GlobalLock(handle) if handle else None
+            if not pointer:
+                raise ValueError('clipboard_failed')
+            ctypes.memmove(pointer, data, len(data))
+            kernel.GlobalUnlock(handle)
+            if not kind or not user.SetClipboardData(kind, handle):
+                kernel.GlobalFree(handle)
+                user.EmptyClipboard()
+                raise ValueError('clipboard_failed')
+    finally:
+        user.CloseClipboard()
+    return user.GetClipboardSequenceNumber()
+
+
+def clear_clipboard(sequence):
+    """Empty the clipboard unless something else was copied since."""
+    user, _ = _clipboard()
+    try:
+        if user.GetClipboardSequenceNumber() != sequence:
+            return False
+        return bool(user.EmptyClipboard())
+    finally:
+        user.CloseClipboard()
+
+
+def copy_key(root, *, wait=time.sleep):
+    """Hand the key to the user's password manager; never printed or written to a file."""
+    if not safe_path(root).is_dir():
+        raise ValueError('key_root_missing')
+    path = safe_path(prepare_key_root(root) / BLOB_NAME)
+    check_cipher(path)
+    raw = dpapi(bytearray(path.read_bytes()), decrypt=True)
+    try:
+        sequence = set_clipboard(base64.b64encode(raw).decode('ascii'))
+    finally:
+        wipe(raw)
+    print(f'密钥已复制到剪贴板，请在 {CLIPBOARD_SECONDS} 秒内粘贴到密码管理器。', file=sys.stderr, flush=True)
+    try:
+        wait(CLIPBOARD_SECONDS)
+    finally:
+        cleared = clear_clipboard(sequence)
+    return {'status': 'copied', 'clipboard_cleared': cleared, 'characters': 44}
 
 
 def fetch_key():
@@ -173,9 +251,10 @@ def main(argv=None):
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--execute', action='store_true')
     action.add_argument('--verify', action='store_true')
+    action.add_argument('--copy', action='store_true', help='Copy the key for a password manager, then clear the clipboard')
     args = parser.parse_args(argv)
     try:
-        result = save(KEY_ROOT) if args.execute else verify(KEY_ROOT) if args.verify else {
+        result = save(KEY_ROOT) if args.execute else verify(KEY_ROOT) if args.verify else copy_key(KEY_ROOT) if args.copy else {
             'status': 'explicit_action_required', 'scope': 'CurrentUser'}
         print(json.dumps(result))
         return 0
