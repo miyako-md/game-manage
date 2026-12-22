@@ -40,6 +40,24 @@ systemctl show game-manage-cloud-trial-backup.service -p Result -p ExecMainStatu
 4. 若失败，先查助手状态、当前目录和健康响应，确认是否已经恢复。若需人工恢复，先确认写入是否恢复、有无新增数据和数据库兼容性。保留现有数据，隔离恢复与目标程序匹配的备份后再安排切换。不要直接用旧程序打开新结构。
 5. 服务器连不上 github.com 时，更新会在“准备”阶段重试约 10 分钟。可按[备用来源](../deploy/cloud/updater-setup.md)放入目标提交的离线包，同一任务会自动采用。前端构建通常在 2 分钟内完成，明显超时先查构建单元是否顶到内存软上限。构建脚本已限制 Node 堆内存，不足时直接报错。
 
+### 从电脑发布
+
+服务器构建网页的内存不够（现有网站约需 385 MB，限制为 320 MB），因此改在电脑上打包。需要 Git、Node.js 22 以上、Python 3.11 以上、已登录的 `gh`，以及能用 sudo 的 SSH 主机名。
+
+```powershell
+python scripts/cloud/publish_release.py check --server gm-admin     # 上传并核对，不改动线上版本
+python scripts/cloud/publish_release.py install --server gm-admin   # 核对后输入版本号确认，再切换
+python scripts/cloud/publish_release.py status --server gm-admin    # 查看进度或上次结果
+```
+
+- 只能发布部署分支在 GitHub 上的最新提交，并且该提交的 CI 已成功。不能安装较旧的提交，撤回改动用新提交。
+- 服务器端是 [install_release.py](../scripts/cloud/install_release.py)。备份、切换、健康检查、退回和中断恢复沿用更新助手的代码，只把下载和网页构建换成上传的包。它作为独立服务 `game-manage-release-install` 运行，SSH 断开不影响安装。
+- 安装期间更新助手会暂停，结束后恢复。已有更新任务，或状态为 `recovery_required` 时拒绝安装。
+- 准备失败不影响网站。新版本检查未通过时退回原版本和原数据。
+- **不要再用网页上的“系统更新”执行更新。** 它仍在服务器上构建，可能超时。已安装的助手还缺少一处修复：新版本反复崩溃会用完 systemd 的启动次数（5 分钟 3 次），原版本也无法启动。重装助手后才会生效。
+
+CI 每次都在一次性机器上用真实服务演练：只核对、正常发布、无法启动的版本退回、中途终止后重试。线上首次使用尚未进行。
+
 ### 新旧界面切换
 
 重新设计期间发布两个界面，由 [build_frontend.py](../scripts/cloud/build_frontend.py) 的 `STAGE` 决定网址。更新助手不会安装较旧的提交，要撤回切换就把 `STAGE` 改回 `trial`，作为新提交发布。
