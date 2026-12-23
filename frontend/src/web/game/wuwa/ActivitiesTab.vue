@@ -22,7 +22,7 @@ const open = ref(false), key = ref(''), shown = computed(() => sections.value.fi
 <template>
   <DataState :snapshot="snapshot" name="玩法进度" :empty="snapshot?.payload != null && !sections.length ? true : undefined" :now="now">
     <Block title="玩法" plain :note="`${readAt(snapshot.fetched_at, now)} 更新`">
-      <div class="grid gap-3.5 sm:grid-cols-2 md:gap-[18px] xl:grid-cols-3"><ModeCard v-for="{ key: name, ...card } in cards" :key="name" v-bind="card" :game="id" low opens @open="key = name; open = true" /></div>
+      <div class="grid gap-3.5 sm:grid-cols-2 md:gap-[18px] xl:grid-cols-3" :class="cards.length > 3 && '3xl:grid-cols-4'"><ModeCard v-for="{ key: name, ...card } in cards" :key="name" v-bind="card" :game="id" low opens @open="key = name; open = true" /></div>
     </Block>
     <Sheet v-model:open="open"><SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"><template v-if="shown"><SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="title text-xl">{{ shown.title }}</SheetTitle><SheetDescription>{{ [...shown.facts, shown.ends].filter(Boolean).join('，') || '来源提供的全部内容' }}</SheetDescription></SheetHeader><div class="flex-1 overflow-y-auto overscroll-contain px-5 py-5" tabindex="0" role="region" :aria-label="shown.title"><FieldTree :data="shown.section" :exclude="['title']" /></div></template></SheetContent></Sheet>
   </DataState>
