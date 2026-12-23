@@ -1,0 +1,878 @@
+{
+ "about": "Addresses of official pictures. The pictures belong to the publishers and are never stored in this repository; web_art.py fetches, crops and caches them for signed-in users. crop is [middle of the head, top, width] on the 1200 px original; at is [middle, top] in thousandths of the poster.",
+ "checked": "2026-12-23",
+ "wuwa": {
+  "newest": "安娜",
+  "roles": {
+   "爱弥斯": {
+    "id": "aimisi",
+    "crop": [
+     540,
+     30,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/aimisi-b9d030ee.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/aimisi-8ad56dae.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/aimisi-super-d84063f6.webp"
+   },
+   "安可": {
+    "id": "anke",
+    "crop": [
+     628,
+     170,
+     400
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/anke-8a4b7784.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/anke-3af0f375.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/anke-super-1ba91522.jpg"
+   },
+   "安娜": {
+    "id": "anna",
+    "crop": [
+     600,
+     45,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/anna-2ab224b9.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/anna-014b18b8.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/anna-super-0d27736b.webp"
+   },
+   "奥古斯塔": {
+    "id": "augusta",
+    "crop": [
+     590,
+     10,
+     600
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/augusta-ef6dbccf.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/augusta-87a7dace.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/augusta-super-3339ed45.webp"
+   },
+   "白芷": {
+    "id": "baizhi",
+    "crop": [
+     565,
+     230,
+     400
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/baizhi-492937b3.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/baizhi-2b41f0fc.png"
+   },
+   "布兰特": {
+    "id": "bulante",
+    "crop": [
+     570,
+     20,
+     560
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/bulante-bf516be8.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/bulante-8e6be2f1.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/bulante-super-e68d2cd4.jpg"
+   },
+   "卜灵": {
+    "id": "buling",
+    "crop": [
+     570,
+     60,
+     470
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/buling-b619f285.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/buling-e6918eb2.webp"
+   },
+   "椿": {
+    "id": "camellya",
+    "crop": [
+     620,
+     40,
+     480
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/camellya-f2606da5.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/camellya-813429aa.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/camellya-super-46bbe9dd.jpg"
+   },
+   "坎特蕾拉": {
+    "id": "cantarella",
+    "crop": [
+     612,
+     40,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/cantarella-28cd668b.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/cantarella-a20c1883.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/cantarella-super-465f13f6.jpg"
+   },
+   "长离": {
+    "id": "changli",
+    "crop": [
+     600,
+     50,
+     432
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/changli-9cb79b87.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/changli-0a88e386.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/changli-super-d8c8dd9d.jpg"
+   },
+   "炽霞": {
+    "id": "chixia",
+    "crop": [
+     590,
+     135,
+     390
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/chixia-82629e0f.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/chixia-28168c84.png"
+   },
+   "达妮娅": {
+    "id": "daniya",
+    "crop": [
+     608,
+     35,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/daniya-3192384a.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/daniya-75aaa333.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/daniya-super-8121d7b1.webp"
+   },
+   "丹瑾": {
+    "id": "danjin",
+    "crop": [
+     585,
+     125,
+     380
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/danjin-e8f40c7e.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/danjin-14ee159e.png"
+   },
+   "灯灯": {
+    "id": "dengdeng",
+    "crop": [
+     620,
+     25,
+     500
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/dengdeng-2cd3f77b.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/dengdeng-f1f523e0.png"
+   },
+   "菲比": {
+    "id": "feibi",
+    "crop": [
+     640,
+     30,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/feibi-0c7ff3d4.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/feibi-c031192f.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/feibi-super-7e88fc85.jpg"
+   },
+   "绯雪": {
+    "id": "feixue",
+    "crop": [
+     608,
+     40,
+     520
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/feixue-adbb83d8.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/feixue-fa5895e3.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/feixue-super-1d910db7.webp"
+   },
+   "弗洛洛": {
+    "id": "fuluoluo",
+    "crop": [
+     600,
+     60,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/fuluoluo-e7cf95d1.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/fuluoluo-a9e3af69.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/fuluoluo-super-f54f330d.webp"
+   },
+   "嘉贝莉娜": {
+    "id": "jiabeilina",
+    "crop": [
+     620,
+     75,
+     500
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/jiabeilina-bc248f81.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/jiabeilina-a24019f6.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/jiabeilina-super-b7ebd8f7.webp"
+   },
+   "鉴心": {
+    "id": "jianxin",
+    "crop": [
+     605,
+     90,
+     440
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/jianxin-8d8f3f56.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/jianxin-ebb37fae.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/jianxin-super-1d856ae8.jpg"
+   },
+   "景燃": {
+    "id": "jingran",
+    "crop": [
+     628,
+     45,
+     520
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/jingran-8f1c29c5.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/jingran-d2d2acd8.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/jingran-super-235123e0.webp"
+   },
+   "今汐": {
+    "id": "jinxi",
+    "crop": [
+     610,
+     50,
+     416
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/jinxi-1d016930.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/jinxi-422f1400.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/jinxi-super-ce098a6f.jpg"
+   },
+   "忌炎": {
+    "id": "jiyan",
+    "crop": [
+     620,
+     60,
+     448
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/jiyan-db0a4172.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/jiyan-53f0b628.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/jiyan-super-73c4c907.jpg"
+   },
+   "卡卡罗": {
+    "id": "kakaluo",
+    "crop": [
+     560,
+     60,
+     440
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/kakaluo-c0749951.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/kakaluo-421cdd92.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/kakaluo-super-15c17425.jpg"
+   },
+   "卡提希娅": {
+    "id": "katixiya",
+    "crop": [
+     590,
+     50,
+     530
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/katixiya-04d6c95a.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/katixiya-08475889.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/katixiya-super-5cef10ad.webp"
+   },
+   "珂莱塔": {
+    "id": "kelaita",
+    "crop": [
+     630,
+     50,
+     496
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/kelaita-361f4ec4.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/kelaita-83f15d78.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/kelaita-super-4f566aa1.jpg"
+   },
+   "丽贝卡": {
+    "id": "libeika",
+    "crop": [
+     590,
+     40,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/libeika-d3411e5d.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/libeika-516f7b31.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/libeika-super-65851590.webp"
+   },
+   "莉莉": {
+    "id": "lily",
+    "crop": [
+     608,
+     40,
+     520
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/lily-23e7b836.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/lily-68b9efef.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/lily-super-672da712.webp"
+   },
+   "凌阳": {
+    "id": "lingyang",
+    "crop": [
+     640,
+     160,
+     420
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/lingyang-ca01cda9.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/lingyang-a4805032.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/lingyang-super-2168dfcf.jpg"
+   },
+   "琳奈": {
+    "id": "linnai",
+    "crop": [
+     595,
+     55,
+     500
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/linnai-41c032bc.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/linnai-4c2ff73b.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/linnai-super-ea091388.webp"
+   },
+   "陆·赫斯": {
+    "id": "luhesi",
+    "crop": [
+     610,
+     35,
+     500
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/luhesi-7c2a5cc0.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/luhesi-74e96552.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/luhesi-super-3e762056.webp"
+   },
+   "洛可可": {
+    "id": "luokeke",
+    "crop": [
+     690,
+     150,
+     450
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/luokeke-d8fed31a.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/luokeke-1f77c64c.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/luokeke-super-374e2e06.jpg"
+   },
+   "洛瑟菈": {
+    "id": "luosela",
+    "crop": [
+     580,
+     25,
+     560
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/luosela-9895d977.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/luosela-444b7e5d.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/luosela-super-fd361fe1.webp"
+   },
+   "露帕": {
+    "id": "lupa",
+    "crop": [
+     585,
+     65,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/lupa-60a3ee67.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/lupa-367a7afb.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/lupa-super-8fffbca8.webp"
+   },
+   "露西": {
+    "id": "luxi",
+    "crop": [
+     600,
+     50,
+     480
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/luxi-b1e5308d.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/luxi-71632400.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/luxi-super-ee5103f1.webp"
+   },
+   "莫宁": {
+    "id": "moning",
+    "crop": [
+     630,
+     30,
+     500
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/moning-bb77667f.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/moning-b4fbd1f2.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/moning-super-9bfa10c6.webp"
+   },
+   "莫特斐": {
+    "id": "motefei",
+    "crop": [
+     590,
+     75,
+     420
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/motefei-0663c692.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/motefei-3c6d71a9.png"
+   },
+   "千咲": {
+    "id": "qianxiao",
+    "crop": [
+     600,
+     55,
+     520
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/qianxiao-d5700bca.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/qianxiao-2d1286a8.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/qianxiao-super-874eab31.webp"
+   },
+   "清宵": {
+    "id": "qingxiao",
+    "crop": [
+     610,
+     35,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/qingxiao-6ba254cc.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/qingxiao-b3872f8b.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/qingxiao-super-0492c7cc.webp"
+   },
+   "秋水": {
+    "id": "qiushui",
+    "crop": [
+     575,
+     65,
+     430
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/qiushui-bd8bf6e3.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/qiushui-4e5c0557.png"
+   },
+   "仇远": {
+    "id": "qiuyuan",
+    "crop": [
+     590,
+     25,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/qiuyuan-a7e0a76d.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/qiuyuan-25c2769d.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/qiuyuan-super-226bc7d1.webp"
+   },
+   "漂泊者-男": {
+    "id": "rover1",
+    "crop": [
+     590,
+     95,
+     400
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/rover1-9b04bb0d.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/rover1-262ecd38.png"
+   },
+   "漂泊者-女": {
+    "id": "rover2",
+    "crop": [
+     595,
+     100,
+     400
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/rover1-9b04bb0d.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/rover2-70f2c27c.png"
+   },
+   "散华": {
+    "id": "sanhua",
+    "crop": [
+     625,
+     70,
+     384
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/sanhua-a075ecef.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/sanhua-c3052d31.png"
+   },
+   "守岸人": {
+    "id": "shorekeeper",
+    "crop": [
+     640,
+     20,
+     528
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/shorekeeper-729a14b9.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/shorekeeper-c37a3742.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/shorekeeper-super-e73a78d5.jpg"
+   },
+   "穗穗": {
+    "id": "suisui",
+    "crop": [
+     600,
+     30,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/suisui-6e5400f0.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/suisui-6586a2d5.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/suisui-super-28dc8446.webp"
+   },
+   "锁暝": {
+    "id": "suoming",
+    "crop": [
+     620,
+     165,
+     480
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/suoming-cb55d75a.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/suoming-d109487f.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/suoming-super-08a3dd68.webp"
+   },
+   "桃祈": {
+    "id": "taoqi",
+    "crop": [
+     630,
+     95,
+     430
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/taoqi-5513e4ff.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/taoqi-43e9d5f9.png"
+   },
+   "维里奈": {
+    "id": "weilinai",
+    "crop": [
+     610,
+     130,
+     448
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/weilinai-aae2395c.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/weilinai-d356c53c.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/weilinai-super-78d6a0a9.jpg"
+   },
+   "夏空": {
+    "id": "xiakong",
+    "crop": [
+     620,
+     20,
+     520
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/xiakong-e782d205.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/xiakong-a4fc0d07.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/xiakong-super-56b9f10b.webp"
+   },
+   "相里要": {
+    "id": "xiangliyao",
+    "crop": [
+     612,
+     30,
+     480
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/xiangliyao-2225cee6.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/xiangliyao-046f2574.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/xiangliyao-super-45ba5adc.jpg"
+   },
+   "西格莉卡": {
+    "id": "xigelika",
+    "crop": [
+     620,
+     55,
+     520
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/xigelika-c434d428.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/xigelika-b2752f6e.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/xigelika-super-6002fa9d.webp"
+   },
+   "心": {
+    "id": "xin",
+    "crop": [
+     630,
+     0,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/xin-dd0f1409.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/xin-e43e31a9.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/xin-super-b0d15c64.webp"
+   },
+   "秧秧": {
+    "id": "yangyang",
+    "crop": [
+     575,
+     105,
+     410
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/yangyang-25d8ca64.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/yangyang-2302b3d0.png"
+   },
+   "秧秧·玄翎": {
+    "id": "yangyang_xuanling",
+    "crop": [
+     610,
+     45,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/yangyang_xuanling-8161e995.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/yangyang_xuanling-5e3139cb.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/yangyang_xuanling-super-6fdf637d.webp"
+   },
+   "吟霖": {
+    "id": "yinlin",
+    "crop": [
+     610,
+     40,
+     432
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/yinlin-467def92.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/yinlin-adece05c.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/yinlin-super-740f2b78.jpg"
+   },
+   "釉瑚": {
+    "id": "youhu",
+    "crop": [
+     635,
+     25,
+     470
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/youhu-c115aab0.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/youhu-461bb244.png"
+   },
+   "尤诺": {
+    "id": "younuo",
+    "crop": [
+     610,
+     45,
+     520
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/younuo-6a377b32.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/younuo-e2816fcf.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/younuo-super-6eaeff99.webp"
+   },
+   "渊武": {
+    "id": "yuanwu",
+    "crop": [
+     620,
+     55,
+     430
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/yuanwu-fa88f016.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/yuanwu-c9460997.png"
+   },
+   "赞妮": {
+    "id": "zanni",
+    "crop": [
+     630,
+     0,
+     540
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/zanni-5f2c7a45.webp",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/zanni-015cb01b.webp",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/zanni-super-640cdc73.webp"
+   },
+   "折枝": {
+    "id": "zhezhi",
+    "crop": [
+     600,
+     60,
+     460
+    ],
+    "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/zhezhi-1dd1d21f.png",
+    "full": "https://wutheringwaves.kurogames.com/static4.0/assets/zhezhi-24e20d1e.png",
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/zhezhi-super-0f016bb8.jpg"
+   }
+  }
+ },
+ "nte": {
+  "roles": {
+   "安魂曲": {
+    "id": "an",
+    "at": [
+     715,
+     130
+    ],
+    "poster": "https://yh.wanmei.com/images/main260528/role-poster-an.jpg"
+   },
+   "白藏": {
+    "id": "baicang",
+    "at": [
+     753,
+     100
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-baicang.jpg"
+   },
+   "残虹": {
+    "id": "canhong",
+    "at": [
+     710,
+     70
+    ],
+    "poster": "https://yh.wanmei.com/images/main260813/role-poster-canhong.jpg"
+   },
+   "达芙蒂尔": {
+    "id": "dfde",
+    "at": [
+     725,
+     130
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-dfde.jpg"
+   },
+   "法帝娅": {
+    "id": "fadiya",
+    "at": [
+     735,
+     100
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-fadiya.jpg",
+    "aliases": [
+     "法蒂娅"
+    ]
+   },
+   "哈索尔": {
+    "id": "hasuoer",
+    "at": [
+     720,
+     110
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-hasuoer.jpg"
+   },
+   "黑羽": {
+    "id": "heiyu",
+    "at": [
+     620,
+     0
+    ],
+    "poster": "https://yh.wanmei.com/images/main260924/role-poster-heiyu.png"
+   },
+   "九原": {
+    "id": "jiuyuan",
+    "at": [
+     755,
+     80
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-jiuyuan.jpg"
+   },
+   "卡厄斯": {
+    "id": "ka",
+    "at": [
+     720,
+     120
+    ],
+    "poster": "https://yh.wanmei.com/images/main260612/role-poster-ka.jpg"
+   },
+   "灵可": {
+    "id": "lingke",
+    "at": [
+     710,
+     100
+    ],
+    "poster": "https://yh.wanmei.com/images/main260903/role-poster-lingke.png"
+   },
+   "明音": {
+    "id": "mingyin",
+    "at": [
+     700,
+     90
+    ],
+    "poster": "https://yh.wanmei.com/images/main261015/role-poster-mingyin.png"
+   },
+   "薄荷": {
+    "id": "mint",
+    "at": [
+     735,
+     120
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-mint.jpg"
+   },
+   "娜娜莉": {
+    "id": "nanally",
+    "at": [
+     752,
+     90
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-nanally.jpg"
+   },
+   "小吱": {
+    "id": "xiaozhi",
+    "at": [
+     735,
+     80
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-xiaozhi.jpg"
+   },
+   "浔": {
+    "id": "xun",
+    "at": [
+     753,
+     20
+    ],
+    "poster": "https://yh.wanmei.com/images/main260507/role-poster-xun.jpg"
+   },
+   "早雾": {
+    "id": "zaowu",
+    "at": [
+     740,
+     160
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-zaowu.jpg"
+   },
+   "零-女": {
+    "id": "zero-female",
+    "at": [
+     720,
+     110
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-zero-female.jpg",
+    "aliases": [
+     "异能者·零(女)",
+     "异能者零女",
+     "女主"
+    ]
+   },
+   "零-男": {
+    "id": "zero-male",
+    "at": [
+     720,
+     100
+    ],
+    "poster": "https://yh.wanmei.com/images/main260326/role-poster-zero-male.jpg",
+    "aliases": [
+     "异能者·零(男)",
+     "异能者零男",
+     "男主"
+    ]
+   },
+   "真红": {
+    "id": "zhenhong",
+    "at": [
+     725,
+     70
+    ],
+    "poster": "https://yh.wanmei.com/images/main260702/role-poster-zhenhong.jpg"
+   }
+  }
+ },
+ "scenes": {
+  "wuwa": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/main-bg-7d3fbb99.jpg",
+   "width": 1600
+  },
+  "nte": {
+   "url": "https://yh.wanmei.com/images/cover261217/box3Slide1.jpg",
+   "width": 1600
+  },
+  "endfield": {
+   "url": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/01.aae95e75.png",
+   "width": 1600
+  },
+  "endfield-figure": {
+   "url": "https://web.hycdn.cn/upload/image/20261104/eb96a78d617b8ccf185913a8593eb61d.png",
+   "box": [
+    720,
+    0,
+    1920,
+    1080
+   ],
+   "width": 1000
+  },
+  "endfield-echo": {
+   "url": "https://web.hycdn.cn/upload/image/20261121/c203aaa5f2899d79b8a9cf2eeec395b3.png",
+   "box": [
+    300,
+    0,
+    1620,
+    820
+   ],
+   "width": 1000
+  },
+  "endfield-steel": {
+   "url": "https://web.hycdn.cn/upload/image/20261121/b8854229a628d4447b8c74bb0ec95676.png",
+   "box": [
+    130,
+    0,
+    1090,
+    1080
+   ],
+   "width": 800
+  },
+  "nte-car": {
+   "url": "https://yh.wanmei.com/images/main260326/pageCitySlide5.jpg",
+   "box": [
+    0,
+    0,
+    1614,
+    640
+   ],
+   "width": 1100
+  }
+ }
+}
