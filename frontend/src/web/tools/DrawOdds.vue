@@ -44,9 +44,9 @@ const number = value => value === '' ? NaN : Number(value)
 const sample = computed(() => result.value?.simulation)
 </script>
 <template>
-  <section aria-labelledby="odds-title">
-    <div class="flex flex-wrap items-center justify-between gap-2"><h3 id="odds-title" class="font-semibold">保底、概率与模拟</h3><ToggleGroup :model-value="pool" type="single" variant="outline" size="sm" aria-label="试算的卡池" @update:model-value="select"><ToggleGroupItem v-for="row in pools(game)" :key="row.key" :value="row.key" class="px-2.5">{{ row.label }}</ToggleGroupItem></ToggleGroup></div>
-    <p class="mt-1">最高稀有度每 {{ rule.hard }} 抽保底，基础概率 {{ percent(rule.base) }}。</p>
+  <section aria-label="保底、概率与模拟">
+    <ToggleGroup :model-value="pool" type="single" aria-label="试算的卡池" @update:model-value="select"><ToggleGroupItem v-for="row in pools(game)" :key="row.key" :value="row.key">{{ row.label }}</ToggleGroupItem></ToggleGroup>
+    <p class="mt-3">最高稀有度每 {{ rule.hard }} 抽保底，基础概率 {{ percent(rule.base) }}。</p>
     <p class="text-muted-foreground max-w-prose text-[13px]">{{ rule.note }} <OutLink v-if="rule.source?.startsWith('https://')" :href="rule.source">规则来源</OutLink></p>
     <div class="mt-3 grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">
       <div class="flex flex-col gap-3">

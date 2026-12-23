@@ -20,7 +20,9 @@ export function activitySections(sections, now) {
       if (name.startsWith('max_') || !(limit in section) || !countable(value) || !countable(section[limit]) || (value == null && section[limit] == null)) return []
       return row(value, section[limit])
     })
-    const facts = [section.level != null && typeof section.level !== 'object' && `等级 ${section.level}${section.level_name ? `，${section.level_name}` : ''}`, section.rank != null && typeof section.rank !== 'object' && `评级 ${section.rank}`].filter(Boolean)
+    // A level or rank with a row of its own is not said twice.
+    const alone = name => section[name] != null && typeof section[name] !== 'object' && !rows.some(row => row.key === name)
+    const facts = [alone('level') && `等级 ${section.level}`, typeof section.level_name === 'string' && section.level_name, alone('rank') && `评级 ${section.rank}`].filter(Boolean)
     return { key, section, title: section.title || '未命名玩法', rows, facts, ends: typeof section.end_time === 'string' ? endLabel(section.end_time, now) : null }
   })
 }

@@ -27,5 +27,5 @@ export const seasonRows = items => { const rows = seasonStars(items); return row
 export function growthFacts({ combat, archive }) {
   const { got, cap } = deepStars(combat?.tower?.data), items = list(archive?.items), change = seasonDelta(items)
   return [['本期深境区', got == null ? '未知' : `${got}${cap == null ? '' : ` / ${cap}`} 星`, change == null ? '' : `比上一期 ${signed(change)} 星`],
-    ...(items.length ? [['深塔记录', `${count(archive.total)} 条`, ''], ['最近一条', stamp(items[0].observed_at), ''], ['开始记录', stamp(archive.archive_started_at), '']] : [])]
+    ...(items.length ? [['深塔记录', `${count(archive.total)} 条`, ''], ['最近一条', stamp(items[0].observed_at), '']] : [])]
 }

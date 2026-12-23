@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ownSnapshots } from './account.js'
 import { activitySections } from './activities.js'
-import { bossGroups, floorStars, towerSummary } from './combat.js'
+import { bossGroups, clearTime, floorStars, hologramRows, slashRows, slashZones, towerRows, towerSummary } from './combat.js'
 import { fieldsOf, oneLine } from './fields.js'
 import { poolRows } from './gacha.js'
 import { changesOf, growthFacts, historyRows } from './history.js'
-import { collections, cycleRows, explorationOf } from './overview.js'
+import { collections, cycleCards, cycleRows, explorationOf } from './overview.js'
 import { categoryRows, changeOf, currencies, periodGroups, periodName } from './resources.js'
 import { filterRoles, statRows } from './roles.js'
 import { fakeTower } from '../../test-utils/fake-wuwa.js'
@@ -27,6 +27,8 @@ test('a cycle is finished only by current, complete data whose reset has not pas
   const read = current => cycleRows(rows, { current, now: NOW }).map(row => [row.value, row.total, row.done, row.note])
   assert.deepEqual(read(true), [[100, 100, true, '明日重置'], [100, 100, false, '已可重置，等待同步'], [null, 30, false, ''], [0, null, false, '']])
   assert.ok(read(false).every(row => row[2] === false), 'kept data finishes nothing')
+  const cards = cycleCards([{ name: '先约电台', cur: 42, total: 70 }, { name: '战歌重奏收取次数', cur: 1, total: 3 }, { name: '活跃度', cur: 100, total: 100 }, { name: '甲', cur: null, total: 3 }], { current: true, now: NOW })
+  assert.deepEqual([cards.main.map(card => [card.period, card.name, card.status]), cards.rest.map(card => card.name), cards.missing.map(card => card.name)], [[['今天', '活跃度', '做完了'], ['本周', '战歌重奏收取次数', '还差 2']], ['先约电台'], ['甲']])
 })
 
 test('a missing count stays unknown and a zero stays a zero', () => {
@@ -52,14 +54,25 @@ test('combat records keep unknown stars unknown and name a boss once with its ha
   assert.deepEqual([tower.stars, tower.floors, tower.ends, tower.others.map(zone => [zone.name, zone.got, zone.cap])], [{ got: 30, cap: 36 }, { full: 10, total: 12 }, '5 天后结束', [['稳定区', 12, 12], ['实验区', 20, 24]]])
   assert.equal(towerSummary(null, NOW).stars.got, null)
   assert.deepEqual([floorStars({ star: 2 }), floorStars({ star: null, max_star: 3 }), floorStars({ star: 0, max_star: 3 })], ['已得 2 星', '未知 / 3 星', '0 / 3 星'])
-  const bosses = bossGroups({ challenge_info: { a: [{ boss_name: '甲', difficulty: 2 }, { boss_name: '甲', difficulty: 6 }], b: [{ difficulty: 1 }], c: [{ difficulty: 1 }] } })
-  assert.deepEqual(bosses.map(boss => [boss.name, boss.best.difficulty, boss.records.length]), [['甲', 6, 2], ['未知首领', 1, 1], ['未知首领', 1, 1]])
+  assert.deepEqual(towerRows([{ area_name: '甲', star: null, max_star: 12 }, { star: 3 }]).map(row => [row.name, row.text]), [['甲', null], ['区域 2', '3']])
+  const bosses = bossGroups({ challenge_info: { a: [{ boss_name: '甲', difficulty: 2, pass_time: 30 }, { boss_name: '甲', difficulty: 4, pass_time: 0, roles: [{ role_id: 1 }] }, { boss_name: '甲', difficulty: 6, pass_time: 0 }], b: [{ difficulty: 1, pass_time: 9 }], c: [{ difficulty: 1 }] } })
+  assert.deepEqual(bosses.map(boss => [boss.name, boss.best?.difficulty, boss.records.length]), [['甲', 4, 3], ['未知首领', 1, 1], ['未知首领', undefined, 1]])
+})
+
+test('a difficulty without a time and a team is no clear, and 0 is no time', () => {
+  assert.deepEqual([0, null, '', 48, '02:30'].map(pass_time => clearTime({ pass_time })), ['', '', '', '48 秒', '02:30'])
+  const listed = count => bossGroups({ challenge_info: Object.fromEntries(Array.from({ length: count }, (_, index) => [index, [1, 6].map(difficulty => ({ boss_name: `首领${index}`, difficulty, pass_time: 0 }))])) })
+  assert.deepEqual(hologramRows(listed(25)).map(row => [row.name, row.text]), [['来源列出的首领', '25'], ['通关时间和队伍', '未提供']], 'no hardest clear is claimed')
+  assert.deepEqual(hologramRows([]), [])
+  assert.deepEqual(hologramRows([...listed(1), ...bossGroups({ challenge_info: { x: [{ boss_name: '乙', difficulty: 5, pass_time: 60 }] } })]).map(row => row.text), ['难度 5', '1 / 2'])
+  assert.deepEqual(slashRows(slashZones({ difficulty_list: [{ difficulty_name: '甲', all_score: 0, max_score: 6000 }, { difficulty_name: '乙', all_score: null, max_score: 6000 }] })).map(row => row.text), ['0 / 6,000', null])
 })
 
 test('only a number beside its own limit becomes a progress row', () => {
   const [first, second] = activitySections({ b: { title: '乙', sort: 2, level: 4, max_level: 8, exp: 5, next_exp: null, end_time: '2026-12-25 04:00:00', items: [1] }, a: { sort: 1, high: { count: 0, total: 10 }, num: null, max_num: null, name: '文字' } }, NOW)
   assert.deepEqual([first.title, first.rows.map(row => [row.label, row.value, row.max])], ['未命名玩法', [['高难进度', 0, 10]]])
-  assert.deepEqual([second.rows.map(row => [row.label, row.value, row.max, row.percent]), second.ends, second.facts], [[['等级', 4, 8, 50], ['经验', 5, null, null]], '2 天后结束', ['等级 4']])
+  assert.deepEqual([second.rows.map(row => [row.label, row.value, row.max, row.percent]), second.ends, second.facts], [[['等级', 4, 8, 50], ['经验', 5, null, null]], '2 天后结束', []], 'the row already tells the level')
+  assert.deepEqual(activitySections({ a: { level: 4, level_name: '探路者', rank: 'A' } }, NOW)[0].facts, ['等级 4', '探路者', '评级 A'])
 })
 
 test('reports name their period, keep unknown sources visible and never guess a change', () => {
