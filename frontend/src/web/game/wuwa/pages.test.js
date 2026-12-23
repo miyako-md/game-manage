@@ -27,9 +27,10 @@ function held(cloud, key, value) { const gate = {}; cloud.routes[key] = () => ne
 
 test('the overview names what is unknown instead of showing a zero, and lists the whole profile on demand', async t => {
   await open(t, 'profile', cloud => { cloud.snapshots['wuwa-1'].stamina = { current: null, maximum: 240, expected_full_at: null } })
-  assert.match(main(), /结晶波片.*未知 \/ 240.*来源未提供/)
-  assert.match(main(), /活跃度.*100 \/ 100.*已完成/); assert.match(main(), /冥歌海墟.*已可重置，等待同步/)
-  assert.match(main(), /来源没有给出数值的示例周期玩法未知 \/ 30/); assert.match(main(), /罗伊冰原未知/)
+  assert.match(main(), /结晶波片上限 240来源未提供/); assert.ok(document.querySelector('[role=img][aria-label="结晶波片：未知"]'))
+  assert.match(main(), /今天活跃度做完了/); assert.ok(document.querySelector('[role=img][aria-label="活跃度：100 / 100"]')); assert.match(main(), /战歌重奏还差 2/)
+  assert.match(main(), /冥歌海墟22,500 \/ 24,000，已可重置，等待同步/)
+  assert.match(main(), /来源没有提供：来源没有给出数值的示例周期玩法/); assert.match(main(), /罗伊冰原未知/)
   assert.match(main(), /成就星数未提供/); assert.match(main(), /当前主角是今汐/)
   button('完整档案').click()
   const box = await until(sheet)
@@ -38,16 +39,16 @@ test('the overview names what is unknown instead of showing a zero, and lists th
 
 test('data kept after a failure is called old and finishes nothing', async t => {
   await open(t, 'profile', cloud => { cloud.overrides['wuwa-1:progress'] = { stale: true, state: 'error', error: '来源请求超时' }; cloud.overrides['wuwa-1:exploration'] = { payload: null, state: 'error', error: '来源请求超时', fetched_at: null } })
-  assert.match(main(), /周期进度没有更新.*读取超时/); assert.doesNotMatch(main(), /已完成/)
+  assert.match(main(), /日常和周常没有更新.*读取超时/); assert.match(main(), /活跃度上次读取时已完成/); assert.doesNotMatch(main(), /做完了/)
   assert.match(main(), /探索进度读取失败/)
 })
 
 test('another character starts empty: nothing of the first one stays, not even in data that still names it', async t => {
   await open(t, 'combat')
-  assert.match(main(), /逆境深塔.*30 \/ 36 星/)
+  assert.match(main(), /残响之塔12 \/ 12星深境之塔6 \/ 12星/)
   await pick('切换角色', '示例小号甲')
-  await until(() => /还没有挑战记录/.test(main()), 'the empty combat page')
-  assert.doesNotMatch(main(), /36 星|示例首领/)
+  await until(() => /暂无同步数据逆境深塔/.test(main()), 'the empty combat page')
+  assert.doesNotMatch(main(), /12星|首领/); assert.ok(!button('逆境深塔'), 'there is nothing to open')
   assert.ok(button('逆境深塔的社区攻略'), 'public guides stay available')
 })
 
@@ -145,29 +146,43 @@ test('an empty archive offers the import, a failed one a retry', async t => {
 test('combat parts fail on their own, and a boss opens every record it has', async t => {
   await open(t, 'combat')
   assert.match(main(), /战术全息.*暂时无法读取.*的旧数据/); assert.doesNotMatch(main().split('战术全息')[0], /暂时无法读取/)
-  assert.match(main(), /禁忌海域未知 \/ 6,000/); assert.match(main(), /示例海隙第三关未知未评级/)
-  button('示例首领·角').click(); await until(sheet)
-  assert.match(text(sheet()), /2 条记录.*难度 6.*难度 5/)
-  assert.match(text(sheet()), /散华/, 'a number alone is named by the own roster')
+  assert.match(main(), /最高通关难度难度 6有通关记录的首领2 \/ 8个/); assert.match(main(), /禁忌海域未知/)
+  button('战术全息').click(); await until(sheet)
+  const boss = name => [...sheet().querySelectorAll('details')].map(text).find(item => item.includes(name))
+  assert.match(boss('示例首领·角'), /最高通关难度 6，208 秒难度 6.*难度 5/)
+  assert.match(boss('示例首领·角'), /散华/, 'a number alone is named by the own roster')
+  // A time of 0 without a team is how the source writes a difficulty it knows nothing about.
+  assert.match(boss('云闪之鳞'), /6 个难度，没有通关记录.*通关时间未提供/); assert.doesNotMatch(boss('云闪之鳞'), /0 秒/)
+  button('关闭', sheet()).click(); await until(() => !sheet())
+  button('冥歌海墟').click(); await until(sheet)
+  assert.match(text(sheet()), /禁忌海域未知 \/ 6,000/); assert.match(text(sheet()), /示例海隙第三关得分未知未评级/); assert.match(text(sheet()), /上半场2,600 分今汐/)
+})
+
+test('the overview shows what runs in this game now, and a poster opens the event', async t => {
+  await open(t, 'profile')
+  const posters = [...[...document.querySelectorAll('section')].find(section => text(section.querySelector('h2')) === '进行中的活动').querySelectorAll('button')]
+  assert.deepEqual(posters.map(poster => /主题签到活动|深境区本期|示例角色唤取/.exec(text(poster))?.[0]), ['主题签到活动', '深境区本期', '示例角色唤取'], 'what ends first is in front')
+  assert.match(main(), /全部 6 个/)
+  posters[0].click(); await until(sheet); assert.match(text(sheet()), /联觉等级达到 8 级/)
 })
 
 test('a chosen report stays through polling, and a slower one never replaces a newer choice', async t => {
   const { cloud } = await open(t, 'resources'), report = (kind, period, coin) => ({ payload: { role_id: '100000001', server_id: SERVER, kind, period, data: { total_coin: coin, total_star: null } }, fetched_at: null })
-  assert.match(main(), /贝币 1,843,200/); assert.match(main(), /版本补偿未知/)
+  assert.match(main(), /贝币1,843,200/); assert.match(main(), /版本补偿未知/)
   const slow = held(cloud, `GET ${ROLE}wuwa/resources/week/4`, report('week', '4', 11))
   cloud.routes[`GET ${ROLE}wuwa/resources/version/3.8`] = report('version', '3.8', 22)
   await pick('报告周期', '示例第四周'); assert.match(main(), /正在读取示例第四周，下面仍是上一份报告/)
-  await pick('报告周期', '3.8 版本'); await until(() => /贝币 22/.test(main()))
-  slow.answer(); await later(); assert.match(main(), /贝币 22/); assert.match(main(), /星声 未知/)
-  button('更新显示').click(); await later(150); assert.match(main(), /贝币 22/)
+  await pick('报告周期', '3.8 版本'); await until(() => /贝币22/.test(main()))
+  slow.answer(); await later(); assert.match(main(), /贝币22/); assert.match(main(), /星声未知/)
+  button('更新显示').click(); await later(150); assert.match(main(), /贝币22/)
   cloud.routes[`GET ${ROLE}wuwa/resources/week/4`] = 502; await pick('报告周期', '示例第四周')
-  await until(() => /示例第四周读取失败.*下面仍是上一份报告/.test(main())); assert.match(main(), /贝币 22/)
+  await until(() => /示例第四周读取失败.*下面仍是上一份报告/.test(main())); assert.match(main(), /贝币22/)
 })
 
 test('activities keep every field the source sends', async t => {
   await open(t, 'activities')
-  assert.match(main(), /示例赏令等级 43，19 天后结束/); assert.match(main(), /地图数未知 \/ 9/); assert.match(main(), /没有进度数字/)
-  button('千道门扉的异想的详情').click(); await until(sheet)
+  assert.match(main(), /示例赏令等级 43，19 天后结束/); assert.match(main(), /地图数未知 \/ 9/); assert.match(main(), /没有给出进度数字/)
+  button('千道门扉的异想').click(); await until(sheet)
   assert.match(text(sheet()), /名称 示例收藏二，已解锁 否/); assert.match(text(sheet()), /来源的其他内容（1）strange_key/)
 })
 

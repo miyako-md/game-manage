@@ -41,27 +41,29 @@ const note = computed(() => current.value?.fetched_at ? `读取于 ${readAt(curr
 </script>
 <template>
   <DataState :snapshot="snapshot" name="资源简报" :empty="snapshot?.payload != null && !data && !periods.length ? true : undefined" :now="now">
-    <Block title="资源简报" :note="note">
+    <Block title="资源简报" plain :note="note">
       <template #actions><div class="flex items-center gap-2"><Spinner v-if="pending" /><Select :model-value="periodKey(pending || current)" @update:model-value="select"><SelectTrigger aria-label="报告周期" class="min-w-44"><span>{{ pending?.title || title || '选择周期' }}</span></SelectTrigger><SelectContent><SelectGroup v-for="group in groups" :key="group.kind"><SelectLabel>{{ group.label }}{{ group.periods.length ? '' : '：没有可用的周期' }}</SelectLabel><SelectItem v-for="period in group.periods" :key="period.key" :value="period.key">{{ period.title }}</SelectItem></SelectGroup></SelectContent></Select></div></template>
       <Notice v-if="error" tone="error" class="mb-3" :title="`${failed?.title || '这个周期'}读取失败`">{{ error }}{{ data ? '下面仍是上一份报告。' : '' }}<template #action><Button size="sm" variant="outline" @click="select(failed.key)">重试</Button></template></Notice>
       <Notice v-else-if="snapshot.payload.error" class="mb-3" :title="snapshot.payload.error">{{ friendlyDataError(snapshot.payload.error, snapshot.state) }}</Notice>
       <Notice v-if="current?.state === 'stale'" class="mb-3">这份报告没有更新，显示上次读取的数据。</Notice>
       <p v-if="pending" role="status" class="text-muted-foreground pb-2">正在读取{{ pending.title }}{{ data ? '，下面仍是上一份报告' : '' }}。</p>
-      <p v-if="!data" class="text-muted-foreground border-b py-6">还没有报告，请选择一个周期。</p>
+      <p v-if="!data" class="panel text-muted-foreground px-4 py-5">还没有报告，请选择一个周期。</p>
       <template v-else>
-        <p class="pb-4"><span class="text-lg font-medium">{{ title }}</span>期间获得<span v-if="dates" class="text-muted-foreground">，{{ dates }}</span></p>
-        <div class="grid items-start gap-x-10 gap-y-8 lg:grid-cols-2">
-          <section v-for="item in money" :key="item.key" :aria-label="item.name">
-            <div class="flex flex-wrap items-baseline justify-between gap-x-4"><p>{{ item.name }} <b class="text-4xl font-semibold" :class="item.total == null && 'text-muted-foreground'">{{ count(item.total) }}</b></p><p class="text-muted-foreground flex items-center gap-1"><TrendingUpIcon v-if="changeOf(item.change).up === true" class="size-4" aria-hidden="true" /><TrendingDownIcon v-else-if="changeOf(item.change).up === false" class="size-4" aria-hidden="true" />{{ changeOf(item.change).text }}</p></div>
-            <ShareBars v-if="item.rows.length" class="mt-2 border-t" :rows="item.rows" :label="`${item.name}的来源`" shares /><p v-else class="text-muted-foreground mt-2 border-y py-3">来源没有提供明细。</p>
+        <p class="pb-3"><span class="font-semibold">{{ title }}</span>期间获得<span v-if="dates" class="text-muted-foreground">，{{ dates }}</span></p>
+        <div class="grid items-start gap-3.5 md:gap-[18px] lg:grid-cols-2">
+          <section v-for="item in money" :key="item.key" class="panel px-4 py-4 md:px-5" :aria-label="item.name">
+            <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1"><p><span class="text-muted-foreground block text-[13px]">{{ item.name }}</span><b class="leading-none" :class="item.total == null ? 'text-muted-foreground text-xl font-normal' : 'num text-5xl'">{{ count(item.total) }}</b></p><p class="text-muted-foreground flex items-center gap-1 text-[13px]"><TrendingUpIcon v-if="changeOf(item.change).up === true" class="size-4" aria-hidden="true" /><TrendingDownIcon v-else-if="changeOf(item.change).up === false" class="size-4" aria-hidden="true" />{{ changeOf(item.change).text }}</p></div>
+            <ShareBars v-if="item.rows.length" class="mt-3 border-t" :rows="item.rows" :label="`${item.name}的来源`" shares /><p v-else class="text-muted-foreground mt-3 border-t pt-3">来源没有提供明细。</p>
           </section>
         </div>
-        <p v-if="data.copy_writing" class="mt-5 max-w-prose">{{ data.copy_writing }}</p>
-        <details v-if="list(data.item_list).length" class="mt-5"><summary class="cursor-pointer font-medium">全部资源类别和明细</summary>
+        <div v-if="data.copy_writing || list(data.item_list).length || data.recommend" class="panel mt-3.5 grid gap-3 px-4 py-4 md:mt-[18px] md:px-5">
+        <p v-if="data.copy_writing" class="max-w-prose">{{ data.copy_writing }}</p>
+        <details v-if="list(data.item_list).length"><summary class="cursor-pointer font-medium">全部资源类别和明细</summary>
           <table v-if="categories" class="mt-2 w-full text-left"><caption class="sr-only">全部资源类别</caption><thead class="text-muted-foreground text-[13px]"><tr class="border-b"><th scope="col" class="py-2 font-normal">类别</th><th scope="col" class="w-28 text-right font-normal">数量</th><th scope="col" class="hidden pl-8 font-normal sm:table-cell">来源明细</th></tr></thead><tbody><tr v-for="(row, index) in categories" :key="index" class="border-b align-top"><th scope="row" class="py-2 font-normal">{{ row.type || '未知类别' }}<span class="text-muted-foreground block text-[13px] sm:hidden">{{ list(row.detail).map(item => `${item.type || '未知来源'} ${count(item.num)}`).join('，') || '没有明细' }}</span></th><td class="py-2 text-right font-semibold">{{ count(row.num) }}</td><td class="hidden py-2 pl-8 sm:table-cell" :class="!list(row.detail).length && 'text-muted-foreground'">{{ list(row.detail).map(item => `${item.type || '未知来源'} ${count(item.num)}`).join('，') || '没有明细' }}</td></tr></tbody></table>
           <FieldTree v-else class="mt-2" :data="data.item_list" />
         </details>
-        <details v-if="data.recommend" class="mt-3"><summary class="cursor-pointer font-medium">{{ data.recommend.post_title || '来源的推荐说明' }}</summary><p class="mt-2 max-w-prose whitespace-pre-wrap [overflow-wrap:anywhere]">{{ data.recommend.content || '没有正文。' }}</p></details>
+        <details v-if="data.recommend"><summary class="cursor-pointer font-medium">{{ data.recommend.post_title || '来源的推荐说明' }}</summary><p class="mt-2 max-w-prose whitespace-pre-wrap [overflow-wrap:anywhere]">{{ data.recommend.content || '没有正文。' }}</p></details>
+        </div>
       </template>
     </Block>
   </DataState>
