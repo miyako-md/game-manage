@@ -6,8 +6,9 @@ import { subscribeSessionInvalidation } from '../../http-client.js'
 import { generateQqLinkCode, listQqLinks, unlinkQqLink } from '../../qq-api.js'
 import { displayBeijing } from '../../time.js'
 import { Button } from '@/components/ui/button'
-import Block from '@/components/Block.vue'
 import { confirm } from '@/app/confirm.js'
+import SettingRow from './SettingRow.vue'
+import SettingsPanel from './SettingsPanel.vue'
 
 const code = ref(''), expires = ref(''), links = ref([]), busy = ref(false), error = ref('')
 let generation = 0
@@ -29,13 +30,20 @@ const nameOf = (link, index) => `${link.identity.scene === 'group' ? '群聊' : 
 onMounted(() => run(load)); onBeforeUnmount(() => { stop(); clear() })
 </script>
 <template>
-  <Block title="QQ 绑定">
-    <template #actions><Button size="sm" variant="ghost" :disabled="busy" @click="run(load)">刷新</Button></template>
-    <p class="max-w-prose">生成绑定码，在群里 @ 机器人发送下面的指令。群里查询的昵称、角色和记录，群成员都能看到。</p>
-    <div class="mt-3 flex flex-wrap items-center gap-3"><template v-if="code"><output class="bg-card rounded-md border px-4 py-2 text-xl font-semibold tracking-wider">绑定 {{ code }}</output><Button variant="outline" @click="copy"><CopyIcon data-icon="inline-start" />复制指令</Button><Button variant="ghost" :disabled="busy" @click="generate">换一个</Button></template><Button v-else :disabled="busy" @click="generate">生成绑定码</Button></div>
-    <p v-if="code" class="text-muted-foreground mt-2 text-[13px]">2 分钟内有效，只能用一次，{{ displayBeijing(expires) }} 过期。用之前不要发给别人。</p>
-    <p v-if="error" role="alert" class="text-destructive mt-2">{{ error }}</p>
-    <ul class="mt-3 border-t"><li v-for="(link, index) in links" :key="link.link_id" class="flex items-start justify-between gap-3 border-b py-2.5"><div class="min-w-0"><p class="font-medium">{{ nameOf(link, index) }}</p><details class="text-muted-foreground text-[13px]"><summary class="cursor-pointer">绑定标识</summary><p class="[overflow-wrap:anywhere]">群 {{ link.identity.group_openid || '无' }}，发送者 {{ link.identity.sender_openid }}</p></details></div><Button size="sm" variant="ghost" :disabled="busy" @click="unlink(link, nameOf(link, index))">解除</Button></li></ul>
-    <p v-if="!links.length" class="text-muted-foreground py-3">还没有绑定的 QQ。</p>
-  </Block>
+  <SettingsPanel title="QQ 机器人">
+    <template #actions><Button size="sm" variant="ghost" class="text-muted-foreground" :disabled="busy" @click="run(load)">刷新</Button></template>
+    <SettingRow name="绑定 QQ" note="生成绑定码，在群里 @ 机器人发送。群里查到的昵称、角色和记录，群成员都能看到。">
+      <Button v-if="!code" variant="outline" :disabled="busy" @click="generate">生成绑定码</Button>
+      <template v-if="code || error" #more>
+        <div v-if="code" class="flex flex-wrap items-center gap-2.5"><output class="bg-muted rounded-lg px-4 py-2 text-xl font-semibold tracking-wider">绑定 {{ code }}</output><Button variant="outline" @click="copy"><CopyIcon data-icon="inline-start" />复制指令</Button><Button variant="ghost" :disabled="busy" @click="generate">换一个</Button></div>
+        <p v-if="code" class="text-muted-foreground mt-2 text-[13px]">2 分钟内有效，只能用一次，{{ displayBeijing(expires) }} 过期。用之前不要发给别人。</p>
+        <p v-if="error" role="alert" class="text-destructive" :class="code && 'mt-2'">{{ error }}</p>
+      </template>
+    </SettingRow>
+    <SettingRow v-for="(link, index) in links" :key="link.link_id" :name="nameOf(link, index)">
+      <template #note><details class="text-muted-foreground mt-0.5 text-[13.5px]"><summary class="cursor-pointer">已绑定，查看标识</summary><p class="[overflow-wrap:anywhere]">群 {{ link.identity.group_openid || '无' }}，发送者 {{ link.identity.sender_openid }}</p></details></template>
+      <Button size="sm" variant="outline" :disabled="busy" :aria-label="`解除${nameOf(link, index)}的绑定`" @click="unlink(link, nameOf(link, index))">解除</Button>
+    </SettingRow>
+    <p v-if="!links.length" class="text-muted-foreground border-t py-3.5 text-[13.5px]">还没有绑定的 QQ。</p>
+  </SettingsPanel>
 </template>

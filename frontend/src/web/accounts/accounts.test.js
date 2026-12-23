@@ -88,21 +88,62 @@ test('a session past its time blocks the login and can be started again', async 
   assert.deepEqual(sent, [['tajiduo/sessions', undefined]])
 })
 
+/** A game's card on the page, and the sheet with its grants. */
+const card = game => document.querySelector(`main section[aria-label=${game}]`)
+const sheet = () => document.querySelector('[data-slot=sheet-content]')
+const manage = async game => { (await until(() => card(game) && button(`管理登录，${game}`, card(game)), 'the card of ' + game)).click(); return until(sheet) }
+
 test('grants are revoked only after a question, and an unusable one offers a new login', async t => {
   const cloud = createFakeCloud()
   Object.assign(cloud.accounts.find(row => row.account_id === 'acc-nte'), { state: 'role_unavailable', roles: [] })
   await openApp(t, { cloud, hash: '#/accounts' })
-  await until(() => /角色不在授权范围内/.test(text()))
+  await until(() => /角色不在授权范围内/.test(text(card('异环') || undefined)))
   assert.doesNotMatch(text(), /900001/, 'the game UID is not shown here')
-  button('撤销').click(); await until(() => question.open); settleQuestion(false); await later()
+  assert.equal(button('撤销鸣潮库街区的授权'), undefined, 'nothing on the page itself revokes a grant')
+  await manage('鸣潮')
+  button('撤销鸣潮库街区的授权').click(); await until(() => question.open); settleQuestion(false); await later()
   assert.deepEqual(asked(cloud, /^DELETE/), [])
-  button('重新授权').click()
+  button('关闭', sheet()).click(); await until(() => !sheet())
+  button('重新授权', card('异环')).click()
   await until(() => document.getElementById('login-mobile'))
   assert.equal(location.hash, '#/accounts?login=nte')
   assert.match(text(), /登录塔吉多/)
-  button('撤销').click(); await until(() => question.open); settleQuestion(true)
+  await manage('鸣潮')
+  button('撤销鸣潮库街区的授权').click(); await until(() => question.open); settleQuestion(true)
   await until(() => !cloud.accounts.some(row => row.account_id === 'acc-wuwa'))
   await until(() => !/示例漂泊者/.test(text()))
+  assert.match(text(card('鸣潮')), /还没连接账号/)
+  assert.ok(button('连接鸣潮', card('鸣潮')))
+})
+
+test('the sheet changes the default character and leads to another login', async t => {
+  const { cloud } = await openApp(t, { hash: '#/accounts' })
+  const panel = await manage('鸣潮')
+  const trigger = panel.querySelector('[aria-label=鸣潮库街区的默认角色]')
+  trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+  const option = await until(() => [...document.querySelectorAll('[role=option]')].find(element => /示例小号甲/.test(element.textContent)))
+  option.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
+  await until(() => cloud.accounts[0].roles.find(role => role.role_id === 'wuwa-2').is_default)
+  button('添加另一个鸣潮账号', panel).click()
+  await until(() => document.getElementById('login-mobile') && !sheet())
+  assert.equal(location.hash, '#/accounts?login=wuthering_waves')
+})
+
+test('both grants of Endfield stand on one card', async t => {
+  await openApp(t, { hash: '#/accounts' })
+  await until(() => /鹰角寻访，抽卡记录.*森空岛档案，理智和干员/.test(text(card('终末地') || undefined)))
+  assert.match(text(await manage('终末地')), /官服，提供抽卡记录.*来自鹰角授权“示例管理员”，提供理智和干员/)
+})
+
+test('a missing Skland grant is said on the card and connected from its sheet', async t => {
+  const cloud = createFakeCloud()
+  cloud.accounts = cloud.accounts.filter(row => row.provider !== 'skland')
+  await openApp(t, { cloud, hash: '#/accounts' })
+  await until(() => /森空岛档案，还没连接/.test(text(card('终末地') || undefined)))
+  button('连接森空岛', await manage('终末地')).click()
+  await until(() => !sheet())
+  await until(() => /森空岛档案/.test(text(document.activeElement)), 'the Skland panel to take the focus')
+  assert.ok(button('连接“示例管理员”的森空岛', document.activeElement))
 })
 
 test('a Skland role that does not match is explained; a secret typed by hand leaves the page at once', async t => {
@@ -113,6 +154,7 @@ test('a Skland role that does not match is explained; a secret typed by hand lea
   ;(await until(() => button('连接“示例管理员”的森空岛'))).click()
   await until(() => /对不上/.test(text()))
   assert.deepEqual(sent, [['skland/passport', { account_id: 'acc-hg', role_id: 'end-1' }]])
+  button('填写凭证').click(); await until(() => document.getElementById('skland-cred'))
   type('skland-cred', 'sample-secret'); await later(); submit('skland-cred'); await later()
   assert.equal(document.getElementById('skland-cred').value, '')
   assert.deepEqual(sent.at(-1), ['skland/connect', { cred: 'sample-secret', device_id: '' }])
@@ -130,7 +172,9 @@ test('the QQ code shows its command and lifetime; ordinary users see no site adm
 test('the administrator sees unknown counts as unknown and a cooldown blocks another check', async t => {
   const cloud = createFakeCloud()
   const { cloud: same } = await openApp(t, { cloud, hash: '#/accounts' })
-  await until(() => /鸣潮角色攻略：已检查 38 \/ 40 名/.test(text()))
+  await until(() => /鸣潮角色攻略：已检查 38 \/ 40 名。4 项等你处理/.test(text()))
+  button('攻略更新，详情').click()
+  await until(() => /鸣潮角色攻略：已检查 38 \/ 40 名最早一次检查/.test(text()))
   button('立即检查').click()
   await until(() => button('正在检查')?.disabled)
   assert.equal(asked(same, /guides\/check/).length, 1)

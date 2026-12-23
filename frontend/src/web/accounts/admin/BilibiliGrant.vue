@@ -1,10 +1,12 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { cancelCloudBilibiliQr, commitCloudBilibiliQr, getCloudBilibiliSession, getCloudBilibiliStatus, pollCloudBilibiliQr, startCloudBilibiliCookie, startCloudBilibiliQr, submitCloudBilibiliSessdata } from '../../../cloud-bilibili-api.js'
 import { subscribeSessionInvalidation } from '../../../http-client.js'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import SettingRow from '../SettingRow.vue'
+import MoreButton from './MoreButton.vue'
 
 /** The Bilibili login the site reads public notices with. The secret leaves the page before the request starts. */
 const LABELS = { waiting_scan: '请用哔哩哔哩 App 扫码', waiting_confirm: '请在哔哩哔哩 App 里确认', verifying: '正在验证授权', pending_save: '账号已验证，等待保存', expired: '这次授权已过期，请重新开始', blocked: '这次授权已停止', cancelled: '已取消' }
@@ -77,14 +79,20 @@ async function load() {
   try { const value = await getCloudBilibiliStatus(controller.signal); if (!stopped && mine === generation) account.value = value }
   catch (failure) { if (!stopped && mine === generation && failure.name !== 'AbortError') { account.value = null; error.value ||= failure.message } } finally { if (mine === generation) reading.value = false }
 }
+const open = ref(false), told = computed(() => message.value || LABELS[state.value])
+const summary = computed(() => account.value?.configured ? `当前账号：${account.value.nickname || account.value.uid || '已配置'}，${account.value.state === 'validated' ? '已验证' : '已配置'}` : account.value?.state === 'storage_error' ? '读取授权失败，无法确认是否已配置。请检查服务端的密钥和存储。' : account.value ? '还没有配置。' : reading.value ? '正在读取授权状态' : '还没有确认授权状态，请刷新。')
 onMounted(load); onBeforeUnmount(() => { stopped = true; stop(); clear() })
 </script>
 <template>
-  <section aria-labelledby="bili-grant"><h3 id="bili-grant" class="font-semibold">B 站公共来源授权</h3>
-    <p class="mt-1" :class="account?.state === 'storage_error' && 'text-destructive'">{{ account?.configured ? `当前账号：${account.nickname || account.uid || '已配置'}，${account.state === 'validated' ? '已验证' : '已配置'}` : account?.state === 'storage_error' ? '读取授权失败，无法确认是否已配置。请检查服务端的密钥和存储。' : account ? '还没有配置。' : reading ? '正在读取授权状态' : '还没有确认授权状态，请刷新。' }}</p>
-    <p v-if="error" role="alert" class="text-destructive mt-2">{{ error }}</p><p v-if="message || LABELS[state]" role="status" class="mt-2">{{ message || LABELS[state] }}</p>
-    <form v-if="mode === 'cookie'" class="mt-3" @submit.prevent="submit"><Field><FieldLabel for="bili-sessdata">SESSDATA</FieldLabel><div class="flex gap-2"><Input id="bili-sessdata" v-model="secret" type="password" autocomplete="off" maxlength="4096" :disabled="busy" /><Button type="submit" class="shrink-0" :disabled="busy || !secret.trim()">验证并保存</Button></div><FieldDescription>不需要完整的 Cookie。验证后在云端加密保存。</FieldDescription></Field></form>
-    <img v-if="session?.qr_image?.startsWith('data:image/png;base64,') && ['waiting_scan', 'waiting_confirm'].includes(state)" :src="session.qr_image" alt="B 站登录二维码" width="200" height="200" class="mt-3 rounded-md bg-white p-2" />
-    <div class="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" :disabled="busy" @click="scan">{{ session && mode === 'qr' ? '重新生成二维码' : '改用扫码' }}</Button><Button v-if="mode === 'qr'" size="sm" variant="outline" @click="useCookie">改用 SESSDATA</Button><Button v-if="state === 'pending_save'" size="sm" :disabled="busy" @click="withSession(commitCloudBilibiliQr)">重试保存</Button><Button v-if="session && ['failed', 'verifying', 'ready'].includes(state)" size="sm" variant="outline" :disabled="busy" @click="check">检查结果</Button><Button v-if="session" size="sm" variant="ghost" @click="giveUp">取消</Button><Button size="sm" variant="ghost" :disabled="busy || reading" @click="load">刷新状态</Button></div>
-  </section>
+  <SettingRow name="B 站公共来源授权" :note="summary" :warn="account?.state === 'storage_error'">
+    <Button size="sm" variant="outline" :disabled="busy || reading" @click="load">刷新状态</Button><MoreButton v-model="open" label="更换授权" of="B 站公共来源授权" />
+    <template v-if="open || error || told" #more>
+      <p v-if="error" role="alert" class="text-destructive pb-2">{{ error }}</p><p v-if="told" role="status" class="pb-2">{{ told }}</p>
+      <template v-if="open">
+        <form v-if="mode === 'cookie'" class="max-w-xl" @submit.prevent="submit"><Field><FieldLabel for="bili-sessdata">SESSDATA</FieldLabel><div class="flex gap-2"><Input id="bili-sessdata" v-model="secret" type="password" autocomplete="off" maxlength="4096" :disabled="busy" /><Button type="submit" class="shrink-0" :disabled="busy || !secret.trim()">验证并保存</Button></div><FieldDescription>不需要完整的 Cookie。验证后在云端加密保存。</FieldDescription></Field></form>
+        <img v-if="session?.qr_image?.startsWith('data:image/png;base64,') && ['waiting_scan', 'waiting_confirm'].includes(state)" :src="session.qr_image" alt="B 站登录二维码" width="200" height="200" class="rounded-md bg-white p-2" />
+        <div class="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" :disabled="busy" @click="scan">{{ session && mode === 'qr' ? '重新生成二维码' : '改用扫码' }}</Button><Button v-if="mode === 'qr'" size="sm" variant="outline" @click="useCookie">改用 SESSDATA</Button><Button v-if="state === 'pending_save'" size="sm" :disabled="busy" @click="withSession(commitCloudBilibiliQr)">重试保存</Button><Button v-if="session && ['failed', 'verifying', 'ready'].includes(state)" size="sm" variant="outline" :disabled="busy" @click="check">检查结果</Button><Button v-if="session" size="sm" variant="ghost" @click="giveUp">取消</Button></div>
+      </template>
+    </template>
+  </SettingRow>
 </template>

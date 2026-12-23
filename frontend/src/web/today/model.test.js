@@ -4,7 +4,7 @@ import '../test-utils/dom.js'
 import { DAY_MS } from '../../calendar.js'
 import { summaryFor } from '../../dashboard.js'
 import { staminaOf } from '../app/stamina.js'
-import { deadlineDays, endingSoon, grouped, openEvents, stopText, timeOf, timetable } from './model.js'
+import { deadlineDays, endingSoon, folded, grouped, laneStops, openEvents, stackLabels, stopText, stopWords, summaryOf, timeOf, timetable } from './model.js'
 import { calendarEventKey } from '../../calendar-tools.js'
 
 const now = Date.parse('2026-12-23T12:00:00+08:00'), HOUR = 3600000, at = time => new Date(time + 8 * HOUR).toISOString().slice(0, 19) + '+08:00'
@@ -72,4 +72,39 @@ test('own tasks return at their reset; priority goes first and finished rows las
   assert.deepEqual(rows.map(row => timeOf(row, now)[0]), ['04:00', '04:00', '12/28'])
   rows.find(row => row.title === '优先').done = true
   assert.deepEqual(grouped(rows).map(entry => entry.rows.map(row => row.title)), [['每日', '优先'], ['每周']])
+})
+
+test('only now and the next day stand open; later groups and finished progress are counted, own tasks stay', () => {
+  const event = (name, days) => ({ name, category: '限时活动', start_at: at(now - DAY_MS), end_at: at(now + days * DAY_MS) })
+  const progress = { payload: [{ name: '活跃度', cur: 100, total: 100, refresh_at: at(now + 16 * HOUR) }], fetched_at: at(now - HOUR) }
+  const rows = rowsOf([card(null, { snapshots: { progress } })], eventsOf([event('今晚', 0.5), event('后天', 2), event('下月', 30)]), [{ id: 'a', name: '自己的', daily: true, checked: null }])
+  rows.find(row => row.title === '自己的').done = true
+  const { near, later } = folded(rows)
+  assert.deepEqual(near.map(entry => [entry.group, entry.rows.map(row => row.title)]), [['day', ['今晚', '自己的']]])
+  assert.deepEqual(later.map(entry => [entry.label, entry.rows.length]), [['7 天内', 1], ['之后', 1], ['已完成', 1]])
+})
+
+test('a stop names the event and its time; estimates stand apart and a day without a clock has no place on the hours', () => {
+  const event = (name, hours, extra) => ({ name, category: '限时活动', start_at: at(now - DAY_MS), end_at: at(now + hours * HOUR), ...extra })
+  const events = eventsOf([event('甲', 3), event('乙', 3), event('丙', 10), event('推算', 10, { end_precision: 'estimated' }), event('只有日期', 0, { end_at: null, end_date: '2026-12-23' })])
+  const words = (length, gap) => laneStops(rowsOf([], events), { now, length, gap }).map(stop => { const { when, what } = stopWords(stop, length); return `${when} ${what}` })
+  assert.deepEqual(words(DAY_MS, 2), ['15:00 2 项截止', '22:00 丙截止', '预计 22:00 推算截止'])
+  assert.deepEqual(words(7 * DAY_MS, 0.1), ['12/23 2 项截止', '12/23 丙截止', '预计 12/23 推算截止', '12/23 只有日期截止'])
+})
+
+test('stops drawn as one at different times say 起; finished and past ones are left out', () => {
+  const row = (title, minutes, more) => ({ id: title, title, kind: '活动', group: 'day', at: now + minutes * 60000, ends: true, event: {}, ...more })
+  const [stop, ...rest] = laneStops([row('甲', 60), row('乙', 70), row('做完', 65, { done: true }), row('过去', -5)], { now, length: DAY_MS, gap: 2 })
+  assert.equal(rest.length, 0)
+  assert.deepEqual(stopWords(stop, DAY_MS), { when: '13:00 起', what: '2 项截止' })
+})
+
+test('labels never touch: the next line takes what has no room, and the last one is left without a label', () => {
+  assert.deepEqual(stackLabels([{ left: 0, right: 100 }, { left: 90, right: 160 }, { left: 101, right: 150 }, { left: 95, right: 120 }], 2), [0, 1, 0, -1])
+})
+
+test('a notice does not repeat its title as its summary', () => {
+  assert.equal(summaryOf({ title: '维护说明', excerpt: '维护说明 本次更新预计四小时。' }), '本次更新预计四小时。')
+  assert.equal(summaryOf({ title: '维护说明', excerpt: '维护说明的补充。' }), '维护说明的补充。')
+  assert.deepEqual([summaryOf({ title: '维护说明', excerpt: '维护说明' }), summaryOf(null)], ['', ''])
 })
