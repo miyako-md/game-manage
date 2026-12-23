@@ -17,6 +17,7 @@ const cloudOf = given => createFakeCloud({ now, games: fakeEndfield(now), ...giv
 const open = (t, tab, cloud = cloudOf()) => openApp(t, { cloud, hash: `#/game/endfield?tab=${tab}` })
 const operators = () => document.querySelector('[aria-label^=干员练度]')
 const table = caption => [...document.querySelectorAll('table')].find(element => text(element.caption || element) === caption || element.caption?.textContent.includes(caption))
+const marks = () => document.querySelector('ul[aria-label=地图点位]') || undefined
 const row = (node, name) => [...node.querySelectorAll('tr, li')].find(element => text(element).includes(name))
 async function pick(label, option) {
   document.querySelector(`[aria-label="${label}"], #${label}`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
@@ -53,7 +54,7 @@ test('with one authorization each page names the one it lacks, and the public pa
   await until(() => /社区攻略摘要/.test(main()) && /还没有你的角色数据/.test(main()))
   visit('#/game/endfield?tab=gacha'); await until(() => /干员寻访/.test(main()))
   assert.doesNotMatch(main(), /需要.*授权/)
-  visit('#/game/endfield?tab=map'); await until(() => table('地图点位'))
+  visit('#/game/endfield?tab=map'); await until(() => marks())
   assert.match(main(), /需要森空岛档案授权/)
   assert.deepEqual(asked(cloud, /skland|blueprints/), [])
 })
@@ -160,9 +161,11 @@ test('an incomplete region has no total, and the ship keeps values it cannot con
   assert.match(words(document.querySelector('[aria-label=四号谷地的合计]')), /宝箱33 \/ 63.*装备制造模板未知/); assert.match(text(valley), /未知 \/ 3/)
   assert.match(main(), /派驻：没有派驻.*派驻：未提供/); assert.match(main(), /900 ?\/ 未知/); assert.match(main(), /据点 数量未知/)
   visit('#/game/endfield?tab=ship'); await until(() => /总控中枢/.test(main()))
+  assert.doesNotMatch(main(), /原始数值 心情/)
   button('显示原始数值').click(); await later()
-  assert.match(main(), /心情未知.{0,4}超出换算范围.{0,4}原始 12000/); assert.match(main(), /心情0%/)
-  assert.match(main(), /没有干员驻守/); assert.match(main(), /来源没有提供驻守干员/); assert.match(main(), /非官方模型.*不推算现在的状态/)
+  assert.match(main(), /心情—.{0,4}超出换算范围.{0,8}原始数值 心情 12000，信赖 未知/); assert.match(main(), /弧光.{0,4}心情0%该休息了/)
+  assert.match(main(), /心情—心情未知信赖 亲近 100%/); assert.equal(main().match(/该休息了/g).length, 2, 'an unknown mood and one of exactly 20% are not low')
+  assert.match(main(), /培育舱空闲舱室.{0,4}2级.{0,4}没有安排干员/); assert.match(main(), /会客室进驻情况未知.{0,4}等级未知.{0,4}来源没有提供驻守干员/); assert.match(main(), /非官方模型.*不推算现在的状态.*不是游戏里的规则/)
 })
 
 test('medals and challenges tell apart nothing found, nothing read and nothing recorded', async t => {
@@ -185,15 +188,15 @@ test('medals and challenges tell apart nothing found, nothing read and nothing r
 test('changing a map filter starts at the first page; a failure says so and shows no older marks', async t => {
   const cloud = cloudOf()
   await open(t, 'map', cloud)
-  await until(() => table('地图点位'))
+  await until(() => marks())
   button('下一页').click(); await until(() => /第 21 至 40 项，共 130 项/.test(main()))
   await pick('map-type', '矿点'); await until(() => /第 1 至 20 项，共 65 项/.test(main()))
   assert.match(cloud.requests.at(-1), /type_id=ore&offset=0/)
-  button('蓝铁矿点').click(); await until(() => /在山坡北侧/.test(words(sheet())))
+  Array.from(marks().querySelectorAll('button')).find(element => text(element).startsWith('蓝铁矿点')).click(); await until(() => /在山坡北侧/.test(words(sheet())))
   button('关闭', sheet()).click(); await until(() => !sheet())
   cloud.routes['GET /api/public/endfield/map'] = 503
   document.querySelector('#map-query').form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await until(() => /地图读取失败/.test(main()))
-  assert.equal(table('地图点位'), undefined)
+  assert.equal(marks(), undefined)
   button('查询干员').click(); await until(() => /第 1 至 20 项，共 26 项/.test(main()))
   button('武器').click(); await later()
   assert.doesNotMatch(main(), /示例干员 1/, 'the list of another kind is gone')
@@ -219,4 +222,22 @@ test('a blueprint is deleted only after a yes, and a failed save keeps what was 
   assert.ok(sheet(), 'the input is still there')
   delete cloud.routes[path]
   save(); await until(() => !sheet() && /新蓝图/.test(main()))
+})
+
+test('a code that cannot be copied says how to take it by hand, and an empty notebook offers the first entry', async t => {
+  const cloud = cloudOf(), written = []
+  let allowed = true
+  const before = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { if (!allowed) throw new Error('denied'); written.push(value) } } })
+  t.after(() => before ? Object.defineProperty(navigator, 'clipboard', before) : delete navigator.clipboard)
+  await open(t, 'blueprints', cloud)
+  await until(() => button('复制“紧凑产线”的分享码')); button('复制“紧凑产线”的分享码').click()
+  await until(() => button('已复制“紧凑产线”的分享码')); assert.deepEqual(written, ['EFO01-EXAMPLE-0001'])
+  allowed = false; button('复制“药剂装配，自动补料”的分享码').click()
+  await until(() => /请选中上面的分享码手动复制/.test(main()))
+  assert.equal(button('已复制“紧凑产线”的分享码'), undefined)
+  cloud.routes['GET /api/accounts/acc-sk/roles/sk-1/endfield/blueprints'] = { items: [] }
+  button('删除“紧凑产线”').click(); await until(() => question.open); settleQuestion(true)
+  await until(() => /还没有收藏蓝图/.test(main()))
+  button('添加蓝图').click(); await until(() => sheet()); assert.match(words(sheet()), /名称和分享码必须填写/)
 })

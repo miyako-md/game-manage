@@ -30,6 +30,7 @@ function profile(now) {
   const rooms = [
     { id: 'room-1', name: '总控中枢', level: 4, operators_available: true, operators: [resident(0, 8200, 1500), resident(1, 4310, 760), resident(7, 12000, null)] },
     { id: 'room-2', name: '制造舱', level: 3, operators_available: true, operators: [resident(5, 0, 120), resident(9, null, 300)] },
+    { id: 'room-5', name: '制造舱二号', level: 3, operators_available: true, operators: [resident(2, 1250, 640), resident(6, 9980, 90), resident(10, 5600, 1100), resident(3, 2000, 410), resident(8, 7730, null)] },
     { id: 'room-3', name: '培育舱', level: 2, operators_available: true, operators: [] }, { id: 'room-4', name: '会客室', level: null, operators_available: null, operators: [] },
   ]
   const regions = [
@@ -114,7 +115,7 @@ function tools(_, url) {
 /** The notebook of share codes: it can be read, added to, changed and cleared. */
 function blueprints(now) {
   const row = (id, name, code, notes, days) => ({ id, name, code, notes, created_at: beijing(now - days * DAY), updated_at: beijing(now - days * DAY) })
-  let items = [row('b1', '紧凑产线', 'EFO01-EXAMPLE-0001', '占地 12×9，先通电再摆放。', 1), row('b2', '一条名称特别长、用来检查换行的示例蓝图', 'EFO01-' + 'EXAMPLE'.repeat(20), '', 12)], next = 3
+  let items = [row('b1', '紧凑产线', 'EFO01-EXAMPLE-0001', '占地 12×9，先通电再摆放。', 1), row('b2', '一条名称特别长、用来检查换行的示例蓝图', 'EFO01-' + 'EXAMPLE'.repeat(20), '', 12), row('b3', '药剂装配，自动补料', 'EFO01-EXAMPLE-0003', '建议二级供电。', 30)], next = 4
   const routes = {
     'GET endfield/blueprints': () => ({ items }), 'GET endfield/blueprints/export': () => ({ format: 'game-assistant-endfield-blueprints', version: 1, items }),
     'POST endfield/blueprints': body => { const item = row(`b${next++}`, body.name, body.code, body.notes, 0); items = [item, ...items]; add(item.id); return item },

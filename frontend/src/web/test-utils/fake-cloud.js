@@ -68,14 +68,15 @@ export function fakePublic(now) {
         event('限时挑战「示例回响」复刻与专属武器同期开放第二阶段', '限时活动', day(-3, 10), day(12, 3, 59), { rewards: '星声 ×500' }),
         event('深境区本期', '挑战', day(-9), day(5, 3, 59)), event('常驻教学活动', '限时活动', day(-90, 10), null, { permanent: true, end_precision: 'permanent' }),
       ],
-      news: news([['下一版本前瞻节目预告', 2], ['主题签到活动说明', 26]]), version: '3.8',
+      news: news([['下一版本前瞻节目预告', 2], ['主题签到活动说明', 26], ['3.8 版本内容说明', 50, { images: ['https://wutheringwaves.kurogames.com/static4.0/assets/main-bg-7d3fbb99.jpg'] }], ['角色活动唤取「今汐」第二期预告', 74], ['已知异常说明与补偿发放', 98],
+        ['一条标题特别长、用来检查两行省略的示例公告：关于限时挑战奖励领取时间调整以及后续版本安排的说明', 140], ['示例角色演示', 170, { content_status: 'video' }], ['示例同人创作征集', 200]]), version: '3.8',
     },
     nte: {
       events: [
         event('示例限定棋盘', '限定棋盘', day(-5, 11), day(16, 5, 59)), event('城市巡游双倍掉落', '资源双倍', day(-1, 5), day(3, 4, 59), { participation: '城市等级 20' }),
         event('异象调查周', '限时活动', day(4, 11), day(18, 4, 59)), event('版本登录礼', '签到福利', day(-5, 11), day(21, 23, 59), { end_precision: 'estimated', end_estimated: true, end_basis: '按上一版本的时长推算' }),
       ],
-      news: news([['已知问题与修复进度', 9]]), version: '1.6',
+      news: news([['已知问题与修复进度', 9], ['1.6 版本更新说明', 60, { images: ['https://yh.wanmei.com/images/main260326/brand3-1.jpg'] }], ['娜娜莉角色介绍', 90]]), version: '1.6',
     },
     endfield: {
       events: [
