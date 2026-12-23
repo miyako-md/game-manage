@@ -71,7 +71,7 @@ function assessmentRoutes(id, now) {
 }
 
 const team = (...ids) => ids.map(role_id => ({ role_id }))
-/** A tower record with `lost` stars missing in the deep zone. */
+/** A tower record with `lost` floors without stars in the deep zone. */
 export function fakeTower(end, lost = 0) {
   const floors = (offset, cut) => [1, 2, 3, 4].map(floor => ({ floor, star: floor > 4 - cut ? 0 : 3, max_star: 3, role_list: floor > 4 - cut ? [] : team(...[[1304, 1505, 1102], [1205, 1204, 1503], [1409, 1408, 1505]][(floor + offset) % 3]) }))
   const area = (area_name, offset, cut) => ({ area_id: offset + 1, area_name, star: 12 - cut * 3, max_star: 12, floor_list: floors(offset, cut) })
@@ -124,10 +124,14 @@ export function fakeWuwa(now) {
   const report = (kind, period, factor = 1) => ({ ...own(), kind, period, provenance: { endpoint: 'resource/' + kind, fetched_at: utc(now - 60000) }, data: { total_coin: Math.round(1843200 * factor), total_star: factor === 0 ? null : Math.round(5480 * factor), coin_inc: '-15%', star_inc: factor === 0 ? null : '+12%', copy_writing: '这个周期主要通过活动获得星声。',
     coin_list: [['日常任务', 640000], ['活动', 520000], ['讨伐', 410000], ['探索', 98000], ['商店', 90000], ['邮件', 60000], ['其他', 25200]].map(([type, num]) => ({ type, num: Math.round(num * factor) })), star_list: [{ type: '活动', num: 2400 }, { type: '逆境深塔', num: 800 }, { type: '每日活跃', num: 1800 }, { type: '版本补偿', num: null }],
     item_list: [{ type: '角色经验材料', num: 340, detail: [{ type: '凝素领域', num: 220 }, { type: '活动', num: 120 }] }, { type: '武器经验材料', num: 96, detail: [] }, { type: '唤取道具', num: 12, detail: null }], recommend: { post_title: '示例推荐帖子', content: '来源附带的推荐说明。' } } })
-  const seasons = [now + 5 * DAY, now - 9 * DAY, now - 23 * DAY], tower = fakeTower(seasons[0], 2)
+  const seasons = [19, -9, -37, -65, -93, -121].map(days => now + days * DAY), tower = fakeTower(seasons[0], 2)
   const record = (id, kind, subject, at, payload, delta, season = null) => ({ id, subject: String(subject), season, payload, source: kind, source_at: utc(at), observed_at: utc(at), archived_at: utc(at), delta })
   const history = {
-    tower: [record(9, 'tower', '', now - 6 * HOUR, tower, { 'difficulty_list': { before: fakeTower(seasons[0], 3).difficulty_list, after: tower.difficulty_list, delta: null } }, utc(seasons[0])), record(6, 'tower', '', now - 11 * DAY, fakeTower(seasons[1], 3), null, utc(seasons[1])), record(3, 'tower', '', now - 25 * DAY, fakeTower(seasons[2], 1), null, utc(seasons[2]))],
+    // A season is read several times while it is played. The last one of the oldest season has no stars at all: they are unknown.
+    tower: [[0, 0.25, 2], [0, 3, 3], [0, 6, 4], [1, 10, 0], [1, 14, 1], [1, 19, 3], [1, 20, 4], [2, 38, 1], [2, 47, 4], [3, 66, 2], [3, 75, 3], [4, 94, 0], [5, 122, null]].map(([season, days, lost], index, all) => {
+      const payload = lost == null ? { is_unlock: true, season_end_at: utc(seasons[season]), difficulty_list: [{ difficulty: 3, difficulty_name: '深境区', tower_area_list: [{ area_name: '残响之塔', star: null, max_star: 12, floor_list: [] }] }] } : fakeTower(seasons[season], lost)
+      return record(200 - index, 'tower', '', now - days * DAY, payload, all[index + 1]?.[0] === season ? { difficulty_list: { before: [], after: payload.difficulty_list, delta: null } } : null, utc(seasons[season]))
+    }),
     roles: [record(12, 'roles', 1304, now - DAY, { ...roster(ROSTER, UID, now)[0] }, { level: { before: 80, after: 90, delta: 10 }, chain: { before: 1, after: 2, delta: 1 }, 'extra.total_skill_level': { before: 40, after: 46, delta: 6 }, breach: { before: 5, after: 6, delta: 1 } }), record(8, 'roles', 1304, now - 12 * DAY, { ...roster(ROSTER, UID, now)[0], level: 80, chain: 1 }, null), record(7, 'roles', 1102, now - 12 * DAY, roster(ROSTER, UID, now)[7], null)],
     role_detail: [record(11, 'role_detail', 1304, now - DAY, { ...own(), character_id: '1304', data: fakeDetail(ROSTER[0]), provenance: {} }, { 'data.weapon_data.level': { before: 80, after: 90, delta: 10 }, 'data.phantom_data.equip_phantom_list': { before: [{ level: 20, cost: 4 }], after: [{ level: 25, cost: 4 }], delta: null } }), record(5, 'role_detail', 1304, now - 12 * DAY, { ...own(), character_id: '1304', data: fakeDetail(ROSTER[0], 10), provenance: {} }, null)],
   }
@@ -152,9 +156,12 @@ export function fakeWuwa(now) {
       account: { nickname: '示例漂泊者', level: 80, extra: { role_id: UID, server_id: SERVER, provenance: { endpoint: 'baseData' }, profile: { creat_time: now - 500 * DAY, level_name: '联觉等级', next_exp: 13400, exp_limit: 26000, world_level: 8, active_days: 486, achievement_count: 512, achievement_star: null, big_count: 41, small_count: 208, role_num: 14, store_energy: 312, store_energy_limit: 480, store_energy_title: '结晶单质',
         box_list: [{ box_name: '朴素奇藏箱', num: 402 }, { box_name: '基准奇藏箱', num: 215 }, { box_name: '精密奇藏箱', num: 88 }, { box_name: '辉光奇藏箱', num: 0 }, null], treasure_box_list: [{ id: 3, name: '潮汐宝箱', num: null }], phantom_box_list: null, future_count: 3 } } },
       progress: [{ name: '活跃度', cur: 100, total: 100, refresh_at: beijing(now + 9 * HOUR) }, { name: '战歌重奏', cur: 1, total: 3, refresh_at: beijing(now + 4 * DAY) }, { name: '先约电台', cur: 42, total: 70, refresh_at: beijing(now + 24 * DAY) }, { name: '逆境深塔·深境区', cur: 30, total: 36, refresh_at: beijing(seasons[0]) }, { name: '冥歌海墟', cur: 22500, total: 24000, refresh_at: beijing(now - HOUR) }, { name: '结晶单质', cur: 312, total: 480, refresh_at: null }, { name: '来源没有给出数值的示例周期玩法', cur: null, total: 30, refresh_at: null }],
-      exploration: { detections: { total: 187, by_level: { 轻波级: 104, 巨浪级: 49, 怒涛级: 22, 海啸级: 12 } }, country_groups: [
-        { name: '瑝珑', progress: 96.4, areas: [['今州', 100], ['云陵谷', 98.2], ['中曲台地', 95], ['虎口山脉', 91.7], ['归墟港市', 100], ['乘霄山', 88]].map(([name, progress]) => ({ name, progress })) }, { name: '黑海岸', progress: 100, areas: [{ name: '黑海岸群岛', progress: 100 }] },
-        { name: '黎那汐塔', progress: 61.5, areas: [['拉古那', 82], ['荆棘塔', 47.3], ['里奥利海域', null]].map(([name, progress]) => ({ name, progress })) }, { name: '罗伊冰原', progress: null, areas: [] }] },
+      exploration: { detections: { total: 205, by_level: { 轻波级: 96, 巨浪级: 67, 怒涛级: 30, 海啸级: 12 } }, country_groups: [
+        ...[['瑝珑', 66.56, [['今州', 100], ['中曲台地', 100], ['荒石高地', 100], ['云陵谷', 98.2], ['虎口山脉', 91.75], ['归墟港市', 100], ['无光之森', 74.3], ['怨鸟泽', 100], ['虎口山脉·矿坑深处的示例长名区域', 62], ['乘霄山', 88], ['北落野', 100], ['玄方城', 41.6], ['玄幽东岳', 27.9], ['方擎西峰', 12.4], ['落渊南丘', 0], ['梦枢天罗', 0]]],
+          ['罗伊冰原', 57.66, [['冰原地表', 100], ['星炬学院', 100], ['浮光林', 96.5], ['研究院', 100], ['黯原', 89.1], ['示例冰谷', 100], ['示例雪岭', 81], ['示例冻湖', 72.8], ['示例裂隙', 66], ['示例断崖', 53.2], ['示例前哨', 44], ['示例矿井', 31.7], ['示例车站', 20], ['示例苔原', 9.5], ...['一', '二', '三', '四'].map(name => [`示例冰层${name}`, 0])]],
+          ['黎那汐塔', 49.86, [['拉古那', 100], ['悲叹墓岛', 85], ['拂风水畔', 77.7], ['黎乔利群岛', 100], ['阿维纽林神学院', 64], ['护生半岛', 58.1], ['贝奥海域', 40.4], ['里奥利海域', null], ['七丘', 36], ['巨石原', 22.5], ['分界山', 14], ['三王峰', 0], ['隐海试验场', 0], ['巡游天国', 0], ['卡庇托山麓', 0]]],
+          ['新联邦', 0, ['水牛岩', '大盐瑚泉', '无法地带', '荒弃平原', '旧伊甸', '潮汐之心', '沙中海渊'].map(name => [name, 0])], ['黑海岸', 100, [['黑海岸群岛', 100]]]].map(([name, progress, areas]) => ({ name, progress, areas: areas.map(([name, progress]) => ({ name, progress })) })),
+        { name: '示例新地区', progress: null, areas: [] }] },
       calabash: { level: 21, base_catch: '100%', catch_quality: 5, cur_exp: 21400, max_count: null },
       roles: roster(ROSTER, UID, now),
       combat: { ...own(), provenance: { endpoint: 'combat' }, tower: part(tower),
