@@ -1,28 +1,23 @@
 import { displayValue, rows } from '../../../endfield-reports.js'
 import { percentOf } from '../../../dashboard.js'
 import { displayBeijing } from '../../../time.js'
+import { dailyTasks } from '../../../overview-data.js'
+import { cycleCard, sortCards } from '../progress/model.js'
 
 export { displayValue as shown, rows, sourceName as nameOf } from '../../../endfield-reports.js'
 /** A source time in Beijing time; 未知 when the source gave none. */
 export const timeOf = value => value == null || value === '' ? '未知' : displayBeijing(value)
-export const pairOf = value => `${displayValue(value?.current ?? value?.count)} / ${displayValue(value?.total ?? value?.maximum)}`
-
-/** Daily, weekly and pass progress. `done` is only claimed by a complete and current reading. */
-export function progressRows(progress, outdated) {
-  return rows(progress).map((item, index) => {
-    const known = item.remaining != null, done = known && item.remaining === 0
-    return { key: item.id || index, label: item.name || item.title || '进度', current: item.cur ?? null, total: item.total ?? null, done: done && !outdated,
-      note: !known ? '' : done ? outdated ? '上次读取时已完成' : '已完成' : `${outdated ? '上次读取时' : ''}还需 ${item.remaining}` }
-  })
+export function pairOf(value) {
+  const current = value?.current ?? value?.count, total = value?.total ?? value?.maximum
+  return current == null && total == null ? '未知' : `${displayValue(current)} / ${displayValue(total)}`
 }
-/** One sentence about the open tasks. A task the source did not report is never counted as finished. */
-export function todoNote({ progress, todos } = {}, outdated) {
-  const open = rows(todos)
-  if (open.length) return `${outdated ? '上次读取时的' : ''}待办：${open.map(item => `${item.name || '任务'}还需 ${displayValue(item.remaining)}`).join('，')}。`
-  const known = new Set(rows(progress).filter(item => ['daily', 'weekly'].includes(item.id) && item.remaining != null).map(item => item.id))
-  if (todos == null || !known.size) return '任务进度未知。'
-  if (!(known.has('daily') && known.has('weekly'))) return '已同步的任务没有待办，其余进度未知。'
-  return outdated ? '上次读取时，每日和每周任务已完成。' : '每日和每周任务已完成。'
+
+/** Daily, weekly and pass progress as cards. 做完了 is only claimed by a complete reading of the day that runs now. */
+export function dayCards(progress, { snapshot, outdated, expired, now }) {
+  const tasks = dailyTasks([{ game_id: 'endfield' }], { endfield: { progress: { ...snapshot, payload: { schema_version: 1, items: progress } } } }, now)
+  const current = id => !outdated && !expired && !tasks.find(task => task.key === `endfield:${id}`)?.pending
+  return sortCards(rows(progress).map((item, index) => cycleCard({
+    key: item.id || index, name: item.name || item.title || '进度', period: { daily: '今天', weekly: '本周' }[item.id], value: item.cur, total: item.total, current: current(item.id) })))
 }
 
 // --- Regions -----------------------------------------------------------------------------------
@@ -38,6 +33,15 @@ export function collectionKinds(areas) {
   const kinds = new Map()
   for (const area of areas) for (const item of area.items) if (!kinds.has(item.key)) kinds.set(item.key, item.label)
   return [...kinds].map(([key, label]) => ({ key, label }))
+}
+/**
+ * How much of a region is collected, in percent. Without every total there is no share. Where only some
+ * counts are missing the known ones still give a lower bound, and `least` says so.
+ */
+export function regionShare(region) {
+  const items = areasOf(region).flatMap(area => rows(area.items)), known = items.filter(item => Number.isFinite(item.current)), total = items.reduce((sum, item) => sum + (item.total ?? NaN), 0)
+  if (!known.length || !(total > 0)) return { percent: null, least: false }
+  return { percent: Math.floor(Math.min(1, known.reduce((sum, item) => sum + item.current, 0) / total) * 100), least: known.length < items.length }
 }
 /** null: the source did not say how many settlements there are. */
 export const settlementCount = region => region.settlements_available === false ? null : region.settlements_available === true || rows(region.settlements).length ? rows(region.settlements).length : null

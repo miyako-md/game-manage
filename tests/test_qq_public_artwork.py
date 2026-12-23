@@ -476,3 +476,9 @@ def test_role_sheet_score_fields_survive_the_projection():
     contribution={'item_id':'echo:0:1','contribution_id':'crit_rate','observation_id':'sub_props:2','effective':True,'weight':'2'}
     projected=shared.project({'assessment':{'item_results':[{'item_id':'echo:0:1','contributions':[contribution]}]}},shared.ROLE)
     assert projected['assessment']['item_results'][0]['contributions'][0]==contribution
+
+
+def test_the_sites_own_pictures_do_not_reach_the_qq_card():
+    event={'name':'活动','start_at':NOW.isoformat(),'image_urls':[COVER],'own_images':['https://bbs-upload.tajiduo.com/own.jpg']}
+    data=shared.calendar_snapshot({'nte':row([event])},NOW)['display_data']['snapshots']['nte']['events']['payload'][0]
+    assert data['image_urls']==[COVER] and 'own_images' not in data

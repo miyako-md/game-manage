@@ -366,3 +366,14 @@ async def test_forced_public_poll_respects_bilibili_backoff_and_still_reads_othe
     assert adapter.calls == ['prepare', 'news', 'events']
     bili.data = {'status': 'ok', 'next_retry': time.time() + 30}
     assert (await q.poll('wuthering_waves', force=True, backfill=True))['bilibili'] == 'cooldown'
+
+
+def test_an_event_gets_the_picture_of_its_own_notice_beside_the_shared_ones():
+    q,store=query()
+    now=datetime.now(timezone.utc).isoformat()
+    save(store,'wuthering_waves','events',[{'name':name,'category':'武器活动唤取','start_at':now,'image_urls':['https://official.example/version.jpg']} for name in ('魇欲','喵呜')],now)
+    save(store,'wuthering_waves','announcement',[{'id':'1','title':'「魇欲」武器活动唤取','body':'正文','published_at':now,
+         'url':'https://official.example/1','images':['https://official.example/own.jpg']}],now)
+    first,second=q.read('wuthering_waves','events').payload
+    assert first['own_images']==['https://official.example/own.jpg'] and 'own_images' not in second
+    assert first['image_urls']==second['image_urls']==['https://official.example/version.jpg']

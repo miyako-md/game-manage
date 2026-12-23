@@ -1,7 +1,6 @@
 import { sectionsFor } from '../../search-index.js'
 import { lazyPage } from '@/app/lazy-page.js'
 
-// The tabs and their names are those search opens (search-index.js), so both always agree.
 const PAGES = {
   wuthering_waves: {
     profile: () => import('./wuwa/ProfileTab.vue'), roles: () => import('./wuwa/RolesTab.vue'), gacha: () => import('./wuwa/GachaTab.vue'),
@@ -19,12 +18,22 @@ const PAGES = {
   },
 }
 const COMPONENTS = Object.fromEntries(Object.entries(PAGES).map(([game, pages]) => [game, Object.fromEntries(Object.entries(pages).map(([tab, load]) => [tab, lazyPage(load)]))]))
+// Shorter names than the current site's, and the characters first. The rest keep the order they had.
+const LABELS = {
+  wuthering_waves: { gacha: '抽卡', exploration: '探索', resources: '资源', history: '成长', news: '公告' },
+  nte: { gacha: '抽卡', assets: '收藏', teams: '配队', news: '公告' },
+  endfield: { operators: '干员', gacha: '抽卡', regions: '地区', honor: '光荣之路', challenges: '挑战', news: '公告', map: '地图图鉴', blueprints: '蓝图' },
+}
+const FIRST = { wuthering_waves: ['roles', 'profile', 'combat', 'gacha'], nte: ['characters', 'overview', 'gacha', 'assets', 'teams'], endfield: ['operators', 'overview', 'ship', 'challenges', 'gacha', 'blueprints'] }
+/** The name of a tab here; search uses it too. */
+export const tabLabel = (game_id, id, label) => LABELS[game_id]?.[id] || label
 // Names used by older addresses and bookmarks.
 const ALIASES = { wuthering_waves: { characters: 'roles', overview: 'profile', all: 'profile' }, nte: { guides: 'characters' }, endfield: {} }
 
 /** The tabs a game shows with these capabilities: [{ id, label, component }]. */
 export function tabsFor(game_id, capabilities) {
-  const sections = sectionsFor({ game_id, capabilities }).map(([id, label]) => [id, label])
+  const place = ([id]) => { const at = FIRST[game_id].indexOf(id); return at < 0 ? 99 : at }
+  const sections = sectionsFor({ game_id, capabilities }).map(([id, label]) => [id, tabLabel(game_id, id, label)]).sort((a, b) => place(a) - place(b))
   if (game_id === 'nte') sections.push(['all', '全部'])
   return sections.map(([id, label]) => ({ id, label, component: COMPONENTS[game_id][id] }))
 }

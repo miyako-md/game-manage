@@ -249,7 +249,11 @@ class NteAdapter(BaseGameAdapter):
             if not events:
                 return FetchResult(ok=False, error='版本公告正文为空或无法解析活动，保留上次成功日历',
                                    error_kind='invalid_data')
-            events = [event.model_copy(update={'version_metadata':meta}) for event in events]
+            # Banner notices stand on this list only, and usually appear days before the version notice.
+            from game_assistant.sources.event_pictures import notice_picture
+            notices = [row.model_dump(mode='json') for row in tajiduo.parse_official_posts(raw)]
+            events = [event.model_copy(update={'version_metadata':meta, 'own_images':[
+                url for notice in notices if (url := notice_picture(event.model_dump(mode='json'), notice, 'nte'))]}) for event in events]
             return FetchResult(ok=True, payload=events)
         return await self._guarded_run(run)
 

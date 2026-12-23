@@ -1,26 +1,26 @@
 <script setup>
 import { computed } from 'vue'
-import Facts from '@/components/Facts.vue'
+import { ChevronDownIcon } from '@lucide/vue'
+import RolePart from '@/components/RolePart.vue'
+import RoleSkills from '@/components/RoleSkills.vue'
 import Artwork from './Artwork.vue'
 import { equipmentRows, tacticalItem } from './loadout.js'
 import { nameOf, rows, shown, timeOf } from './profile.js'
-/** Weapon, equipment, skills and tactical item of one operator, as the source reported them. */
+/** Skills, equipment, essence and tactical item of one operator, as the source reported them. Level and weapon stand above, in OperatorSheet.vue. */
 const props = defineProps({ operator: { type: Object, required: true } })
-const weapon = computed(() => props.operator.weapon || {}), gem = computed(() => weapon.value.gem || null), slots = computed(() => equipmentRows(props.operator)), skills = computed(() => rows(props.operator.skills)), tactical = computed(() => tacticalItem(props.operator.tactical_item))
-const facts = computed(() => [['等级', props.operator.level], ['潜能', props.operator.potential], ['精英阶段', props.operator.evolve_phase ?? props.operator.phase], ['获得时间', props.operator.obtained_at ? timeOf(props.operator.obtained_at) : null]])
+const gem = computed(() => props.operator.weapon?.gem || null), slots = computed(() => equipmentRows(props.operator)), tactical = computed(() => tacticalItem(props.operator.tactical_item))
+const skills = computed(() => rows(props.operator.skills).map(skill => ({ label: nameOf(skill), level: skill.level, note: skill.mastery != null ? `专精 ${skill.mastery}` : '' })))
+const LINE = 'flex min-h-11 items-center gap-3 border-b py-1.5'
 </script>
 <template>
-  <div class="flex flex-col gap-6">
-    <div class="flex gap-4"><Artwork portrait :operator="operator" class="h-52 w-40 text-3xl" /><Facts :rows="facts" class="flex-1 content-start" /></div>
-    <section><h3 class="border-b pb-1.5 font-semibold">武器与基质</h3>
-      <div class="flex items-center gap-3 border-b py-2.5"><Artwork :src="weapon.icon_url" :name="nameOf(weapon)" class="size-12" /><div class="min-w-0"><p class="font-medium [overflow-wrap:anywhere]">{{ nameOf(operator.weapon) }}</p><p class="text-muted-foreground text-[13px]">等级 {{ shown(weapon.level) }}，精炼 {{ shown(weapon.refine_level) }}，突破 {{ shown(weapon.breakthrough_level) }}</p></div></div>
-      <div class="flex items-start gap-3 border-b py-2.5"><Artwork :src="gem?.icon_url" name="基质" class="size-12" /><div class="min-w-0"><p class="font-medium">基质 {{ nameOf(gem) }}</p><ul v-if="rows(gem?.terms).length" class="text-[13px]"><li v-for="(term, index) in rows(gem.terms)" :key="index">{{ nameOf(term) }} <b :class="term.cost == null ? 'text-muted-foreground font-normal' : 'font-semibold'">{{ shown(term.cost) }}</b></li></ul></div></div>
-    </section>
-    <section><h3 class="border-b pb-1.5 font-semibold">装备</h3><ul><li v-for="slot in slots" :key="slot.key" class="flex items-center gap-3 border-b py-2"><Artwork :src="slot.item?.icon_url" :name="slot.item ? nameOf(slot.item) : slot.label" class="size-10" /><div class="min-w-0 flex-1"><p class="text-muted-foreground text-[13px]">{{ slot.label }}</p><p class="[overflow-wrap:anywhere]" :class="slot.item ? 'font-medium' : 'text-muted-foreground'">{{ slot.item ? nameOf(slot.item) : '来源没有提供这个槽位' }}</p></div><span v-if="slot.item" class="shrink-0">等级 {{ shown(slot.item.level) }}</span></li></ul></section>
-    <section><h3 class="border-b pb-1.5 font-semibold">技能</h3><p v-if="!skills.length" class="text-muted-foreground border-b py-2.5">技能资料未知。</p><ul v-else><li v-for="(skill, index) in skills" :key="skill.id || index" class="flex items-center gap-3 border-b py-2"><Artwork :src="skill.icon_url" :name="nameOf(skill)" class="size-10" /><span class="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{{ nameOf(skill) }}</span><span class="shrink-0 text-right">等级 {{ shown(skill.level) }}<span v-if="skill.mastery != null" class="text-muted-foreground block text-[13px]">专精 {{ skill.mastery }}</span></span></li></ul></section>
-    <section><h3 class="border-b pb-1.5 font-semibold">战术道具</h3><p v-if="!tactical" class="text-muted-foreground border-b py-2.5">来源没有提供战术道具，不能判断是否装备。</p><template v-else>
-      <div class="flex items-center gap-3 border-b py-2.5"><Artwork :src="tactical.icon_url" :name="tactical.name" class="size-10" /><div class="min-w-0"><p class="font-medium [overflow-wrap:anywhere]">{{ tactical.name }}</p><p class="text-muted-foreground text-[13px]">稀有度 {{ shown(tactical.rarity) }}</p></div></div>
-      <details v-if="tactical.effects.length" class="mt-2"><summary class="cursor-pointer font-medium">效果说明</summary><dl class="mt-1.5 flex flex-col gap-2"><div v-for="[label, value] in tactical.effects" :key="label"><dt class="text-muted-foreground text-[13px]">{{ label }}</dt><dd class="whitespace-pre-line [overflow-wrap:anywhere]">{{ value }}</dd></div></dl><p v-if="tactical.hasParameters" class="text-muted-foreground mt-2 text-[13px]">花括号里是来源的参数，没有代入数值。</p></details><p v-else class="text-muted-foreground mt-2 text-[13px]">来源没有提供效果说明。</p>
-    </template></section>
+  <div>
+    <!-- Nine levels and three of mastery. -->
+    <RolePart title="技能"><RoleSkills v-if="skills.length" :skills="skills" :top="12" /><p v-else class="text-muted-foreground">技能资料未知。</p></RolePart>
+    <RolePart title="装备"><ul class="border-t"><li v-for="slot in slots" :key="slot.key" :class="LINE"><span class="text-muted-foreground w-16 shrink-0">{{ slot.label }}</span><template v-if="slot.item"><Artwork v-if="slot.item.icon_url" :src="slot.item.icon_url" :name="nameOf(slot.item)" class="size-8" /><b class="min-w-0 flex-1 text-right font-bold [overflow-wrap:anywhere]">{{ nameOf(slot.item) }}</b><span class="text-muted-foreground w-14 shrink-0 text-right">{{ slot.item.level == null ? '未知' : `${slot.item.level} 级` }}</span></template><span v-else class="text-muted-foreground flex-1 text-right">来源没有提供这个槽位</span></li></ul></RolePart>
+    <RolePart title="基质与突破"><ul class="border-t"><li :class="LINE"><span class="text-muted-foreground w-16 shrink-0">基质</span><Artwork v-if="gem?.icon_url" :src="gem.icon_url" name="基质" class="size-8" /><span class="min-w-0 flex-1 text-right"><b class="font-bold">{{ nameOf(gem) }}</b><span v-for="(term, index) in rows(gem?.terms)" :key="index" class="text-muted-foreground block text-[13px]">{{ nameOf(term) }} {{ shown(term.cost) }}</span></span></li><li :class="LINE"><span class="text-muted-foreground flex-1">武器突破</span><b class="font-bold">{{ shown(operator.weapon?.breakthrough_level) }}</b></li></ul></RolePart>
+    <RolePart title="战术道具"><p v-if="!tactical" class="text-muted-foreground border-y py-2.5">来源没有提供战术道具，不能判断是否装备。</p>
+      <component :is="tactical.effects.length ? 'details' : 'div'" v-else class="group/item border-y"><component :is="tactical.effects.length ? 'summary' : 'p'" class="focus-visible:ring-ring/50 flex min-h-11 list-none items-center gap-3 rounded-sm outline-none focus-visible:ring-3 [&::-webkit-details-marker]:hidden" :class="tactical.effects.length && 'cursor-pointer'"><Artwork v-if="tactical.icon_url" :src="tactical.icon_url" :name="tactical.name" class="size-8" /><b class="min-w-0 flex-1 font-bold [overflow-wrap:anywhere]">{{ tactical.name }}</b><span class="text-muted-foreground">稀有度 {{ shown(tactical.rarity) }}</span><ChevronDownIcon v-if="tactical.effects.length" class="text-muted-foreground size-4 transition-transform group-open/item:rotate-180" aria-hidden="true" /></component>
+        <template v-if="tactical.effects.length"><dl class="flex flex-col gap-2 pb-3"><div v-for="[label, value] in tactical.effects" :key="label"><dt class="text-muted-foreground text-[13px]">{{ label }}</dt><dd class="whitespace-pre-line [overflow-wrap:anywhere]">{{ value }}</dd></div></dl><p v-if="tactical.hasParameters" class="text-muted-foreground pb-3 text-[13px]">花括号里是来源的参数，没有代入数值。</p></template><p v-else class="text-muted-foreground pb-2.5 text-[13px]">来源没有提供效果说明。</p></component></RolePart>
+    <p class="text-muted-foreground mt-5 flex justify-between gap-3 border-y py-2.5">获得时间<span :class="operator.obtained_at && 'text-foreground font-bold'">{{ operator.obtained_at ? timeOf(operator.obtained_at) : '未提供' }}</span></p>
   </div>
 </template>

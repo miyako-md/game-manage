@@ -2,19 +2,24 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { attendanceView } from './attendance.js'
 import { catalogueRows, detailsOf, searchRows } from './catalogue.js'
-import { challengeView } from './challenges.js'
+import { cardRows, challengeView } from './challenges.js'
 import { equipmentRows, tacticalItem } from './loadout.js'
-import { officersText, progressRows, settlementCount, todoNote } from './profile.js'
+import { dayCards, officersText, regionShare, settlementCount } from './profile.js'
 
-test('only a complete and current reading finishes a task; an unreported one is unknown', () => {
-  const task = (id, cur, remaining) => ({ id, name: id, cur, total: 100, remaining })
-  const [daily, weekly] = progressRows([task('daily', 100, 0), task('weekly', null, null)], false)
-  assert.deepEqual([daily.done, daily.note, weekly.done, weekly.note, weekly.current], [true, '已完成', false, '', null])
-  assert.deepEqual(progressRows([task('daily', 100, 0)], true).map(row => [row.done, row.note]), [[false, '上次读取时已完成']])
-  assert.equal(todoNote({ progress: [task('daily', null, null)], todos: [] }), '任务进度未知。')
-  assert.match(todoNote({ progress: [task('daily', 100, 0)], todos: [] }), /其余进度未知/)
-  assert.equal(todoNote({ progress: [task('daily', 100, 0), task('weekly', 100, 0)], todos: [] }), '每日和每周任务已完成。')
-  assert.match(todoNote({ progress: [task('daily', 60, 40)], todos: [task('daily', 60, 40)] }), /daily还需 40/)
+test('only a complete and current reading finishes a task; an unreported one takes no card', () => {
+  const task = (id, cur) => ({ id, name: id, cur, total: 100 }), at = time => Date.parse(`2026-12-${time}:00+08:00`)
+  const read = { snapshot: { fetched_at: '2026-12-22T23:00:00+08:00' }, now: at('22T23:30') }
+  const { main, missing } = dayCards([task('weekly', 60), task('daily', 100), task('battle_pass', null)], read)
+  assert.deepEqual([main.map(card => [card.period, card.status, card.done]), missing.map(card => card.name)], [[['今天', '做完了', true], ['本周', '还差 40', false]], ['battle_pass']])
+  assert.deepEqual(dayCards([task('daily', 100), task('weekly', 60)], { ...read, outdated: true }).main.map(card => [card.done, card.status]), [[false, '上次读取时已完成'], [false, '上次读取时还差 40']])
+  assert.deepEqual(dayCards([task('daily', 100), task('weekly', 60)], { ...read, now: at('23T05:00') }).main.map(card => [card.done, card.status]), [[false, '上次读取时已完成'], [false, '还差 40']], 'a day ends at 04:00')
+  assert.equal(dayCards([task('daily', 100)], { ...read, expired: true }).main[0].done, false)
+})
+
+test('the share of a region is a lower bound where counts are missing, and unknown without every total', () => {
+  const region = (...pairs) => ({ areas: [{ collections: pairs.map(([current, total], key) => ({ key, current, total })) }] })
+  assert.deepEqual([region([1, 3], [2, 3]), region([1, 3], [null, 3]), region([1, 3], [0, null]), region([null, 3]), region([0, 0]), {}].map(regionShare),
+    [{ percent: 50, least: false }, { percent: 16, least: true }, ...Array(4).fill({ percent: null, least: false })])
 })
 
 test('an empty list is a fact only when the source says so', () => {
@@ -35,16 +40,19 @@ test('attendance counts complete observations only, and an old answer does not s
   assert.deepEqual([wrapped.data.updated_at, wrapped.data.fetched_at], ['2026-10-15T00:00:00Z', '2026-10-16T00:00:00Z'])
 })
 
-test('each kind of challenge keeps its own reading; bars need enough numbers', () => {
+test('each kind of challenge keeps its own reading', () => {
   const report = (kind, extra) => ({ schema_version: 1, kind, supported: true, available: true, stale: false, fetched_at: '2026-10-21T01:00:00Z', records: [], honors: [], summary: {}, ...extra })
   const war = stars => ({ payload: { reports: [report('war', { records: stars.map((value, index) => ({ id: index, name: `赛季${index}`, stars: value, weeks: [] })) }), report('monument', { available: false, stale: true, fetched_at: null }), report('crisis', { stale: true })] } })
-  assert.deepEqual(challengeView(war([20, 10, 0, null]), 'war').records.map(record => record.bar), [100, 50, 0, null])
-  assert.deepEqual(challengeView(war([20, 10]), 'war').records.map(record => record.bar), [null, null])
   assert.deepEqual([challengeView(war([1]), 'monument').failed, challengeView(war([1]), 'monument').available], [true, false])
   assert.deepEqual([challengeView(war([1]), 'crisis').stale, challengeView(war([1]), 'crisis').available], [true, true])
   assert.equal(challengeView(null, 'war').available, false)
   const groups = [{ name: '组', stars: 2, stages: [{ passed: true }, { passed: false }, { passed: null }] }]
   assert.equal(challengeView({ payload: { reports: [report('monument', { records: [{ id: 'm', groups }] })] } }, 'monument').records[0].stages, '已通关 1，未通关 1，状态未知 1')
+  const rows = (kind, extra) => cardRows(challengeView({ payload: { reports: [report(kind, extra)] } }, kind), kind)
+  assert.deepEqual(rows('monument', { records: [{ id: 'm', name: '碑', groups }] }), [{ name: '碑', text: '已通关 ≥1 关', value: 1, max: 3, cleared: '≥1' }])
+  const season = (name, start_at, stars, weeks = []) => ({ id: name, name, start_at, stars, weeks })
+  assert.deepEqual(rows('war', { records: [season('旧', '2026-09-01T00:00:00Z', 9), season('新', '2026-10-01T00:00:00Z', null, [{ stars: 2, groups: [{ stages: [{ passed: true }, { passed: false }] }] }])] }).map(row => [row.name, row.note, row.text]), [['新', undefined, null], ['第 1 轮', '已通关 1 / 2 关', '2']], 'the newest season only')
+  assert.deepEqual([rows('crisis', { summary: { highest: 0, challenge_count: null } }), rows('crisis', {}), rows('war', {})], [[{ name: '历史最高值', text: '0' }], [], []])
 })
 
 test('a missing slot stays unknown, and effect texts lose only the verified colour markers', () => {

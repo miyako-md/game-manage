@@ -22,14 +22,20 @@ const demoCloud = () => ({ name: 'demo-cloud', async configureServer(server) {
   })
 } })
 
+/** The heavy face for titles comes in about a hundred small files by character, and the browser takes the few it
+    needs. The older .woff copies of each would only double the release. */
+const titleFont = () => ({ name: 'title-font', enforce: 'pre', transform: (code, id) => id.includes('noto-sans-sc/900.css') ? { code: code.replace(/, url\([^)]*\.woff\) format\('woff'\)/g, ''), map: null } : null })
+
 // The redesigned cloud site. It is built after vite.config.js, into the same dist: that build owns the
 // folder, public/, the OCR files and build-info.json, and this one only adds next.html and assets/web-*.
 // Two builds in turn also keep the peak memory at the larger of the two instead of their sum.
 export default defineConfig(({ mode }) => ({
-  plugins: [vue(), tailwindcss(), usedIcons(at('./node_modules/@lucide/vue/dist/esm/lucide-vue.mjs')), mode === 'demo' && demoCloud()],
+  plugins: [titleFont(), vue(), tailwindcss(), usedIcons(at('./node_modules/@lucide/vue/dist/esm/lucide-vue.mjs')), mode === 'demo' && demoCloud()],
   resolve: { alias: { '@lucide/vue/dist': at('./node_modules/@lucide/vue/dist'), '@': at('./src/web') } },
   build: {
     emptyOutDir: false, copyPublicDir: false,
+    // The server allows fonts from its own address only, so none may be written into the styles.
+    assetsInlineLimit: file => file.endsWith('.woff2') ? false : undefined,
     rolldownOptions: {
       input: { next: at('./next.html') },
       // Flat in assets/: the server caches that folder for good, and the installed updater keeps the

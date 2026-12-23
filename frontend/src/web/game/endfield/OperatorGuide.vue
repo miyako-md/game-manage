@@ -6,4 +6,4 @@ import { guideOf } from './guides.js'
 const props = defineProps({ name: { type: String, required: true }, operators: Array })
 const guide = computed(() => guideOf(props.name))
 </script>
-<template><GuideArticle v-if="guide" :guide="guide" :operators="operators" /><p v-else class="text-muted-foreground">还没有收录{{ name }}的攻略。</p></template>
+<template><GuideArticle v-if="guide" in-sheet :guide="guide" :operators="operators" /><p v-else class="text-muted-foreground">还没有收录{{ name }}的攻略。</p></template>

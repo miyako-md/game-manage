@@ -31,15 +31,16 @@ test('the overview says 未知 for what the source left out, and an older shape 
   await until(() => block('账号档案') && /示例鉴定师/.test(text(block('账号档案'))))
   assert.match(text(block('账号档案')), /房产3 \/ 8/); assert.match(text(block('账号档案')), /载具4 \/ 未知/)
   assert.match(text(block('成就')), /收藏未知 \/ 90/); assert.match(text(block('成就')), /引力61 \/ 53已达目标/)
-  assert.match(text(block('体力与日常')), /240 \/ 240 本性像素已满.*日常活跃100 \/ 100已完成/)
+  assert.match(text(block('日常和周常')), /今天日常活跃做完了.*本周周本还剩 2 次.*都市活力86 \/ 100/); assert.match(text(), /本性像素上限 240已满，不再恢复/)
+  assert.match(text(block('探索度')), /新赫兰1768 \/ 1500100%.*还没有公布目标的示例区域25 \/ 未知未知/)
   assert.ok(document.querySelector('[role=img][aria-label="载具：未知"]'), 'the meter names the unknown instead of drawing a zero')
   assert.match(text(block('社区名片')), /格式已经更新/); assert.doesNotMatch(text(), /旧格式名片/)
 })
 
 test('a failed reading keeps the old numbers but claims neither 已满 nor 已完成', async t => {
   await open(t, 'overview', cloud => { cloud.overrides['nte-1:stamina'] = { state: 'error', error: '来源没有响应', stale: true, fetched_at: '2026-01-01T08:00:00+08:00' } })
-  const stamina = await until(() => block('体力与日常') && /240/.test(text(block('体力与日常'))) && block('体力与日常'))
-  assert.match(text(stamina), /没有更新.*待更新/); assert.doesNotMatch(text(stamina), /已满|已完成/)
+  const day = await until(() => block('日常和周常') && /日常活跃/.test(text(block('日常和周常'))) && block('日常和周常'))
+  assert.match(text(day), /没有更新.*上次读取时已完成.*上次读取时还剩 2 次/); assert.doesNotMatch(text(), /已满|做完了/)
 })
 
 test('filters narrow the roster, and up to four characters stay chosen for comparison across them', async t => {
@@ -47,12 +48,14 @@ test('filters narrow the roster, and up to four characters stay chosen for compa
   await until(() => block('角色练度') && names().length === 15)
   assert.deepEqual(names().slice(1, 3), ['真红', '伊洛伊'], 'newest first'); assert.equal(names().at(-1), '编号未知的角色')
   const box = name => document.querySelector(`[aria-label="对比 ${name}"]`)
+  assert.ok(!box('真红'), 'a card opens its panel until choosing starts')
+  button('对比').click(); await pause()
   box('真红').click(); await pause()
   assert.equal(button('查看对比').disabled, true)
   await type('搜索角色', 'zaowu')
   assert.deepEqual(names(), ['早雾'])
   box('早雾').click(); await type('搜索角色', '')
-  await pick('按元素筛选', '暗属性')
+  button('暗').click(); await pause()
   assert.deepEqual(names(), ['安魂曲'])
   box('安魂曲').click(); await pause()
   button('清除筛选').click(); await pause()
@@ -91,13 +94,19 @@ test('a star changes only its own entry in what other tabs stored, and follows t
   assert.deepEqual(JSON.parse(localStorage.getItem(FAVORITES)), ['1076', '1003', '1075'])
 })
 
+test('the public guides stay in reach when the roster could not be read', async t => {
+  await open(t, 'characters', cloud => { cloud.overrides['nte-1:roles'] = { payload: null, fetched_at: null, state: 'auth_expired', error: 'auth_expired', stale: true } })
+  await until(() => /角色数据读取失败/.test(text())); assert.doesNotMatch(text(), /共 0 名/)
+  button('角色攻略').click(); await until(() => block('角色攻略')); assert.equal(location.hash, '#/game/nte?tab=guides')
+})
+
 test('a character opens beside the list, credits the unofficial weights and follows a new reading', async t => {
   const { cloud } = await open(t, 'characters')
   ;(await until(() => button('查看 早雾 的面板'))).click()
-  await until(() => sheet() && /异环工坊/.test(text(sheet().querySelector('section[aria-label="卡带与驱动"]'))), 'the score of the pieces')
-  assert.match(text(sheet()), /单件评分使用默认权重，非官方，权重配置来自：异环工坊/)
+  await until(() => sheet() && /异环工坊/.test(text(sheet())), 'the score of the pieces')
+  assert.match(text(sheet()), /默认评分，非官方.*默认权重，非官方。权重配置来自：异环工坊/)
   const pieces = all('section[aria-label="卡带与驱动"] li', sheet()).map(text)
-  assert.match(pieces[0], /等级 20116\.05 \/ 150SSS/); assert.match(pieces[4], /等级 未知/); assert.doesNotMatch(pieces[4], / \/ 20/)
+  assert.match(pieces[0], /116\.05 \/ 150 分SSS.*等级 20，满分 150/); assert.match(pieces[4], /等级 未知/); assert.doesNotMatch(pieces[4], / \/ 20|满分/)
   assert.doesNotMatch(text(sheet()), /效果说明|Effect2/)
   const entries = cloud.snapshots['nte-1'].roles.entries
   cloud.snapshots['nte-1'].roles = { schema_version: 1, entries: entries.map(role => role.id === '1003' ? { ...role, level: 81 } : role) }
@@ -106,6 +115,20 @@ test('a character opens beside the list, credits the unofficial weights and foll
   cloud.snapshots['nte-1'].roles = { schema_version: 1, entries: [] }
   button('更新显示').click()
   await until(() => /还没有角色/.test(text()) && (!sheet() || sheet().dataset.state === 'closed'), 'the sheet to close')
+})
+
+test('a panel is named after its character, takes the focus and gives it back to its card; a comparison asked for in it closes first', async t => {
+  await open(t, 'characters')
+  const card = await until(() => button('查看 早雾 的面板')); card.focus(); card.click(); await until(() => sheet()?.querySelector('section[aria-label="卡带与驱动"]'))
+  assert.equal(text(document.getElementById(sheet().getAttribute('aria-labelledby'))), '早雾'); assert.ok(document.getElementById(sheet().getAttribute('aria-describedby')))
+  await until(() => sheet().contains(document.activeElement), 'the focus in the panel')
+  const escape = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  const ask = button('和别人对比', sheet()); ask.focus(); ask.click(); await pause()
+  button('和真红对比', sheet()).click()
+  const table = await until(() => all('[role=dialog] table').find(element => /角色对比/.test(text(element.closest('[role=dialog]').querySelector('h2'))))); assert.deepEqual(all('thead th', table).slice(1).map(text), ['早雾', '真红'])
+  await until(() => table.closest('[role=dialog]').contains(document.activeElement), 'the focus in the comparison')
+  escape(); await until(() => !table.isConnected && document.activeElement === ask, 'the focus on the button of the panel')
+  escape(); await until(() => !sheet() && document.activeElement === card, 'the focus on the card')
 })
 
 test('?tab=guides opens the guides, stays in the address and leads back to the roster', async t => {
@@ -119,7 +142,9 @@ test('?tab=guides opens the guides, stays in the address and leads back to the r
   assert.deepEqual(all('li button[aria-current]', block('角色攻略')).map(element => text(element.querySelector('.font-medium:not([aria-hidden])'))), ['主角·零'])
   await type('查找攻略', '')
   button('查看我的早雾').click()
-  await until(() => sheet() && /我的面板/.test(text(sheet())))
+  await until(() => sheet()?.querySelector('section[aria-label="卡带与驱动"]'))
+  assert.equal(text(document.getElementById(sheet().getAttribute('aria-labelledby'))), '早雾')
+  assert.ok(button('培养攻略', sheet()), 'the panel is shown, the guide is one press away')
   location.hash = '#/game/nte?tab=characters'
   await until(() => block('角色练度'))
 })
@@ -142,10 +167,15 @@ test('a late guide source is dropped, a failed one says so, and a character with
   assert.equal(asked(cloud, /GET \/api\/public\/nte\/guides$/).length, 1, 'the catalog is read once')
 })
 
+/** One line of a panel that opens, by its title. */
+const fold = title => all('details').find(element => element.querySelector('summary h3') && text(element.querySelector('summary h3')) === title)
+
 test('community numbers never become a pity; the ledger shows a lower bound with ≥ and the unknown as unknown', async t => {
   const { cloud } = await open(t, 'gacha')
   await until(() => block('社区统计') && block('逐抽账本') && /≥7 抽/.test(text(block('逐抽账本'))))
-  assert.deepEqual(all('h2').map(text).slice(0, 5), ['抽卡规划', '社区统计', '逐抽账本', '分池统计', '逐抽记录'])
+  assert.deepEqual(all('h2').map(text), ['这一轮', '最近的 S 级', '抽卡规划', '社区统计', '逐抽账本'])
+  assert.ok(all('details', block('逐抽账本')).includes(fold('分池统计')) && fold('逐抽记录'), 'the records stand behind lines of the ledger')
+  assert.ok(all('details').every(element => !element.open), 'nothing is open at first')
   const community = text(block('社区统计'))
   assert.match(community, /不能用来推算保底/); assert.match(community, /弧盘研募803未知来源没有给出保底/); assert.match(community, /联动棋盘未知未知未知/)
   assert.doesNotMatch(community, /≥|当前垫抽 |距.{0,6}保底最多/)
@@ -158,10 +188,24 @@ test('community numbers never become a pity; the ledger shows a lower bound with
   assert.deepEqual(asked(cloud, /^POST .*refresh/), [`POST ${OWN}refresh/gacha`], 'only the community statistics are asked for')
 })
 
+test('the current round comes from the imported pulls alone; without them the averages of the community stand there', async t => {
+  const { cloud, visit } = await open(t, 'gacha')
+  const now = await until(() => block('这一轮'))
+  await until(() => /保底上限 90 抽/.test(text(now)))
+  assert.match(text(now), /12 抽没出 S 级.*最多还要78抽已有记录平均44抽/)
+  assert.deepEqual(all('li', block('最近的 S 级')).map(row => text(row.querySelector('p'))), ['真红', '伊洛伊', '明音', '海月', '浔'], 'characters lead, newest first')
+  cloud.routes[`GET ${OWN}nte/gacha/summary`] = () => ({ total_records: 0, pools: [], analytics: { pools: [] } })
+  visit('#/game/nte?tab=teams'); await until(() => block('官方配队')); visit('#/game/nte?tab=gacha')
+  const average = await until(() => block('平均出 S'))
+  assert.match(text(average), /53\.6 抽出一个 S 级.*近期评价一般过路人.*社区不提供当前垫抽，导入逐抽记录后能看到/); assert.doesNotMatch(text(average), /最多还要|没出 S/)
+  button('导入记录', average).click(); await until(sheet)
+})
+
 test('an empty ledger, a failed one and one that answers after leaving', async t => {
   let release
   const { cloud, visit } = await open(t, 'gacha', cloud => { cloud.routes[`GET ${OWN}nte/gacha/summary`] = () => ({ status: 503, body: { detail: '账本暂时不可用' } }) })
   await until(() => /账本读取失败账本暂时不可用/.test(text()))
+  assert.match(text(block('平均出 S')), /账本读取失败，暂时看不到当前垫抽/); assert.doesNotMatch(text(), /还没有(逐抽|抽卡)记录/)
   assert.doesNotMatch(text(block('逐抽账本')), /已保存|0 条/, 'nothing is claimed about an unread ledger')
   cloud.routes[`GET ${OWN}nte/gacha/summary`] = () => new Promise(resolve => { release = resolve })
   button('重新读取').click()
@@ -182,12 +226,12 @@ test('rows of one pool never stand under another one that could not be read', as
     const read = cloud.routes[`GET ${OWN}nte/gacha/records`] ?? fakeNte(cloud.now)[0].routes['GET nte/gacha/records']
     cloud.routes[`GET ${OWN}nte/gacha/records`] = (body, url) => broken ? 503 : read(body, url)
   })
-  await until(() => block('逐抽记录')?.querySelector('tbody tr'))
+  await until(() => fold('逐抽记录')?.querySelector('tbody tr'))
   broken = true
   const [first, second] = await (async () => { const trigger = document.querySelector('button[aria-label="逐抽记录的卡池"]'); trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); return until(() => { const found = all('[role=option]'); return found.length > 1 && found }) })()
   assert.ok(first); second.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
-  await until(() => /没有可以显示的记录/.test(text(block('逐抽记录'))))
-  assert.equal(block('逐抽记录').querySelector('tbody tr'), null)
+  await until(() => /没有可以显示的记录/.test(text(fold('逐抽记录'))))
+  assert.equal(fold('逐抽记录').querySelector('tbody tr'), null)
 })
 
 test('an import is written only after a preview and a confirmation; changing a statement voids the preview', async t => {
@@ -248,19 +292,31 @@ test('a large ledger is exported in parts from where the server stopped, and a r
 test('assets keep an unknown owner apart; details open beside the list and speak the words of the game', async t => {
   await open(t, 'assets')
   await until(() => block('载具') && /街道之星/.test(text(block('载具'))) && block('探索') && /新赫兰/.test(text(block('探索'))))
-  assert.match(text(block('房产')), /海景公寓早雾、娜娜莉、角色 1999，家具 ≥2 \/ 4已拥有/); assert.match(text(block('房产')), /状态没有提供的示例房产.*状态未知/)
-  assert.match(text(block('载具')), /4 \/ 未知 已拥有正在展示：街道之星/)
+  assert.match(text(block('房产')), /已拥有 3 \/ 8.*已入住 3 人海景公寓早雾、娜娜莉、角色 1999，家具 ≥2 \/ 4/); assert.match(text(block('房产')), /状态未知状态没有提供的示例房产/)
+  assert.match(text(block('载具')), /已拥有 4 \/ 未知.*街道之星展示中146极速/)
+  // What is not owned waits in a list of its own. A car the source says nothing about waits there too, but is counted and named apart.
+  const missing = block('载具').querySelector('details')
+  assert.match(text(missing), /^还没拥有的 4 辆，状态未知的 1 辆.*示例小电驴未拥有45极速/)
+  assert.match(text(missing), /资料不全的示例载具状态未知/); assert.match(text(missing), /花篮自行车未拥有$/, 'a placeholder below zero is no speed')
+  button('查找房产').click(); await pause()
   await pick('按拥有状态筛选房产', '未拥有')
-  assert.match(text(block('房产')), /显示 1 \/ 5 项/)
+  assert.match(text(block('房产')), /显示 1 \/ 5 项未拥有山间别墅$/)
+  button('收起房产的查找').click(); await pause()
+  assert.match(text(block('房产')), /海景公寓/)
+  button('查找载具').click(); await pause(); await type('搜索载具', '超跑')
+  assert.equal(block('载具').querySelector('details'), null); assert.match(text(block('载具')), /显示 1 \/ 9 项示例超跑未拥有267极速$/)
+  button('收起载具的查找').click(); await pause()
   all('button', block('载具')).find(element => /街道之星/.test(text(element))).click()
   await until(sheet)
-  assert.match(text(sheet()), /车辆耐久来源未说明.*制动40 \/ 未知.*轮胎装饰/); assert.doesNotMatch(text(sheet()), /evmt_tyre|paint-red|v008/)
+  assert.match(text(sheet()), /街道之星展示中.*极速146 km\/h.*车辆耐久来源未说明.*制动40 \/ 未知.*轮胎装饰/); assert.doesNotMatch(text(sheet()), /evmt_tyre|paint-red|v008/)
   assert.match(text(block('探索')), /新赫兰100%1768 \/ 1500已达目标/); assert.match(text(block('探索')), /港湾0%0 \/ 800/); assert.match(text(block('探索')), /示例区域—25 \/ 未知/)
 })
 
 test('official teams: search, a description kept as text, only safe pictures; empty and failed say so', async t => {
   const { cloud } = await open(t, 'teams', cloud => { cloud.snapshots['nte-1'].teams.entries[1] = { id: 'x', name: '示例组合', description: '<img onerror="bad">说明', icon_url: 'javascript:bad', image_urls: ['https://example.invalid/team.png', 'data:image/png,bad'] } })
   await until(() => block('官方配队') && /早雾配队/.test(text(block('官方配队'))))
+  // Only characters the words name stand in the picture; the second one is not in the title.
+  assert.match(text(all('li button', block('官方配队'))[0]), /^早雾残虹早雾配队2 张原图/)
   await type('搜索配队', '说明')
   all('li button', block('官方配队')).find(element => /示例组合/.test(text(element))).click()
   await until(sheet)
@@ -279,10 +335,11 @@ test('the page with everything follows the order of the tabs and leaves out what
   await until(() => block('载具') && block('角色练度') && block('账号档案') && block('公告与资讯'))
   const titles = all('h2').map(text), order = ['账号档案', '角色练度', '抽卡规划', '社区统计', '逐抽账本', '载具', '公告与资讯']
   assert.deepEqual(titles.filter(title => order.includes(title)), order)
-  assert.ok(!titles.some(title => ['体力与日常', '成就', '房产', '探索', '官方配队'].includes(title)))
+  assert.ok(!titles.some(title => ['日常和周常', '探索度', '成就', '房产', '探索', '官方配队'].includes(title)))
   // The two halves of the characters switch here without leaving this page.
-  const tab = all('[role=tab]').find(element => text(element) === '角色攻略')
-  tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); tab.click()
+  button('角色攻略', block('角色练度')).click()
   await until(() => block('角色攻略'))
+  assert.equal(location.hash, '#/game/nte?tab=all')
+  button('我的角色').click(); await until(() => block('角色练度'))
   assert.equal(location.hash, '#/game/nte?tab=all')
 })

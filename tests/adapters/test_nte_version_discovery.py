@@ -205,3 +205,19 @@ async def test_unversioned_independent_activity_uses_maintenance_window_not_firs
     result = await NteAdapter(Settings()).fetch(Capability.EVENTS)
     assert result.ok and {e.name for e in result.payload} == {'首周','后半程'}
     assert next(e for e in result.payload if e.name=='后半程').version is None
+
+
+@respx.mock
+async def test_a_banner_announced_before_the_version_notice_keeps_its_own_picture():
+    respx.get(BASE+'/apihub/wapi/getAllCommunity').respond(200,json=COMMUNITY_RAW)
+    # Three days before the version notice: too early for its dates to count, but the board it shows is the one that opens.
+    card={'postId':700002,'subject':'「测试棋盘」限定棋盘即将开启','createTime':1789880634502,
+          'content':'<p>可获得当期限定S级角色「测试角色」！</p>','images':[{'url':'https://bbs-upload.tajiduo.com/board.jpeg'}]}
+    respx.get(LIST).respond(200,json={'code':0,'data':{'posts':[*NOTICES['data']['posts'],card]}})
+    respx.get(DETAIL,params={'postId':'494294'}).respond(200,json={'code':0,'data':{'post':{
+        **NOTICES['data']['posts'][1],'content':NOTICE_BODY,'images':[{'url':'https://bbs-upload.tajiduo.com/version.jpeg'}]}}})
+    respx.get(DETAIL,params={'postId':'700002'}).respond(200,json={'code':0,'data':{'post':card}})
+    result=await NteAdapter(Settings()).fetch(Capability.EVENTS)
+    assert {row.name:row.own_images for row in result.payload}=={
+        '测试角色':['https://bbs-upload.tajiduo.com/board.jpeg'],'环期赠礼':[],'像素溢出':[]}
+    assert all(row.image_urls==['https://bbs-upload.tajiduo.com/version.jpeg'] for row in result.payload)

@@ -22,7 +22,7 @@ const rest = computed(() => { const parts = fieldsOf(profile.value, SHOWN); retu
 <template>
   <Sheet v-model:open="open">
     <SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-      <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="text-xl [overflow-wrap:anywhere]">{{ account.nickname || '账号档案' }}</SheetTitle><SheetDescription>来自库街区的账号资料。缺少的内容写“未提供”。</SheetDescription></SheetHeader>
+      <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="title text-xl [overflow-wrap:anywhere]">{{ account.nickname || '账号档案' }}</SheetTitle><SheetDescription>来自库街区的账号资料。缺少的内容写“未提供”。</SheetDescription></SheetHeader>
       <div class="line-wuthering_waves flex flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-5" tabindex="0" role="region" aria-label="账号资料">
         <Facts :rows="facts" wide />
         <section v-for="group in collections(profile)" :key="group.key"><h3 class="font-semibold">{{ group.title }}</h3><ShareBars v-if="group.rows" class="mt-1" :rows="group.rows" :label="group.title" unit=" 个" /><p v-else class="text-muted-foreground border-b py-2">未提供</p></section>
