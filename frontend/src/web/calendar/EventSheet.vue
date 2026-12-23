@@ -10,12 +10,11 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import EventPicture from '@/components/EventPicture.vue'
 import LineBadge from '@/components/LineBadge.vue'
 import Meter from '@/components/Meter.vue'
 import Notice from '@/components/Notice.vue'
 import OutLink from '@/components/OutLink.vue'
-import Picture from '@/components/Picture.vue'
-import { eventPictures } from '@/app/art.js'
 import { useWorkspace } from '@/app/workspace.js'
 import DeadlineOverride from './DeadlineOverride.vue'
 import { downloadCalendar, kindOf, timeLeft, withGeometry, zoneName } from './model.js'
@@ -64,7 +63,7 @@ const source = computed(() => safeUrl(event.value?.source_url))
   <Dialog :open="!!openedEvent" @update:open="open => { if (!open) closeEvent() }">
     <DialogContent :show-close-button="false" class="bg-card flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 text-[15px] shadow-2xl sm:max-w-[53.75rem]">
       <div v-if="event" class="min-h-0 flex-1 overflow-y-auto overscroll-contain" :class="'line-' + event.gameId">
-        <div class="bg-muted relative aspect-21/10 max-h-[40dvh] w-full overflow-hidden"><Picture :candidates="eventPictures(event, publicSnapshots)" class="size-full object-cover object-[50%_25%]" eager /><Meter v-if="progress != null" class="absolute inset-x-0 bottom-0 h-1 rounded-none" :value="Math.round(progress)" :max="100" :game="event.gameId" label="已经过去的时间" /></div>
+        <div class="bg-muted relative aspect-21/10 max-h-[40dvh] w-full overflow-hidden"><EventPicture :event="event" :snapshots="publicSnapshots" eager /><Meter v-if="progress != null" class="absolute inset-x-0 bottom-0 h-1 rounded-none" :value="Math.round(progress)" :max="100" :game="event.gameId" label="已经过去的时间" /></div>
         <div class="flex flex-col gap-3 px-4.5 pt-4.5 pb-6 md:px-7 md:pt-5.5 md:pb-7">
           <p class="text-muted-foreground flex items-center gap-2 text-sm"><LineBadge :game="event.gameId" />{{ event.gameName }}，{{ kindOf(event) }}</p>
           <DialogTitle class="title text-[1.375rem] leading-[1.28] [overflow-wrap:anywhere] md:text-[1.75rem]">{{ event.name || '未命名活动' }}</DialogTitle>

@@ -95,6 +95,12 @@ def test_boards_are_matched_by_what_the_notice_says_they_give():
     assert pictures.own_pictures(event('伊洛伊', '角色卡池'), [arc, board], 'nte') == []
 
 
+def test_a_board_without_a_usable_picture_has_none():
+    title, body = '「流形理论」限定棋盘即将开启', '可获得当期限定S级角色「妮夏」'
+    for bare in (notice(title, body=body, cover=[A]), notice(title, A.replace('.jpeg', '.gif'), body=body, cover=[A])):
+        assert pictures.notice_picture(event('妮夏', '角色卡池'), bare, 'nte') is None
+
+
 def test_a_return_shows_the_board_then_the_arc_then_the_gifts():
     back = notice('限定S级角色「伊洛伊」即将返场', A, B, C, body='可获得限定S级角色「伊洛伊」和限定S级弧盘「错误的门」！')
     assert pictures.notice_picture(event('伊洛伊', '角色卡池'), back, 'nte') == A

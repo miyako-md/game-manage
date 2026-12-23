@@ -294,10 +294,10 @@ test('assets keep an unknown owner apart; details open beside the list and speak
   await until(() => block('载具') && /街道之星/.test(text(block('载具'))) && block('探索') && /新赫兰/.test(text(block('探索'))))
   assert.match(text(block('房产')), /已拥有 3 \/ 8.*已入住 3 人海景公寓早雾、娜娜莉、角色 1999，家具 ≥2 \/ 4/); assert.match(text(block('房产')), /状态未知状态没有提供的示例房产/)
   assert.match(text(block('载具')), /已拥有 4 \/ 未知.*街道之星展示中146极速/)
-  // What is not owned waits in a list of its own; a car the source says nothing about is not among them.
+  // What is not owned waits in a list of its own. A car the source says nothing about waits there too, but is counted and named apart.
   const missing = block('载具').querySelector('details')
-  assert.match(text(missing), /^还没拥有的 4 辆.*示例小电驴未拥有45极速/); assert.doesNotMatch(text(missing), /资料不全/)
-  assert.match(text(block('载具')), /资料不全的示例载具状态未知/); assert.match(text(missing), /花篮自行车未拥有$/, 'a placeholder below zero is no speed')
+  assert.match(text(missing), /^还没拥有的 4 辆，状态未知的 1 辆.*示例小电驴未拥有45极速/)
+  assert.match(text(missing), /资料不全的示例载具状态未知/); assert.match(text(missing), /花篮自行车未拥有$/, 'a placeholder below zero is no speed')
   button('查找房产').click(); await pause()
   await pick('按拥有状态筛选房产', '未拥有')
   assert.match(text(block('房产')), /显示 1 \/ 5 项未拥有山间别墅$/)

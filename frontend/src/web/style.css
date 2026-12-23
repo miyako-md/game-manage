@@ -218,6 +218,11 @@
 .seg-item:disabled { opacity: 0.5; }
 }
 
+/* A row that slides fades out on the right while there is more. Where the browser has no scroll timeline it just slides. */
+@property --more { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes more { 0%, 94% { --more: 2.25rem; } 100% { --more: 0px; } }
+.seg, .slide { -webkit-mask: linear-gradient(90deg, #000 calc(100% - var(--more)), transparent calc(100% + 0.01px)); mask: linear-gradient(90deg, #000 calc(100% - var(--more)), transparent calc(100% + 0.01px)); animation: more linear both; animation-timeline: scroll(self inline); }
+
 /* The row a stop on the line map leads to. */
 @keyframes flash-row { from { background: color-mix(in oklab, var(--line, var(--foreground)) 22%, transparent); } to { background: transparent; } }
 .flash-row { animation: flash-row 1.6s ease-out; }

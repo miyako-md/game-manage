@@ -16,7 +16,7 @@ export function garageOf(entries, showId) {
   const speed = entry => Number(topSpeed(entry)?.value ?? -1)
   const beside = [...(display ? [display] : []), ...owned.sort((a, b) => speed(b) - speed(a))].slice(0, 4)
   const rest = ownedFirst(entries.filter(entry => !beside.includes(entry)))
-  return { display, beside, rest: rest.filter(entry => entry.owned !== false), missing: rest.filter(entry => entry.owned === false) }
+  return { display, beside, rest: rest.filter(entry => entry.owned === true), missing: rest.filter(entry => entry.owned !== true) }
 }
 /** What is known of a house's furniture. Pieces the source says nothing about make the count a lower bound. */
 export function furnitureOf(entry) {

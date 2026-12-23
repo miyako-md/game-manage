@@ -22,7 +22,7 @@ import { useSources } from './sources.js'
 
 const { skland, hypergryph, profile, report, outdated, now } = useSources()
 const overview = computed(() => report.value.overview || {}), base = computed(() => overview.value.base || {})
-const cards = computed(() => dayCards(overview.value.progress, outdated.value))
+const cards = computed(() => dayCards(overview.value.progress, { snapshot: profile.value, outdated: outdated.value, expired: ['expired', 'auth_expired'].includes(skland.value?.account.state) || profile.value?.poll_status?.state === 'auth_expired', now: now.value }))
 const regions = computed(() => rows(report.value.regions?.items).map((region, index) => ({ key: region.id || index, name: nameOf(region), note: `等级 ${shown(region.level)}`, ...regionShare(region) })))
 const training = computed(() => report.value.training?.summary || {})
 const counts = computed(() => [

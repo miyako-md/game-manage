@@ -7,10 +7,13 @@ import { equipmentRows, tacticalItem } from './loadout.js'
 import { dayCards, officersText, regionShare, settlementCount } from './profile.js'
 
 test('only a complete and current reading finishes a task; an unreported one takes no card', () => {
-  const task = (id, cur) => ({ id, name: id, cur, total: 100 })
-  const { main, missing } = dayCards([task('weekly', 60), task('daily', 100), task('battle_pass', null)], false)
+  const task = (id, cur) => ({ id, name: id, cur, total: 100 }), at = time => Date.parse(`2026-12-${time}:00+08:00`)
+  const read = { snapshot: { fetched_at: '2026-12-22T23:00:00+08:00' }, now: at('22T23:30') }
+  const { main, missing } = dayCards([task('weekly', 60), task('daily', 100), task('battle_pass', null)], read)
   assert.deepEqual([main.map(card => [card.period, card.status, card.done]), missing.map(card => card.name)], [[['今天', '做完了', true], ['本周', '还差 40', false]], ['battle_pass']])
-  assert.deepEqual(dayCards([task('daily', 100), task('weekly', 60)], true).main.map(card => [card.done, card.status]), [[false, '上次读取时已完成'], [false, '上次读取时还差 40']])
+  assert.deepEqual(dayCards([task('daily', 100), task('weekly', 60)], { ...read, outdated: true }).main.map(card => [card.done, card.status]), [[false, '上次读取时已完成'], [false, '上次读取时还差 40']])
+  assert.deepEqual(dayCards([task('daily', 100), task('weekly', 60)], { ...read, now: at('23T05:00') }).main.map(card => [card.done, card.status]), [[false, '上次读取时已完成'], [false, '还差 40']], 'a day ends at 04:00')
+  assert.equal(dayCards([task('daily', 100)], { ...read, expired: true }).main[0].done, false)
 })
 
 test('the share of a region is a lower bound where counts are missing, and unknown without every total', () => {

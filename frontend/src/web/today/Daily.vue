@@ -9,7 +9,7 @@ import { gameAddress } from '@/app/router.js'
 const props = defineProps({ cards: { type: Array, required: true }, rows: { type: Array, required: true } })
 const games = computed(() => props.cards.map(card => {
   const rows = props.rows.filter(row => row.game === card.game_id && row.kind === '日常'), current = rows.filter(row => row.group !== 'pending'), open = current.filter(row => !row.done).length
-  return { ...card, rows, finished: !!current.length && !open, note: !current.length ? '待更新' : open ? `还差 ${open} 项` : '都做完了' }
+  return { ...card, rows, finished: current.length === rows.length && !open, note: open ? `还差 ${open} 项` : !current.length ? '待更新' : current.length < rows.length ? '部分待更新' : '都做完了' }
 }).filter(card => card.rows.length))
 const nameOf = row => row.total == null ? row.title.replace(/剩余$/, '') : row.title
 const words = row => row.detail.replace(/^每[日周]，/, '').replace(/^剩/, '还剩')

@@ -23,10 +23,10 @@ export const averages = view => view.pools.filter(pool => pool.average != null).
 /** The S pulls the community lists. Without a limit of the pool, its own rating says how lucky one was. */
 export const communityPulls = (view, icons) => view.pulls.map(row => {
   const item = /^fork_/.test(String(row.entry.item_id ?? '')), art = nteArt(row.name)
-  return { name: row.name, vague: row.name === '名称待核验', item, count: row.pity, cap: row.guarantee, luck: row.guarantee ? undefined : { short: 'early', long: 'late' }[row.tone], pictures: [art, ...pullPictures(row.entry, icons)].filter(Boolean) }
+  return { name: row.name, vague: row.name === '名称待核验', item, count: row.pity, cap: row.guarantee, luck: row.guarantee ? undefined : { short: 'early', long: 'late' }[row.tone], ...item ? { pictures: [art, ...pullPictures(row.entry, icons)].filter(Boolean) } : { pictures: [art].filter(Boolean), faces: pullPictures(row.entry, icons) } }
 })
 
 /** The reader's own S characters, for a page without any pull to show. */
-export const ownedCards = (roles, limit = 5) => list(roles).filter(role => role.quality === 'S' && nteArt(role.name)).slice(0, limit).map(role => ({ name: role.name, note: role.awaken_level == null ? '' : `觉醒 ${role.awaken_level}`, pictures: [nteArt(role.name), ...rolePictures(role)].filter(Boolean) }))
+export const ownedCards = (roles, limit = 5) => list(roles).filter(role => role.quality === 'S' && nteArt(role.name)).slice(0, limit).map(role => ({ name: role.name, note: role.awaken_level == null ? '' : `觉醒 ${role.awaken_level}`, pictures: [nteArt(role.name)], faces: rolePictures(role) }))
 /** The S pulls of the imported ledger, for an account the community card lists none for. */
 export const ledgerPulls = (summary, rules) => list(summary?.analytics?.pools).flatMap(pool => list(pool.events).map(event => ({ name: event.name || '名称待核验', vague: !event.name, item: resetReward(pool.id) === 'arc', count: event.interval > 0 ? event.interval : null, cap: rules?.[RULES[pool.id]]?.hard ?? null, time: event.time || '', pictures: [nteArt(event.name), nteRewardIcon({ name: event.name })].filter(Boolean) }))).sort((a, b) => b.time.localeCompare(a.time))

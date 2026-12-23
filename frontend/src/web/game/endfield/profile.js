@@ -1,6 +1,7 @@
 import { displayValue, rows } from '../../../endfield-reports.js'
 import { percentOf } from '../../../dashboard.js'
 import { displayBeijing } from '../../../time.js'
+import { dailyTasks } from '../../../overview-data.js'
 import { cycleCard, sortCards } from '../progress/model.js'
 
 export { displayValue as shown, rows, sourceName as nameOf } from '../../../endfield-reports.js'
@@ -11,9 +12,13 @@ export function pairOf(value) {
   return current == null && total == null ? '未知' : `${displayValue(current)} / ${displayValue(total)}`
 }
 
-/** Daily, weekly and pass progress as cards. 做完了 is only claimed by a complete and current reading. */
-export const dayCards = (progress, outdated) => sortCards(rows(progress).map((item, index) => cycleCard({
-  key: item.id || index, name: item.name || item.title || '进度', period: { daily: '今天', weekly: '本周' }[item.id], value: item.cur, total: item.total, current: !outdated })))
+/** Daily, weekly and pass progress as cards. 做完了 is only claimed by a complete reading of the day that runs now. */
+export function dayCards(progress, { snapshot, outdated, expired, now }) {
+  const tasks = dailyTasks([{ game_id: 'endfield' }], { endfield: { progress: { ...snapshot, payload: { schema_version: 1, items: progress } } } }, now)
+  const current = id => !outdated && !expired && !tasks.find(task => task.key === `endfield:${id}`)?.pending
+  return sortCards(rows(progress).map((item, index) => cycleCard({
+    key: item.id || index, name: item.name || item.title || '进度', period: { daily: '今天', weekly: '本周' }[item.id], value: item.cur, total: item.total, current: current(item.id) })))
+}
 
 // --- Regions -----------------------------------------------------------------------------------
 const COLLECTIONS = [['puzzles', '醚质'], ['chests', '宝箱'], ['equipment_chests', '装备制造模板'], ['pieces', '维修灵感点'], ['blackboxes', '协议采录桩']]

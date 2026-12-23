@@ -26,21 +26,23 @@ test('what has no countdown keeps its words', t => {
   assert.equal(tag(t, { end_at: at(now + 200 * hour) }, now + 73 * hour, now + 200 * hour), '3 天后开始')
 })
 
-test('a wide picture of the event is shown whole, a stand-in fills the frame', async t => {
+test('an own picture keeps its subject in every frame; one too small for it gives way to the stand-in', async t => {
   const size = (element, width, height) => { for (const [key, value] of Object.entries({ offsetWidth: width, offsetHeight: height, clientWidth: width, clientHeight: height })) Object.defineProperty(element, key, { configurable: true, value }) }
   const observers = [], real = globalThis.ResizeObserver, own = window.ResizeObserver
-  class Observer { constructor(call) { this.call = call } observe(element) { observers.push(() => this.call([{ target: element, contentRect: { width: 320, height: 180 } }])) } unobserve() {} disconnect() {} }
+  let frame = [320, 180]
+  class Observer { constructor(call) { this.call = call } observe(element) { observers.push(() => this.call([{ target: element, contentRect: { width: frame[0], height: frame[1] } }])) } unobserve() {} disconnect() {} }
   globalThis.ResizeObserver = window.ResizeObserver = Observer; t.after(() => { globalThis.ResizeObserver = real; window.ResizeObserver = own })
-  const load = async (event, width, height, big) => {
-    mount(t, EventPoster, { event: { gameId: 'nte', name: '活动', start_at: at(now - hour), ...event }, now, start: now - hour, big }); const root = document.body.lastElementChild; size(root.querySelector('.bg-muted'), 320, 180)
+  const load = async (event, width, height, room = [320, 180]) => {
+    frame = room; show(t, event, now - hour); const root = document.body.lastElementChild, box = root.querySelector('[data-look]'); size(box, ...room)
     await nextTick(); observers.splice(0).forEach(run => run())
     const image = root.querySelector('img'); Object.defineProperty(image, 'naturalWidth', { value: width }); Object.defineProperty(image, 'naturalHeight', { value: height }); image.dispatchEvent(new window.Event('load')); await nextTick()
-    return [...root.querySelector('.bg-muted').querySelectorAll('img')].map(item => item.className.includes('object-contain') ? 'whole' : item.className.includes('blur') ? 'blurred' : 'filled')
+    return [box.dataset.look, box.querySelectorAll('img').length, [...box.querySelectorAll('img')].at(-1).getAttribute('src').startsWith(OWN) ? 'own' : 'stand-in']
   }
-  assert.deepEqual(await load({ own_images: [OWN] }, 1650, 300), ['blurred', 'whole'])
-  assert.deepEqual(await load({ own_images: [OWN] }, 1920, 1080), ['filled'])
-  assert.deepEqual(await load({}, 1512, 400), ['filled'])
-  assert.deepEqual(await load({ own_images: [OWN] }, 150, 48), ['blurred', 'whole'], 'small posters keep even a small picture')
-  assert.deepEqual(await load({ own_images: [OWN] }, 150, 48, true), ['filled'])
-  assert.match(document.body.lastElementChild.querySelector('img').getAttribute('src'), /^\/api\/art\//)
+  assert.deepEqual(await load({ own_images: [OWN] }, 1920, 1080), ['fill', 1, 'own'])
+  assert.deepEqual(await load({ own_images: [OWN] }, 1650, 300), ['flat', 2, 'own'])
+  assert.deepEqual(await load({ own_images: [OWN] }, 450, 84), ['flat', 2, 'own'])
+  assert.deepEqual(await load({ own_images: [OWN] }, 264, 84), ['whole', 2, 'own'])
+  assert.deepEqual(await load({ own_images: [OWN] }, 450, 84, [640, 360]), ['coarse', 1, 'stand-in'], 'the large poster')
+  assert.deepEqual(await load({ own_images: [OWN] }, 1650, 300, [640, 360]), ['flat', 2, 'own'])
+  assert.deepEqual(await load({}, 1512, 400), ['fill', 1, 'stand-in'])
 })

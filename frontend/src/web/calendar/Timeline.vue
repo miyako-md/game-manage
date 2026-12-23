@@ -53,7 +53,7 @@ defineExpose({ showToday })
     <div class="relative" :style="{ width: total + 'px', '--view': view ? view + 'px' : '100%' }">
       <div class="num text-muted-foreground flex h-[50px] border-b text-center text-[13.5px] leading-tight" aria-hidden="true">
         <span v-for="cell in range.days" :key="cell.timestamp" class="shrink-0 pt-6" :class="cell.timestamp === browserDayStart(now) ? 'bg-now text-background rounded-t-md' : cell.weekend && 'bg-foreground/5'" :style="{ width: day + 'px' }">{{ cell.day }}</span>
-        <span v-for="month in months" :key="month.index" class="absolute top-1.5" :style="{ left: month.index * day + 'px', width: month.days * day + 'px' }"><small class="sticky left-0 block w-fit pl-1 font-sans text-xs font-bold whitespace-nowrap" :class="month.today ? 'text-background' : 'text-foreground'">{{ month.month }} 月</small></span>
+        <span v-for="month in months" :key="month.index" class="absolute top-1.5" :style="{ left: month.index * day + 'px', width: month.days * day + 'px' }"><small class="sticky left-0 block w-fit rounded-sm px-1 font-sans text-xs font-bold whitespace-nowrap" :class="month.today ? 'bg-now text-background' : 'text-foreground'">{{ month.month }} 月</small></span>
       </div>
       <i v-if="nowAt >= 0 && nowAt <= total" class="bg-now pointer-events-none absolute top-[50px] bottom-0 z-1 w-0.5" :style="{ left: nowAt + 'px' }" aria-hidden="true" />
       <section v-for="lane in lanes" :key="lane.game" class="border-b pt-3.5 pb-2 last:border-b-0" :class="'line-' + lane.game" :aria-label="gameOf(lane.game).display_name">

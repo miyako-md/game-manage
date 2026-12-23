@@ -96,7 +96,7 @@ def _nte_pool(event, article, title, pictures):
     """Boards and their notices carry different names; the notice says which S-class item the board gives."""
     kind = {'角色卡池': '角色', '弧盘研募': '弧盘'}.get(event.get('category'))
     body, name = article.get('body') or '', key(event.get('name'))
-    if not kind or not name:
+    if not kind or not name or not pictures:
         return None
     given = {key(found) for found in re.findall(rf'限定S级{kind}「([^」]+)」', body)}
     if given != {name}:

@@ -10,6 +10,7 @@ import { ownedText } from './model.js'
 const props = defineProps({ entries: { type: Array, required: true }, showId: [String, Number], showName: String })
 defineEmits(['open'])
 const garage = computed(() => garageOf(props.entries, props.showId))
+const folded = computed(() => { const gone = garage.value.missing.filter(entry => entry.owned === false).length, unknown = garage.value.missing.length - gone; return [gone && `还没拥有的 ${gone} 辆`, unknown && `状态未知的 ${unknown} 辆`].filter(Boolean).join('，') })
 </script>
 <template>
   <div class="flex flex-col gap-2.5 md:gap-4">
@@ -31,7 +32,7 @@ const garage = computed(() => garageOf(props.entries, props.showId))
     </div>
     <CarGrid v-if="garage.rest.length" :entries="garage.rest" :show-id="showId" @open="entry => $emit('open', entry)" />
     <details v-if="garage.missing.length">
-      <summary class="panel focus-visible:ring-ring/50 cursor-pointer px-4 py-3 font-medium outline-none focus-visible:ring-3">还没拥有的 {{ garage.missing.length }} 辆</summary>
+      <summary class="panel focus-visible:ring-ring/50 cursor-pointer px-4 py-3 font-medium outline-none focus-visible:ring-3">{{ folded }}</summary>
       <CarGrid class="mt-2.5 md:mt-4" :entries="garage.missing" @open="entry => $emit('open', entry)" />
     </details>
   </div>

@@ -15,7 +15,7 @@ test('a top speed keeps the digits of the source; a placeholder or a missing one
 test('the garage shows the car on display and the fastest owned ones first, and every car once', () => {
   const cars = [car('slow', true, '45'), car('gone', false, '300'), car('unknown', null, '400'), car('show', true, '90'), car('fast', true, '210 km/h'), car('mid', true, '120'), car('mute', true), car('last', true, '30')]
   const garage = garageOf(cars, 'show')
-  assert.deepEqual([garage.display.id, ids(garage.beside), ids(garage.rest), ids(garage.missing)], ['show', ['show', 'fast', 'mid', 'slow'], ['mute', 'last', 'unknown'], ['gone']])
+  assert.deepEqual([garage.display.id, ids(garage.beside), ids(garage.rest), ids(garage.missing)], ['show', ['show', 'fast', 'mid', 'slow'], ['mute', 'last'], ['unknown', 'gone']])
   const none = garageOf(cars, null)
   assert.equal(none.display, null); assert.deepEqual(ids(none.beside), ['fast', 'mid', 'show', 'slow'])
   assert.deepEqual(ids(garageOf([car('gone', false, '1')], 'elsewhere').beside), [])
