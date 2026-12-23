@@ -20,6 +20,6 @@ async function refresh() { if (await load(true) && !data.value?.news?.error) toa
 <template>
   <div class="flex flex-col gap-4">
     <Notice v-if="error && !site" title="官网公告读取失败">{{ error }}下面是其他来源的内容。</Notice>
-    <ArticleList :snapshots="[site, snapshots.news, snapshots.announcement]" :now="now"><template v-if="isAdmin" #actions><Button size="sm" variant="outline" :disabled="busy" @click="refresh"><Spinner v-if="busy" data-icon="inline-start" /><RefreshCwIcon v-else data-icon="inline-start" />刷新资讯</Button></template></ArticleList>
+    <ArticleList game="endfield" :snapshots="[site, snapshots.news, snapshots.announcement]" :now="now"><template v-if="isAdmin" #actions><Button size="sm" variant="outline" :disabled="busy" @click="refresh"><Spinner v-if="busy" data-icon="inline-start" /><RefreshCwIcon v-else data-icon="inline-start" />刷新资讯</Button></template></ArticleList>
   </div>
 </template>
