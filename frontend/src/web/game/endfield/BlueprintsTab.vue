@@ -79,18 +79,18 @@ async function download() {
       <p v-if="!data && busy" role="status" class="panel text-muted-foreground flex items-center gap-2 px-4 py-5"><Spinner />正在读取蓝图</p>
       <div v-else-if="data && !items.length" class="panel grid overflow-hidden sm:grid-cols-[1fr_1.1fr]">
         <div class="flex flex-col items-start justify-center gap-1.5 px-5 py-6 max-sm:order-last md:px-8 md:py-12"><h3 class="title text-xl md:text-2xl">还没有收藏蓝图</h3><p class="text-muted-foreground max-w-prose">把游戏里的蓝图分享码存到这里，要用的时候一点就能复制。</p><Button class="mt-3 bg-(--line) text-(--line-on) hover:bg-(--line)/85" @click="edit(null)"><PlusIcon data-icon="inline-start" />添加蓝图</Button></div>
-        <div class="relative min-h-44 overflow-hidden md:min-h-72"><Picture :candidates="[sceneArt('endfield-echo'), heroArt('endfield')]" class="absolute inset-0 size-full object-cover object-[50%_24%]" /></div>
+        <div class="relative min-h-44 overflow-hidden md:min-h-72"><Picture :candidates="[sceneArt('endfield-figure'), heroArt('endfield')]" class="absolute inset-0 size-full object-cover object-[50%_42%]" /></div>
       </div>
       <ul v-else-if="items.length" class="grid items-stretch gap-3 md:gap-4 lg:grid-cols-2">
         <li v-for="(item, index) in items" :key="item.id" class="panel flex items-start gap-x-3.5 gap-y-3 px-4 py-4 max-sm:flex-wrap md:px-5">
-          <span class="num mt-0.5 shrink-0 bg-(--line)/15 px-2 py-0.5 text-sm text-(--line-text)" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+          <span class="num mt-0.5 min-w-7 shrink-0 bg-(--line)/15 px-1.5 py-0.5 text-center text-sm text-(--line-text)" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
           <div class="min-w-0 flex-1">
             <h3 class="text-base leading-snug font-semibold [overflow-wrap:anywhere]">{{ item.name }}</h3>
             <p v-if="item.notes" class="text-muted-foreground mt-0.5 line-clamp-3 text-[13px] whitespace-pre-line [overflow-wrap:anywhere]">{{ item.notes }}</p>
             <code class="bg-muted num mt-2 inline-block max-w-full border px-2.5 py-1 text-[15px] leading-snug tracking-wide text-(--line-text) select-all"><span class="line-clamp-2 break-all" :title="item.code">{{ item.code }}</span></code>
             <p role="status" class="text-[13px]" :class="failed === item.id ? 'mt-2' : 'sr-only'">{{ failed === item.id ? '浏览器不让自动复制，请选中上面的分享码手动复制。' : copied === item.id ? '分享码已复制' : '' }}</p>
           </div>
-          <div class="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:pl-12 sm:flex-col sm:items-end">
+          <div class="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:pl-[2.625rem] sm:flex-col sm:items-end">
             <Button variant="outline" :class="copied === item.id && 'border-(--line)/60 bg-(--line)/15 text-(--line-text) hover:bg-(--line)/20 hover:text-(--line-text)'" :aria-label="`${copied === item.id ? '已复制' : '复制'}“${item.name}”的分享码`" @click="copy(item)"><CheckIcon v-if="copied === item.id" data-icon="inline-start" /><CopyIcon v-else data-icon="inline-start" />{{ copied === item.id ? '已复制' : '复制' }}</Button>
             <div class="flex max-sm:ml-auto"><Button size="icon-sm" variant="ghost" class="text-muted-foreground pointer-coarse:size-11" :disabled="working" :aria-label="`编辑“${item.name}”`" @click="edit(item)"><PencilIcon /></Button><Button size="icon-sm" variant="ghost" class="text-muted-foreground pointer-coarse:size-11" :disabled="working" :aria-label="`删除“${item.name}”`" @click="remove(item)"><Trash2Icon /></Button></div>
           </div>

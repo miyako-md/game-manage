@@ -222,3 +222,21 @@ test('a blueprint is deleted only after a yes, and a failed save keeps what was 
   delete cloud.routes[path]
   save(); await until(() => !sheet() && /新蓝图/.test(main()))
 })
+
+test('a code that cannot be copied says how to take it by hand, and an empty notebook offers the first entry', async t => {
+  const cloud = cloudOf(), written = []
+  let allowed = true
+  const before = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { if (!allowed) throw new Error('denied'); written.push(value) } } })
+  t.after(() => before ? Object.defineProperty(navigator, 'clipboard', before) : delete navigator.clipboard)
+  await open(t, 'blueprints', cloud)
+  await until(() => button('复制“紧凑产线”的分享码')); button('复制“紧凑产线”的分享码').click()
+  await until(() => button('已复制“紧凑产线”的分享码')); assert.deepEqual(written, ['EFO01-EXAMPLE-0001'])
+  allowed = false; button('复制“药剂装配，自动补料”的分享码').click()
+  await until(() => /请选中上面的分享码手动复制/.test(main()))
+  assert.equal(button('已复制“紧凑产线”的分享码'), undefined)
+  cloud.routes['GET /api/accounts/acc-sk/roles/sk-1/endfield/blueprints'] = { items: [] }
+  button('删除“紧凑产线”').click(); await until(() => question.open); settleQuestion(true)
+  await until(() => /还没有收藏蓝图/.test(main()))
+  button('添加蓝图').click(); await until(() => sheet()); assert.match(words(sheet()), /名称和分享码必须填写/)
+})

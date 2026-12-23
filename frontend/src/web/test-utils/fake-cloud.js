@@ -76,7 +76,7 @@ export function fakePublic(now) {
         event('示例限定棋盘', '限定棋盘', day(-5, 11), day(16, 5, 59)), event('城市巡游双倍掉落', '资源双倍', day(-1, 5), day(3, 4, 59), { participation: '城市等级 20' }),
         event('异象调查周', '限时活动', day(4, 11), day(18, 4, 59)), event('版本登录礼', '签到福利', day(-5, 11), day(21, 23, 59), { end_precision: 'estimated', end_estimated: true, end_basis: '按上一版本的时长推算' }),
       ],
-      news: news([['已知问题与修复进度', 9], ['1.6 版本更新说明', 60, { images: ['https://yh.wanmei.com/images/main260326/brand0-1.jpg'] }], ['娜娜莉角色介绍', 90]]), version: '1.6',
+      news: news([['已知问题与修复进度', 9], ['1.6 版本更新说明', 60, { images: ['https://yh.wanmei.com/images/main260326/brand3-1.jpg'] }], ['娜娜莉角色介绍', 90]]), version: '1.6',
     },
     endfield: {
       events: [
