@@ -1,10 +1,11 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { StarIcon } from '@lucide/vue'
 import { DAY_MS, isEstimatedEnd } from '../../calendar.js'
-import { eventPictures } from '@/app/art.js'
-import { until } from '@/app/format.js'
+import { eventPictures, ownPictures } from '@/app/art.js'
 import { gameOf } from '@/app/games.js'
+import { timeLeft, withGeometry } from '@/calendar/model.js'
 import LineBadge from './LineBadge.vue'
 import Meter from './Meter.vue'
 import Picture from './Picture.vue'
@@ -13,15 +14,21 @@ import Picture from './Picture.vue'
 const props = defineProps({ event: { type: Object, required: true }, snapshots: { type: Object, default: () => ({}) }, now: { type: Number, required: true }, start: Number, end: Number, when: { type: String, default: '' }, big: Boolean, mark: { type: Object, default: () => ({}) } })
 defineEmits(['open'])
 const estimated = computed(() => isEstimatedEnd(props.event)), upcoming = computed(() => props.start != null && props.start > props.now), over = computed(() => props.end != null && props.end <= props.now)
-// A deadline that was never published gets no countdown.
-const tag = computed(() => upcoming.value ? `${until(props.start, props.now)}开始` : props.event.permanent ? '永久开放' : props.end == null ? '截止未公布' : over.value ? '已结束' : `${estimated.value ? '预计' : ''}剩 ${until(props.end, props.now).replace(/后$/, '')}`)
+// The schedule's own words, so both say the same: no countdown to a deadline never published, no hours when only the day is known.
+const shaped = computed(() => props.event.geometry ? props.event : withGeometry(props.event, { start: props.now, end: props.now + DAY_MS }, props.now))
+const tag = computed(() => upcoming.value || props.end != null ? timeLeft(shaped.value, props.now).replace('，开始时间未公布', '') : props.event.permanent ? '永久开放' : '截止未公布')
 const hot = computed(() => !upcoming.value && !over.value && !estimated.value && !props.event.permanent && props.end != null && props.end - props.now < 2 * DAY_MS)
 const share = computed(() => upcoming.value || props.start == null || props.end == null || props.end <= props.start ? null : Math.min(100, (props.now - props.start) / (props.end - props.start) * 100))
+// An own picture often is a wide strip with its title in it. When the frame would cut much of it, it is shown whole over a blurred copy.
+const pictures = computed(() => eventPictures(props.event, props.snapshots)), frame = useTemplateRef('frame'), { width, height } = useElementSize(frame), shown = ref(null)
+const whole = computed(() => { if (!shown.value || !width.value || !height.value) return false; const ratio = shown.value.ratio / (width.value / height.value); return Math.min(ratio, 1 / ratio) < .8 })
+function loaded({ target }) { const own = ownPictures(props.event).includes(target.getAttribute('src')); shown.value = own && target.naturalHeight ? { ratio: target.naturalWidth / target.naturalHeight } : null }
 </script>
 <template>
   <button type="button" class="panel group/poster focus-visible:ring-ring/50 relative flex w-full overflow-hidden text-left outline-none focus-visible:ring-3" :class="['line-' + event.gameId, big ? 'flex-col' : 'sm:flex-col', mark.done && 'opacity-60']" @click="$emit('open', event)">
-    <span class="bg-muted relative block overflow-hidden" :class="big ? 'aspect-video min-h-0 w-full flex-auto' : 'w-[42%] shrink-0 sm:aspect-video sm:w-full'">
-      <Picture :candidates="eventPictures(event, snapshots)" class="absolute inset-0 size-full object-cover object-[50%_25%] transition-transform duration-500 group-hover/poster:scale-[1.04]" />
+    <span ref="frame" class="bg-muted relative block overflow-hidden" :class="big ? 'aspect-video min-h-0 w-full flex-auto' : 'w-[42%] shrink-0 sm:aspect-video sm:w-full'">
+      <Picture v-if="whole" :candidates="pictures" class="absolute inset-0 size-full scale-125 object-cover opacity-60 blur-xl" />
+      <Picture :candidates="pictures" class="absolute inset-0 size-full transition-transform duration-500 group-hover/poster:scale-[1.04]" :class="whole ? 'object-contain' : 'object-cover object-[50%_25%]'" @load="loaded" />
       <span class="absolute top-2 right-2 rounded-full px-2.5 py-0.5 text-[13px] font-semibold text-white md:top-3 md:right-3" :class="[hot ? 'bg-[#c42b1c]' : 'bg-black/75', big && 'md:px-3.5 md:py-1 md:text-base']">{{ tag }}</span>
     </span>
     <span class="flex min-w-0 flex-1 gap-3 px-3.5 pt-2.5 pb-4" :class="big ? 'flex-none md:px-5 md:pt-4 md:pb-5' : 'sm:px-4 sm:pt-3 sm:pb-4'">

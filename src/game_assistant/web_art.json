@@ -1043,10 +1043,10 @@
   "event-endfield-1d7-monument": {
    "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.6861e3.png",
    "box": [
-    430,
+    500,
     0,
-    1910,
-    832
+    1900,
+    787
    ],
    "width": 1200,
    "flat": true
