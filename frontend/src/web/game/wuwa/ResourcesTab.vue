@@ -58,11 +58,11 @@ const note = computed(() => current.value?.fetched_at ? `读取于 ${readAt(curr
         </div>
         <div v-if="data.copy_writing || list(data.item_list).length || data.recommend" class="panel mt-3.5 grid gap-3 px-4 py-4 md:mt-[18px] md:px-5">
         <p v-if="data.copy_writing" class="max-w-prose">{{ data.copy_writing }}</p>
-        <details v-if="list(data.item_list).length"><summary class="cursor-pointer font-medium">全部资源类别和明细</summary>
+        <details v-if="list(data.item_list).length"><summary class="cursor-pointer font-medium pointer-coarse:py-[11px]">全部资源类别和明细</summary>
           <table v-if="categories" class="mt-2 w-full text-left"><caption class="sr-only">全部资源类别</caption><thead class="text-muted-foreground text-[13px]"><tr class="border-b"><th scope="col" class="py-2 font-normal">类别</th><th scope="col" class="w-28 text-right font-normal">数量</th><th scope="col" class="hidden pl-8 font-normal sm:table-cell">来源明细</th></tr></thead><tbody><tr v-for="(row, index) in categories" :key="index" class="border-b align-top"><th scope="row" class="py-2 font-normal">{{ row.type || '未知类别' }}<span class="text-muted-foreground block text-[13px] sm:hidden">{{ list(row.detail).map(item => `${item.type || '未知来源'} ${count(item.num)}`).join('，') || '没有明细' }}</span></th><td class="py-2 text-right font-semibold">{{ count(row.num) }}</td><td class="hidden py-2 pl-8 sm:table-cell" :class="!list(row.detail).length && 'text-muted-foreground'">{{ list(row.detail).map(item => `${item.type || '未知来源'} ${count(item.num)}`).join('，') || '没有明细' }}</td></tr></tbody></table>
           <FieldTree v-else class="mt-2" :data="data.item_list" />
         </details>
-        <details v-if="data.recommend"><summary class="cursor-pointer font-medium">{{ data.recommend.post_title || '来源的推荐说明' }}</summary><p class="mt-2 max-w-prose whitespace-pre-wrap [overflow-wrap:anywhere]">{{ data.recommend.content || '没有正文。' }}</p></details>
+        <details v-if="data.recommend"><summary class="cursor-pointer font-medium pointer-coarse:py-[11px]">{{ data.recommend.post_title || '来源的推荐说明' }}</summary><p class="mt-2 max-w-prose whitespace-pre-wrap [overflow-wrap:anywhere]">{{ data.recommend.content || '没有正文。' }}</p></details>
         </div>
       </template>
     </Block>

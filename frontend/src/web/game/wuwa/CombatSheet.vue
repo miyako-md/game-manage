@@ -43,7 +43,7 @@ const bossText = boss => !boss.best ? `${boss.records.length} 个难度，没有
             <StarBar class="mt-1.5" :value="zone.all_score" :max="zone.max_score" game="wuthering_waves" :label="zone.name + '的得分'" />
             <ul class="mt-2"><li v-for="(challenge, number) in zone.challenges" :key="number" class="border-b py-3">
               <p class="flex items-baseline justify-between gap-3"><span class="font-medium [overflow-wrap:anywhere]">{{ challenge.challenge_name || `挑战 ${number + 1}` }}</span><span class="shrink-0"><b :class="challenge.score == null ? 'text-muted-foreground font-normal' : 'font-semibold'">{{ challenge.score == null ? '得分未知' : count(challenge.score) }}</b><span class="ml-3" :class="challenge.rank == null ? 'text-muted-foreground' : 'font-semibold text-(--line-text)'">{{ challenge.rank == null ? '未评级' : challenge.rank }}</span></span></p>
-              <div v-for="half in halvesOf(challenge)" :key="half.name" class="mt-2 grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3"><span class="text-muted-foreground text-[13px]">{{ half.name }}<br />{{ half.score == null ? '得分未知' : `${count(half.score)} 分` }}</span><TeamList :team="half.team" :names="names" /></div>
+              <div v-for="half in halvesOf(challenge)" :key="half.name" class="mt-2 grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3"><span class="text-muted-foreground text-[13px]">{{ half.name }}<br />{{ half.score == null ? '得分未知' : `${count(half.score)} 分` }}</span><TeamList :team="half.team" :names="names" /></div>
             </li></ul>
             <p v-if="!zone.challenges.length" class="text-muted-foreground border-b py-3">来源没有提供关卡记录。</p>
           </section>
