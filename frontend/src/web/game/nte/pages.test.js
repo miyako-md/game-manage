@@ -48,12 +48,14 @@ test('filters narrow the roster, and up to four characters stay chosen for compa
   await until(() => block('角色练度') && names().length === 15)
   assert.deepEqual(names().slice(1, 3), ['真红', '伊洛伊'], 'newest first'); assert.equal(names().at(-1), '编号未知的角色')
   const box = name => document.querySelector(`[aria-label="对比 ${name}"]`)
+  assert.ok(!box('真红'), 'a card opens its panel until choosing starts')
+  button('对比').click(); await pause()
   box('真红').click(); await pause()
   assert.equal(button('查看对比').disabled, true)
   await type('搜索角色', 'zaowu')
   assert.deepEqual(names(), ['早雾'])
   box('早雾').click(); await type('搜索角色', '')
-  await pick('按元素筛选', '暗属性')
+  button('暗').click(); await pause()
   assert.deepEqual(names(), ['安魂曲'])
   box('安魂曲').click(); await pause()
   button('清除筛选').click(); await pause()
@@ -92,13 +94,19 @@ test('a star changes only its own entry in what other tabs stored, and follows t
   assert.deepEqual(JSON.parse(localStorage.getItem(FAVORITES)), ['1076', '1003', '1075'])
 })
 
+test('the public guides stay in reach when the roster could not be read', async t => {
+  await open(t, 'characters', cloud => { cloud.overrides['nte-1:roles'] = { payload: null, fetched_at: null, state: 'auth_expired', error: 'auth_expired', stale: true } })
+  await until(() => /角色数据读取失败/.test(text())); assert.doesNotMatch(text(), /共 0 名/)
+  button('角色攻略').click(); await until(() => block('角色攻略')); assert.equal(location.hash, '#/game/nte?tab=guides')
+})
+
 test('a character opens beside the list, credits the unofficial weights and follows a new reading', async t => {
   const { cloud } = await open(t, 'characters')
   ;(await until(() => button('查看 早雾 的面板'))).click()
-  await until(() => sheet() && /异环工坊/.test(text(sheet().querySelector('section[aria-label="卡带与驱动"]'))), 'the score of the pieces')
-  assert.match(text(sheet()), /单件评分使用默认权重，非官方，权重配置来自：异环工坊/)
+  await until(() => sheet() && /异环工坊/.test(text(sheet())), 'the score of the pieces')
+  assert.match(text(sheet()), /默认评分，非官方.*默认权重，非官方。权重配置来自：异环工坊/)
   const pieces = all('section[aria-label="卡带与驱动"] li', sheet()).map(text)
-  assert.match(pieces[0], /等级 20116\.05 \/ 150SSS/); assert.match(pieces[4], /等级 未知/); assert.doesNotMatch(pieces[4], / \/ 20/)
+  assert.match(pieces[0], /116\.05 \/ 150 分SSS.*等级 20，满分 150/); assert.match(pieces[4], /等级 未知/); assert.doesNotMatch(pieces[4], / \/ 20|满分/)
   assert.doesNotMatch(text(sheet()), /效果说明|Effect2/)
   const entries = cloud.snapshots['nte-1'].roles.entries
   cloud.snapshots['nte-1'].roles = { schema_version: 1, entries: entries.map(role => role.id === '1003' ? { ...role, level: 81 } : role) }
@@ -107,6 +115,20 @@ test('a character opens beside the list, credits the unofficial weights and foll
   cloud.snapshots['nte-1'].roles = { schema_version: 1, entries: [] }
   button('更新显示').click()
   await until(() => /还没有角色/.test(text()) && (!sheet() || sheet().dataset.state === 'closed'), 'the sheet to close')
+})
+
+test('a panel is named after its character, takes the focus and gives it back to its card; a comparison asked for in it closes first', async t => {
+  await open(t, 'characters')
+  const card = await until(() => button('查看 早雾 的面板')); card.focus(); card.click(); await until(() => sheet()?.querySelector('section[aria-label="卡带与驱动"]'))
+  assert.equal(text(document.getElementById(sheet().getAttribute('aria-labelledby'))), '早雾'); assert.ok(document.getElementById(sheet().getAttribute('aria-describedby')))
+  await until(() => sheet().contains(document.activeElement), 'the focus in the panel')
+  const escape = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  const ask = button('和别人对比', sheet()); ask.focus(); ask.click(); await pause()
+  button('和真红对比', sheet()).click()
+  const table = await until(() => all('[role=dialog] table').find(element => /角色对比/.test(text(element.closest('[role=dialog]').querySelector('h2'))))); assert.deepEqual(all('thead th', table).slice(1).map(text), ['早雾', '真红'])
+  await until(() => table.closest('[role=dialog]').contains(document.activeElement), 'the focus in the comparison')
+  escape(); await until(() => !table.isConnected && document.activeElement === ask, 'the focus on the button of the panel')
+  escape(); await until(() => !sheet() && document.activeElement === card, 'the focus on the card')
 })
 
 test('?tab=guides opens the guides, stays in the address and leads back to the roster', async t => {
@@ -120,7 +142,9 @@ test('?tab=guides opens the guides, stays in the address and leads back to the r
   assert.deepEqual(all('li button[aria-current]', block('角色攻略')).map(element => text(element.querySelector('.font-medium:not([aria-hidden])'))), ['主角·零'])
   await type('查找攻略', '')
   button('查看我的早雾').click()
-  await until(() => sheet() && /我的面板/.test(text(sheet())))
+  await until(() => sheet()?.querySelector('section[aria-label="卡带与驱动"]'))
+  assert.equal(text(document.getElementById(sheet().getAttribute('aria-labelledby'))), '早雾')
+  assert.ok(button('培养攻略', sheet()), 'the panel is shown, the guide is one press away')
   location.hash = '#/game/nte?tab=characters'
   await until(() => block('角色练度'))
 })
@@ -313,8 +337,9 @@ test('the page with everything follows the order of the tabs and leaves out what
   assert.deepEqual(titles.filter(title => order.includes(title)), order)
   assert.ok(!titles.some(title => ['日常和周常', '探索度', '成就', '房产', '探索', '官方配队'].includes(title)))
   // The two halves of the characters switch here without leaving this page.
-  const tab = all('[role=tab]').find(element => text(element) === '角色攻略')
-  tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); tab.click()
+  button('角色攻略', block('角色练度')).click()
   await until(() => block('角色攻略'))
+  assert.equal(location.hash, '#/game/nte?tab=all')
+  button('我的角色').click(); await until(() => block('角色练度'))
   assert.equal(location.hash, '#/game/nte?tab=all')
 })

@@ -107,9 +107,9 @@ test('the roster keeps unknown values, and the sheet follows the operator opened
   cloud.routes['GET /api/accounts/acc-sk/roles/sk-1/endfield/skland/operators/op-01'] = () => new Promise(resolve => { release = () => resolve({ operator: { name: '伊冯', weapon: { name: '迟到的武器' } } }) })
   await open(t, 'operators', cloud)
   const roster = await until(() => operators())
-  assert.match(text([...roster.children].find(card => /示例干员乙/.test(text(card)))), /精英阶段 未知，潜能 未知近卫，未知等级未知/)
+  assert.match(text([...roster.children].find(card => /示例干员乙/.test(text(card)))), /精英阶段 未知，潜能 未知等级未知近卫，未知/)
   assert.match(main(), /已记录干员13.*来源干员数14.*已知等级均值49\.4.*12 名有等级记录/)
-  type(document.querySelector('[aria-label=查找干员]'), '示例干员'); await until(() => /显示 6 \/ 13 名/.test(main()))
+  type(document.querySelector('[aria-label=查找干员]'), '示例干员'); await until(() => /筛选出 6 名，共 13 名/.test(main()))
   type(document.querySelector('[aria-label=查找干员]'), ''); await later()
   button('伊冯，查看配装').click(); await until(() => release)
   button('关闭', sheet()).click(); await until(() => !sheet())
@@ -122,6 +122,15 @@ test('the roster keeps unknown values, and the sheet follows the operator opened
   button('洁尔佩塔，查看配装').click()
   await until(() => /示例长枪/.test(words(sheet())))
   assert.match(words(sheet()), /正在显示上次读取的配装/); assert.match(words(sheet()), /配装没有更新/)
+})
+
+test('the sheet of an operator is named after it, takes the focus, closes with Escape and gives the focus back to its card', async t => {
+  await open(t, 'operators')
+  const card = await until(() => button('洁尔佩塔，查看配装')); card.focus(); card.click(); await until(() => /示例长枪/.test(words(sheet())))
+  assert.equal(text(document.getElementById(sheet().getAttribute('aria-labelledby'))), '洁尔佩塔'); assert.ok(document.getElementById(sheet().getAttribute('aria-describedby')))
+  await until(() => sheet().contains(document.activeElement), 'the focus in the sheet')
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  await until(() => !sheet() && document.activeElement === card, 'the focus on the card')
 })
 
 test('lower bounds read ≥ and stay out of the averages; weapons have their own scale and count', async t => {

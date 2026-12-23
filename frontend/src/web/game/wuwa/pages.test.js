@@ -9,7 +9,6 @@ const later = (ms = 40) => new Promise(resolve => setTimeout(resolve, ms))
 const main = () => text(document.getElementById('main')), sheet = () => document.querySelector('[role=dialog]')
 const asked = (cloud, pattern) => cloud.requests.filter(request => pattern.test(request))
 const fill = (selector, value) => { const field = document.querySelector(selector); field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })) }
-const showTab = name => [...document.querySelectorAll('[role=tab]')].find(tab => text(tab) === name).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
 async function pick(label, wanted) {
   document.querySelector(`button[aria-label="${label}"], button#${CSS.escape(label)}`).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
   const option = await until(() => [...document.querySelectorAll('[role=option]')].find(item => text(item).includes(wanted)), `the option ${wanted}`)
@@ -56,7 +55,7 @@ test('the roster is filtered and searched, and says so when nothing is left', as
   await open(t, 'roles')
   const names = () => [...document.querySelectorAll('[aria-label^=角色列表] .role-name')].map(text)
   assert.equal(names().length, 14); assert.match(main(), /等级分布1 位未知，没有计入/)
-  await pick('属性', '衍射'); assert.equal(names().length, 4); assert.match(main(), /筛选出 4 位，共 14 位/)
+  button('衍射').click(); await later(); assert.equal(names().length, 4); assert.match(main(), /筛选出 4 位，共 14 位/)
   await pick('排序', '共鸣链优先'); assert.equal(names()[0], '维里奈')
   fill('input[aria-label=搜索角色]', 'changli'); await later(); assert.deepEqual(names(), []); assert.match(main(), /没有符合条件的角色/)
   button('清除筛选').click(); await later(); assert.equal(names().length, 14)
@@ -76,13 +75,22 @@ test('a panel shows its character only: a late answer to the one closed before i
   await until(() => /总 COST 12/.test(text(sheet())))
   // The last echo has no substats, so the set has no score while the other four do.
   await until(() => /整套声骸还不能评分，下面是单件的分数/.test(text(sheet())))
-  assert.match(text(sheet()), /默认权重，非官方。权重来自 XWUID/); assert.match(text(sheet()), /角.*38\.52 \/ 50等级 SS/); assert.match(text(sheet()), /副词条未提供/)
+  assert.match(text(sheet()), /默认权重，非官方。权重来自 XWUID/); assert.match(text(sheet()), /角.*38\.52 \/ 50 分SS/); assert.match(text(sheet()), /副词条未提供/)
+})
+
+test('a panel is named after its character, takes the focus, closes with Escape and gives the focus back to its card', async t => {
+  await open(t, 'roles')
+  const card = button('今汐'); card.focus(); card.click(); await until(() => /总 COST 12/.test(text(sheet() || document.body)))
+  assert.equal(text(document.getElementById(sheet().getAttribute('aria-labelledby'))), '今汐'); assert.ok(document.getElementById(sheet().getAttribute('aria-describedby')))
+  await until(() => sheet().contains(document.activeElement), 'the focus in the panel')
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  await until(() => !sheet() && document.activeElement === card, 'the focus on the card')
 })
 
 test('the guide opens without the private panel, compares with the last seen weapon and names every source', async t => {
   await open(t, 'roles', cloud => { cloud.routes[`GET ${ROLE}wuwa/roles/1304`] = 502 })
   button('今汐').click(); await until(() => /面板读取失败/.test(text(sheet() || document.body)))
-  showTab('培养攻略')
+  button('培养攻略', sheet()).click()
   await until(() => /武器推荐.*已核对原帖/.test(text(sheet())) && sheet().querySelector('[aria-label=已佩戴]'))
   assert.match(text(sheet()), /配队，按你拥有的角色数排序/); assert.match(text(sheet()), /社区里的新攻略.*检索到 2 篇/)
   for (const link of sheet().querySelectorAll('article a')) { assert.match(link.href, /^https:\/\/www\.kurobbs\.com\/forum\/post\/\d+$/); assert.equal(link.rel, 'noopener noreferrer') }
