@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import Block from '@/components/Block.vue'
 import DataState from '@/components/DataState.vue'
 import { readAt } from '@/app/format.js'
-import GameIcon from './GameIcon.vue'
+import RoleCard from '@/components/RoleCard.vue'
+import { tintOf, wuwaArt } from '@/app/art.js'
 import GuideBrowser from './GuideBrowser.vue'
 import RoleSheet from './RoleSheet.vue'
 import ShareBars from './ShareBars.vue'
@@ -42,27 +43,25 @@ function openOwn(role) { browsing.value = false; selected.value = role }
 </script>
 <template>
   <DataState :snapshot="snaps.roles" name="角色" empty-text="没有角色记录" :now="now">
-    <div class="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <Block title="角色" :note="`读取于 ${readAt(snaps.roles.fetched_at, now)}`">
+    <div class="flex flex-col gap-8">
+      <Block title="角色" plain :note="`读取于 ${readAt(snaps.roles.fetched_at, now)}`">
         <template #actions><Button size="sm" variant="outline" @click="browsing = true"><BookOpenIcon data-icon="inline-start" />公开攻略</Button></template>
-        <dl class="flex flex-wrap gap-x-8 gap-y-2 pb-3"><div v-for="[label, number] in facts" :key="label"><dt class="text-muted-foreground text-[13px]">{{ label }}</dt><dd class="text-xl font-semibold">{{ number }}</dd></div></dl>
-        <div class="flex flex-wrap items-center gap-2 border-y py-2.5" role="search">
+        <dl class="flex flex-wrap gap-x-8 gap-y-2 pb-4"><div v-for="[label, number] in facts" :key="label"><dt class="text-muted-foreground text-[13px]">{{ label }}</dt><dd class="text-xl font-semibold">{{ number }}</dd></div></dl>
+        <div class="mb-4 flex flex-wrap items-center gap-2" role="search">
           <InputGroup class="h-8 w-full sm:w-56"><InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon><InputGroupInput v-model="search" type="search" aria-label="搜索角色" placeholder="名称、别名、拼音或首字母" /></InputGroup>
           <Select v-for="filter in filters" :key="filter.label" v-model="filter.state.value"><SelectTrigger size="sm" :aria-label="filter.label"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">{{ filter.all }}</SelectItem><SelectItem v-for="[id, label] in filter.options" :key="id" :value="id">{{ label }}</SelectItem></SelectGroup></SelectContent></Select>
           <Select v-model="sort"><SelectTrigger size="sm" aria-label="排序"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="[id, label] in SORTS" :key="id" :value="id">{{ label }}</SelectItem></SelectGroup></SelectContent></Select>
           <Button v-if="filtered" size="sm" variant="link" @click="clear">清除筛选</Button>
           <span class="text-muted-foreground ml-auto text-[13px]" role="status">{{ filtered ? `筛选出 ${shown.length} 位，共 ${roles.length} 位` : `共 ${roles.length} 位` }}</span>
         </div>
-        <p v-if="!shown.length" class="text-muted-foreground border-b py-8 text-center">没有符合条件的角色，换个名称或清除筛选。</p>
-        <table v-else class="w-full text-left"><caption class="sr-only">角色列表，点名称查看详情</caption>
-          <thead class="text-muted-foreground text-[13px]"><tr class="border-b"><th scope="col" class="py-2 font-normal">角色</th><th scope="col" class="hidden w-20 font-normal sm:table-cell">属性</th><th scope="col" class="hidden w-24 font-normal sm:table-cell">武器类型</th><th scope="col" class="w-16 text-right font-normal">等级</th><th scope="col" class="w-16 text-right font-normal">共鸣链</th><th scope="col" class="hidden w-24 text-right font-normal sm:table-cell">技能总等级</th></tr></thead>
-          <tbody><tr v-for="role in shown" :key="role.role_id" class="hover:bg-muted/60 cursor-pointer border-b" @click="selected = role">
-            <th scope="row" class="py-2 pr-2 font-normal"><div class="flex items-center gap-3"><GameIcon :name="role.name" :candidates="portraitOf(role)" /><div class="min-w-0"><button type="button" class="focus-visible:ring-ring/50 rounded-sm text-left font-medium underline-offset-4 outline-none [overflow-wrap:anywhere] hover:underline focus-visible:ring-3" @click.stop="selected = role">{{ role.name || `角色 ${role.role_id}` }}</button><p class="text-muted-foreground text-[13px]"><span role="img" :aria-label="`${value(role.star_level)} 星`">{{ starsText(role.star_level) }}</span><span class="sm:hidden">，{{ [role.attribute, role.weapon].filter(Boolean).join(' · ') || '属性未提供' }}</span></p></div></div></th>
-            <td class="hidden sm:table-cell" :class="!role.attribute && 'text-muted-foreground'">{{ value(role.attribute) }}</td><td class="hidden sm:table-cell" :class="!role.weapon && 'text-muted-foreground'">{{ value(role.weapon) }}</td>
-            <td class="text-right" :class="role.level == null ? 'text-muted-foreground' : 'text-lg font-semibold'">{{ value(role.level) }}</td><td class="text-right" :class="role.chain == null && 'text-muted-foreground'">{{ value(role.chain) }}</td><td class="hidden text-right sm:table-cell" :class="skillTotal(role) == null && 'text-muted-foreground'">{{ value(skillTotal(role)) }}</td>
-          </tr></tbody></table>
+        <p v-if="!shown.length" class="panel text-muted-foreground py-10 text-center">没有符合条件的角色，换个名称或清除筛选。</p>
+        <ul v-else aria-label="角色列表，点名称查看详情" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+          <RoleCard v-for="role in shown" :key="role.role_id" :name="role.name || `角色 ${role.role_id}`" :candidates="[wuwaArt(role.name), ...portraitOf(role)]" :backdrop="wuwaArt(role.name, 'smoke')" :tint="tintOf(role.attribute)" :tag="role.attribute || ''" :level="role.level" :notes="[`共鸣链 ${value(role.chain)}`]" :gear="[role.weapon, `技能共 ${value(skillTotal(role))} 级`].filter(Boolean).join('，')" @open="selected = role">
+            <template #corner><span class="px-2 py-1.5 text-[11px] leading-none text-[#ffd34a]" role="img" :aria-label="`${value(role.star_level)} 星`">{{ starsText(role.star_level) }}</span></template>
+          </RoleCard>
+        </ul>
       </Block>
-      <div class="grid gap-8 sm:max-xl:grid-cols-2">
+      <div class="grid gap-8 md:grid-cols-2">
         <Block title="属性分布" :note="unknown('attribute')"><ShareBars v-if="attributeSplit(roles).length" :rows="attributeSplit(roles)" label="各属性的角色数" unit=" 位" /><p v-else class="text-muted-foreground border-b py-4">来源没有提供属性。</p></Block>
         <Block title="等级分布" :note="unknown('level')"><ShareBars v-if="levelBands(roles).length" :rows="levelBands(roles)" label="各等级段的角色数" unit=" 位" /><p v-else class="text-muted-foreground border-b py-4">来源没有提供等级。</p></Block>
       </div>

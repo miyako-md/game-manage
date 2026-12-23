@@ -37,7 +37,7 @@ test('each game keeps its own character, and data of another character never app
   trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
   const option = await until(() => [...document.querySelectorAll('[role=option]')].find(element => /示例小号甲/.test(element.textContent)))
   option.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
-  await until(() => /示例小号甲/.test(text(document.querySelector('#main header + div') || document.body)))
+  await until(() => /示例小号甲/.test(h1()))
   release(); await later()
   assert.doesNotMatch(text(document.getElementById('main')), /迟到的漂泊者/)
   visit('#/game/nte?tab=news'); await until(() => /异环/.test(h1()))
@@ -134,7 +134,7 @@ test('signing out with a changed draw plan asks as well', async t => {
   known.querySelector('[role=checkbox]').click()
   await until(() => document.getElementById('odds-pity'))
   const leave = async () => {
-    const menu = document.querySelector('[data-slot=sidebar-footer] button')
+    const menu = document.querySelector('[data-slot=side-bar] [aria-label=我的]')
     menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); menu.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     const item = await until(() => [...document.querySelectorAll('[role=menuitem]')].find(element => text(element) === '退出登录'))
     item.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); item.click()
@@ -162,7 +162,7 @@ test('a plan changed elsewhere is not overwritten', async t => {
 
 test('without a grant the first page leads to adding one, and a game page offers it', async t => {
   const { visit } = await openApp(t, { cloud: createFakeCloud({ accounts: [], snapshots: {} }) })
-  await until(() => /先添加一个游戏授权/.test(text()))
+  await until(() => /先连接一款游戏/.test(text()))
   visit('#/game/endfield')
   await until(() => /终末地/.test(h1()))
   assert.equal((await until(() => button('添加授权', document.getElementById('main')))).getAttribute('href'), '#/accounts?login=endfield')

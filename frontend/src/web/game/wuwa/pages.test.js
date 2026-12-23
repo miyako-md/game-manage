@@ -53,7 +53,7 @@ test('another character starts empty: nothing of the first one stays, not even i
 
 test('the roster is filtered and searched, and says so when nothing is left', async t => {
   await open(t, 'roles')
-  const names = () => [...document.querySelectorAll('tbody th button')].map(text)
+  const names = () => [...document.querySelectorAll('[aria-label^=角色列表] .role-name')].map(text)
   assert.equal(names().length, 14); assert.match(main(), /等级分布1 位未知，没有计入/)
   await pick('属性', '衍射'); assert.equal(names().length, 4); assert.match(main(), /筛选出 4 位，共 14 位/)
   await pick('排序', '共鸣链优先'); assert.equal(names()[0], '维里奈')

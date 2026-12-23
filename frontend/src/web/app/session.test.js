@@ -43,7 +43,7 @@ test('signing out clears the page at once; a failed sign-out offers a retry, not
   await signedIn()
   let fail = true
   cloud.routes['POST /api/identity/logout'] = () => { if (fail) return 503; cloud.user = null; return { ok: true } }
-  const menu = document.querySelector('[data-slot=sidebar-footer] button')
+  const menu = document.querySelector('[data-slot=side-bar] [aria-label=我的]')
   menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); menu.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   const item = await until(() => [...document.querySelectorAll('[role=menuitem]')].find(element => text(element) === '退出登录'))
   item.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 })); item.click()
@@ -66,7 +66,7 @@ test('another user in a second tab replaces everything that belonged to the firs
   const real = Date.now
   t.mock.method(Date, 'now', () => real() + 120000)
   document.dispatchEvent(new Event('visibilitychange'))
-  await until(() => /先添加一个游戏授权/.test(text()))
+  await until(() => /先连接一款游戏/.test(text()))
   assert.doesNotMatch(text(), /示例漂泊者|站点运行/)
 })
 

@@ -873,6 +873,84 @@
     640
    ],
    "width": 1100
+  },
+  "face-wuthering_waves": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/anna-014b18b8.webp",
+   "box": [
+    440,
+    60,
+    760,
+    380
+   ],
+   "width": 160
+  },
+  "face-nte": {
+   "url": "https://yh.wanmei.com/images/main260326/role-poster-nanally.jpg",
+   "box": [
+    1310,
+    150,
+    1590,
+    430
+   ],
+   "width": 160
+  },
+  "face-endfield": {
+   "url": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/perlica.871dcf57.png",
+   "width": 160
+  },
+  "endfield-duo": {
+   "url": "https://web.hycdn.cn/upload/image/20261125/7750658a37b704ad947546709eb427fc.jpg",
+   "box": [
+    0,
+    0,
+    900,
+    900
+   ],
+   "width": 800
+  },
+  "portrait-endfield": {
+   "url": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/prelica.d0bbdb53.png",
+   "width": 303
+  },
+  "nte-city-1": {
+   "url": "https://yh.wanmei.com/images/main260326/brand0-1.jpg",
+   "width": 1000
+  },
+  "nte-city-2": {
+   "url": "https://yh.wanmei.com/images/main260326/brand0-3.jpg",
+   "width": 1000
+  },
+  "nte-city-3": {
+   "url": "https://yh.wanmei.com/images/main260326/brand1-1.jpg",
+   "width": 1000
+  },
+  "nte-city-4": {
+   "url": "https://yh.wanmei.com/images/main260326/brand2-1.jpg",
+   "width": 1000
+  },
+  "nte-city-5": {
+   "url": "https://yh.wanmei.com/images/main260326/brand2-2.jpg",
+   "width": 1000
+  },
+  "nte-city-6": {
+   "url": "https://yh.wanmei.com/images/main260326/brand2-4.jpg",
+   "width": 1000
+  },
+  "nte-city-7": {
+   "url": "https://yh.wanmei.com/images/main260326/brand3-1.jpg",
+   "width": 1000
+  },
+  "nte-city-8": {
+   "url": "https://yh.wanmei.com/images/main260326/brand4-1.jpg",
+   "width": 1000
+  },
+  "nte-city-9": {
+   "url": "https://yh.wanmei.com/images/main260326/brand4-2.jpg",
+   "width": 1000
+  },
+  "nte-city-10": {
+   "url": "https://yh.wanmei.com/images/main260326/brand4-3.jpg",
+   "width": 1000
   }
  }
 }

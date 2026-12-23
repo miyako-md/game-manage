@@ -1,14 +1,16 @@
 <script setup>
 import { useId } from 'vue'
-defineProps({ title: { type: String, required: true }, note: String })
+/** A titled part of the page. `plain` leaves out the panel, for content that brings its own surfaces. */
+defineProps({ title: { type: String, required: true }, note: String, plain: Boolean })
 const id = useId()
 </script>
 <template>
-  <section class="border-foreground min-w-0 border-t-2 pt-3" :aria-labelledby="id">
-    <header class="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2">
-      <div class="flex flex-wrap items-baseline gap-x-2"><h2 :id="id" class="text-base font-semibold">{{ title }}</h2><span v-if="note" class="text-muted-foreground text-[13px]">{{ note }}</span></div>
+  <section class="min-w-0" :aria-labelledby="id">
+    <header class="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-3">
+      <div class="flex flex-wrap items-center gap-x-3"><h2 :id="id" class="title section-title text-lg md:text-xl">{{ title }}</h2><span v-if="note" class="text-muted-foreground text-[13px]">{{ note }}</span></div>
       <slot name="actions" />
     </header>
-    <slot />
+    <div v-if="!plain" class="panel px-4 py-3 md:px-5 md:py-4"><slot /></div>
+    <slot v-else />
   </section>
 </template>

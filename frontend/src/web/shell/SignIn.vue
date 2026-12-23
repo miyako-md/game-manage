@@ -5,12 +5,16 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { signInArt } from '@/app/art.js'
+import { GAMES } from '@/app/games.js'
+import Picture from '@/components/Picture.vue'
 import Logo from './Logo.vue'
 
 defineProps({ notice: String })
 const emit = defineEmits(['done'])
 const registering = ref(false), username = ref(''), password = ref(''), invite = ref(''), error = ref(''), busy = ref(false)
-const STOPS = { wuthering_waves: [18, 46, 81], nte: [33, 62], endfield: [12, 54, 90] }
+// The part of each wide picture that its narrow column shows.
+const POSITIONS = { wuthering_waves: 'object-[64%_40%]', nte: 'object-[50%_20%]', endfield: 'object-[26%_20%]' }
 let disposed = false
 onBeforeUnmount(() => { disposed = true; password.value = invite.value = '' })
 function change() { registering.value = !registering.value; error.value = password.value = invite.value = '' }
@@ -31,12 +35,12 @@ async function submit() {
 </script>
 <template>
   <main class="grid min-h-dvh lg:grid-cols-[1fr_30rem]">
-    <div class="board bg-board relative hidden overflow-hidden lg:block" aria-hidden="true">
-      <div v-for="(stops, game, index) in STOPS" :key="game" :class="'line-' + game" class="absolute inset-x-0 h-2 bg-(--line)" :style="{ top: 38 + index * 12 + '%' }"><i v-for="stop in stops" :key="stop" class="bg-board-foreground absolute top-1/2 size-7 -translate-1/2 rounded-full border-[6px] border-(--line)" :style="{ left: stop + '%' }" /></div>
-      <i class="bg-now absolute inset-y-0 left-[27%] w-1" />
+    <div class="relative grid h-44 grid-cols-3 overflow-hidden bg-[#0b0e12] lg:h-auto" aria-hidden="true">
+      <div v-for="game in GAMES" :key="game.game_id" class="relative overflow-hidden border-b-4 border-(--line)" :class="'line-' + game.game_id"><Picture :candidates="[signInArt[game.game_id]]" class="absolute inset-0 size-full object-cover" :class="POSITIONS[game.game_id]" eager /></div>
+      <div class="absolute inset-0 bg-linear-to-t from-[#0b0e12]/70 to-transparent to-50%" />
     </div>
     <div class="flex flex-col justify-center gap-6 px-6 py-12 sm:px-12">
-      <div><p class="mb-4 flex items-center gap-2 font-semibold lg:hidden"><Logo class="size-6" />游戏管家</p><h1 class="text-2xl font-semibold">{{ registering ? '使用邀请码注册' : '登录游戏管家' }}</h1><p class="text-muted-foreground mt-1">鸣潮、异环和终末地，放在一张时刻表里。</p></div>
+      <div><p class="mb-4 flex items-center gap-2 font-semibold"><Logo class="size-7" />游戏管家</p><h1 class="title text-3xl">{{ registering ? '使用邀请码注册' : '登录游戏管家' }}</h1><p class="text-muted-foreground mt-1">鸣潮、异环和终末地的体力、活动和角色，都在这里。</p></div>
       <form class="flex flex-col gap-6" @submit.prevent="submit">
         <FieldGroup>
           <Field><FieldLabel for="sign-in-name">用户名</FieldLabel><Input id="sign-in-name" v-model="username" name="username" autocomplete="username" required maxlength="64" class="text-base" :aria-describedby="registering ? 'sign-in-name-hint' : undefined" /><FieldDescription v-if="registering" id="sign-in-name-hint">3–64 位字母、数字、下划线、点或短横线</FieldDescription></Field>

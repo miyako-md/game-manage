@@ -15,6 +15,7 @@ const role = (account, extra) => ({ ...account, roles: [{ ...account.roles[0], .
 const unpaired = (id, role_id, name) => role({ ...skland, account_id: id, channel: 'unknown', authorization_source: 'manual', parent_account_id: null, parent_role_id: null }, { role_id, display_name: name, game_uid: undefined })
 const cloudOf = given => createFakeCloud({ now, games: fakeEndfield(now), ...given })
 const open = (t, tab, cloud = cloudOf()) => openApp(t, { cloud, hash: `#/game/endfield?tab=${tab}` })
+const operators = () => document.querySelector('[aria-label^=干员练度]')
 const table = caption => [...document.querySelectorAll('table')].find(element => text(element.caption || element) === caption || element.caption?.textContent.includes(caption))
 const row = (node, name) => [...node.querySelectorAll('tr, li')].find(element => text(element).includes(name))
 async function pick(label, option) {
@@ -65,7 +66,7 @@ test('without the Hypergryph authorization the draws are missing, not zero', asy
 
 test('a single unpaired entry is borrowed and named as such; its own pages stay unmarked', async t => {
   const { visit, cloud } = await open(t, 'operators', cloudOf({ accounts: [hypergryph, unpaired('acc-sk', 'sk-1', '示例管理员')] }))
-  await until(() => table('干员练度'))
+  await until(() => operators())
   assert.match(main(), /本页使用森空岛档案「示例管理员 · 渠道未提供」，与当前鹰角寻访未配对为同一角色/)
   button('伊冯，查看配装').click(); await until(() => /示例长枪/.test(words(sheet())))
   assert.equal(asked(cloud, /\/acc-sk\/roles\/sk-1\/endfield\/skland\/operators\/op-01/).length, 1)
@@ -103,8 +104,8 @@ test('the roster keeps unknown values, and the sheet follows the operator opened
   let release
   cloud.routes['GET /api/accounts/acc-sk/roles/sk-1/endfield/skland/operators/op-01'] = () => new Promise(resolve => { release = () => resolve({ operator: { name: '伊冯', weapon: { name: '迟到的武器' } } }) })
   await open(t, 'operators', cloud)
-  const roster = await until(() => table('干员练度'))
-  assert.match(text(row(roster, '示例干员乙')), /未知未知未知近卫未知/)
+  const roster = await until(() => operators())
+  assert.match(text([...roster.children].find(card => /示例干员乙/.test(text(card)))), /精英阶段 未知，潜能 未知近卫，未知等级未知/)
   assert.match(main(), /已记录干员13.*来源干员数14.*已知等级均值49\.4.*12 名有等级记录/)
   type(document.querySelector('[aria-label=查找干员]'), '示例干员'); await until(() => /显示 6 \/ 13 名/.test(main()))
   type(document.querySelector('[aria-label=查找干员]'), ''); await later()

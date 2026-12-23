@@ -6,7 +6,7 @@ const props = defineProps({ value: [Number, String], max: [Number, String], labe
 const percent = computed(() => percentOf(props.value, props.max))
 </script>
 <template>
-  <span role="img" :aria-label="percent == null ? `${label}：未知` : `${label}：${value} / ${max}`" :class="game && 'line-' + game" class="bg-muted block h-1.5 w-full overflow-hidden rounded-[2px]">
-    <span v-if="percent != null" class="block h-full rounded-r-[2px]" :style="{ width: percent + '%', background: game ? 'var(--line)' : 'var(--foreground)' }" />
+  <span role="img" :aria-label="percent == null ? `${label}：未知` : `${label}：${value} / ${max}`" :class="game && 'line-' + game" class="bg-track block h-[5px] w-full overflow-hidden rounded-full">
+    <span v-if="percent != null" class="block h-full rounded-full" :style="{ width: percent + '%', background: game ? 'var(--line)' : 'var(--foreground)' }" />
   </span>
 </template>

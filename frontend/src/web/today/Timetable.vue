@@ -46,7 +46,7 @@ defineExpose({ jump })
     </template>
     <p v-if="!groups.length" class="text-muted-foreground border-b py-6">{{ loading ? '正在读取' : kind === '全部' ? '现在没有要做的事。' : `没有${kind}类的项目。` }}</p>
     <div v-for="entry in groups" :key="entry.group" class="mt-2 first:mt-0">
-      <h3 class="bg-background text-muted-foreground sticky top-14 z-10 flex justify-between border-b py-1.5 text-[13px] font-medium" :class="entry.group === 'now' && 'text-now'"><span>{{ entry.label }}</span><span>{{ entry.open }} 项</span></h3>
+      <h3 class="bg-card text-muted-foreground sticky top-0 z-10 flex justify-between border-b py-1.5 text-[13px] font-medium" :class="entry.group === 'now' && 'text-now'"><span>{{ entry.label }}</span><span>{{ entry.open }} 项</span></h3>
       <ul>
         <li v-for="row in entry.shown" :id="'row-' + row.id" :key="row.id" tabindex="-1" :class="[row.game && 'line-' + row.game, flash === row.id && 'flash-row']" class="focus-visible:outline-ring grid min-h-14 grid-cols-[4.25rem_1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b py-2 sm:grid-cols-[6rem_1.5rem_minmax(0,1fr)_9rem_6rem]">
           <div :class="row.done && 'opacity-60'"><p class="leading-tight" :class="[row.at == null && row.group !== 'now' ? 'text-muted-foreground' : 'text-lg font-medium', row.group === 'now' && 'text-now']">{{ timeOf(row, now)[0] }}</p><p v-if="timeOf(row, now)[1]" class="text-muted-foreground text-xs">{{ timeOf(row, now)[1] }}</p></div>
