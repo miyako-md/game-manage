@@ -1,5 +1,6 @@
 import { poolPace, recentSixStars, sixPullsParts } from '../../../endfield-gacha-summary.js'
-import { gachaArtwork, operatorArtwork } from '../../../endfield-reports.js'
+import { gachaArtwork } from '../../../endfield-reports.js'
+import { artOf } from './art.js'
 import { categoryPity } from './gacha.js'
 
 // Which rule of the draw plan belongs to a kind of pool. The others have none here.
@@ -21,5 +22,5 @@ export const rounds = (categories, rules) => categories.map(category => {
 /** Every six-star of the record, newest first. */
 export const topPulls = (pools, rules) => recentSixStars(pools).map(row => {
   const parts = sixPullsParts(row), item = row.pool_kind === 'weapon'
-  return { name: row.name || '未知', vague: !row.name, item, count: parts?.count ?? null, least: !!parts?.prefix, cap: capOf(item ? 'weapon' : row.pool_key, rules), pictures: [!item && operatorArtwork(row, { portrait: true }), gachaArtwork(row, item ? 'weapon' : 'character')].filter(Boolean) }
+  return { name: row.name || '未知', vague: !row.name, item, count: parts?.count ?? null, least: !!parts?.prefix, cap: capOf(item ? 'weapon' : row.pool_key, rules), ...item ? { pictures: [gachaArtwork(row, 'weapon')].filter(Boolean) } : { pictures: artOf(row).figure, faces: artOf(row).faces, look: 'plate' } }
 })

@@ -3,6 +3,7 @@ import { list, starCount } from '../../../wuwa-display.js'
 import { gachaItemIcon } from '../../../wuwa-icons.js'
 import { newestFirst } from '../../../role-order.js'
 import { wuwaArt } from '../../app/art.js'
+import { ROW } from '../../tools/pulls.js'
 import { poolRows } from './gacha.js'
 import { portraitOf } from './roles.js'
 
@@ -22,12 +23,14 @@ export function rounds(archive, rules) {
 }
 
 const picturesOf = name => [wuwaArt(name, 'scene'), wuwaArt(name)].filter(Boolean)
+/** A small square icon is only a face for a character; a weapon is shown whole. */
+const shownAs = (item, art, icon) => item ? { pictures: [...art, icon].filter(Boolean) } : { pictures: art, faces: [icon].filter(Boolean), look: 'glow' }
 /** The five-stars a third party summed up. They stand in while no single pull was imported; the count is what that source says. */
 export function summaryPulls(archive, rules) {
   const caps = new Map(poolRows(archive).map(row => [row.id, capOf(row.gauge, rules, row.id)]))
   return list(archive?.aggregates?.items).filter(item => item.name && item.kind !== 'current_count').map(item => {
-    const pool = String(item.pool), art = picturesOf(item.name)
-    return { name: item.name, vague: false, item: !art.length && (item.resource_type === '武器' || WEAPONS.has(pool)), count: item.period_count > 0 ? item.period_count : null, cap: caps.get(pool) ?? rules?.[RULES[pool]]?.hard ?? null, pictures: [...art, gachaItemIcon(item)].filter(Boolean) }
+    const pool = String(item.pool), art = picturesOf(item.name), thing = !art.length && (item.resource_type === '武器' || WEAPONS.has(pool))
+    return { name: item.name, vague: false, item: thing, count: item.period_count > 0 ? item.period_count : null, cap: caps.get(pool) ?? rules?.[RULES[pool]]?.hard ?? null, ...shownAs(thing, art, gachaItemIcon(item)) }
   })
 }
 /** Every five-star of the archive, newest first. Times keep the clock of their source, so they are compared as text. */
@@ -36,7 +39,7 @@ export function goldPulls(archive, rules) {
   const caps = new Map(poolRows(archive).map(row => [row.id, capOf(row.gauge, rules, row.id)]))
   const row = (name, pool, count, time) => {
     const art = picturesOf(name), item = !art.length && (types.get(name) === '武器' || WEAPONS.has(pool))
-    return { name: name || '名称未知', vague: !name, item, count: count > 0 ? count : null, cap: caps.get(pool) ?? null, time: time || '', pictures: [...art, gachaItemIcon({ name, resource_type: types.get(name) })].filter(Boolean) }
+    return { name: name || '名称未知', vague: !name, item, count: count > 0 ? count : null, cap: caps.get(pool) ?? null, time: time || '', ...shownAs(item, art, gachaItemIcon({ name, resource_type: types.get(name) })) }
   }
   const pools = list(archive?.analytics?.pools)
   const all = pools.length ? pools.flatMap(pool => list(pool.events).map(event => row(event.name, String(pool.id), event.interval, event.time))) : list(archive?.gold).map(gold => row(gold.name, String(gold.pool), null, gold.time))
@@ -44,5 +47,5 @@ export function goldPulls(archive, rules) {
 }
 
 /** The reader's own five-star characters, newest first. They stand in while no pull was imported. */
-export const ownedCards = (roles, limit = 5) => list(roles).filter(role => starCount(role.star_level) === 5 && wuwaArt(role.name) && !/^漂泊者/.test(role.name)).sort(newestFirst('wuthering_waves')).slice(0, limit)
-  .map(role => ({ name: role.name, note: role.chain == null ? '' : role.chain ? `共鸣链 ${role.chain}` : '未解锁共鸣链', pictures: [...picturesOf(role.name), ...portraitOf(role)] }))
+export const ownedCards = (roles, limit = ROW) => list(roles).filter(role => starCount(role.star_level) === 5 && wuwaArt(role.name) && !/^漂泊者/.test(role.name)).sort(newestFirst('wuthering_waves')).slice(0, limit)
+  .map(role => ({ name: role.name, note: role.chain == null ? '' : role.chain ? `共鸣链 ${role.chain}` : '未解锁共鸣链', pictures: picturesOf(role.name), faces: portraitOf(role), look: 'glow' }))

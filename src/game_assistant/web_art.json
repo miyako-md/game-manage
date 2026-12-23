@@ -818,6 +818,41 @@
      70
     ],
     "poster": "https://yh.wanmei.com/images/main260702/role-poster-zhenhong.jpg"
+   },
+   "妮夏": {
+    "id": "nx",
+    "at": [
+     690,
+     70
+    ],
+    "poster": "https://yh.wanmei.com/images/main261217/role-poster-nx.jpg"
+   },
+   "曳尔沐": {
+    "id": "yem",
+    "at": [
+     752,
+     70
+    ],
+    "poster": "https://yh.wanmei.com/images/main261105/role-poster-yem.jpg"
+   },
+   "Exe": {
+    "id": "exe",
+    "at": [
+     715,
+     120
+    ],
+    "poster": "https://yh.wanmei.com/images/main261126/role-poster-exe.jpg",
+    "aliases": [
+     "EXE"
+    ]
+   },
+   "伊洛伊": {
+    "id": "yi",
+    "at": [
+     731,
+     80
+    ],
+    "poster": "https://yh.wanmei.com/images/main260721/role-poster-yi.jpg"
    }
   }
  },

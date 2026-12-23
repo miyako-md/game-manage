@@ -80,6 +80,7 @@ test('a star changes only its own entry in what other tabs stored, and follows t
   localStorage.setItem(FAVORITES, '["1076"]')
   dispatchEvent(new StorageEvent('storage', { key: FAVORITES })); await pause()
   assert.ok(button('收藏 早雾')); assert.ok(button('取消收藏 真红'))
+  assert.equal(names()[0], '真红', 'the starred one leads')
   button('只看收藏').click(); await pause()
   assert.deepEqual(names(), ['真红'])
   // Without storage the choice still holds on this page, and is not lost to an older stored one.
@@ -193,7 +194,7 @@ test('the current round comes from the imported pulls alone; without them the av
   const now = await until(() => block('这一轮'))
   await until(() => /保底上限 90 抽/.test(text(now)))
   assert.match(text(now), /12 抽没出 S 级.*最多还要78抽已有记录平均44抽/)
-  assert.deepEqual(all('li', block('最近的 S 级')).map(row => text(row.querySelector('p'))), ['真红', '伊洛伊', '明音', '海月', '浔'], 'characters lead, newest first')
+  assert.deepEqual(all('li', block('最近的 S 级')).map(row => text(row.querySelector('p'))), ['真红', '伊洛伊', '明音', '海月', '浔', '娜娜莉', '穿过胭红蜃景', '错误的门', '名称待核验'], 'characters lead, newest first')
   cloud.routes[`GET ${OWN}nte/gacha/summary`] = () => ({ total_records: 0, pools: [], analytics: { pools: [] } })
   visit('#/game/nte?tab=teams'); await until(() => block('官方配队')); visit('#/game/nte?tab=gacha')
   const average = await until(() => block('平均出 S'))

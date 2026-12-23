@@ -1,11 +1,12 @@
 <script setup>
 import { computed, ref, shallowRef, watch } from 'vue'
-import { ArrowLeftIcon, ArrowLeftRightIcon, BookOpenIcon, StarIcon } from '@lucide/vue'
+import { ArrowLeftIcon, ArrowLeftRightIcon, BookOpenIcon } from '@lucide/vue'
 import { roleId } from '../../../nte-roles.js'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import Notice from '@/components/Notice.vue'
 import RoleDialog from '@/components/RoleDialog.vue'
+import RoleStar from '@/components/RoleStar.vue'
 import { tintOf } from '@/app/art.js'
 import { readAt } from '@/app/format.js'
 import { useWorkspace } from '@/app/workspace.js'
@@ -45,7 +46,7 @@ const readTime = computed(() => snapshots.value.roles?.fetched_at)
     </div>
     <template v-if="picking" #tray><ul aria-label="选择对比的角色" class="-mx-1.5 grid border-b max-h-49 grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] overflow-y-auto overscroll-contain py-2"><li v-for="other in others" :key="roleKey(other, roles)"><button type="button" class="hover:bg-muted focus-visible:ring-ring/50 flex w-full flex-col items-center gap-1 rounded-md px-1 py-1.5 text-center text-[12.5px] leading-tight outline-none focus-visible:ring-3 focus-visible:ring-inset" :aria-label="`和${other.name || '未命名角色'}对比`" @click="compareWith(other)"><Thumb :candidates="rolePictures(other)" :name="other.name || ''" class="size-11 rounded-full" /><span class="line-clamp-2 [overflow-wrap:anywhere]">{{ other.name || '未命名角色' }}</span></button></li></ul></template>
     <template #actions>
-      <Button variant="secondary" class="border-border aria-pressed:border-[#eab308]/45 aria-pressed:bg-[#eab308]/12" :aria-pressed="starred" :disabled="!favorites.available || !id" @click="favorites.toggle(id)"><StarIcon data-icon="inline-start" :class="starred && 'fill-[#eab308] text-[#eab308]'" />{{ starred ? '已收藏' : '收藏' }}</Button>
+      <RoleStar wide :on="starred" :disabled="!favorites.available || !id" @toggle="favorites.toggle(id)" />
       <Button v-if="view === 'panel' && others.length" ref="asking" variant="secondary" class="border-border" :aria-expanded="picking" @click="picking = !picking"><ArrowLeftRightIcon data-icon="inline-start" /><span><span class="max-sm:sr-only">和别人</span>对比</span></Button>
       <Button variant="secondary" class="border-border" :disabled="!id" @click="turn(view === 'guide' ? 'panel' : 'guide')"><component :is="view === 'guide' ? ArrowLeftIcon : BookOpenIcon" data-icon="inline-start" />{{ view === 'guide' ? '回到面板' : '培养攻略' }}</Button>
     </template>

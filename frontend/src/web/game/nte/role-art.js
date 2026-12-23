@@ -1,4 +1,4 @@
-import { nteArt, sceneArt } from '@/app/art.js'
+import { nteArt, sceneArt } from '../../app/art.js'
 import { rolePictures } from './model.js'
 
 /** A street of the city, the same one for the same name. It stands behind a character without an official picture. */
