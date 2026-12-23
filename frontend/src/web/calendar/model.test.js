@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../test-utils/dom.js'
 import { DAY_MS } from '../../calendar.js'
-import { calendarEvents, calendarRange, countEvents, dayGroups, emptyReason, endLabel, endTime, feedStates, timeLeft, withGeometry } from './model.js'
+import { calendarEvents, calendarRange, countEvents, dayGroups, emptyReason, endLabel, endTime, feedStates, kindOf, timeLeft, withGeometry } from './model.js'
 import { collectCalendarEvents } from '../../calendar.js'
 
 const now = Date.now(), GAMES = [{ game_id: 'wuthering_waves', display_name: '鸣潮' }, { game_id: 'nte', display_name: '异环' }], iso = time => new Date(time).toISOString()
@@ -69,4 +69,11 @@ test('old data, a partial failure and a failed request stay distinguishable', ()
   assert.deepEqual(state({ state: 'error', error: 'x', payload: row }), ['failed', true])
   assert.deepEqual(state({ state: 'error', error: 'x', stale: false, payload: row, source_statuses: { bilibili: { state: 'error' }, community: { state: 'ok' } } }), ['partial', true])
   assert.deepEqual(state({ state: 'error', error: 'x', payload: row }, { 'nte:events': 'x' }), ['read', true])
+})
+
+test('a category stays a short label', () => {
+  assert.equal(kindOf({ category: '角色活动唤取' }), '角色活动唤取')
+  assert.equal(kindOf({ category: '、[示例甲]、[示例乙]角色活动唤取，「示例丙」武器活动唤取限时开启！' }), '角色活动唤取')
+  assert.equal(kindOf({ category: '一段没有写明类型的很长的文字' }), '限时活动')
+  assert.equal(kindOf({}), '限时活动')
 })

@@ -18,7 +18,7 @@ import Picture from '@/components/Picture.vue'
 import { eventPictures } from '@/app/art.js'
 import { useWorkspace } from '@/app/workspace.js'
 import DeadlineOverride from './DeadlineOverride.vue'
-import { downloadCalendar, timeLeft, withGeometry, zoneName } from './model.js'
+import { downloadCalendar, kindOf, timeLeft, withGeometry, zoneName } from './model.js'
 
 const { openedEvent, closeEvent, publicSnapshots, marks, now, isAdmin, loadCalendar } = useWorkspace()
 // The last event stays while the panel fades out.
@@ -66,7 +66,7 @@ const source = computed(() => safeUrl(event.value?.source_url))
       <div v-if="event" class="min-h-0 flex-1 overflow-y-auto overscroll-contain" :class="'line-' + event.gameId">
         <div class="bg-muted relative aspect-21/10 max-h-[40dvh] w-full overflow-hidden"><Picture :candidates="eventPictures(event, publicSnapshots)" class="size-full object-cover object-[50%_25%]" eager /><Meter v-if="progress != null" class="absolute inset-x-0 bottom-0 h-1 rounded-none" :value="Math.round(progress)" :max="100" :game="event.gameId" label="已经过去的时间" /></div>
         <div class="flex flex-col gap-3 px-4.5 pt-4.5 pb-6 md:px-7 md:pt-5.5 md:pb-7">
-          <p class="text-muted-foreground flex items-center gap-2 text-sm"><LineBadge :game="event.gameId" />{{ event.gameName }}，{{ event.category }}</p>
+          <p class="text-muted-foreground flex items-center gap-2 text-sm"><LineBadge :game="event.gameId" />{{ event.gameName }}，{{ kindOf(event) }}</p>
           <DialogTitle class="title text-[1.375rem] leading-[1.28] [overflow-wrap:anywhere] md:text-[1.75rem]">{{ event.name || '未命名活动' }}</DialogTitle>
           <DialogDescription class="sr-only">{{ [event.status, eventCountdown(event, now) || event.geometry.reason].filter(Boolean).join('，') }}</DialogDescription>
           <dl class="flex flex-wrap gap-x-10 gap-y-3 border-y py-3.5"><div v-for="[label, value, note] in figures" :key="label" class="max-w-full"><dt class="text-muted-foreground text-[13px]">{{ label }}</dt><dd class="mt-0.5 text-[17px] font-bold [overflow-wrap:anywhere]">{{ value }}<span v-if="note" class="text-muted-foreground block text-[13px] font-normal">{{ note }}</span></dd></div></dl>

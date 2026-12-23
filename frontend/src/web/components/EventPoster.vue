@@ -1,11 +1,11 @@
 <script setup>
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { StarIcon } from '@lucide/vue'
 import { DAY_MS, isEstimatedEnd } from '../../calendar.js'
 import { eventPictures, ownPictures } from '@/app/art.js'
 import { gameOf } from '@/app/games.js'
-import { timeLeft, withGeometry } from '@/calendar/model.js'
+import { kindOf, timeLeft, withGeometry } from '@/calendar/model.js'
 import LineBadge from './LineBadge.vue'
 import Meter from './Meter.vue'
 import Picture from './Picture.vue'
@@ -20,9 +20,15 @@ const tag = computed(() => upcoming.value || props.end != null ? timeLeft(shaped
 const hot = computed(() => !upcoming.value && !over.value && !estimated.value && !props.event.permanent && props.end != null && props.end - props.now < 2 * DAY_MS)
 const share = computed(() => upcoming.value || props.start == null || props.end == null || props.end <= props.start ? null : Math.min(100, (props.now - props.start) / (props.end - props.start) * 100))
 // An own picture often is a wide strip with its title in it. When the frame would cut much of it, it is shown whole over a blurred copy.
-const pictures = computed(() => eventPictures(props.event, props.snapshots)), frame = useTemplateRef('frame'), { width, height } = useElementSize(frame), shown = ref(null)
+// One of the size of a stamp would only be a blur in the large frame, so there the stand-in is better.
+const coarse = ref(false), pictures = computed(() => eventPictures(coarse.value ? { ...props.event, own_images: [] } : props.event, props.snapshots)), frame = useTemplateRef('frame'), { width, height } = useElementSize(frame), shown = ref(null)
 const whole = computed(() => { if (!shown.value || !width.value || !height.value) return false; const ratio = shown.value.ratio / (width.value / height.value); return Math.min(ratio, 1 / ratio) < .8 })
-function loaded({ target }) { const own = ownPictures(props.event).includes(target.getAttribute('src')); shown.value = own && target.naturalHeight ? { ratio: target.naturalWidth / target.naturalHeight } : null }
+watch(() => [props.event.id, props.event.own_images, props.big].join(), () => { coarse.value = false })
+function loaded({ target }) {
+  const own = ownPictures(props.event).includes(target.getAttribute('src')) && target.naturalHeight
+  if (own && props.big && target.naturalWidth < width.value / 2) { coarse.value = true; shown.value = null; return }
+  shown.value = own ? { ratio: target.naturalWidth / target.naturalHeight } : null
+}
 </script>
 <template>
   <button type="button" class="panel group/poster focus-visible:ring-ring/50 relative flex w-full overflow-hidden text-left outline-none focus-visible:ring-3" :class="['line-' + event.gameId, big ? 'flex-col' : 'sm:flex-col', mark.done && 'opacity-60']" @click="$emit('open', event)">
@@ -33,7 +39,7 @@ function loaded({ target }) { const own = ownPictures(props.event).includes(targ
     </span>
     <span class="flex min-w-0 flex-1 gap-3 px-3.5 pt-2.5 pb-4" :class="big ? 'flex-none md:px-5 md:pt-4 md:pb-5' : 'sm:px-4 sm:pt-3 sm:pb-4'">
       <LineBadge :game="event.gameId" size="md" class="mt-0.5" :class="!big && 'max-sm:hidden'" />
-      <span class="min-w-0"><span class="block leading-snug font-semibold [overflow-wrap:anywhere]" :class="[big ? 'title text-lg md:text-2xl' : 'line-clamp-2 text-[15px]', mark.done && 'line-through']"><StarIcon v-if="mark.follow" class="mr-1 inline size-3.5 fill-current align-[-1px]" aria-label="已关注" />{{ event.name || '未命名活动' }}</span><span class="text-muted-foreground mt-0.5 block text-[13px]"><span class="sr-only">{{ gameOf(event.gameId)?.display_name }}，</span>{{ [event.category || '限时活动', when, event.stale && '来源待更新', mark.done && '已完成'].filter(Boolean).join('，') }}</span></span>
+      <span class="min-w-0"><span class="block leading-snug font-semibold [overflow-wrap:anywhere]" :class="[big ? 'title text-lg md:text-2xl' : 'line-clamp-2 text-[15px]', mark.done && 'line-through']"><StarIcon v-if="mark.follow" class="mr-1 inline size-3.5 fill-current align-[-1px]" aria-label="已关注" />{{ event.name || '未命名活动' }}</span><span class="text-muted-foreground mt-0.5 block text-[13px]"><span class="sr-only">{{ gameOf(event.gameId)?.display_name }}，</span>{{ [kindOf(event), when, event.stale && '来源待更新', mark.done && '已完成'].filter(Boolean).join('，') }}</span></span>
     </span>
     <Meter v-if="share != null && !over" class="absolute inset-x-0 bottom-0 h-1 rounded-none" :value="share" :max="100" :game="event.gameId" label="已经过去的时间" aria-hidden="true" />
   </button>

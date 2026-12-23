@@ -5,7 +5,7 @@ import LineBadge from '@/components/LineBadge.vue'
 import Picture from '@/components/Picture.vue'
 import { eventPictures } from '@/app/art.js'
 import { useWorkspace } from '@/app/workspace.js'
-import { dayGroups, endTime, endWords, localClock, timeLeft } from './model.js'
+import { dayGroups, endTime, endWords, kindOf, localClock, timeLeft } from './model.js'
 const props = defineProps({ events: { type: Array, required: true }, now: { type: Number, required: true } })
 const { marks, openEvent, publicSnapshots } = useWorkspace()
 const groups = computed(() => dayGroups(props.events, props.now))
@@ -17,7 +17,7 @@ function clock({ event, starts, time }, group) {
   if (end == null || permanent) return ''
   return group.day == null ? endWords(event) : endTime(event).endsWith('当日') ? '' : `${localClock(end)} 截止`
 }
-const about = event => { const mark = marks.markOf(event); return [event.gameName, event.category, mark.done && '已完成', event.stale && '来源待更新'].filter(Boolean).join('，') }
+const about = event => { const mark = marks.markOf(event); return [event.gameName, kindOf(event), mark.done && '已完成', event.stale && '来源待更新'].filter(Boolean).join('，') }
 </script>
 <template>
   <div class="flex flex-col gap-5 md:gap-4">

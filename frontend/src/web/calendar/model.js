@@ -29,6 +29,12 @@ export function endLabel(event) {
 export const endTime = event => event.geometry.end == null || event.geometry.permanent ? endLabel(event) : dateOnlyEnd(event) ? endLabel(event) + ' 当日' : `${endLabel(event)} ${localClock(event.geometry.end)}`
 export const endWords = event => event.geometry.end == null || event.geometry.permanent ? endLabel(event) : `${endTime(event)}${dateOnlyEnd(event) ? '' : ' '}截止`
 
+/** A category is a short label, but a notice about several banners leaves half its heading there. */
+export function kindOf({ category }) {
+  const label = typeof category === 'string' ? category.trim() : ''
+  return label.length < 13 ? label || '限时活动' : /(?:角色|武器)(?:活动|联动)唤取/.exec(label)?.[0] || '限时活动'
+}
+
 /** What stands under an event's name: the time left, or why none can be given. */
 export function timeLeft(event, now) {
   const { start, end, kind, permanent } = event.geometry
