@@ -135,11 +135,24 @@ test('the clipboard is read on request and only a link of this account is sent',
   await until(() => button('确认导入')); assert.equal(asked(cloud, /preview/).length, 1)
 })
 
+test('the first screen counts the round of one pool and shows the latest five-stars, with everything else closed', async t => {
+  await open(t, 'gacha'); await until(() => /保底上限 80 抽/.test(main()))
+  assert.match(main(), /12 抽没出五星.*最多还要68抽已有记录平均59抽/); assert.match(main(), /最近的五星守岸人59抽/)
+  assert.ok([...document.querySelectorAll('#main details')].every(element => !element.open))
+  document.querySelector('[aria-label=这一轮的卡池]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+  const other = await until(() => [...document.querySelectorAll('[role=option]')].find(element => text(element) === '武器精准调谐'))
+  other.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
+  await until(() => /≥30 抽没出五星.*最多还要50抽/.test(main()))
+})
+
 test('an empty archive offers the import, a failed one a retry', async t => {
   const { cloud } = await open(t, 'gacha', cloud => { cloud.routes[`GET ${ROLE}wuwa/gacha`] = 502 })
   await until(() => /抽卡记录读取失败.*来源暂时不可用/.test(main()))
   cloud.routes[`GET ${ROLE}wuwa/gacha`] = fakeArchive(NOW, { pulls: [] }); button('重新读取').click()
-  await until(() => /还没有抽卡记录/.test(main())); assert.doesNotMatch(main(), /各卡池/)
+  await until(() => /还没有抽卡记录/.test(main())); assert.doesNotMatch(main(), /没出五星|最多还要\d/)
+  assert.equal([...document.querySelectorAll('#main h3')].find(element => text(element) === '各卡池'), undefined)
+  assert.match(main(), /你的五星共鸣者导入记录后，这里换成最近抽到的五星/); assert.doesNotMatch(main(), /漂泊者共鸣链/)
+  button('导入记录').click(); await until(sheet)
 })
 
 test('combat parts fail on their own, and a boss opens every record it has', async t => {

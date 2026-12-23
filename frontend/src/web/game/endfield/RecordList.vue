@@ -6,6 +6,7 @@ import { isGachaGift } from '../../../endfield-gacha-summary.js'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import Fold from '@/tools/Fold.vue'
 import Artwork from './Artwork.vue'
 import { isUnverified, recordKind, recordTag, useGacha } from './gacha.js'
 import { rows } from './profile.js'
@@ -28,8 +29,8 @@ const records = computed(() => rows(data.value?.records)), total = computed(() =
 const top = row => row.rarity === 6 && !isGachaGift(row) && !isUnverified(row)
 </script>
 <template>
-  <details class="border-foreground border-t-2 pt-3" @toggle="opened = $event.target.open"><summary class="cursor-pointer text-base font-semibold">逐条记录<span class="text-muted-foreground ml-2 text-[13px] font-normal">北京时间</span></summary>
-    <div class="flex flex-wrap items-center gap-2 py-3">
+  <Fold v-model:open="opened" title="逐条记录" note="按北京时间，新的在前">
+    <div class="flex flex-wrap items-center gap-2 pb-3">
       <Select v-model="pool"><SelectTrigger aria-label="逐条记录的卡池"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="[value, label] in options" :key="value" :value="value">{{ label }}</SelectItem></SelectGroup></SelectContent></Select>
       <span class="text-muted-foreground" role="status">{{ busy ? '正在读取' : total ? `第 ${offset + 1} 至 ${Math.min(offset + PAGE, total)} 条，共 ${total} 条` : '' }}</span>
       <Button size="sm" variant="outline" class="ml-auto" :disabled="busy || offset === 0" @click="turn(Math.max(0, offset - PAGE))">上一页</Button><Button size="sm" variant="outline" :disabled="busy || offset + PAGE >= total" @click="turn(offset + PAGE)">下一页</Button>
@@ -40,5 +41,5 @@ const top = row => row.rarity === 6 && !isGachaGift(row) && !isUnverified(row)
     </table>
     <p v-else-if="!busy && !error" class="text-muted-foreground border-t py-3">没有记录。</p>
     <p v-if="records.some(isGachaGift)" class="text-muted-foreground mt-2 text-[13px]">额外奖励不计入抽数、出货和垫抽。</p>
-  </details>
+  </Fold>
 </template>

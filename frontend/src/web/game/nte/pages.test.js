@@ -142,10 +142,15 @@ test('a late guide source is dropped, a failed one says so, and a character with
   assert.equal(asked(cloud, /GET \/api\/public\/nte\/guides$/).length, 1, 'the catalog is read once')
 })
 
+/** One line of a panel that opens, by its title. */
+const fold = title => all('details').find(element => element.querySelector('summary h3') && text(element.querySelector('summary h3')) === title)
+
 test('community numbers never become a pity; the ledger shows a lower bound with ≥ and the unknown as unknown', async t => {
   const { cloud } = await open(t, 'gacha')
   await until(() => block('社区统计') && block('逐抽账本') && /≥7 抽/.test(text(block('逐抽账本'))))
-  assert.deepEqual(all('h2').map(text).slice(0, 5), ['抽卡规划', '社区统计', '逐抽账本', '分池统计', '逐抽记录'])
+  assert.deepEqual(all('h2').map(text), ['这一轮', '最近的 S 级', '抽卡规划', '社区统计', '逐抽账本'])
+  assert.ok(all('details', block('逐抽账本')).includes(fold('分池统计')) && fold('逐抽记录'), 'the records stand behind lines of the ledger')
+  assert.ok(all('details').every(element => !element.open), 'nothing is open at first')
   const community = text(block('社区统计'))
   assert.match(community, /不能用来推算保底/); assert.match(community, /弧盘研募803未知来源没有给出保底/); assert.match(community, /联动棋盘未知未知未知/)
   assert.doesNotMatch(community, /≥|当前垫抽 |距.{0,6}保底最多/)
@@ -158,10 +163,24 @@ test('community numbers never become a pity; the ledger shows a lower bound with
   assert.deepEqual(asked(cloud, /^POST .*refresh/), [`POST ${OWN}refresh/gacha`], 'only the community statistics are asked for')
 })
 
+test('the current round comes from the imported pulls alone; without them the averages of the community stand there', async t => {
+  const { cloud, visit } = await open(t, 'gacha')
+  const now = await until(() => block('这一轮'))
+  await until(() => /保底上限 90 抽/.test(text(now)))
+  assert.match(text(now), /12 抽没出 S 级.*最多还要78抽已有记录平均44抽/)
+  assert.deepEqual(all('li', block('最近的 S 级')).map(row => text(row.querySelector('p'))), ['真红', '伊洛伊', '明音', '海月', '浔'], 'characters lead, newest first')
+  cloud.routes[`GET ${OWN}nte/gacha/summary`] = () => ({ total_records: 0, pools: [], analytics: { pools: [] } })
+  visit('#/game/nte?tab=teams'); await until(() => block('官方配队')); visit('#/game/nte?tab=gacha')
+  const average = await until(() => block('平均出 S'))
+  assert.match(text(average), /53\.6 抽出一个 S 级.*近期评价一般过路人.*社区不提供当前垫抽，导入逐抽记录后能看到/); assert.doesNotMatch(text(average), /最多还要|没出 S/)
+  button('导入记录', average).click(); await until(sheet)
+})
+
 test('an empty ledger, a failed one and one that answers after leaving', async t => {
   let release
   const { cloud, visit } = await open(t, 'gacha', cloud => { cloud.routes[`GET ${OWN}nte/gacha/summary`] = () => ({ status: 503, body: { detail: '账本暂时不可用' } }) })
   await until(() => /账本读取失败账本暂时不可用/.test(text()))
+  assert.match(text(block('平均出 S')), /账本读取失败，暂时看不到当前垫抽/); assert.doesNotMatch(text(), /还没有(逐抽|抽卡)记录/)
   assert.doesNotMatch(text(block('逐抽账本')), /已保存|0 条/, 'nothing is claimed about an unread ledger')
   cloud.routes[`GET ${OWN}nte/gacha/summary`] = () => new Promise(resolve => { release = resolve })
   button('重新读取').click()
@@ -182,12 +201,12 @@ test('rows of one pool never stand under another one that could not be read', as
     const read = cloud.routes[`GET ${OWN}nte/gacha/records`] ?? fakeNte(cloud.now)[0].routes['GET nte/gacha/records']
     cloud.routes[`GET ${OWN}nte/gacha/records`] = (body, url) => broken ? 503 : read(body, url)
   })
-  await until(() => block('逐抽记录')?.querySelector('tbody tr'))
+  await until(() => fold('逐抽记录')?.querySelector('tbody tr'))
   broken = true
   const [first, second] = await (async () => { const trigger = document.querySelector('button[aria-label="逐抽记录的卡池"]'); trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); return until(() => { const found = all('[role=option]'); return found.length > 1 && found }) })()
   assert.ok(first); second.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }))
-  await until(() => /没有可以显示的记录/.test(text(block('逐抽记录'))))
-  assert.equal(block('逐抽记录').querySelector('tbody tr'), null)
+  await until(() => /没有可以显示的记录/.test(text(fold('逐抽记录'))))
+  assert.equal(fold('逐抽记录').querySelector('tbody tr'), null)
 })
 
 test('an import is written only after a preview and a confirmation; changing a statement voids the preview', async t => {

@@ -135,12 +135,24 @@ test('lower bounds read ≥ and stay out of the averages; weapons have their own
   assert.doesNotMatch(text(table('武器申领的六星记录')), /已垫 ?≥?0/, 'a minimum of zero proves nothing')
 })
 
+test('the first screen counts the chosen pool against its limit, and one choice serves the whole page', async t => {
+  await open(t, 'gacha')
+  const now = await until(() => { const found = document.querySelector('[aria-label=这一轮的卡池]')?.closest('section'); return found && /保底上限/.test(text(found)) && found })
+  assert.match(text(now), /≥34 抽没出六星.*最多还要46抽已有记录平均40抽.*实际抽数可能更多/, 'a known minimum still limits what is left')
+  const cards = [...document.querySelectorAll('ol')].find(list => /伊冯62抽/.test(text(list)))
+  assert.deepEqual([...cards.children].map(card => text(card.querySelector('p'))), ['伊冯', '洁尔佩塔', '示例干员甲', '小刻', '破碎君王'], 'operators lead, the weapon fills the row')
+  assert.match(text(cards), /示例干员甲≥71抽/)
+  button('武器申领', now).click(); await until(() => /10 抽没出六星/.test(text(now)))
+  assert.match(text(now), /最近一期“熔铸申领”的抽数，每期重新计算/)
+  assert.ok(table('武器申领的六星记录'), 'the detail follows')
+})
+
 test('single draws are read on demand, keep their page when the next one fails, and mark gifts', async t => {
   const cloud = cloudOf(), path = 'GET /api/accounts/acc-hg/roles/end-1/endfield/gacha/records'
   await open(t, 'gacha', cloud)
   await until(() => /按卡池查看/.test(main()))
   assert.deepEqual(asked(cloud, /gacha\/records/), [])
-  const list = [...document.querySelectorAll('details')].find(element => /逐条记录/.test(element.textContent)), show = async value => { list.open = value; list.dispatchEvent(new Event('toggle')); await later() }
+  const list = [...document.querySelectorAll('details')].find(element => /^逐条记录/.test(text(element.querySelector('summary')))), show = async value => { list.open = value; list.dispatchEvent(new Event('toggle')); await later() }
   await show(true); await until(() => /第 1 至 50 条，共 275 条/.test(text(list)))
   cloud.routes[path] = 503
   button('下一页', list).click(); await until(() => list.querySelector('[role=alert]'))

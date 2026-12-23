@@ -5,7 +5,7 @@ import { pullDay } from '../../../endfield-gacha-api.js'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import Block from '@/components/Block.vue'
+import Fold from '@/tools/Fold.vue'
 import Artwork from './Artwork.vue'
 import ShareBar from './ShareBar.vue'
 import { categoryPity, categoryView, countLabel, useGacha } from './gacha.js'
@@ -31,7 +31,7 @@ const banners = computed(() => view.value.split ? view.value.banners.slice(0, li
 const flag = category => category.pending ? '部分待同步' : category.gaps ? '记录有缺口' : ''
 </script>
 <template>
-  <Block title="按卡池查看" :note="view.range">
+  <Fold title="按卡池查看" note="每一期的抽数、稀有度和六星">
     <ToggleGroup type="single" variant="outline" :model-value="current.key" class="flex-wrap" :spacing="1" aria-label="选择卡池" @update:model-value="value => { if (value) chosen = value }"><ToggleGroupItem v-for="category in categories" :key="category.key" :value="category.key" class="h-auto flex-col items-start gap-0 px-3 py-1.5"><span class="font-medium">{{ category.label }}<i v-if="flag(category)" class="ml-1.5 inline-block size-1.5 rounded-full bg-(--line) align-middle" :title="flag(category)" /></span><span class="text-muted-foreground text-[13px]">{{ category.kind === 'weapon' ? '当期已垫' : '已垫' }} {{ countLabel(categoryPity(category)) }}</span></ToggleGroupItem></ToggleGroup>
     <div class="mt-4 flex flex-wrap items-start gap-x-10 gap-y-4 border-b pb-4">
       <div><p class="text-muted-foreground text-[13px]">{{ weapon ? '当期已垫' : '已垫' }}</p><p><b class="text-4xl font-semibold">{{ countLabel(view.pity) }}</b>{{ view.pity ? ' 抽' : '' }}</p><p class="text-muted-foreground text-[13px]">{{ weapon ? `${view.category.latest.label}，` : '' }}距上次六星</p></div>
@@ -39,7 +39,7 @@ const flag = category => category.pending ? '部分待同步' : category.gaps ? 
     </div>
     <div class="border-b py-4"><ShareBar :label="`${view.category.label}的稀有度`" :total="view.category.total ?? undefined" :parts="view.shares.map(part => ({ key: part.field, label: part.label, value: part.count }))" /></div>
     <p v-if="flag(view.category)" class="mt-3">{{ flag(view.category) }}。记录不连续时，跨缺口的抽数以 ≥ 表示已知的最少值。</p>
-    <h3 class="mt-4 font-medium">{{ view.split ? `按期统计，共 ${view.banners.length} 期` : `六星记录，共 ${view.category.history_total ?? view.category.history.length} 次` }}</h3>
+    <h3 class="mt-4 font-medium">{{ view.split ? `按期统计，共 ${view.banners.length} 期` : `六星记录，共 ${view.category.history_total ?? view.category.history.length} 次` }}<span v-if="view.range" class="text-muted-foreground ml-2 text-[13px] font-normal">{{ view.range }}</span></h3>
     <p v-if="!view.split && !view.category.history.length" class="text-muted-foreground border-b py-3">这个卡池还没有六星记录。</p>
     <table v-else class="w-full table-fixed"><caption class="sr-only">{{ view.category.label }}的六星记录</caption><colgroup><col class="w-36 sm:w-64" /><col /></colgroup><thead class="sr-only"><tr><th scope="col">名称</th><th scope="col">抽数</th></tr></thead>
       <tbody v-for="group in banners" :key="group.key">
@@ -53,5 +53,5 @@ const flag = category => category.pending ? '部分待同步' : category.gaps ? 
     </table>
     <Button v-if="amount > limit" size="sm" variant="outline" class="mt-3" @click="limit += STEP">再显示 {{ Math.min(STEP, amount - limit) }} {{ view.split ? '期' : '条' }}</Button>
     <p class="text-muted-foreground mt-3 max-w-prose text-[13px]"><template v-if="view.ruler">横条按{{ weapon ? '武器' : '干员' }}卡池中最长的一次绘制，标尺是 {{ view.ruler }} 抽，不代表保底。斜纹和 ≥ 表示已知的最少抽数。</template>{{ view.split && !weapon ? '六星的抽数从同类卡池上一次六星算起，可能包含上一期的垫抽。' : '' }}<template v-if="view.category.history_truncated === true">这里只有最近 {{ view.category.history_available }} 次六星，账本共 {{ view.category.history_total }} 次，更早的可以在逐条记录中查看或导出。</template><template v-else-if="!weapon && view.category.history_truncated == null">六星历史是否完整未知。</template></p>
-  </Block>
+  </Fold>
 </template>
