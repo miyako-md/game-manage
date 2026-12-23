@@ -1,10 +1,11 @@
 <script setup>
-import { onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { displayBeijing } from '../../time.js'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import Fold from './Fold.vue'
 
 /** Reminders for the saved goals of this character, on the site and as a private QQ message, set apart. */
 const props = defineProps({ api: { type: Object, required: true } })
@@ -46,12 +47,13 @@ async function useQq(save) {
   } catch { qqError.value = save ? '没有确认 QQ 提醒设置，请刷新核对绑定和设置。' : '无法读取 QQ 提醒设置，请稍后重试。' } finally { qqBusy.value = false }
 }
 const refresh = () => { useSite(); useQq() }
-function toggle(event) { if (event.target.open) { if (!site.value) useSite(); if (!qq.value) useQq() } }
+const open = ref(false)
+watch(open, now => { if (now) { if (!site.value) useSite(); if (!qq.value) useQq() } })
 const number = value => value === '' ? NaN : Number(value)
 </script>
 <template>
-  <details class="border-t pt-3" @toggle="toggle"><summary class="cursor-pointer font-medium">卡池截止提醒</summary>
-    <p class="text-muted-foreground mt-2 max-w-prose text-[13px]">只提醒当前角色已保存的目标。站内和 QQ 私聊分别设置，每个目标在每个渠道最多提醒一次，不会发到群里。</p>
+  <Fold v-model:open="open" title="卡池截止提醒" note="站内或 QQ 私聊">
+    <p class="text-muted-foreground max-w-prose text-[13px]">只提醒当前角色已保存的目标。站内和 QQ 私聊分别设置，每个目标在每个渠道最多提醒一次，不会发到群里。</p>
     <div class="mt-3 grid items-start gap-x-10 gap-y-6 lg:grid-cols-2">
       <form v-if="site" class="flex flex-col gap-3" @submit.prevent="useSite(true)"><h4 class="font-medium">站内提醒</h4>
         <label class="flex items-center gap-2"><Checkbox v-model="site.enabled" :disabled="siteBusy" />开启</label>
@@ -72,5 +74,5 @@ const number = value => value === '' ? NaN : Number(value)
     <div class="mt-4 flex items-center justify-between gap-2"><h4 class="font-medium">最近的站内提醒</h4><Button size="sm" variant="ghost" :disabled="siteBusy || qqBusy" @click="refresh">刷新</Button></div>
     <ul><li v-for="row in messages" :key="row.id" class="border-b py-2"><p>{{ row.body }}</p><p class="text-muted-foreground text-[13px]">{{ displayBeijing(row.delivered_at) }}</p></li></ul>
     <p v-if="site && !messages.length" class="text-muted-foreground">还没有提醒。</p>
-  </details>
+  </Fold>
 </template>
