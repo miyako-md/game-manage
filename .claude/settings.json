@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run ruff check .)",
+      "Bash(uv run --offline ruff check .)",
+      "Bash(uv run --frozen ruff check .)",
+      "Bash(uv run ruff format --check *)",
+      "Bash(uv run --offline ruff format --check *)",
+      "Bash(gh run watch *)",
+      "Bash(orca worktree ps)",
+      "Bash(tasklist)",
+      "mcp__chrome-devtools__list_console_messages",
+      "mcp__chrome-devtools__take_screenshot"
+    ]
+  }
+}
