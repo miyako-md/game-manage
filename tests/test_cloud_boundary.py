@@ -86,3 +86,33 @@ def test_proxy_headers_only_trusted_from_loopback():
                         'headers': [(b'x-forwarded-for', b'198.51.100.7')]})
     assert source_ip(request('192.0.2.1')) == '192.0.2.1'
     assert source_ip(request('127.0.0.1')) == '198.51.100.7'
+
+
+def test_many_files_at_once_wait_instead_of_starting_a_thread_each(tmp_path):
+    """The service may hold 128 tasks; a page that asked for 60 files together used to run out of them."""
+    import asyncio
+    import threading
+    from starlette.responses import FileResponse
+    from game_assistant.cloud_app import WORKER_THREADS, create_cloud_app
+    from game_assistant.config import Settings
+    page = tmp_path / 'page.js'
+    page.write_bytes(b'x' * 200_000)
+    app = create_cloud_app(Settings(cloud_db_path=str(tmp_path / 'cloud.db'), cloud_allowed_origins=['https://cloud.example']), start_scheduler=False)
+    workers, bodies = set(), []
+
+    async def fetch():
+        size = 0
+
+        async def send(message):
+            nonlocal size
+            size += len(message.get('body', b''))
+            workers.update(thread.ident for thread in threading.enumerate() if 'AnyIO worker' in thread.name)
+        await FileResponse(page)({'type': 'http', 'method': 'GET', 'headers': []}, None, send)
+        bodies.append(size)
+
+    async def run():
+        async with app.router.lifespan_context(app):
+            await asyncio.gather(*(fetch() for _ in range(60)))
+    asyncio.run(run())
+    assert bodies == [200_000] * 60
+    assert 0 < len(workers) <= WORKER_THREADS
