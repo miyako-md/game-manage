@@ -10,8 +10,8 @@ import GuideText from './GuideText.vue'
 import GuideUpdates from './GuideUpdates.vue'
 import { guideView, reviewText } from './guides.js'
 
-/** The public guide of one character form, with the source of every part. */
-const props = defineProps({ characterId: { type: String, required: true }, characterName: { type: String, default: '' }, attribute: { type: String, default: '' }, roles: { type: Array, default: () => [] } })
+/** The public guide of one character form, with the source of every part. In a character's own panel (`inSheet`) the name already stands above it. */
+const props = defineProps({ characterId: { type: String, required: true }, characterName: { type: String, default: '' }, attribute: { type: String, default: '' }, roles: { type: Array, default: () => [] }, inSheet: Boolean })
 const update = ref(null), original = computed(() => getWuwaGuide(props.characterId)), view = computed(() => guideView(props.characterId, update.value)), guide = computed(() => view.value.guide)
 watch(() => props.characterId, () => { update.value = null }, { flush: 'sync' })
 function receive(value) { if (value && String(value.id) === props.characterId) update.value = value }
@@ -19,10 +19,10 @@ function receive(value) { if (value && String(value.id) === props.characterId) u
 <template>
   <article class="flex flex-col gap-5" aria-label="角色培养攻略">
     <template v-if="guide">
-      <header class="flex items-center gap-3"><GameIcon size="lg" :src="guideIcon(characterId, guide.name)" :name="guide.name" /><div><h3 class="text-lg font-semibold">{{ guide.name }}</h3><p class="text-muted-foreground">{{ guide.attribute || '属性未标注' }}</p></div></header>
+      <header v-if="!inSheet" class="flex items-center gap-3"><GameIcon size="lg" :src="guideIcon(characterId, guide.name)" :name="guide.name" /><div><h3 class="title text-xl">{{ guide.name }}</h3><p class="text-muted-foreground">{{ guide.attribute || '属性未标注' }}</p></div></header>
       <GuideFit game="wuthering_waves" :guide="guide" :roles="roles" v-bind="view.fit" :updated="!!view.draft" />
-      <section v-for="section in guide.sections" :key="section.key" class="border-foreground border-t-2 pt-3">
-        <div class="flex flex-wrap items-baseline justify-between gap-x-3"><h4 class="text-base font-semibold">{{ guideSections[section.key] }}</h4><span class="text-[13px]" :class="section.status === 'reviewed' ? 'text-ok' : 'text-muted-foreground'">{{ reviewText(section.status) }}</span></div>
+      <section v-for="section in guide.sections" :key="section.key" class="border-t pt-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3"><h4 class="text-base font-bold">{{ guideSections[section.key] }}</h4><span class="text-[13px]" :class="section.status === 'reviewed' ? 'text-ok' : 'text-muted-foreground'">{{ reviewText(section.status) }}</span></div>
         <GuideText v-if="section.text" class="mt-1" :text="section.text" :section="section.key" :character-id="characterId" /><p v-else class="text-muted-foreground mt-1">还没有这项建议。</p>
         <p v-if="section.note" class="text-muted-foreground mt-1 text-[13px]">{{ section.note }}</p>
         <p v-if="view.sourceOf(section) || section.locator" class="text-muted-foreground mt-1 text-[13px]">{{ [view.sourceOf(section) && guideVersion(view.sourceOf(section)), view.sourceOf(section)?.author, section.locator && `出处是${section.locator}`].filter(Boolean).join('，') }}<OutLink v-if="guideSourceUrl(view.sourceOf(section)?.url)" :href="guideSourceUrl(view.sourceOf(section).url)" class="ml-2">查看原帖</OutLink></p>

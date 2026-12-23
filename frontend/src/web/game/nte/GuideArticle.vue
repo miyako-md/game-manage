@@ -46,7 +46,7 @@ const sourceNote = computed(() => error.value || source.value?.error ? friendlyD
   <article class="flex min-w-0 flex-col gap-5">
     <header class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <Thumb v-if="!inSheet" :candidates="[nteGuideIcon(guide.name)]" :name="guide.name" class="size-14 text-xl" />
-      <div class="min-w-0 flex-1"><h3 class="text-xl font-semibold">{{ guide.name }}的培养攻略</h3><p class="text-muted-foreground text-[13px]">{{ [guideMeta(guide), meta?.version ? `依据 ${meta.version} 版本的资料` : '资料的版本没有确认'].filter(Boolean).join('，') }}</p></div>
+      <div class="min-w-0 flex-1"><h3 v-if="!inSheet" class="title text-2xl">{{ guide.name }}的培养攻略</h3><p class="text-muted-foreground text-[13px]">{{ [guideMeta(guide), meta?.version ? `依据 ${meta.version} 版本的资料` : '资料的版本没有确认'].filter(Boolean).join('，') }}</p></div>
       <Button v-for="role in owned" :key="characterId(role)" size="sm" variant="outline" @click="emit('role', characterId(role))">查看我的{{ roleName(role) }}</Button>
     </header>
     <GuideFit game="nte" :guide="guide" :roles="roles" :source="meta?.author" :version="meta?.version ? `${meta.version} 版本` : ''" :published="meta?.published_at ? `原帖发布于 ${readAt(meta.published_at, now)}` : ''"
