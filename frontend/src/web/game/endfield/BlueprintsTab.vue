@@ -87,7 +87,7 @@ async function download() {
           <div class="min-w-0 flex-1">
             <h3 class="text-base leading-snug font-semibold [overflow-wrap:anywhere]">{{ item.name }}</h3>
             <p v-if="item.notes" class="text-muted-foreground mt-0.5 line-clamp-3 text-[13px] whitespace-pre-line [overflow-wrap:anywhere]">{{ item.notes }}</p>
-            <code class="bg-muted num mt-2 inline-block max-w-full border px-2.5 py-1 text-[15px] leading-snug tracking-wide text-(--line-text) select-all"><span class="line-clamp-2 break-all" :title="item.code">{{ item.code }}</span></code>
+            <code class="bg-muted num mt-2 inline-block max-w-full border px-2.5 py-1 text-[15px] leading-snug tracking-wide text-(--line-text) select-all"><span class="break-all" :class="failed !== item.id && 'line-clamp-2'" :title="item.code">{{ item.code }}</span></code>
             <p role="status" class="text-[13px]" :class="failed === item.id ? 'mt-2' : 'sr-only'">{{ failed === item.id ? '浏览器不让自动复制，请选中上面的分享码手动复制。' : copied === item.id ? '分享码已复制' : '' }}</p>
           </div>
           <div class="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:pl-[2.625rem] sm:flex-col sm:items-end">
