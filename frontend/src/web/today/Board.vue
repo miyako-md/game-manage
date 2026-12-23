@@ -31,7 +31,7 @@ const ticks = computed(() => {
   for (let time = midnight + (Math.floor((props.now - midnight) / step) + 1) * step; time < props.now + length.value; time += step) marks.push({ time, x: position(time), label: isDay.value ? clock(time).replace(/^0/, '') + (time === reset.value ? ' 刷新' : '') : `${date(time)} ${week(time)}` })
   // “现在” always stands, then the hour the games start a new day; the others only where there is room.
   const from = wide('现在 00:00') + 10, order = [...marks].sort((a, b) => (b.time === reset.value) - (a.time === reset.value))
-  const spots = order.map(mark => { const half = wide(mark.label) / 2 + 3, middle = mark.time === reset.value ? Math.max(from + half, Math.min(width.value + 16 - half, mark.x / 100 * width.value)) : mark.x / 100 * width.value; return { left: middle - half, right: middle + half, middle } })
+  const spots = order.map(mark => { const half = wide(mark.label) / 2 + 3, middle = mark.time === reset.value ? Math.max(from + half + 1, Math.min(width.value + 16 - half, mark.x / 100 * width.value)) : mark.x / 100 * width.value; return { left: middle - half, right: middle + half, middle } })
   const [, ...shown] = stackLabels([{ left: 0, right: from }, ...spots], 1)
   order.forEach((mark, index) => { Object.assign(mark, { left: spots[index].middle, shown: shown[index] === 0 && spots[index].right <= width.value + 18 }) })
   return marks

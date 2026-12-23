@@ -50,6 +50,13 @@ test('an event on the line names itself and opens; the start of the games’ day
   assert.match(text(await until(() => document.querySelector('[role=dialog]'))), /主题签到活动.*联觉等级达到 8 级/)
 })
 
+test('a deadline without a published hour gets no countdown on its poster', async t => {
+  await openApp(t); await ready()
+  const poster = [...block('快截止的活动').querySelectorAll('button')].find(element => /多期理智补给/.test(text(element)))
+  assert.match(text(poster), /今天截止，时刻未公布/)
+  assert.doesNotMatch(text(poster), /剩 ?\d/)
+})
+
 test('notices show three with their source, and the rest with the filters on demand', async t => {
   await openApp(t); await ready()
   const news = () => text(block('新公告'))
