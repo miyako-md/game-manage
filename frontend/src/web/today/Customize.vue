@@ -7,7 +7,7 @@ import LineBadge from '@/components/LineBadge.vue'
 import { useWorkspace } from '@/app/workspace.js'
 
 // The keys belong to the current site (overview-planner.js); only the names are this page's own.
-const MODULES = { hero: '线路图', tasks: '时刻表：日常与待办', events: '时刻表：活动和卡池', games: '体力', gacha: '抽卡', deadlines: '截止分布', news: '公告' }
+const MODULES = { hero: '首屏和时间线', tasks: '时刻表：日常与待办，今天还没做', events: '时刻表：活动和卡池，快截止的海报', games: '体力', gacha: '抽卡', deadlines: '截止分布', news: '公告' }
 const open = defineModel('open', { type: Boolean })
 const { planner, cards } = useWorkspace()
 </script>

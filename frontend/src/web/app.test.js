@@ -40,7 +40,7 @@ test('search finds a tab by game and name, and Enter opens it', async t => {
   const field = await until(() => document.querySelector('[role=dialog] input'))
   field.value = '终末地帝江号'; field.dispatchEvent(new Event('input', { bubbles: true })); await settle()
   const [option, ...rest] = document.querySelectorAll('[role=option]')
-  assert.deepEqual([text(option), rest.length], ['终帝江号终末地', 0])
+  assert.deepEqual([text(option), rest.length], ['帝江号终末地', 0])
   option.click()
   await until(() => location.hash === '#/game/endfield?tab=ship')
 })
@@ -51,6 +51,8 @@ test('without Skland the side bar and the first page show no 理智, not the pul
   cloud.snapshots['end-1'].gacha.pools = [{ key: 'E_CharacterGachaPoolType_Special', kind: 'character', total: 34, since_last_six: { count: 34, status: 'exact' } }]
   await openApp(t, { cloud })
   await until(() => /理智来自森空岛档案/.test(text()))
-  assert.doesNotMatch(text(document.querySelector('[data-slot=sidebar]')), /34/)
+  assert.doesNotMatch(text(document.querySelector('[data-slot=side-bar]')), /34/)
+  assert.match(text(document.querySelector('[data-slot=side-bar]')), /终末地，此授权不提供体力/)
+  assert.doesNotMatch(text(document.querySelector('[aria-label=选择首屏显示的游戏]')), /34/)
   assert.ok(button('连接森空岛'))
 })

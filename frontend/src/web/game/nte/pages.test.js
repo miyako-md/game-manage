@@ -10,7 +10,7 @@ const all = (selector, node = document.body) => [...node.querySelectorAll(select
 const block = title => all('section').find(section => section.querySelector('h2') && text(section.querySelector('h2')) === title)
 const sheet = () => document.querySelector('[role=dialog]')
 const asked = (cloud, pattern) => cloud.requests.filter(request => pattern.test(request))
-const names = () => all('tbody tr', block('角色练度')).map(row => row.querySelector('th button')).filter(Boolean).map(text)
+const names = () => all('[aria-label=我的角色] .role-name', block('角色练度')).map(text)
 async function open(t, tab, change = () => {}, options = {}) {
   const now = Date.now(), cloud = createFakeCloud({ now, games: fakeNte(now) })
   change(cloud, now)

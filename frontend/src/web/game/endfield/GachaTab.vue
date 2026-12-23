@@ -21,7 +21,7 @@ const category = ref('')
       <DrawReport />
       <template v-if="summary">
         <PoolDetail v-if="pools.length" v-model="category" />
-        <PoolStats v-if="summary.analytics" :data="summary.analytics" rarity="六星" hint="点“同步”可以继续补全记录。" />
+        <PoolStats v-if="summary.analytics" game="endfield" :data="summary.analytics" rarity="六星" hint="点“同步”可以继续补全记录。" />
         <RecordList :category="category" />
       </template>
     </template>

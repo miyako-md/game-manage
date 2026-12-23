@@ -19,10 +19,7 @@
   --font-heading: var(--font-sans);
   --color-now: var(--now);
   --color-ok: var(--ok);
-  --color-board: var(--board);
-  --color-board-foreground: var(--board-foreground);
-  --color-board-muted: var(--board-muted);
-  --color-board-line: var(--board-line);
+  --color-track: var(--track);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -64,115 +61,137 @@
 }
 
 :root {
-  --radius: 0.375rem;
-  --background: #f3f5f7;
-  --foreground: #14202e;
+  --radius: 0.75rem;
+  --background: #f1f4f7;
+  --foreground: #111827;
   --card: #ffffff;
-  --card-foreground: #14202e;
+  --card-foreground: #111827;
   --popover: #ffffff;
-  --popover-foreground: #14202e;
-  --primary: #14202e;
+  --popover-foreground: #111827;
+  --primary: #111827;
   --primary-foreground: #ffffff;
-  --secondary: #e6ebf0;
-  --secondary-foreground: #14202e;
-  --muted: #e9edf1;
-  --muted-foreground: #4f5d6c;
-  --accent: #e6ebf0;
-  --accent-foreground: #14202e;
+  --secondary: #e7ecf1;
+  --secondary-foreground: #111827;
+  --muted: #e7ecf1;
+  --muted-foreground: #526071;
+  --accent: #e7ecf1;
+  --accent-foreground: #111827;
   --destructive: #b3261e;
-  --border: #d5dce3;
-  --input: #bcc6d0;
-  --ring: #1668c7;
-  --chart-1: #1668c7;
-  --chart-2: #c22a7a;
-  --chart-3: #b87900;
-  --chart-4: #4f5d6c;
+  --border: #dbe1e8;
+  --input: #c3ccd6;
+  --ring: #334155;
+  --chart-1: #159982;
+  --chart-2: #db2777;
+  --chart-3: #b98a00;
+  --chart-4: #526071;
   --chart-5: #9aa7b4;
   --sidebar: #ffffff;
-  --sidebar-foreground: #14202e;
-  --sidebar-primary: #14202e;
+  --sidebar-foreground: #111827;
+  --sidebar-primary: #111827;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e9edf1;
-  --sidebar-accent-foreground: #14202e;
-  --sidebar-border: #d5dce3;
-  --sidebar-ring: #1668c7;
-  --now: #c8281e;
+  --sidebar-accent: #e7ecf1;
+  --sidebar-accent-foreground: #111827;
+  --sidebar-border: #dbe1e8;
+  --sidebar-ring: #334155;
+  --track: rgb(15 23 42 / 0.12);
+  --lift: 0 3px 12px rgb(15 23 42 / 0.05);
+  --now: #c0271a;
   --ok: #1c7a4a;
-  --board: #14202e;
-  --board-foreground: #f4f7fa;
-  --board-muted: #a7b4c2;
-  --board-line: #2c3b4c;
-  --line-wuwa: #1668c7;
-  --line-nte: #c22a7a;
-  --line-endfield: #b87900;
-  --badge-wuwa: #1668c7;
-  --badge-wuwa-fg: #ffffff;
-  --badge-nte: #c22a7a;
-  --badge-nte-fg: #ffffff;
-  --badge-endfield: #f0b323;
-  --badge-endfield-fg: #14202e;
+  --shade: 11 14 18;
+  --line-wuwa: #159982;
+  --line-nte: #db2777;
+  --line-endfield: #d9a400;
+  --text-wuwa: #0b6e5c;
+  --text-nte: #b8195e;
+  --text-endfield: #7a5600;
+  --on-wuwa: #ffffff;
+  --on-nte: #ffffff;
+  --on-endfield: #1a1600;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #0e1319;
-  --foreground: #e8edf2;
-  --card: #171b22;
-  --card-foreground: #e8edf2;
-  --popover: #1d232c;
-  --popover-foreground: #e8edf2;
-  --primary: #e8edf2;
-  --primary-foreground: #14202e;
-  --secondary: #262e38;
-  --secondary-foreground: #e8edf2;
-  --muted: #222933;
-  --muted-foreground: #a3afbc;
-  --accent: #262e38;
-  --accent-foreground: #e8edf2;
+  --background: #0b0e12;
+  --foreground: #f2f5f7;
+  --card: #13181e;
+  --card-foreground: #f2f5f7;
+  --popover: #1a2028;
+  --popover-foreground: #f2f5f7;
+  --primary: #f2f5f7;
+  --primary-foreground: #111827;
+  --secondary: #1f2730;
+  --secondary-foreground: #f2f5f7;
+  --muted: #1c232c;
+  --muted-foreground: #a0abb6;
+  --accent: #1f2730;
+  --accent-foreground: #f2f5f7;
   --destructive: #ff8a80;
-  --border: #2b3440;
-  --input: #3d4855;
-  --ring: #4a97ea;
-  --chart-1: #4a97ea;
-  --chart-2: #e0559c;
-  --chart-3: #c98a0e;
-  --chart-4: #a3afbc;
+  --border: #232b34;
+  --input: #35404c;
+  --ring: #a0abb6;
+  --chart-1: #38d4b7;
+  --chart-2: #ff4d8d;
+  --chart-3: #ffd400;
+  --chart-4: #a0abb6;
   --chart-5: #5b6877;
-  --sidebar: #12171e;
-  --sidebar-foreground: #e8edf2;
-  --sidebar-primary: #e8edf2;
-  --sidebar-primary-foreground: #14202e;
-  --sidebar-accent: #222933;
-  --sidebar-accent-foreground: #e8edf2;
-  --sidebar-border: #2b3440;
-  --sidebar-ring: #4a97ea;
-  --now: #ff7a6e;
+  --sidebar: #090c0f;
+  --sidebar-foreground: #f2f5f7;
+  --sidebar-primary: #f2f5f7;
+  --sidebar-primary-foreground: #111827;
+  --sidebar-accent: #1c232c;
+  --sidebar-accent-foreground: #f2f5f7;
+  --sidebar-border: #1d242c;
+  --sidebar-ring: #a0abb6;
+  --track: rgb(255 255 255 / 0.13);
+  --lift: 0 4px 16px rgb(0 0 0 / 0.24);
+  --now: #ff7a6b;
   --ok: #5cc48d;
-  --board: #171b22;
-  --board-foreground: #f4f7fa;
-  --board-muted: #a3afbc;
-  --board-line: #2b3440;
-  --line-wuwa: #4a97ea;
-  --line-nte: #e0559c;
-  --line-endfield: #c98a0e;
+  --line-wuwa: #38d4b7;
+  --line-nte: #ff4d8d;
+  --line-endfield: #ffd400;
+  --text-wuwa: #5be6cc;
+  --text-nte: #ff8ab5;
+  --text-endfield: #ffd400;
+  --on-wuwa: #03221c;
+  --on-nte: #2b0414;
+  --on-endfield: #1a1600;
 }
+
+/* Each game has its own ground, border and corner, so that its pages are told apart without reading. */
+[data-page="wuthering_waves"] { --background: #ecf4f2; --card: #fafdfd; --muted: #dceae6; --secondary: #dceae6; --accent: #dceae6; --border: #cfe0db; --input: #b3cbc5; }
+[data-page="nte"] { --radius: 0.5rem; --background: #f6f1f4; --muted: #ece1e8; --secondary: #ece1e8; --accent: #ece1e8; --border: #e4d6de; --input: #ccb8c3; }
+[data-page="endfield"] { --radius: 0.125rem; --background: #e9ecea; --card: #f9fafa; --muted: #dce1de; --secondary: #dce1de; --accent: #dce1de; --border: #cfd5d2; --input: #b4bcb8; }
+[data-theme="dark"][data-page="wuthering_waves"] { --background: #081215; --card: #0f1d21; --popover: #14262b; --muted: #172b30; --secondary: #172b30; --accent: #172b30; --border: #1b3237; --input: #2f4c52; --muted-foreground: #a3b5b5; --shade: 8 18 21; }
+[data-theme="dark"][data-page="nte"] { --background: #0e0b13; --card: #17131e; --popover: #1e1927; --muted: #241e2e; --secondary: #241e2e; --accent: #241e2e; --border: #2c2434; --input: #473a53; --muted-foreground: #afa6b8; --shade: 14 11 19; }
+[data-theme="dark"][data-page="endfield"] { --background: #101211; --card: #181b1a; --popover: #1e2220; --muted: #242826; --secondary: #242826; --accent: #242826; --border: #2a2f2d; --input: #434a47; --muted-foreground: #a6adaa; --shade: 16 18 17; }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  html { scroll-padding-top: 4.5rem; }
+  html { scroll-padding-top: 5rem; }
   body { @apply bg-background text-foreground font-sans text-sm antialiased; font-variant-numeric: tabular-nums; }
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
   h1, h2, h3 { text-wrap: balance; }
 }
 
-/* Each game is a line: marks use --line, badges use --badge. */
-.line-wuthering_waves { --line: var(--line-wuwa); --badge: var(--badge-wuwa); --badge-fg: var(--badge-wuwa-fg); }
-.line-nte { --line: var(--line-nte); --badge: var(--badge-nte); --badge-fg: var(--badge-nte-fg); }
-.line-endfield { --line: var(--line-endfield); --badge: var(--badge-endfield); --badge-fg: var(--badge-endfield-fg); }
+/* Each game has one colour: --line for marks, --line-text where it is read, --line-on for text on top of it.
+   Worked out again inside a picture, which is dark by day too. */
+.line-wuthering_waves, .line-wuthering_waves .on-art { --line: var(--line-wuwa); --line-text: var(--text-wuwa); --line-on: var(--on-wuwa); }
+.line-nte, .line-nte .on-art { --line: var(--line-nte); --line-text: var(--text-nte); --line-on: var(--on-nte); }
+.line-endfield, .line-endfield .on-art { --line: var(--line-endfield); --line-text: var(--text-endfield); --line-on: var(--on-endfield); }
 /* A question can come from a sheet, whose portal may be later in the page. */
 [data-slot="alert-dialog-overlay"], [data-slot="alert-dialog-content"] { z-index: 60; }
-/* The board stays dark by day and by night, so its marks always take the dark steps. */
-.board { --line-wuwa: #4a97ea; --line-nte: #e0559c; --line-endfield: #c98a0e; --now: #ff7a6e; }
+/* Text over a picture stays light by day and by night. */
+.on-art { color: #fff; --foreground: #fff; --muted-foreground: rgb(255 255 255 / 0.8); --track: rgb(255 255 255 / 0.22); --now: #ff8a7c; --destructive: #ff9a90; --line-wuwa: #38d4b7; --line-nte: #ff4d8d; --line-endfield: #ffd400; --text-wuwa: #5be6cc; --text-nte: #ff8ab5; --text-endfield: #ffd400; --on-wuwa: #03221c; --on-nte: #2b0414; --on-endfield: #1a1600; }
+/* The page's column. A picture at the top of a page is wider than it. */
+.wrap { width: 100%; max-width: 92rem; margin-inline: auto; padding-inline: clamp(1rem, 3.2vw, 3.25rem); }
+.title { font-weight: 800; letter-spacing: -0.015em; }
+/* A raised surface. Endfield cuts its corner instead of rounding it. */
+.panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--lift); }
+[data-page="endfield"] .cut { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
+/* The heading's mark: a hairline, a square or a bar. */
+.section-title { display: flex; align-items: center; gap: 0.625rem; }
+[data-page="nte"] .section-title::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 1px; background: var(--line-nte); }
+[data-page="endfield"] .section-title::before { content: ""; width: 0.3125rem; height: 1.125rem; background: var(--line-endfield); }
 
 /* The row a stop on the line map leads to. */
 @keyframes flash-row { from { background: color-mix(in oklab, var(--line, var(--foreground)) 22%, transparent); } to { background: transparent; } }

@@ -55,10 +55,10 @@ watch(() => `${props.range.start}:${props.range.end}`, showToday)
             <i v-for="cell in cells.filter(cell => cell.weekend)" :key="cell.timestamp" class="bg-muted/60 absolute inset-y-0" :style="{ left: cell.x + '%', width: cellWidth + '%' }" />
             <i v-if="at(now) >= 0 && at(now) <= 100" class="bg-now absolute inset-y-0 w-0.5" :style="{ left: at(now) + '%' }" />
             <template v-if="row">
-              <i v-if="row.width != null" class="absolute top-1/2 block h-5 -translate-y-1/2 cursor-pointer" :class="[row.event.banner ? 'bg-(--line)' : 'bg-[color-mix(in_oklab,var(--line)_32%,var(--card))]', !row.cutStart && 'rounded-l-[3px]', row.event.estimated ? 'estimated' : !row.cutEnd && 'rounded-r-[3px]', row.mark.done && 'opacity-45']" :style="{ left: row.left + '%', width: `max(3px, ${row.width}%)` }" @click="openEvent(row.event)" />
+              <i v-if="row.width != null" class="absolute top-1/2 block h-6 -translate-y-1/2 cursor-pointer" :class="[row.event.banner ? 'bg-(--line)' : 'bg-[color-mix(in_oklab,var(--line)_32%,var(--card))]', !row.cutStart && 'rounded-l-md', row.event.estimated ? 'estimated' : !row.cutEnd && 'rounded-r-md', row.mark.done && 'opacity-45']" :style="{ left: row.left + '%', width: `max(3px, ${row.width}%)` }" @click="openEvent(row.event)" />
               <i v-else-if="row.point" class="bg-card absolute top-1/2 block size-3 -translate-1/2 rotate-45 border-2 border-(--line)" :style="{ left: row.left + '%' }" />
               <span v-if="row.future" class="text-muted-foreground pointer-events-none absolute top-1/2 -translate-y-1/2 pr-1.5 text-xs whitespace-nowrap" :style="{ right: 100 - row.left + '%' }">{{ row.future }}</span>
-              <span class="pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs whitespace-nowrap" :class="[row.late ? 'pr-1.5' : row.width == null ? 'pl-3' : 'pl-1.5', row.late && row.width != null && row.event.banner && 'text-white']" :style="row.late ? { right: 100 - (row.left + (row.width || 0)) + '%' } : { left: row.left + (row.width || 0) + '%' }">{{ row.text }}</span>
+              <span class="pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs whitespace-nowrap" :class="[row.late ? 'pr-1.5' : row.width == null ? 'pl-3' : 'pl-1.5', row.late && row.width != null && row.event.banner && 'text-(--line-on)']" :style="row.late ? { right: 100 - (row.left + (row.width || 0)) + '%' } : { left: row.left + (row.width || 0) + '%' }">{{ row.text }}</span>
             </template>
           </div>
         </template>

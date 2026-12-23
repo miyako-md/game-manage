@@ -1,9 +1,14 @@
 <script setup>
+import { computed } from 'vue'
+import { faceArt } from '@/app/art.js'
 import { gameOf } from '@/app/games.js'
-defineProps({ game: String, size: { type: String, default: 'md' } })
+import Picture from './Picture.vue'
+/** The face that stands for a game. Its name is always written beside it, so this stays silent. */
+const props = defineProps({ game: String, size: { type: String, default: 'md' } })
+const SIZES = { sm: 'size-6 text-xs', md: 'size-7 text-[13px]', lg: 'size-10 text-lg', xl: 'size-16 text-2xl' }
+const known = computed(() => gameOf(props.game))
 </script>
 <template>
-  <span v-if="gameOf(game)" aria-hidden="true" class="inline-flex shrink-0 items-center justify-center bg-(--badge) font-semibold text-(--badge-fg)"
-    :class="['line-' + game, size === 'lg' ? 'size-9 rounded-md text-lg' : 'size-6 rounded-sm text-[13px]']">{{ gameOf(game).mark }}</span>
-  <span v-else aria-hidden="true" class="border-input text-muted-foreground inline-flex size-6 shrink-0 items-center justify-center rounded-sm border text-[13px]">自</span>
+  <span v-if="known" aria-hidden="true" class="bg-muted inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-(--line-text)" :class="['line-' + game, SIZES[size]]"><Picture :candidates="[faceArt(game)]" class="size-full object-cover" eager>{{ known.mark }}</Picture></span>
+  <span v-else aria-hidden="true" class="border-input text-muted-foreground inline-flex shrink-0 items-center justify-center rounded-full border" :class="SIZES[size]">自</span>
 </template>

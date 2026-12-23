@@ -1,3 +1,3 @@
 <template>
-  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M3 6h18" stroke="var(--line-wuwa)" stroke-width="3" /><path d="M3 12h18" stroke="var(--line-nte)" stroke-width="3" /><path d="M3 18h18" stroke="var(--line-endfield)" stroke-width="3" /><path d="M8 2v20" stroke="var(--now)" stroke-width="2" /></svg>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 3h3.6L5.6 21H2Z" fill="#38d4b7" /><path d="M12.2 3h3.6l-3.5 18H8.7Z" fill="#ff4d8d" /><path d="M18.9 3h3.6L19 21h-3.6Z" fill="#ffd400" /></svg>
 </template>

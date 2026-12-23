@@ -1,13 +1,13 @@
 <script setup>
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { ENDFIELD_GUIDE_LINKS, ENDFIELD_GUIDE_NOTE } from '../../../endfield-guide-links.js'
-import { hasTemplateIds, phaseParts, rarityParts, selectOperators } from '../../../endfield-reports.js'
+import { hasTemplateIds, operatorArtwork, phaseParts, rarityParts, selectOperators } from '../../../endfield-reports.js'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import Block from '@/components/Block.vue'
 import OutLink from '@/components/OutLink.vue'
-import Artwork from './Artwork.vue'
+import RoleCard from '@/components/RoleCard.vue'
 import Figures from './Figures.vue'
 import OperatorSheet from './OperatorSheet.vue'
 import ProfileGate from './ProfileGate.vue'
@@ -38,23 +38,19 @@ const open = operator => { if (operator.id) opened.value = operator }
 <template>
   <div class="flex flex-col gap-8">
     <ProfileGate shows="稀有度与精英阶段分布，以及每名干员的等级、配装和技能">
-      <Block title="全员练度" :note="`显示 ${selected.length} / ${operators.length} 名`">
+      <Block title="全员练度" plain :note="`显示 ${selected.length} / ${operators.length} 名`">
         <Figures :rows="facts" class="border-b pb-3" />
         <div v-if="rarityShare.length || phaseShare.length" class="grid gap-x-10 gap-y-4 border-b py-4 md:grid-cols-2"><div v-if="rarityShare.length"><h3 class="mb-1.5 font-medium">稀有度</h3><ShareBar :parts="rarityShare" :total="summary.listed_count ?? undefined" label="干员稀有度分布" unit=" 名" /></div><div v-if="phaseShare.length"><h3 class="mb-1.5 font-medium">精英阶段</h3><ShareBar rising :parts="phaseShare" :total="summary.listed_count ?? undefined" label="精英阶段分布" unit=" 名" /></div></div>
-        <div class="flex flex-wrap gap-2 py-3">
+        <div class="flex flex-wrap gap-2 py-4">
           <Input v-model="search" type="search" class="w-full sm:w-56" aria-label="查找干员" placeholder="输入姓名或编号" />
           <Select v-model="rarity"><SelectTrigger aria-label="稀有度"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">全部稀有度</SelectItem><SelectItem v-for="value in rarities" :key="value" :value="String(value)">{{ value }}★</SelectItem></SelectGroup></SelectContent></Select>
           <Select v-model="profession"><SelectTrigger aria-label="职业"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">全部职业</SelectItem><SelectItem v-for="value in professions" :key="value" :value="value">{{ value }}</SelectItem></SelectGroup></SelectContent></Select>
           <Select v-model="sort"><SelectTrigger aria-label="排序"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="[value, label] in sorts" :key="value" :value="value">{{ label }}</SelectItem></SelectGroup></SelectContent></Select>
         </div>
-        <div v-if="!selected.length" class="border-t py-6"><p class="text-muted-foreground">{{ operators.length ? '没有匹配的干员。' : '还没有干员资料。' }}</p><Button v-if="operators.length" size="sm" variant="outline" class="mt-2" @click="clear">清除筛选</Button></div>
-        <table v-else class="w-full"><caption class="sr-only">干员练度，选择一名查看配装</caption>
-          <thead class="text-muted-foreground text-left text-[13px]"><tr class="border-y"><th scope="col" class="py-1.5 font-normal md:w-2/5">干员</th><th scope="col" class="px-2 py-1.5 text-right font-normal whitespace-nowrap">等级</th><th scope="col" class="px-2 py-1.5 text-right font-normal whitespace-nowrap">精英阶段</th><th scope="col" class="px-2 py-1.5 text-right font-normal max-sm:hidden">潜能</th><th scope="col" class="px-2 py-1.5 pl-8 font-normal max-md:hidden">职业</th><th scope="col" class="px-2 py-1.5 font-normal max-md:hidden">属性</th></tr></thead>
-          <tbody><tr v-for="(operator, index) in selected" :key="operator.id || index" class="border-b" :class="operator.id && 'hover:bg-muted/60 cursor-pointer'" @click="open(operator)">
-            <th scope="row" class="py-1.5 pr-2 text-left font-normal"><div class="flex items-center gap-3"><Artwork :operator="operator" class="size-10" /><div class="min-w-0"><button type="button" class="focus-visible:ring-ring/50 rounded-sm text-left font-medium underline-offset-4 outline-none [overflow-wrap:anywhere] hover:underline focus-visible:ring-3 disabled:no-underline" :disabled="!operator.id" :aria-label="`${shown(operator.name)}，查看配装`" @click.stop="open(operator)">{{ shown(operator.name) }}</button><p class="text-[13px]"><span :class="operator.rarity >= 6 ? 'font-medium' : 'text-muted-foreground'">{{ operator.rarity == null ? '稀有度未知' : `${operator.rarity}★` }}</span><span class="text-muted-foreground md:hidden"> · {{ nameOf(operator.profession) }} · {{ nameOf(operator.property) }}</span><span class="text-muted-foreground sm:hidden"> · 潜能 {{ shown(operator.potential) }}</span></p></div></div></th>
-            <td class="px-2 text-right whitespace-nowrap"><b class="text-lg font-semibold" :class="operator.level == null && 'text-muted-foreground text-sm font-normal'">{{ shown(operator.level) }}</b></td><td class="px-2 text-right" :class="(operator.evolve_phase ?? operator.phase) == null && 'text-muted-foreground'">{{ shown(operator.evolve_phase ?? operator.phase) }}</td><td class="px-2 text-right max-sm:hidden" :class="operator.potential == null && 'text-muted-foreground'">{{ shown(operator.potential) }}</td><td class="px-2 pl-8 max-md:hidden">{{ nameOf(operator.profession) }}</td><td class="px-2 max-md:hidden">{{ nameOf(operator.property) }}</td>
-          </tr></tbody>
-        </table>
+        <div v-if="!selected.length" class="panel px-4 py-6"><p class="text-muted-foreground">{{ operators.length ? '没有匹配的干员。' : '还没有干员资料。' }}</p><Button v-if="operators.length" size="sm" variant="outline" class="mt-2" @click="clear">清除筛选</Button></div>
+        <ul v-else aria-label="干员练度，选择一名查看配装" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+          <RoleCard v-for="(operator, index) in selected" :key="operator.id || index" plate :name="shown(operator.name)" :label="`${shown(operator.name)}，查看配装`" :disabled="!operator.id" :candidates="[operatorArtwork(operator, { portrait: true }), operatorArtwork(operator)].filter(Boolean)" :tint="operator.rarity >= 6 ? 'var(--line)' : operator.rarity === 5 ? '#a77cf0' : 'var(--input)'" :tag="operator.rarity == null ? '稀有度未知' : `${operator.rarity}★`" :level="operator.level" :notes="[`精英阶段 ${shown(operator.evolve_phase ?? operator.phase)}，潜能 ${shown(operator.potential)}`, `${nameOf(operator.profession)}，${nameOf(operator.property)}`]" @open="open(operator)" />
+        </ul>
       </Block>
     </ProfileGate>
     <Block title="干员培养攻略">

@@ -30,13 +30,13 @@ const roster = computed(() => detail.value?.weapon ? props.operators.map(role =>
   <Sheet :open="!!operator" @update:open="open => { if (!open) emit('close') }">
     <SheetContent class="line-endfield gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
       <template v-if="shownOperator">
-        <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="text-xl [overflow-wrap:anywhere]">{{ name }}</SheetTitle><SheetDescription>{{ [shownOperator.rarity == null ? '稀有度未知' : `${shownOperator.rarity}★`, nameOf(shownOperator.profession), nameOf(shownOperator.property), `${shown(shownOperator.level)} 级`].join(' · ') }}</SheetDescription></SheetHeader>
+        <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="title text-2xl md:text-3xl [overflow-wrap:anywhere]">{{ name }}</SheetTitle><SheetDescription>{{ [shownOperator.rarity == null ? '稀有度未知' : `${shownOperator.rarity}★`, nameOf(shownOperator.profession), nameOf(shownOperator.property), `${shown(shownOperator.level)} 级`].join(' · ') }}</SheetDescription></SheetHeader>
         <div class="flex flex-1 flex-col gap-6 focus-visible:ring-ring/50 overflow-y-auto overscroll-contain px-5 py-5 outline-none focus-visible:ring-3 focus-visible:ring-inset" tabindex="0" role="region" aria-label="干员配装">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2"><p class="text-muted-foreground min-w-0 flex-1 text-[13px]">{{ busy ? '正在读取配装' : detail ? `配装同步于 ${timeOf(data.fetched_at)}${data.stale ? '，正在显示上次读取的配装' : data.fetched_at ? '' : '，来源没有提供单独的时间'}` : '' }}</p><Button size="sm" variant="outline" :disabled="busy" @click="load(shownOperator.id)">重新读取配装</Button></div>
           <Notice v-if="problem" :title="detail ? '配装没有更新' : '配装读取失败'">{{ problem }}</Notice>
           <p v-if="busy && !detail" role="status" class="flex items-center gap-2 py-6"><Spinner />正在读取配装</p>
           <Loadout v-if="detail" :operator="detail" />
-          <section class="border-foreground border-t-2 pt-3"><div class="flex items-center justify-between gap-3"><h3 class="font-semibold">培养攻略</h3><Button size="sm" variant="outline" :aria-expanded="guideOpen" @click="guideOpen = !guideOpen">{{ guideOpen ? '收起攻略' : '查看攻略' }}</Button></div><OperatorGuide v-if="guideOpen" class="mt-3" :name="name" :operators="roster" /></section>
+          <section class="border-t pt-4"><div class="flex items-center justify-between gap-3"><h3 class="font-semibold">培养攻略</h3><Button size="sm" variant="outline" :aria-expanded="guideOpen" @click="guideOpen = !guideOpen">{{ guideOpen ? '收起攻略' : '查看攻略' }}</Button></div><OperatorGuide v-if="guideOpen" class="mt-3" :name="name" :operators="roster" /></section>
         </div>
       </template>
     </SheetContent>

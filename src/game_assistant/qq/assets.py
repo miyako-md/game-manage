@@ -57,7 +57,7 @@ DETERMINISTIC_FAILURES = frozenset(('qq_asset_http_not_found', 'qq_asset_content
                                     'qq_asset_crop_source_mismatch', 'qq_asset_crop_unknown'))
 
 
-def safe_public_url(value):
+def safe_public_url(value, *, hosts=ALLOWED_HOSTS):
     if not isinstance(value, str) or not 1 <= len(value) <= 1024 or not value.isascii():
         return None
     if any(ord(c) <= 32 or ord(c) >= 127 for c in value) or '\\' in value:
@@ -65,7 +65,7 @@ def safe_public_url(value):
     try:
         url = urlsplit(value)
         decoded = unquote(url.path)
-        if (url.scheme != 'https' or url.hostname not in ALLOWED_HOSTS | {CROP_HOST} or url.username
+        if (url.scheme != 'https' or url.hostname not in hosts | {CROP_HOST} or url.username
                 or url.password or url.query or url.fragment or '?' in value or '#' in value
                 or url.port not in (None, 443) or not url.path.startswith('/')
                 or not re.search(r'\.(?:png|jpe?g|webp)\Z', url.path, re.I)
@@ -156,8 +156,8 @@ async def _read_body(reader, headers, *, artwork=False):
             raise ValueError('qq_asset_size_limit')
 
 
-async def _download(value, *, timeout_seconds=3, dns_resolver='system', artwork=False, timeout_cap=5):
-    url = safe_public_url(value)
+async def _download(value, *, timeout_seconds=3, dns_resolver='system', artwork=False, timeout_cap=5, hosts=ALLOWED_HOSTS):
+    url = safe_public_url(value, hosts=hosts)
     if not url:
         raise ValueError('qq_asset_invalid_url')
     if urlsplit(url).hostname == CROP_HOST:
@@ -171,7 +171,7 @@ async def _download(value, *, timeout_seconds=3, dns_resolver='system', artwork=
     async with asyncio.timeout(max(.001, min(timeout_seconds, timeout_cap, CROP_SOURCE_TIMEOUT))):
         if dns_resolver == 'cloudflare':
             from .public_asset_dns import cloudflare_addresses
-            addresses = await cloudflare_addresses(target.hostname, allowed_hosts=ALLOWED_HOSTS)
+            addresses = await cloudflare_addresses(target.hostname, allowed_hosts=hosts)
         else:
             addresses = await asyncio.get_running_loop().getaddrinfo(
                 target.hostname, 443, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP)

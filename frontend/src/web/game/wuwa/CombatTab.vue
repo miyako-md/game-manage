@@ -9,12 +9,15 @@ import Block from '@/components/Block.vue'
 import DataState from '@/components/DataState.vue'
 import Meter from '@/components/Meter.vue'
 import Notice from '@/components/Notice.vue'
+import { wuwaArt } from '@/app/art.js'
 import { readAt } from '@/app/format.js'
 import CombatSheet from './CombatSheet.vue'
 import TeamList from './TeamList.vue'
 import { MODES, bossGroups, halvesOf, slashZones, towerSummary } from './combat.js'
 import { useWuwa } from './data.js'
 
+// A painting for each mode, as on the official site's character pages.
+const ART = Object.fromEntries(Object.keys(MODES).map((mode, index) => [mode, ['忌炎', '吟霖', '守岸人', '清宵'][index % 4]]))
 const { snaps, roleNames, now, id } = useWuwa()
 const has = computed(() => !!snaps.value.combat?.payload), payload = computed(() => snaps.value.combat?.payload || {})
 const tower = computed(() => towerSummary(payload.value.tower?.data, now.value)), bosses = computed(() => bossGroups(payload.value.hologram?.data)), zones = computed(() => slashZones(payload.value.slash?.data))
@@ -31,7 +34,7 @@ const show = (mode, view, extra) => { opened.value = { mode, view, ...extra } }
   <div class="flex flex-col gap-8">
     <!-- The guides are public: they stay reachable when the private records are missing. -->
     <DataState :snapshot="snaps.combat" name="挑战记录" :now="now" />
-    <Block v-for="(title, mode) in MODES" :key="mode" :title="title" :note="[mode === 'tower' && payload.tower?.data ? '深境区' : '', sources[mode].note].filter(Boolean).join('，')">
+    <Block v-for="(title, mode) in MODES" :key="mode" :art="wuwaArt(ART[mode], 'scene')" :title="title" :note="[mode === 'tower' && payload.tower?.data ? '深境区' : '', sources[mode].note].filter(Boolean).join('，')">
       <template #actions><div class="flex flex-wrap gap-2"><Button v-if="mode === 'tower' && payload.tower?.data && !sources.tower.locked" size="sm" variant="outline" @click="show(mode, 'records')">全部楼层</Button><Button size="sm" variant="outline" :aria-label="`${title}的社区攻略`" @click="show(mode, 'guides')"><BookOpenIcon data-icon="inline-start" />社区攻略</Button></div></template>
       <Notice v-if="sources[mode].issue || sources[mode].old" class="mb-3">{{ sources[mode].issue || sources[mode].old }}</Notice>
       <p v-if="!has" class="text-muted-foreground border-b py-4">同步后显示记录。社区攻略现在就能看。</p>

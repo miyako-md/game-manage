@@ -6,6 +6,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import Notice from '@/components/Notice.vue'
+import RoleBanner from '@/components/RoleBanner.vue'
+import { tintOf, wuwaArt } from '@/app/art.js'
 import { readAt } from '@/app/format.js'
 import { useWorkspace } from '@/app/workspace.js'
 import Guide from './Guide.vue'
@@ -40,7 +42,8 @@ const guideRoles = computed(() => {
   <Sheet :open="!!role" @update:open="async open => { if (!open && await mayLeave()) emit('close') }">
     <SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
       <template v-if="shown">
-        <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="text-xl [overflow-wrap:anywhere]">{{ shown.name || `角色 ${shown.role_id}` }}</SheetTitle><SheetDescription>{{ detail?.fetched_at ? `面板读取于 ${readAt(detail.fetched_at, now)}` : loading ? '正在读取面板' : '角色面板和培养攻略' }}</SheetDescription></SheetHeader>
+        <RoleBanner :candidates="[wuwaArt(shown.name, 'scene'), wuwaArt(shown.name)]" :tint="tintOf(shown.attribute)" />
+        <SheetHeader class="relative border-b px-5 py-4 pr-12"><SheetTitle class="title text-2xl md:text-3xl [overflow-wrap:anywhere]">{{ shown.name || `角色 ${shown.role_id}` }}</SheetTitle><SheetDescription>{{ detail?.fetched_at ? `面板读取于 ${readAt(detail.fetched_at, now)}` : loading ? '正在读取面板' : '角色面板和培养攻略' }}</SheetDescription></SheetHeader>
         <Tabs v-model="tab" class="line-wuthering_waves min-h-0 flex-1 gap-0">
           <div class="px-5 pt-4"><TabsList aria-label="角色详情"><TabsTrigger value="panel" class="px-4">角色面板</TabsTrigger><TabsTrigger value="guide" class="px-4">培养攻略</TabsTrigger></TabsList></div>
           <TabsContent value="panel" class="overflow-y-auto overscroll-contain px-5 py-5">

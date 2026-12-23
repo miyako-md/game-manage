@@ -78,12 +78,14 @@ class CloudBoundary:
                 await self.app(scope, receive, send)
             return
         request = Request(scope)
-        static = public_icon = False
+        static = public_icon = art = False
         async def secured_send(message):
             if message['type'] == 'http.response.start':
                 # Build files are named by content hash, so one name never changes meaning.
                 cache = ([(b'cache-control', b'public, max-age=31536000, immutable')] if static and message['status'] == 200
                          else [(b'cache-control', b'public, max-age=3600')] if public_icon and message['status'] == 200
+                         # Official pictures, the same for everyone, but only shown after signing in.
+                         else [(b'cache-control', b'private, max-age=604800')] if art and message['status'] == 200
                          else [(b'cache-control', b'no-store'), (b'pragma', b'no-cache')])
                 message['headers'] = list(message.get('headers', [])) + cache + [
                     (b'referrer-policy', b'no-referrer'), (b'x-content-type-options', b'nosniff')]
@@ -114,6 +116,7 @@ class CloudBoundary:
                        and (scope['path'] in ('/game-manage.svg','/game-manage-192.png','/game-manage-512.png')
                             or scope['path'].startswith('/game-icons/') and scope['path'].endswith(('.svg','.png','.webp'))))
         static = access == 'public' and scope['method'] in ('GET', 'HEAD') and scope['path'].startswith('/assets/')
+        art = access == 'user' and scope['method'] == 'GET' and scope['path'].startswith('/api/art/')
         service = self.owner.state.identity
         session = None if access == 'service' or static else service.authenticate(request.cookies.get('__Host-ga_session'))
         scope.setdefault('state', {})['identity_session'] = session
@@ -191,7 +194,7 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
         # This connection is created, used, and closed on the event-loop thread.
         connection = sqlite3.connect(settings.cloud_db_path, timeout=10)
         connection.execute('PRAGMA foreign_keys=ON')
-        runtime = private = scheduler = snapshots = public = bili_login = public_tools = reminder_store = reminders = assessment_store = None
+        runtime = private = scheduler = snapshots = public = bili_login = public_tools = reminder_store = reminders = assessment_store = web_art = None
         original_routes = list(app.router.routes)
         original_policy = list(app.state.cloud_route_policy)
         try:
@@ -253,6 +256,9 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             from .dashboard_status import install_dashboard_status
             install_calendar_feed(app, public)
             install_dashboard_status(app, public, reminder_store, settings)
+            from .web_art import install_web_art
+            # Beside the data folder: the nightly backup refuses files it does not know inside it.
+            web_art = install_web_art(app, root.parent / 'web-art', dns_resolver=settings.qq_asset_dns_resolver)
             query.scheduler = scheduler
             for name,value in dict(accounts=accounts,account_runtime=runtime,account_query=query,
                                    private_routes=private,store=snapshots,public_query=public,
@@ -288,6 +294,7 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
                     # QQ image browser warm-up (no-op unless QQ images are enabled).
                     if getattr(app.state, 'qq_query', None) is not None:
                         app.state.qq_query.start_prewarm()
+                    web_art.start_prewarm()
             async with background_start_after_maintenance(app.state.system_update, start_background):
                 yield
         finally:
@@ -297,6 +304,7 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             closers = [scheduler.shutdown if scheduler else None, assessment_store.close if assessment_store else None, bili_login.aclose if bili_login else None,
                        public.aclose if public else None,
                        qq_query.aclose if qq_query else None,
+                       web_art.aclose if web_art else None,
                        public_tools.close if public_tools else None,
                        runtime.aclose if runtime else None, private.close if private else None,
                        snapshots._conn.close if snapshots else None,

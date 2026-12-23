@@ -11,7 +11,7 @@ const facts = computed(() => [['等级', props.operator.level], ['潜能', props
 </script>
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex gap-4"><Artwork portrait :operator="operator" class="h-40 w-28 text-3xl" /><Facts :rows="facts" class="flex-1 content-start" /></div>
+    <div class="flex gap-4"><Artwork portrait :operator="operator" class="h-52 w-40 text-3xl" /><Facts :rows="facts" class="flex-1 content-start" /></div>
     <section><h3 class="border-b pb-1.5 font-semibold">武器与基质</h3>
       <div class="flex items-center gap-3 border-b py-2.5"><Artwork :src="weapon.icon_url" :name="nameOf(weapon)" class="size-12" /><div class="min-w-0"><p class="font-medium [overflow-wrap:anywhere]">{{ nameOf(operator.weapon) }}</p><p class="text-muted-foreground text-[13px]">等级 {{ shown(weapon.level) }}，精炼 {{ shown(weapon.refine_level) }}，突破 {{ shown(weapon.breakthrough_level) }}</p></div></div>
       <div class="flex items-start gap-3 border-b py-2.5"><Artwork :src="gem?.icon_url" name="基质" class="size-12" /><div class="min-w-0"><p class="font-medium">基质 {{ nameOf(gem) }}</p><ul v-if="rows(gem?.terms).length" class="text-[13px]"><li v-for="(term, index) in rows(gem.terms)" :key="index">{{ nameOf(term) }} <b :class="term.cost == null ? 'text-muted-foreground font-normal' : 'font-semibold'">{{ shown(term.cost) }}</b></li></ul></div></div>
