@@ -5,6 +5,8 @@ import { list, starCount, value } from '../../../wuwa-display.js'
 import { characterIcon } from '../../../wuwa-icons.js'
 
 export const SORTS = [['newest', '从新到旧'], ['level', '等级优先'], ['chain', '共鸣链优先'], ['total_skill_level', '技能总等级优先']]
+/** What a star is kept under; '' when the source gave no number. */
+export const starId = role => role?.role_id == null ? '' : String(role.role_id).trim()
 export const skillTotal = role => role.extra?.total_skill_level
 export const portraitOf = role => [...roleArtwork(role), characterIcon(role.role_id)].filter(Boolean)
 /** ★★★★★, or the source's own wording when it is not a usual rarity. */

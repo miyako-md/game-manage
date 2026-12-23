@@ -32,6 +32,7 @@
 | --- | --- |
 | `Block` | 一个区块：标题、说明和一块面板，操作放在 `#actions`。`plain` 不要面板，`art` 是面板右侧的淡图 |
 | `RoleCard` `RoleBanner` | 角色立绘卡、角色面板顶部的图 |
+| `RoleStar` `StarFilter` | 收藏星标、“只看收藏”。收藏的读写在 `game/favorites.js`，三款游戏共用 |
 | `EventPoster` `PullCards` | 活动海报、抽到的角色 |
 | `Ring` | 圆环。未知值不画 |
 | `DataState` | 判断一份快照能否显示，并说明未同步、读取失败、旧数据和空内容 |

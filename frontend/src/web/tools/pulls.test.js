@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cardsOf, figuresOf, leftOf, luckOf, roundOf } from './pulls.js'
+import { ROW, cardsOf, figuresOf, leftOf, luckOf, roundOf } from './pulls.js'
 import { fakeArchive } from '../test-utils/fake-wuwa.js'
 import { fakeLedger, fakeNte } from '../test-utils/fake-nte.js'
 import { fakeEndfield } from '../test-utils/fake-endfield.js'
@@ -10,7 +10,7 @@ import * as nte from '../game/nte/pulls.js'
 import { communityView } from '../game/nte/model.js'
 import { loadWeb } from '../test-utils/mount.js'
 
-const endfield = await loadWeb(`export { rounds, topPulls } from '@/game/endfield/pulls.js'`)
+const endfield = await loadWeb(`export { rounds, topPulls } from '@/game/endfield/pulls.js'; export { artOf } from '@/game/endfield/art.js'`)
 
 const NOW = Date.parse('2026-12-23T12:00:00+08:00'), RULES = { limited: { hard: 80 }, standard: { hard: 80 }, weapon: { hard: 40 } }
 
@@ -28,7 +28,7 @@ test('a pull is early or late against its own pool, and a known minimum is never
 test('characters lead the row, weapons fill it once each, and a name nobody knows comes last', () => {
   const disc = name => ({ name, item: true })
   assert.deepEqual(cardsOf([disc('甲'), { name: '？', item: true, vague: true }, { name: '真红' }, disc('甲'), disc('乙'), { name: '真红' }]).map(row => row.name), ['真红', '真红', '甲', '乙', '？'])
-  assert.equal(cardsOf(Array.from({ length: 9 }, () => ({ name: '真红' }))).length, 5)
+  assert.equal(cardsOf(Array.from({ length: 19 }, () => ({ name: '真红' }))).length, ROW, 'one row, never more')
 })
 
 test('Wuwa: the rule the reader wrote goes first, a lower bound stays one, and an unknown pool stays unknown', () => {
@@ -65,7 +65,9 @@ test('NTE: only the imported pulls have a round, and the mystery box has none', 
 test('NTE: a community pool without an average is left out, and discs without a limit take the rating of the source', () => {
   const view = communityView(fakeNte(NOW)[0].snapshots.gacha), pulls = nte.communityPulls(view, new Map())
   assert.deepEqual(nte.averages(view).map(row => [row.label, row.average, row.cap]), [['限定棋盘', 53.6, 90], ['常驻棋盘', 41, 90]])
-  assert.deepEqual(cardsOf(pulls).map(row => row.name), ['真红', '伊洛伊', '明音', '海月', '浔'])
+  assert.deepEqual(cardsOf(pulls, 5).map(row => row.name), ['真红', '伊洛伊', '明音', '海月', '浔'])
+  const [red, moon] = ['真红', '海月'].map(name => pulls.find(row => row.name === name))
+  assert.deepEqual([red.pictures.length, moon.pictures.length, moon.faces.length > 0, moon.look], [1, 0, true, 'poster'], 'a small portrait is never passed as the picture of the card')
   const disc = pulls.find(row => row.name === '穿过胭红蜃景')
   assert.deepEqual([disc.item, disc.cap, disc.luck], [true, null, 'early'])
   assert.deepEqual(nte.averages(communityView(null)), [])
@@ -78,4 +80,13 @@ test('Endfield: every kind of pool keeps its own count, and the weapon count nam
   assert.deepEqual(endfield.topPulls(pools, RULES).map(row => [row.name, row.count, row.least, row.cap]), [['伊冯', 62, false, 80], ['破碎君王', 30, false, 40], ['洁尔佩塔', 18, false, 80], ['示例干员甲', 71, true, 80], ['小刻', 43, true, 80]])
   const none = endfield.rounds([{ key: 'E_CharacterGachaPoolType_Beginner', label: '启程寻访', kind: 'character', since_last_six: { count: 0, status: 'lower_bound' } }], RULES)[0]
   assert.deepEqual([none.count, none.cap], [null, null], 'a minimum of zero proves nothing')
+})
+
+test('a character without an upright picture is drawn from the small portrait, also in Endfield and Wuwa', () => {
+  const avatar_url = 'https://bbs.hycdn.cn/new.png', six = { status: 'exact', pulls: 20, obtained_at: NOW }
+  const of = item => endfield.artOf(item)
+  assert.deepEqual(of({ name: '以后的干员', avatar_url }), { figure: [], faces: [avatar_url] })
+  assert.match(of({ name: '小刻', ...six }).figure[0], /sweetpie/); assert.match(of({ name: '米米诺' }).faces[0], /mimino/)
+  const [card] = wuwa.ownedCards([{ name: '今汐', star_level: 5, chain: 1, role_id: 1304 }])
+  assert.equal(card.look, 'glow'); assert.ok(card.pictures.every(url => url.startsWith('/api/art/'))); assert.ok(card.faces.length)
 })

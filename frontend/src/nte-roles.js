@@ -1,4 +1,4 @@
-import { isCloudMode } from './http-client.js'
+import { favoritesOf } from './favorites.js'
 import { finiteValue } from './dashboard.js'
 import { normalizeSearch, searchCharacters } from './character-search.js'
 import { roleRecency } from './role-order.js'
@@ -28,37 +28,7 @@ export function filterRoles(entries, { search = '', quality = '', element = '', 
     })
 }
 
-export function favoritesKey(accountId) {
-  if (isCloudMode()) {
-    const keys = ['user_id','account_id','role_id']
-    if (!accountId || typeof accountId !== 'object' || keys.some(key => typeof accountId[key] !== 'string' || !accountId[key].trim())) return null
-    return `game-manage:cloud:nte:${keys.map(key => encodeURIComponent(accountId[key])).join(':')}:favorites:v1`
-  }
-  return typeof accountId === 'string' && accountId.trim() ? `game-manage:nte:${encodeURIComponent(accountId.trim())}:favorites:v1` : null
-}
-export function loadFavorites(accountId, storage) {
-  const key = favoritesKey(accountId)
-  if (!key) return { ids: [], error: null }
-  try {
-    const source = storage ?? globalThis.localStorage
-    if (!source) throw Error('Storage unavailable')
-    const raw = source.getItem(key)
-    if (raw === null) return { ids: [], error: null }
-    const ids = JSON.parse(raw)
-    if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string')) throw Error('Invalid favorites')
-    return { ids: [...new Set(ids)], error: null }
-  } catch { return { ids: [], error: '收藏读取失败，当前收藏仅在本次页面保留。' } }
-}
-export function saveFavorites(accountId, ids, storage) {
-  const key = favoritesKey(accountId)
-  if (!key) return { error: null }
-  try {
-    const source = storage ?? globalThis.localStorage
-    if (!source) throw Error('Storage unavailable')
-    source.setItem(key, JSON.stringify([...new Set(ids)]))
-    return { error: null }
-  } catch { return { error: '收藏保存失败，当前收藏仅在本次页面保留。' } }
-}
+export const { key: favoritesKey, load: loadFavorites, save: saveFavorites } = favoritesOf('nte')
 
 export function comparisonGroups(roles) {
   const fixed = (name, fields, read) => ({ name, rows: fields.map(([label, key]) => ({ name: label, values: roles.map(role => displayRoleValue(read(role)?.[key])) })) })

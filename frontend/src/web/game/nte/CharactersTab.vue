@@ -8,14 +8,14 @@ import CompareSheet from './CompareSheet.vue'
 import GuideBrowser from './GuideBrowser.vue'
 import RoleSheet from './RoleSheet.vue'
 import RosterBlock from './RosterBlock.vue'
-import { useFavorites } from './favorites.js'
+import { useFavorites } from '../favorites.js'
 import { useGuideCatalog } from './guides.js'
 import { list, roleKey } from './model.js'
 import { characterId } from '../../../character-search.js'
 
 const { snapshots, scope, route, workspace } = useGame()
 const roles = computed(() => { const payload = snapshots.value.roles?.payload; return payload?.schema_version === 1 ? list(payload.entries) : [] })
-const favorites = useFavorites(scope.value), catalog = useGuideCatalog()
+const favorites = useFavorites('nte', scope.value), catalog = useGuideCatalog()
 
 // The address names the open half (`guides` or `characters`), so reloading and going back keep it. On the page with everything it is only remembered here.
 const asked = computed(() => route.value.query.get('tab')), own = computed(() => ['characters', 'guides'].includes(asked.value)), local = ref('characters')

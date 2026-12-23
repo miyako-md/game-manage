@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { ArrowDownIcon, ArrowDownWideNarrowIcon, ArrowLeftRightIcon, ArrowUpIcon, BookOpenIcon, CheckIcon, StarIcon, XIcon } from '@lucide/vue'
+import { ArrowDownIcon, ArrowDownWideNarrowIcon, ArrowLeftRightIcon, ArrowUpIcon, BookOpenIcon, CheckIcon, XIcon } from '@lucide/vue'
 import { filterRoles, roleId } from '../../../nte-roles.js'
 import { nteNamedIcon } from '../../../nte-icons.js'
 import { Button } from '@/components/ui/button'
@@ -8,8 +8,11 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import Block from '@/components/Block.vue'
 import Notice from '@/components/Notice.vue'
 import RoleCard from '@/components/RoleCard.vue'
+import RoleStar from '@/components/RoleStar.vue'
+import StarFilter from '@/components/StarFilter.vue'
 import RoleTools from '@/components/RoleTools.vue'
 import { nteArt, tintOf } from '@/app/art.js'
+import { NO_STARS, starredFirst } from '../favorites.js'
 import Choice from './Choice.vue'
 import Part from './Part.vue'
 import RosterCharts from './RosterCharts.vue'
@@ -24,7 +27,7 @@ const search = ref(''), quality = ref(''), element = ref(''), starred = ref(fals
 const { ids, error, available } = props.favorites
 const filtered = computed(() => !!(search.value.trim() || quality.value || element.value || starred.value))
 function clearFilters() { search.value = quality.value = element.value = ''; starred.value = false }
-const rows = computed(() => filterRoles(props.roles, { search: search.value, quality: quality.value, element: element.value, favoritesOnly: starred.value, favorites: ids.value, sort: sort.value, direction: direction.value })
+const rows = computed(() => starredFirst(filterRoles(props.roles, { search: search.value, quality: quality.value, element: element.value, favoritesOnly: starred.value, favorites: ids.value, sort: sort.value, direction: direction.value }), role => ids.value.includes(roleId(role)))
   .map(role => ({ role, id: roleId(role), key: roleKey(role, props.roles), name: role.name || '未命名角色' })))
 const elements = computed(() => options(props.roles, 'element').map(value => [value, value, tintOf(value)]))
 const counted = value => props.roles.filter(role => role.quality === value).length
@@ -40,19 +43,19 @@ const ROUND = 'focus-visible:ring-ring/60 grid size-10 place-items-center rounde
         <Choice v-model="quality" size="default" label="按品质筛选" :options="[['', '全部品质'], ...options(roles, 'quality').map(value => [value, `${value} 级`])]" />
         <div class="flex"><Select v-model="sort"><SelectTrigger aria-label="排序方式" class="bg-secondary rounded-r-none font-semibold"><ArrowDownWideNarrowIcon aria-hidden="true" /><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="[value, text] in SORTS" :key="value" :value="value">{{ text }}</SelectItem></SelectGroup></SelectContent></Select>
           <Button variant="secondary" size="icon" class="border-border size-10.5 rounded-l-none border-l-0" :aria-label="direction === 'desc' ? '现在是降序，改为升序' : '现在是升序，改为降序'" @click="direction = direction === 'desc' ? 'asc' : 'desc'"><ArrowDownIcon v-if="direction === 'desc'" /><ArrowUpIcon v-else /></Button></div>
-        <Button variant="outline" size="icon" class="size-10.5" aria-label="只看收藏" title="只看收藏" :aria-pressed="starred" @click="starred = !starred"><StarIcon :class="starred && 'fill-[#eab308] text-[#eab308]'" /></Button>
+        <StarFilter v-model="starred" />
         <Button variant="outline" class="h-10.5 aria-pressed:border-(--line) aria-pressed:text-(--line-text)" :aria-pressed="choosing" @click="emit('choose', !choosing)"><ArrowLeftRightIcon data-icon="inline-start" />对比</Button>
         <Button v-if="filtered" variant="link" class="px-1" @click="clearFilters">清除筛选</Button>
         <Button variant="ghost" class="px-3" @click="emit('guides')"><BookOpenIcon data-icon="inline-start" />角色攻略</Button>
       </RoleTools>
       <Notice v-if="error" tone="warning" class="mb-3">{{ error }}</Notice>
-      <p v-if="!rows.length" class="panel text-muted-foreground py-14 text-center">没有符合筛选的角色。</p>
+      <p v-if="!rows.length" class="panel text-muted-foreground py-14 text-center">{{ starred && !roles.some(role => ids.includes(roleId(role))) ? NO_STARS : '没有符合筛选的角色。' }}</p>
       <ul v-else aria-label="我的角色" class="grid grid-cols-2 gap-x-2.5 gap-y-3 md:grid-cols-[repeat(auto-fill,minmax(15.125rem,1fr))] md:gap-x-4 md:gap-y-4.5">
         <RoleCard v-for="row in rows" :key="row.key" look="poster" :name="row.name" :label="choosing ? `对比 ${row.name}` : `查看 ${row.name} 的面板`" :pressed="choosing ? isChosen(row) : undefined" :disabled="choosing && full && !isChosen(row)" :candidates="[nteArt(row.name)]" :faces="rolePictures(row.role)" :backdrop="cityOf(row.name)" :tint="tintOf(row.role.element)" :tag="row.role.element || '元素未知'" :grade="row.role.quality ? `${row.role.quality} 级` : ''" :level="row.role.level" :notes="[`觉醒 ${show(row.role.awaken_level)}，混频 ${show(row.role.mix_level)}`]" :gear="row.role.weapon ? `${show(row.role.weapon.name)}，${show(row.role.weapon.level)} 级` : '弧盘未提供'" :gear-icon="[nteNamedIcon('weapons', row.role.weapon?.name)].filter(Boolean)" @open="press(row)">
           <template #corner>
             <span v-if="choosing" class="pointer-events-none" :class="[ROUND, isChosen(row) ? 'border-transparent bg-(--line) text-(--line-on)' : GLASS]" aria-hidden="true"><CheckIcon v-if="isChosen(row)" class="size-5" /></span>
             <template v-else>
-              <button type="button" class="pointer-coarse:size-11" :class="[ROUND, GLASS, ids.includes(row.id) && 'text-[#ffd43b]']" :aria-label="`${ids.includes(row.id) ? '取消收藏' : '收藏'} ${row.name}`" :aria-pressed="ids.includes(row.id)" :disabled="!available || !row.id" :title="starTitle(row)" @click="favorites.toggle(row.id)"><StarIcon class="size-[1.125rem]" :class="ids.includes(row.id) && 'fill-current'" /></button>
+              <RoleStar :name="row.name" :on="ids.includes(row.id)" :disabled="!available || !row.id" :title="starTitle(row)" @toggle="favorites.toggle(row.id)" />
               <button v-if="row.id" type="button" class="opacity-0 group-hover/role:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden" :class="[ROUND, GLASS]" :aria-label="`${row.name} 的攻略`" title="攻略" @click="emit('open', row.role, 'guide')"><BookOpenIcon class="size-[1.125rem]" /></button>
             </template>
           </template>
