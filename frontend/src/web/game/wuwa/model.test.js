@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ownSnapshots } from './account.js'
 import { activitySections } from './activities.js'
-import { bossGroups, clearTime, floorStars, hologramRows, slashRows, slashZones, towerRows, towerSummary } from './combat.js'
+import { bossGroups, clearTime, floorStars, hologramRows, lastSeason, seasonName, slashRows, slashZones, starsText, towerRows, towerSeasons, towerSummary } from './combat.js'
 import { fieldsOf, oneLine } from './fields.js'
 import { poolRows } from './gacha.js'
-import { changesOf, growthFacts, historyRows } from './history.js'
+import { explorationView, areaCount, echoLevels, landArt } from './exploration.js'
+import { changesOf, historyRows } from './history.js'
 import { collections, cycleCards, cycleRows, explorationOf } from './overview.js'
 import { categoryRows, changeOf, currencies, periodGroups, periodName } from './resources.js'
 import { filterRoles, statRows } from './roles.js'
@@ -84,13 +85,12 @@ test('reports name their period, keep unknown sources visible and never guess a 
   assert.equal(categoryRows({ item_list: [{ type: '甲', num: 1, extra: 2 }] }), null, 'another shape is shown field by field')
 })
 
-test('history tells what changed; a first record claims no change and one season makes no comparison', () => {
+test('history tells what changed; a first record claims no change', () => {
   const delta = { 'extra.total_skill_level': { before: 40, after: 46, delta: 6 }, chain: { before: null, after: 2, delta: null }, items: { before: [], after: [{ level: 1 }], delta: null } }
   assert.deepEqual(changesOf(delta).plain.map(change => [change.label, change.before, change.after, change.change]), [['技能总等级', '40', '46', '+6'], ['共鸣链', '未知', '2', '—']])
-  const [changed, first] = historyRows([{ id: 2, subject: '1', observed_at: '2026-12-02', payload: { name: '甲', level: 90 }, delta }, { id: 1, subject: '1', observed_at: '2026-12-01', payload: { name: '甲', level: 80 }, delta: null }], { kind: 'roles' })
+  const [changed, first] = historyRows([{ id: 2, subject: '1', observed_at: '2026-12-02', payload: { name: '甲', level: 90 }, delta }, { id: 1, subject: '1', observed_at: '2026-12-01', payload: { name: '甲', level: 80 }, delta: null }])
   assert.equal(changed.summary, '技能总等级 40 → 46，共鸣链 未知 → 2，收集项目有变化')
-  assert.deepEqual([changed.trend.map(point => point.value), first.summary, historyRows([{ id: 1, subject: '1', observed_at: '2026-12-01', payload: { level: 80 }, delta: null }], { kind: 'roles' })[0].trend], [[80, 90], '首次记录', null], 'one reading draws no line')
-  assert.deepEqual(growthFacts({ combat: null, archive: null }), [['本期深境区', '未知', '']])
+  assert.deepEqual([changed.trend.map(point => point.value), first.summary, historyRows([{ id: 1, subject: '1', observed_at: '2026-12-01', payload: { level: 80 }, delta: null }])[0].trend], [[80, 90], '首次记录', null], 'one reading draws no line')
 })
 
 test('fields without a Chinese name are kept apart, and pictures are left out', () => {
@@ -102,4 +102,38 @@ test('fields without a Chinese name are kept apart, and pictures are left out', 
 test('pity shows a lower bound as one, and a limit only by the reader’s own rule', () => {
   const pool = pity => poolRows({ pools: [{ pool: 1, name: '甲', total: 5, pity }] })[0]
   assert.deepEqual([pool({ status: 'lower_bound', count: 30 }).pity, pool({ status: 'unknown', count: null }).pity, pool({ status: 'exact', count: 0, hard_pity_remaining: 80 }).pity, pool({ status: 'lower_bound', count: 30, hard_pity_remaining: null }).gauge], ['≥30', '未知', '0', null])
+})
+
+test('the regions show what to visit next, and never count what is unknown', () => {
+  const areas = (...values) => values.map((progress, index) => ({ name: `区${index + 1}`, progress }))
+  const view = explorationView({ regions: [{ name: '黑海岸', progress: 100, areas: areas(100) }, { name: '新联邦', progress: 0, areas: areas(0, 0) }, { name: '瑝珑', progress: 66.56, areas: areas(100, null, 40, 98.2, 0, 85, 84.9) }, { name: '没有听过的地区', progress: null, areas: [] }] })
+  assert.deepEqual([view.open.map(region => region.name), view.rest.map(region => region.name)], [['瑝珑', '新联邦'], ['黑海岸', '没有听过的地区']])
+  const [first, last] = view.open
+  assert.deepEqual([first.open.map(area => area.progress), first.done.length, first.fresh.length, areaCount(first)], [[98.2, 85, 84.9, 40, null], 1, 1, '共 7 个区域，1 个已完成，1 个未知'])
+  assert.deepEqual([last.untouched, last.open, areaCount(last)], [true, [], '共 2 个区域'])
+  assert.deepEqual(view.near.map(area => [area.region, area.progress, area.left]), [['瑝珑', 98.2, 1.8], ['瑝珑', 85, 15]])
+  // One unknown area is enough: the region may have been visited there. An unknown share is not a start either.
+  assert.equal(explorationView({ regions: [{ name: '甲', progress: 0, areas: areas(0, null) }] }).open[0].untouched, false)
+  assert.equal(explorationView({ regions: [{ name: '甲', progress: null, areas: areas(0, 0) }] }).open[0].untouched, false)
+  assert.equal(explorationView({ regions: [{ name: '甲', progress: 100, areas: areas(100, 99.9) }] }).open[0].finished, false, 'the source rounds a region up before its last area is full')
+  assert.deepEqual([landArt('瑝珑'), landArt('没有听过的地区'), landArt('constructor')], ['/api/art/scene-wuwa-land-huanglong.webp', '', ''])
+})
+
+test('the echoes by level share one bar, without what is unknown', () => {
+  const { rows, unlisted } = echoLevels({ total: 10, levels: [{ label: '轻波级', value: 6 }, { label: '巨浪级', value: 2 }] })
+  assert.deepEqual([rows.map(row => row.share), unlisted], [[75, 25], 2])
+  assert.deepEqual([echoLevels({ total: 10, levels: [{ label: '甲', value: null }, { label: '乙', value: 0 }] })].map(result => [result.rows.map(row => row.share), result.unlisted]), [[[0, 0], 0]])
+})
+
+test('a tower season counts once, by its last reading, and the live season is never listed again', () => {
+  const day = 86400000, end = NOW + 5 * day, at = time => new Date(time).toISOString()
+  const item = (id, season, read, lost) => ({ id, season: at(season), observed_at: at(read), payload: fakeTower(season, lost) })
+  // The first item of the past season was saved late: what counts is when it was read. Ends differ by moments.
+  const items = [item(9, end + 30000, NOW - day, 2), item(8, NOW - 9 * day, NOW - 20 * day, 4), item(7, NOW - 9 * day + 60000, NOW - 10 * day, 0), item(6, NOW - 9 * day, NOW - 15 * day, 2), item(5, NOW - 380 * day, NOW - 381 * day, 1)]
+  const seasons = towerSeasons(fakeTower(end, 1), items, NOW)
+  assert.deepEqual(seasons.map(season => [seasonName(season, NOW), season.live, starsText(season)]), [['本期', true, '33 / 36 星'], ['12 月 14 日结束', false, '36 / 36 星'], ['2025 年 12 月 8 日结束', false, '33 / 36 星']])
+  assert.equal(lastSeason(seasons), seasons[1]); assert.equal(lastSeason([seasons[0], seasons[2]]), null, 'seasons may be missing in between'); assert.equal(lastSeason([seasons[0]]), null)
+  const lone = towerSeasons(null, items.slice(0, 1), NOW)
+  assert.deepEqual([lone.length, lone[0].data, starsText(lone[0])], [1, null, '星数未知'], 'a season that still runs is no past one')
+  assert.equal(seasonName(towerSeasons(fakeTower(NOW - day), [], NOW)[0], NOW), '12 月 22 日结束', 'an old reading is not called 本期')
 })
