@@ -46,7 +46,7 @@ const facts = computed(() => growthFacts({ combat: snaps.value.combat?.payload, 
 <template>
   <DataState v-if="!accountKey" :snapshot="snaps.account" name="账号档案" :empty="!snaps.account?.reading || undefined" empty-text="账号档案没有写明角色和区服，无法读取成长记录" :now="now" />
   <Block v-else title="成长记录" plain>
-    <template #actions><div class="flex flex-wrap items-center gap-2"><ToggleGroup :model-value="kind" type="single" aria-label="记录的类型" @update:model-value="change"><ToggleGroupItem v-for="[id, label] in KINDS" :key="id" :value="id">{{ label }}</ToggleGroupItem></ToggleGroup><Button variant="outline" :disabled="busy" @click="backfill"><Spinner v-if="filling" data-icon="inline-start" />补记现有数据</Button></div></template>
+    <template #actions><div class="flex flex-wrap items-center gap-2"><ToggleGroup :model-value="kind" type="single" aria-label="记录的类型" @update:model-value="change"><ToggleGroupItem v-for="[id, label] in KINDS" :key="id" :value="id" class="max-[359px]:px-2">{{ label }}</ToggleGroupItem></ToggleGroup><Button variant="outline" :disabled="busy" @click="backfill"><Spinner v-if="filling" data-icon="inline-start" />补记现有数据</Button></div></template>
     <div class="panel px-4 py-4 md:px-5"><Numbers :rows="facts" /><p class="text-muted-foreground mt-3 text-[13px]">同步后自动保存变化，打开过角色详情才有完整面板的记录。“补记现有数据”把已同步的数据存进来，更早的成绩不会推测。</p></div>
     <Notice v-if="error" tone="error" class="mt-3" :title="archive ? '操作没有完成' : '成长记录读取失败'">{{ error }}<template #action><Button size="sm" variant="outline" :disabled="busy" @click="load(offset)">重新读取</Button></template></Notice>
     <p v-if="busy && !archive" role="status" class="text-muted-foreground flex items-center gap-2 py-6"><Spinner />正在读取记录</p>
