@@ -68,6 +68,15 @@ export function grouped(rows) {
     .sort((a, b) => a.done - b.done || !!b.priority - !!a.priority || (a.at ?? 0) - (b.at ?? 0)) })).filter(entry => entry.rows.length)
 }
 
+/**
+ * What stands open and what waits behind a count: now and the next day are open, later groups wait, and so does
+ * progress that is finished, which the page has already ticked off. The reader's own tasks stay, to be undone.
+ */
+export function folded(rows) {
+  const finished = row => row.done && !row.task && ['now', 'day'].includes(row.group), groups = grouped(rows.filter(row => !finished(row))), done = rows.filter(finished)
+  return { near: groups.filter(entry => ['now', 'day'].includes(entry.group)), later: [...groups.filter(entry => !['now', 'day'].includes(entry.group)), ...(done.length ? [{ group: 'done', label: '已完成', rows: done }] : [])] }
+}
+
 /** The large and the small text of a row's time. */
 export function timeOf(row, now) {
   if (row.group === 'pending') return ['待更新', '']
@@ -81,6 +90,42 @@ export function timeOf(row, now) {
 export function stopText(row, now) {
   const what = `${row.title}${row.ends ? '结束' : row.starts ? '开始' : row.kind === '体力' ? '' : '重置'}`
   return `${what}，${row.estimated ? '预计 ' : ''}${row.group === 'now' ? '现在' : row.dayOnly ? `${dayName(row.day, now)}，时刻未公布` : `${dayName(row.at, now)} ${clock(row.at)}`}`
+}
+
+/**
+ * What ends, starts or resets on one game's line; `x` is the place in percent. Times too close to tell apart
+ * share a stop, but an estimate never hides behind a certain time, nor an event behind a reset.
+ */
+export function laneStops(rows, { now, length, gap }) {
+  const stops = []
+  for (const row of rows.filter(row => !row.done && row.kind !== '体力' && row.group !== 'pending' && row.at > now && row.at < now + length && !(row.dayOnly && length <= DAY_MS)).sort((a, b) => a.at - b.at)) {
+    const x = (row.at - now) / length * 100, kind = !row.event ? 'reset' : row.estimated ? 'estimate' : 'event', last = stops.findLast(stop => stop.kind === kind)
+    if (last && x - last.x < gap) last.rows.push(row)
+    else stops.push({ kind, x, rows: [row] })
+  }
+  return stops
+}
+/** The words beside a stop: when, then what. A date stands for the clock when the line is longer than a day. */
+export function stopWords({ kind, rows }, length) {
+  const when = row => length <= DAY_MS ? clock(row.at) : date(row.dayOnly ? row.day : row.at), verb = row => row.ends ? '截止' : row.starts ? '开始' : '重置'
+  const verbs = new Set(rows.map(verb)), first = when(rows[0])
+  return { when: (kind === 'estimate' ? '预计 ' : '') + first + (when(rows.at(-1)) === first ? '' : ' 起'), what: rows.length === 1 ? rows[0].title + verb(rows[0]) : `${rows.length} 项${verbs.size === 1 ? [...verbs][0] : ''}` }
+}
+/** Gives each label the first line on which it touches no other, or -1 when none of `lines` has room. */
+export function stackLabels(labels, lines) {
+  const taken = Array.from({ length: lines }, () => [])
+  return labels.map(({ left, right }) => {
+    const line = taken.findIndex(row => row.every(other => right < other.left || left > other.right))
+    if (line >= 0) taken[line].push({ left, right })
+    return line
+  })
+}
+
+/** What an article says after its title, which many notices repeat as their first line. */
+export function summaryOf(article) {
+  const text = article?.excerpt?.trim() || '', title = article?.title?.trim() || ''
+  const rest = title && text.startsWith(title) ? text.slice(title.length) : ''
+  return /^[\s，。：:、]/.test(rest) ? rest.replace(/^[\s，。：:、]+/, '') : text === title ? '' : text
 }
 
 /** Deadlines per day for the next days, today first; `soft` counts the estimated ones. */
