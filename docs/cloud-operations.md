@@ -60,12 +60,12 @@ CI 每次都在一次性机器上用真实服务演练：只核对、正常发�
 
 ### 新旧界面切换
 
-重新设计期间发布两个界面，由 [build_frontend.py](../scripts/cloud/build_frontend.py) 的 `STAGE` 决定网址。更新助手不会安装较旧的提交，要撤回切换就把 `STAGE` 改回 `trial`，作为新提交发布。
+新旧两个界面同时发布，由 [build_frontend.py](../scripts/cloud/build_frontend.py) 的 `STAGE` 决定网址。更新助手不会安装较旧的提交，要撤回切换就把 `STAGE` 改回 `trial`，作为新提交发布。
 
 | STAGE | `/` | `/next.html` | `/classic.html` |
 | --- | --- | --- | --- |
-| `trial`（当前） | 现有界面 | 新界面 | 无 |
-| `switched` | 新界面 | 新界面 | 原界面 |
+| `trial` | 原界面 | 新界面 | 无 |
+| `switched`（当前） | 新界面 | 新界面 | 原界面 |
 
 ### 网页图片缓存
 

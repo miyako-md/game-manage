@@ -72,6 +72,7 @@ def test_each_stage_answers_its_addresses_with_marked_pages(tmp_path, stage, pag
         assert text.count(build.CLOUD_MARK) == 1
         assert b'\r' not in (dist / page).read_bytes()
         assert ('companion-assets' in text) == (page == 'index.html')
+        assert ('data-former-page="/classic.html"' in text) == (stage == 'switched' and page != 'classic.html')
     validate_dist(dist)
 
 

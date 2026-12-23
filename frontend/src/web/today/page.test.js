@@ -1,3 +1,4 @@
+import '../test-utils/beijing-time.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { button, openApp, text, until } from '../test-utils/app.js'

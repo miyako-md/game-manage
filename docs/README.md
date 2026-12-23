@@ -58,7 +58,7 @@
 | 任务 | 代码入口 | 说明 |
 | --- | --- | --- |
 | 本机启动、看板 | [main.py](../src/game_assistant/main.py) · [api.py](../src/game_assistant/api.py) · [LocalApp.vue](../frontend/src/LocalApp.vue) | [Windows 运行管理](local-runtime.md) |
-| 重新设计的云端网页（开发中） | [src/web](../frontend/src/web/) · [next.html](../frontend/next.html) · [第二次构建](../frontend/vite.web.config.js) | [实施方案](superpowers/plans/2026-12-23-cloud-web-redesign.md) · [前端目录说明](../frontend/README.md) |
+| 云端网页（网站首页） | [src/web](../frontend/src/web/) · [next.html](../frontend/next.html) · [第二次构建](../frontend/vite.web.config.js) | [实施方案](superpowers/plans/2026-12-23-cloud-web-redesign.md) · [前端目录说明](../frontend/README.md) |
 | 多用户网站 | [cloud_runtime.py](../src/game_assistant/cloud_runtime.py) · [cloud_app.py](../src/game_assistant/cloud_app.py) · [CloudApp.vue](../frontend/src/CloudApp.vue) | [云端运维](cloud-operations.md) · [更新助手安装](../deploy/cloud/updater-setup.md) |
 | 登录、授权、角色隔离 | [auth](../src/game_assistant/auth/) · [accounts](../src/game_assistant/accounts/) · [身份服务](../src/game_assistant/identity/) | [社区登录](community-login.md) · [云端 B 站授权](cloud-bilibili-authorization.md) |
 | 定时采集、缓存 | [scheduler.py](../src/game_assistant/scheduler.py) · [游戏适配器](../src/game_assistant/adapters/) · [snapshots.py](../src/game_assistant/snapshots.py) | 区分公共快照与私人快照。私人读取检查用户、账号、角色和授权版本 |
