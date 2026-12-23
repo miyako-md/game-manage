@@ -21,7 +21,7 @@ const say = computed(() => advice(chosen.value, props.rows, props.now))
 // The figure beside the text; the wide picture of NTE already has its own.
 const FIGURES = { wuthering_waves: newestFull, endfield: sceneArt('endfield-figure') }
 const PORTRAITS = { wuthering_waves: wuwaArt(newest), nte: nteArt('娜娜莉'), endfield: sceneArt('portrait-endfield') }
-const FIT = { wuthering_waves: 'h-[170%] right-[4%] top-[3%] max-md:h-[118%] max-md:right-1/2 max-md:translate-x-1/2', endfield: 'h-[116%] -right-[1%] -top-[3%] max-md:h-[70%] max-md:-right-[14%] max-md:top-0 [mask-image:linear-gradient(90deg,transparent_2%,#000_30%)]' }
+const FIT = { wuthering_waves: 'h-[170%] right-[min(4%,calc(47%-36.5rem))] top-[3%] max-md:h-[118%] max-md:right-1/2 max-md:translate-x-1/2', endfield: 'h-[116%] -right-[1%] -top-[3%] max-md:h-[70%] max-md:-right-[14%] max-md:top-0 [mask-image:linear-gradient(90deg,transparent_2%,#000_30%)]' }
 </script>
 <template>
   <section class="on-art relative isolate overflow-hidden bg-[#0b0e12]" :class="'line-' + chosen.game_id" aria-label="现在最该做的">
@@ -35,7 +35,7 @@ const FIT = { wuthering_waves: 'h-[170%] right-[4%] top-[3%] max-md:h-[118%] max
       <p class="absolute top-5 rounded-full border border-white/15 bg-black/35 px-3 py-1 text-[13px] font-medium max-md:top-4">{{ longDate(now) }}</p>
       <p class="flex items-center gap-2 font-semibold text-(--line-text)"><LineBadge :game="chosen.game_id" />{{ chosen.display_name }}</p>
       <h1 class="title mt-1.5 text-4xl leading-tight [text-shadow:0_2px_16px_rgb(0_0_0/0.5)] md:text-[clamp(2.5rem,4.2vw,4rem)]">{{ loading && !chosen.stamina.value ? '正在读取' : say.title }}</h1>
-      <p class="mt-2 max-w-[36em] text-[15px] leading-relaxed text-white/90 md:text-base">{{ say.text }}</p>
+      <p class="mt-2 max-w-[36em] md:max-w-[min(36em,62%)] text-[15px] leading-relaxed text-white/90 md:text-base">{{ say.text }}</p>
       <div class="mt-5 flex flex-wrap items-end gap-x-7 gap-y-4">
         <div v-if="chosen.stamina.value != null" class="min-w-40" :class="chosen.stamina.state === 'old' && 'opacity-70'"><p class="text-xl text-white/75"><b class="mr-1.5 text-6xl leading-none font-semibold text-white md:text-7xl">{{ chosen.stamina.value }}</b>/ {{ chosen.stamina.maximum ?? '—' }}</p><Meter class="mt-2" :value="chosen.stamina.value" :max="chosen.stamina.maximum" :game="chosen.game_id" :label="gameOf(chosen.game_id).resource" /></div>
         <Button as="a" size="lg" :href="say.href || gameAddress(chosen.game_id)" class="h-12 rounded-xl bg-(--line) px-6 text-[15px] font-semibold text-(--line-on) shadow-lg hover:bg-[color-mix(in_oklab,var(--line)_86%,#fff)]">{{ say.action || `查看${chosen.display_name}` }}<ArrowRightIcon data-icon="inline-end" /></Button>

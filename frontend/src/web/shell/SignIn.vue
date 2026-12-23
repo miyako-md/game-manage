@@ -39,7 +39,7 @@ async function submit() {
       <div v-for="game in GAMES" :key="game.game_id" class="relative overflow-hidden border-b-4 border-(--line)" :class="'line-' + game.game_id"><Picture :candidates="[signInArt[game.game_id]]" class="absolute inset-0 size-full object-cover" :class="POSITIONS[game.game_id]" eager /></div>
       <div class="absolute inset-0 bg-linear-to-t from-[#0b0e12]/70 to-transparent to-50%" />
     </div>
-    <div class="flex flex-col justify-center gap-6 px-6 py-12 sm:px-12">
+    <div class="flex flex-col gap-6 px-6 py-10 sm:px-12 lg:justify-center lg:py-12">
       <div><p class="mb-4 flex items-center gap-2 font-semibold"><Logo class="size-7" />游戏管家</p><h1 class="title text-3xl">{{ registering ? '使用邀请码注册' : '登录游戏管家' }}</h1><p class="text-muted-foreground mt-1">鸣潮、异环和终末地的体力、活动和角色，都在这里。</p></div>
       <form class="flex flex-col gap-6" @submit.prevent="submit">
         <FieldGroup>
