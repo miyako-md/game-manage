@@ -2,8 +2,7 @@
 import { computed } from 'vue'
 import { StarIcon } from '@lucide/vue'
 import { DAY_MS, isEstimatedEnd } from '../../calendar.js'
-import { eventArtwork } from '../../event-artwork.js'
-import { eventStandIn, heroArt } from '@/app/art.js'
+import { eventPictures } from '@/app/art.js'
 import { until } from '@/app/format.js'
 import { gameOf } from '@/app/games.js'
 import LineBadge from './LineBadge.vue'
@@ -22,7 +21,7 @@ const share = computed(() => upcoming.value || props.start == null || props.end 
 <template>
   <button type="button" class="panel group/poster focus-visible:ring-ring/50 relative flex w-full overflow-hidden text-left outline-none focus-visible:ring-3" :class="['line-' + event.gameId, big ? 'flex-col' : 'sm:flex-col', mark.done && 'opacity-60']" @click="$emit('open', event)">
     <span class="bg-muted relative block overflow-hidden" :class="big ? 'aspect-video min-h-0 w-full flex-auto' : 'w-[42%] shrink-0 sm:aspect-video sm:w-full'">
-      <Picture :candidates="[...eventArtwork(event, snapshots), eventStandIn(event), heroArt(event.gameId)]" class="absolute inset-0 size-full object-cover object-[50%_25%] transition-transform duration-500 group-hover/poster:scale-[1.04]" />
+      <Picture :candidates="eventPictures(event, snapshots)" class="absolute inset-0 size-full object-cover object-[50%_25%] transition-transform duration-500 group-hover/poster:scale-[1.04]" />
       <span class="absolute top-2 right-2 rounded-full px-2.5 py-0.5 text-[13px] font-semibold text-white md:top-3 md:right-3" :class="[hot ? 'bg-[#c42b1c]' : 'bg-black/75', big && 'md:px-3.5 md:py-1 md:text-base']">{{ tag }}</span>
     </span>
     <span class="flex min-w-0 flex-1 gap-3 px-3.5 pt-2.5 pb-4" :class="big ? 'flex-none md:px-5 md:pt-4 md:pb-5' : 'sm:px-4 sm:pt-3 sm:pb-4'">

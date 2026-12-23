@@ -46,9 +46,11 @@ watch([asked, () => current.value?.id, settled], ([raw, tab, ready]) => {
 }, { immediate: true })
 
 // A long row of tabs opens on the current one. Only the row scrolls, never the page.
-const strip = ref(null)
-watch([() => current.value?.id, strip], async () => {
+const strip = ref(null), head = ref(null)
+watch([() => current.value?.id, strip], async ([tab], [before]) => {
   await nextTick()
+  // A reader below the page's head stays there: the new tab starts right under the row of tabs.
+  if (tab && before && tab !== before && head.value && scrollY > head.value.offsetHeight) scrollTo({ top: head.value.offsetHeight, behavior: 'instant' })
   const link = strip.value?.querySelector('[aria-current=page]')
   if (link) strip.value.scrollLeft += link.getBoundingClientRect().left - strip.value.getBoundingClientRect().left - (strip.value.clientWidth - link.offsetWidth) / 2
 })
@@ -81,7 +83,7 @@ const statusRows = computed(() => {
 </script>
 <template>
   <div :class="'line-' + id">
-    <header class="on-art relative isolate overflow-hidden bg-[#0b0e12]">
+    <header ref="head" class="page-head on-art relative isolate overflow-hidden bg-[#0b0e12]">
       <Picture :candidates="[heroArt(id)]" class="absolute inset-0 size-full object-cover max-md:h-[72%]" :class="POSITIONS[id]" eager />
       <Picture v-if="id === 'wuthering_waves'" :candidates="[newestFull]" class="absolute top-2 right-[min(7%,calc(47%-34rem))] h-[53rem] max-w-none max-md:top-3 max-md:-right-[4%] max-md:h-auto max-md:w-[108%]" eager />
       <div class="absolute inset-0 bg-[linear-gradient(0deg,rgb(var(--shade)/0.94),rgb(var(--shade)/0.3)_34%,transparent_60%),linear-gradient(90deg,rgb(var(--shade)/0.92),rgb(var(--shade)/0.62)_36%,transparent_68%)] max-md:bg-[linear-gradient(0deg,rgb(var(--shade))_30%,rgb(var(--shade)/0.74)_58%,transparent_88%)]" />
@@ -91,9 +93,9 @@ const statusRows = computed(() => {
         </div>
         <p class="-mt-3 text-[15px] text-white/85"><span v-if="expired" class="text-destructive font-medium">授权已过期，</span>{{ [character && summary.level != null && `${summary.level} 级`, character?.server, character?.source, fetchedAt ? `读取于 ${readAt(fetchedAt, now)}` : character && '尚未同步'].filter(Boolean).join('，') }}</p>
         <div v-if="character && settled" class="flex flex-wrap items-center gap-x-6 gap-y-4">
-          <Ring v-if="stamina.state !== 'none'" :value="stamina.state === 'unknown' ? null : stamina.value" :max="stamina.maximum" :muted="stamina.state === 'old'" :size="96" :stroke="7" :label="gameOf(id).resource"><b class="text-3xl font-semibold" aria-hidden="true">{{ stamina.value ?? '—' }}</b></Ring>
+          <Ring v-if="stamina.state !== 'none'" :value="stamina.state === 'unknown' ? null : stamina.value" :max="stamina.maximum" :muted="stamina.state === 'old'" :size="96" :stroke="7" :label="gameOf(id).resource"><b class="num text-[2.125rem] leading-none" aria-hidden="true">{{ stamina.value ?? '—' }}</b></Ring>
           <p v-if="stamina.state !== 'none'" class="leading-relaxed"><b class="block text-lg leading-snug font-semibold">{{ gameOf(id).resource }}</b><span class="text-white/80">上限 {{ stamina.maximum ?? '未提供' }}</span><br /><span :class="stamina.state === 'full' ? 'text-now font-medium' : 'text-white/80'">{{ stamina.state === 'full' ? '已满，不再恢复' : stamina.text }}</span></p>
-          <dl v-if="tasks.length" class="flex flex-wrap gap-x-8 gap-y-3 md:border-l md:border-white/20 md:pl-6"><div v-for="task in tasks" :key="task.key" :class="task.pending && 'opacity-60'"><dt class="text-[13px] text-white/75">{{ task.name }}{{ task.pending ? '，待更新' : '' }}</dt><dd class="text-white/75"><template v-if="task.total != null"><b class="mr-1 text-3xl font-semibold text-white">{{ task.current }}</b>/ {{ task.total }}</template><b v-else class="text-xl leading-9 font-semibold text-white">还剩 {{ task.current }} {{ task.unit }}</b></dd></div></dl>
+          <dl v-if="tasks.length" class="flex flex-wrap gap-x-8 gap-y-3 md:border-l md:border-white/20 md:pl-6"><div v-for="task in tasks" :key="task.key" :class="task.pending && 'opacity-60'"><dt class="text-[13px] text-white/75">{{ task.name }}{{ task.pending ? '，待更新' : '' }}</dt><dd class="text-white/75"><template v-if="task.total != null"><b class="num mr-1 text-4xl text-white">{{ task.current }}</b>/ {{ task.total }}</template><b v-else class="text-xl leading-9 font-semibold text-white">还剩 {{ task.current }} {{ task.unit }}</b></dd></div></dl>
         </div>
         <div class="flex flex-wrap items-center gap-2 xl:absolute xl:right-[clamp(1rem,3.2vw,3.25rem)] xl:bottom-6">
           <Select v-if="options.length > 1" :model-value="character?.key" @update:model-value="key => choose(id, key)"><SelectTrigger aria-label="切换角色" class="min-w-44 border-white/25 bg-black/45 backdrop-blur"><span class="truncate">{{ character ? optionText(character) : '选择角色' }}</span></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="row in options" :key="row.key" :value="row.key">{{ optionText(row) }}<span class="text-muted-foreground">{{ row.source }}</span></SelectItem></SelectGroup></SelectContent></Select>
@@ -103,7 +105,7 @@ const statusRows = computed(() => {
         </div>
       </div>
     </header>
-    <nav v-if="settled && owned && capabilities.length && state.role && state.selected?.state !== 'revoked'" ref="strip" :aria-label="`${game.name}的栏目`" class="bg-background/95 sticky top-0 z-20 overflow-x-auto border-b backdrop-blur [scrollbar-width:none]"><ul class="wrap flex gap-1"><li v-for="tab in tabs" :key="tab.id" class="first:-ml-4"><a :href="gameAddress(id, tab.id)" :aria-current="tab.id === current.id ? 'page' : undefined" class="text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground focus-visible:ring-ring/50 relative flex h-14 items-center px-4 text-[15px] whitespace-nowrap outline-none after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full aria-[current=page]:font-semibold aria-[current=page]:after:bg-(--line) focus-visible:ring-3 focus-visible:ring-inset">{{ tab.label }}</a></li></ul></nav>
+    <nav v-if="settled && owned && capabilities.length && state.role && state.selected?.state !== 'revoked'" ref="strip" :aria-label="`${game.name}的栏目`" class="bg-background/95 sticky top-0 z-20 overflow-x-auto border-b backdrop-blur [scrollbar-width:none]"><ul class="wrap flex gap-1"><li v-for="tab in tabs" :key="tab.id" class="first:-ml-4"><a :href="gameAddress(id, tab.id)" :aria-current="tab.id === current.id ? 'page' : undefined" class="text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground focus-visible:ring-ring/50 relative flex h-14 items-center px-4 text-[15px] whitespace-nowrap outline-none tab-mark aria-[current=page]:font-semibold focus-visible:ring-3 focus-visible:ring-inset">{{ tab.label }}</a></li></ul></nav>
     <div class="wrap flex flex-col gap-6 pt-7">
     <Notice v-if="syncNotes.length" title="部分内容没有同步成功"><ul><li v-for="note in syncNotes" :key="note">{{ note }}</li></ul></Notice>
 

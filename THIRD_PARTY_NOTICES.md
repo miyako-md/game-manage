@@ -58,7 +58,7 @@ it; the source records do not supply that evidence. See the
 
 The web interface bundles the Geist typeface (Copyright 2024 The Geist Project Authors, <https://github.com/vercel/geist-font>) through the npm package `@fontsource-variable/geist` 5.3.0. The built frontend contains its WOFF2 files. Geist is licensed under the SIL Open Font License 1.1, reproduced in [licenses/Geist-OFL-1.1.txt](licenses/Geist-OFL-1.1.txt). Chinese text falls back to the system font; bot images keep their own render font.
 
-The redesigned cloud site (`frontend/src/web`) bundles the Latin 400, 500 and 600 weights of Barlow (Copyright 2017 The Barlow Project Authors, <https://github.com/jpt/barlow>) through the npm package `@fontsource/barlow` 5.3.1, under the SIL Open Font License 1.1, reproduced in [licenses/Barlow-OFL-1.1.txt](licenses/Barlow-OFL-1.1.txt).
+The redesigned cloud site (`frontend/src/web`) bundles the 900 weight of Noto Sans SC (Copyright Google Inc., licence in [licenses/NotoSansSC-OFL-1.1.txt](licenses/NotoSansSC-OFL-1.1.txt)) and the Latin 600 weight of Barlow Condensed (Copyright 2017 The Barlow Project Authors) through the npm packages `@fontsource/noto-sans-sc` and `@fontsource/barlow-condensed`, both under the SIL Open Font License 1.1. It also bundles the Latin 400, 500 and 600 weights of Barlow (Copyright 2017 The Barlow Project Authors, <https://github.com/jpt/barlow>) through the npm package `@fontsource/barlow` 5.3.1, under the SIL Open Font License 1.1, reproduced in [licenses/Barlow-OFL-1.1.txt](licenses/Barlow-OFL-1.1.txt).
 
 ## Bundled interface components
 

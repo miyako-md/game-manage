@@ -13,7 +13,7 @@ export const inputGroupAddonVariants = cva(
     variants: {
       align: {
         "inline-start":
-          "pl-2 has-[>button]:ml-[-0.3rem] has-[>kbd]:ml-[-0.15rem] order-first",
+          "pl-3 has-[>button]:ml-[-0.3rem] has-[>kbd]:ml-[-0.15rem] order-first",
         "inline-end":
           "pr-2 has-[>button]:mr-[-0.3rem] has-[>kbd]:mr-[-0.15rem] order-last",
         "block-start":

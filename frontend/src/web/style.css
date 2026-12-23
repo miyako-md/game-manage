@@ -11,12 +11,17 @@
 @font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url("@fontsource/barlow/files/barlow-latin-500-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url("@fontsource/barlow/files/barlow-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
+/* Large figures, narrow so that they can be large. */
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 600; font-display: swap; src: url("@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+
 /* public/theme-boot.js and src/theme.js set data-theme before the first paint. */
 @custom-variant dark (&:is([data-theme="dark"] *));
 
 @theme inline {
   --font-sans: "Barlow", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-heading: var(--font-sans);
+  --font-heading: "Noto Sans SC", var(--font-sans);
+  --font-num: "Barlow Condensed", "Barlow", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --radius-btn: var(--button-radius);
   --color-now: var(--now);
   --color-ok: var(--ok);
   --color-track: var(--track);
@@ -62,6 +67,7 @@
 
 :root {
   --radius: 0.75rem;
+  --button-radius: 0.625rem;
   --background: #f1f4f7;
   --foreground: #111827;
   --card: #ffffff;
@@ -158,9 +164,9 @@
 }
 
 /* Each game has its own ground, border and corner, so that its pages are told apart without reading. */
-[data-page="wuthering_waves"] { --background: #ecf4f2; --card: #fafdfd; --muted: #dceae6; --secondary: #dceae6; --accent: #dceae6; --border: #cfe0db; --input: #b3cbc5; }
-[data-page="nte"] { --radius: 0.5rem; --background: #f6f1f4; --muted: #ece1e8; --secondary: #ece1e8; --accent: #ece1e8; --border: #e4d6de; --input: #ccb8c3; }
-[data-page="endfield"] { --radius: 0.125rem; --background: #e9ecea; --card: #f9fafa; --muted: #dce1de; --secondary: #dce1de; --accent: #dce1de; --border: #cfd5d2; --input: #b4bcb8; }
+[data-page="wuthering_waves"] { --button-radius: 999px; --background: #ecf4f2; --card: #fafdfd; --muted: #dceae6; --secondary: #dceae6; --accent: #dceae6; --border: #cfe0db; --input: #b3cbc5; }
+[data-page="nte"] { --radius: 0.5rem; --button-radius: 0.375rem; --background: #f6f1f4; --muted: #ece1e8; --secondary: #ece1e8; --accent: #ece1e8; --border: #e4d6de; --input: #ccb8c3; }
+[data-page="endfield"] { --radius: 0.125rem; --button-radius: 0.125rem; --background: #e9ecea; --card: #f9fafa; --muted: #dce1de; --secondary: #dce1de; --accent: #dce1de; --border: #cfd5d2; --input: #b4bcb8; }
 [data-theme="dark"][data-page="wuthering_waves"] { --background: #081215; --card: #0f1d21; --popover: #14262b; --muted: #172b30; --secondary: #172b30; --accent: #172b30; --border: #1b3237; --input: #2f4c52; --muted-foreground: #a3b5b5; --shade: 8 18 21; }
 [data-theme="dark"][data-page="nte"] { --background: #0e0b13; --card: #17131e; --popover: #1e1927; --muted: #241e2e; --secondary: #241e2e; --accent: #241e2e; --border: #2c2434; --input: #473a53; --muted-foreground: #afa6b8; --shade: 14 11 19; }
 [data-theme="dark"][data-page="endfield"] { --background: #101211; --card: #181b1a; --popover: #1e2220; --muted: #242826; --secondary: #242826; --accent: #242826; --border: #2a2f2d; --input: #434a47; --muted-foreground: #a6adaa; --shade: 16 18 17; }
@@ -168,7 +174,7 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { scroll-padding-top: 5rem; }
-  body { @apply bg-background text-foreground font-sans text-sm antialiased; font-variant-numeric: tabular-nums; }
+  body { @apply bg-background text-foreground font-sans text-[15px] antialiased; font-variant-numeric: tabular-nums; }
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
   h1, h2, h3 { text-wrap: balance; }
 }
@@ -182,16 +188,34 @@
 [data-slot="alert-dialog-overlay"], [data-slot="alert-dialog-content"] { z-index: 60; }
 /* Text over a picture stays light by day and by night. */
 .on-art { color: #fff; --foreground: #fff; --muted-foreground: rgb(255 255 255 / 0.8); --track: rgb(255 255 255 / 0.22); --now: #ff8a7c; --destructive: #ff9a90; --line-wuwa: #38d4b7; --line-nte: #ff4d8d; --line-endfield: #ffd400; --text-wuwa: #5be6cc; --text-nte: #ff8ab5; --text-endfield: #ffd400; --on-wuwa: #03221c; --on-nte: #2b0414; --on-endfield: #1a1600; }
+@layer components {
 /* The page's column. A picture at the top of a page is wider than it. */
 .wrap { width: 100%; max-width: 92rem; margin-inline: auto; padding-inline: clamp(1rem, 3.2vw, 3.25rem); }
-.title { font-weight: 800; letter-spacing: -0.015em; }
+.title { font-family: var(--font-heading); font-weight: 900; letter-spacing: -0.015em; }
+/* A figure that is read first. Units beside it stay in the text font. */
+.num { font-family: var(--font-num); font-weight: 600; }
 /* A raised surface. Endfield cuts its corner instead of rounding it. */
 .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--lift); }
 [data-page="endfield"] .cut { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
 /* The heading's mark: a hairline, a square or a bar. */
 .section-title { display: flex; align-items: center; gap: 0.625rem; }
+[data-page="wuthering_waves"] .section-title::after { content: ""; width: clamp(2rem, 14vw, 11rem); height: 1px; background: linear-gradient(90deg, var(--line-wuwa), transparent); opacity: 0.6; }
 [data-page="nte"] .section-title::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 1px; background: var(--line-nte); }
 [data-page="endfield"] .section-title::before { content: ""; width: 0.3125rem; height: 1.125rem; background: var(--line-endfield); }
+/* The lower edge of a game's picture, and the mark under its chosen tab. */
+[data-page="nte"] .page-head::after, [data-page="endfield"] .page-head::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, #ff4d8d, #22d3ee 48%, transparent 82%); }
+[data-page="endfield"] .page-head::after { background: linear-gradient(90deg, #ffd400 18%, rgb(255 212 0 / 0.16) 55%, transparent); }
+.tab-mark[aria-current="page"]::after { content: ""; position: absolute; inset: auto 0.75rem 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--line); }
+[data-page="nte"] .tab-mark[aria-current="page"]::after { inset-inline: 0.5rem; border-radius: 0; background: linear-gradient(90deg, var(--line), #22d3ee); }
+[data-page="endfield"] .tab-mark[aria-current="page"]::after { inset-inline: 0; border-radius: 0; }
+/* One choice out of a few, side by side: a tray with the chosen one filled. Toggle groups and tabs both use it. */
+.seg { display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: 2px; padding: 3px; overflow-x: auto; scrollbar-width: none; background: var(--card); border: 1px solid var(--border); border-radius: var(--button-radius); }
+.seg-item { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 0.4375rem; min-height: 2.125rem; padding-inline: 0.8125rem; white-space: nowrap; font-size: 0.875rem; color: var(--muted-foreground); border-radius: max(0px, calc(var(--button-radius) - 3px)); outline: none; transition: background 0.18s, color 0.18s; }
+.seg-item:hover { color: var(--foreground); }
+.seg-item:is([data-state="on"], [data-state="active"]) { background: var(--foreground); color: var(--background); font-weight: 600; }
+.seg-item:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+.seg-item:disabled { opacity: 0.5; }
+}
 
 /* The row a stop on the line map leads to. */
 @keyframes flash-row { from { background: color-mix(in oklab, var(--line, var(--foreground)) 22%, transparent); } to { background: transparent; } }

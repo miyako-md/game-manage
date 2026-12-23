@@ -1,4 +1,5 @@
 import manifest from '../../../../src/game_assistant/web_art.json' with { type: 'json' }
+import { eventArtwork } from '../../event-artwork.js'
 
 /**
  * Names of the official pictures the server keeps (src/game_assistant/web_art.py). Each function returns
@@ -33,6 +34,9 @@ export const signInArt = { wuthering_waves: manifest.scenes.wuwa.url, nte: manif
 /** The games' own colours for their elements. An unknown one stays grey. */
 const TINTS = { 衍射: '#c9ad62', 热熔: '#d0563c', 气动: '#35a58a', 湮灭: '#a8457a', 冷凝: '#4a8fc4', 导电: '#8a62c4', 灵: '#22ad9e', 咒: '#8a5fe0', 光: '#e0a21a', 暗: '#6a70b0', 相: '#3485dc', 魂: '#d6447f' }
 export const tintOf = element => TINTS[element] || '#7b8794'
+
+/** Every picture an event may show, best first. Posters, the schedule and the lists all take it from here. */
+export const eventPictures = (event, snapshots = {}) => [...eventArtwork(event, snapshots), eventStandIn(event), heroArt(event.gameId)].filter(Boolean)
 
 // Stand-ins for events whose source gave no picture: paintings and places of the same game.
 const PLACES = {
