@@ -2,6 +2,7 @@ import { parseBeijingTime } from '../../../calendar.js'
 import { percentOf } from '../../../dashboard.js'
 import { resetLabel } from '../../../time.js'
 import { list } from '../../../wuwa-display.js'
+import { cycleCard, sortCards } from '../progress/model.js'
 
 const known = value => typeof value === 'number' && Number.isFinite(value)
 
@@ -10,9 +11,16 @@ export function cycleRows(payload, { current, now }) {
   return list(payload).map(item => {
     const total = item.total > 0 ? item.total : null, reset = parseBeijingTime(item.refresh_at), over = reset != null && reset <= now
     return { name: item.name || '未命名项目', value: known(item.cur) ? item.cur : null, total, percent: total == null ? null : percentOf(item.cur, total),
-      note: over ? '已可重置，等待同步' : resetLabel(item.refresh_at, now) || '', done: current && !over && total != null && known(item.cur) && item.cur >= total }
+      over, note: over ? '已可重置，等待同步' : resetLabel(item.refresh_at, now) || '', done: current && !over && total != null && known(item.cur) && item.cur >= total }
   })
 }
+
+const WEEKLY = /^战歌重奏|周常|周本/
+/** The same rows as cards: the daily activity and the weekly bosses in front. */
+export const cycleCards = (payload, state) => sortCards(cycleRows(payload, state).map((row, index) => {
+  const period = row.name === '活跃度' ? '今天' : WEEKLY.test(row.name) ? '本周' : ''
+  return cycleCard({ ...row, key: index, period, note: period === '今天' || (period && row.over) ? '' : row.note, current: state.current })
+}))
 
 export const COLLECTIONS = [['box_list', '奇藏箱（基础统计）'], ['treasure_box_list', '奇藏箱（分类统计）'], ['phantom_box_list', '潮汐之遗']]
 /** Collection counts of the profile; `rows` is null when the source gave no list. */

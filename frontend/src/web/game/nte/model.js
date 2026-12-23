@@ -1,16 +1,14 @@
 import { nteRoleIcon, nteRewardIcon } from '../../../nte-icons.js'
 import { roleArtwork } from '../../../game-visuals.js'
-import { summaryFor } from '../../../dashboard.js'
 import { dailyTasks } from '../../../overview-data.js'
-import { collectionState } from '../../../snapshot-state.js'
 import { countText } from '../../../gacha-analytics.js'
 import { displayNteText, displayVehicleStat, nteItemLabel } from '../../../nte-display.js'
-import { catalogRole, gachaRating, gachaView, gauge, officialPullIcon, roleBreakdown } from '../../../nte-charts.js'
+import { catalogRole, gachaRating, gachaView, officialPullIcon, roleBreakdown } from '../../../nte-charts.js'
 import { displayRoleValue, roleId } from '../../../nte-roles.js'
 import { levelBands } from '../../../wuwa-charts.js'
 import { characterId, characterLabel } from '../../../character-search.js'
 import { guideForCharacter } from '../../../guide-search.js'
-import { staminaOf } from '../../app/stamina.js'
+import { cycleCard, sortCards } from '../progress/model.js'
 
 export const list = value => Array.isArray(value) ? value.filter(row => row && typeof row === 'object') : []
 /** A value the source gave, or 未知. Zero is a value. */
@@ -19,17 +17,15 @@ export const pair = (current, total) => `${show(current)} / ${show(total)}`
 export const percent = row => row.known ? `${Math.round(row.pct)}%` : '—'
 
 // --- Overview ------------------------------------------------------------------------------------
-/** Stamina, and what is left of the day and the week. A reading that may be old never says 已满 or 已完成. */
-export function staminaView(snapshots, { capabilities, expired, now }) {
-  const snapshot = snapshots.stamina, payload = snapshot?.payload || {}
-  const outdated = expired || collectionState(snapshot) === 'failed' || !!snapshot?.readError
-  const tasks = dailyTasks([{ game_id: 'nte', display_name: '异环' }], { nte: snapshots }, now)
-  const state = key => { const task = tasks.find(row => row.key === 'nte:' + key); return !task ? '' : task.pending || expired ? '上次读取的数据，待更新' : task.done ? (key === 'daily' ? '已完成' : '本周已用完') : '' }
-  return {
-    main: staminaOf(summaryFor({ game_id: 'nte', capabilities }, snapshots), { outdated, now }), readAt: payload.updated_at || snapshot?.fetched_at,
-    rows: [{ name: '都市活力', ...gauge(payload.city_current, payload.city_maximum), state: '' }, { name: '日常活跃', ...gauge(payload.daily_activity, 100), state: state('daily') }],
-    weekly: { value: payload.weekly_remaining == null ? '未提供' : `${show(payload.weekly_remaining)} 次`, state: state('weekly') },
-  }
+/** What is left of the day and the week as cards. A reading that may be old never says 做完了. The page's head has the stamina. */
+export function dayCards(snapshots, { expired, now }) {
+  const payload = snapshots.stamina?.payload || {}, tasks = dailyTasks([{ game_id: 'nte', display_name: '异环' }], { nte: snapshots }, now)
+  const current = key => { const task = tasks.find(row => row.key === 'nte:' + key); return !expired && !!task && !task.pending }
+  return sortCards([
+    cycleCard({ key: 'daily', name: '日常活跃', period: '今天', value: payload.daily_activity, total: 100, current: current('daily') }),
+    cycleCard({ key: 'weekly', name: '周本', period: '本周', remain: payload.weekly_remaining, current: current('weekly') }),
+    cycleCard({ key: 'city', name: '都市活力', value: payload.city_current, total: payload.city_maximum, current: !expired }),
+  ])
 }
 
 // --- Characters ----------------------------------------------------------------------------------

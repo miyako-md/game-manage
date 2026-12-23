@@ -31,15 +31,16 @@ test('the overview says 未知 for what the source left out, and an older shape 
   await until(() => block('账号档案') && /示例鉴定师/.test(text(block('账号档案'))))
   assert.match(text(block('账号档案')), /房产3 \/ 8/); assert.match(text(block('账号档案')), /载具4 \/ 未知/)
   assert.match(text(block('成就')), /收藏未知 \/ 90/); assert.match(text(block('成就')), /引力61 \/ 53已达目标/)
-  assert.match(text(block('体力与日常')), /240 \/ 240 本性像素已满.*日常活跃100 \/ 100已完成/)
+  assert.match(text(block('日常和周常')), /今天日常活跃做完了.*本周周本还剩 2 次.*都市活力86 \/ 100/); assert.match(text(), /本性像素上限 240已满，不再恢复/)
+  assert.match(text(block('探索度')), /新赫兰1768 \/ 1500100%.*还没有公布目标的示例区域25 \/ 未知未知/)
   assert.ok(document.querySelector('[role=img][aria-label="载具：未知"]'), 'the meter names the unknown instead of drawing a zero')
   assert.match(text(block('社区名片')), /格式已经更新/); assert.doesNotMatch(text(), /旧格式名片/)
 })
 
 test('a failed reading keeps the old numbers but claims neither 已满 nor 已完成', async t => {
   await open(t, 'overview', cloud => { cloud.overrides['nte-1:stamina'] = { state: 'error', error: '来源没有响应', stale: true, fetched_at: '2026-01-01T08:00:00+08:00' } })
-  const stamina = await until(() => block('体力与日常') && /240/.test(text(block('体力与日常'))) && block('体力与日常'))
-  assert.match(text(stamina), /没有更新.*待更新/); assert.doesNotMatch(text(stamina), /已满|已完成/)
+  const day = await until(() => block('日常和周常') && /日常活跃/.test(text(block('日常和周常'))) && block('日常和周常'))
+  assert.match(text(day), /没有更新.*上次读取时已完成.*上次读取时还剩 2 次/); assert.doesNotMatch(text(), /已满|做完了/)
 })
 
 test('filters narrow the roster, and up to four characters stay chosen for comparison across them', async t => {
@@ -279,7 +280,7 @@ test('the page with everything follows the order of the tabs and leaves out what
   await until(() => block('载具') && block('角色练度') && block('账号档案') && block('公告与资讯'))
   const titles = all('h2').map(text), order = ['账号档案', '角色练度', '抽卡规划', '社区统计', '逐抽账本', '载具', '公告与资讯']
   assert.deepEqual(titles.filter(title => order.includes(title)), order)
-  assert.ok(!titles.some(title => ['体力与日常', '成就', '房产', '探索', '官方配队'].includes(title)))
+  assert.ok(!titles.some(title => ['日常和周常', '探索度', '成就', '房产', '探索', '官方配队'].includes(title)))
   // The two halves of the characters switch here without leaving this page.
   const tab = all('[role=tab]').find(element => text(element) === '角色攻略')
   tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); tab.click()

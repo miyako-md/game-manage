@@ -1,22 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../../test-utils/dom.js'
-import { attributes, awakenings, communityView, filterEntries, guideOf, pieceGroups, pityGauge, pityText, residentsOf, rosterStats, staminaView } from './model.js'
+import { attributes, awakenings, communityView, dayCards, filterEntries, guideOf, pieceGroups, pityGauge, pityText, residentsOf, rosterStats } from './model.js'
 
 const now = Date.parse('2026-12-23T12:00:00+08:00'), at = '2026-12-23T11:50:00+08:00'
-const stamina = (payload, extra = {}) => staminaView({ stamina: { payload: { schema_version: 1, ...payload }, fetched_at: at, state: 'ok', ...extra } }, { capabilities: ['stamina'], expired: !!extra.expired, now })
+const day = (payload, extra = {}) => dayCards({ stamina: { payload: { schema_version: 1, ...payload }, fetched_at: at, state: 'ok', ...extra } }, { expired: !!extra.expired, now })
 
-test('stamina is full and the day done only while the reading is current; what is missing stays unknown', () => {
+test('the day and the week are done only while the reading is current; what is missing takes no card', () => {
   const full = { current: 240, maximum: 240, daily_activity: 100, weekly_remaining: 0 }
-  const fresh = stamina(full)
-  assert.deepEqual([fresh.main.state, fresh.rows[1].state, fresh.weekly.value], ['full', '已完成', '0 次'])
+  assert.deepEqual(day(full).main.map(card => [card.period, card.status, card.done]), [['今天', '做完了', true], ['本周', '用完了', true]])
   for (const extra of [{ expired: true }, { state: 'error', error: '来源没有响应', fetched_at: '2026-12-22T11:50:00+08:00' }]) {
-    const old = stamina(full, extra)
-    assert.equal(old.main.state, 'old')
-    assert.match(old.rows[1].state, /待更新/); assert.match(old.weekly.state, /待更新/)
+    assert.deepEqual(day(full, extra).main.map(card => [card.status, card.done, card.old]), [['上次读取时已完成', false, true], ['上次读取时已用完', false, true]])
   }
-  const empty = stamina({ current: null, maximum: 240, city_current: null, city_maximum: 100, daily_activity: null, weekly_remaining: null })
-  assert.deepEqual([empty.main.state, empty.rows.map(row => row.known), empty.weekly.value], ['unknown', [false, false], '未提供'])
+  const empty = day({ city_current: null, city_maximum: 100, daily_activity: null, weekly_remaining: null })
+  assert.deepEqual([empty.main, empty.rest, empty.missing.map(card => card.name)], [[], [], ['日常活跃', '周本', '都市活力']])
 })
 
 test('community totals with an unknown part are unknown; pools without records are told apart from empty ones', () => {

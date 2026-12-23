@@ -28,8 +28,9 @@ const type = (field, value) => { field.value = value; field.dispatchEvent(new Ev
 test('the overview shows both sources of one character, and never adds operators to weapons', async t => {
   await open(t, 'overview')
   await until(() => /今天还没签到/.test(main()) && /寻访摘要.*272/.test(main()))
-  assert.match(main(), /74 ?\/ 200/); assert.match(main(), /每周任务还需 3/)
-  assert.match(main(), /通行证未知 ?\/ 60/, 'an unreported pass is unknown, not zero')
+  assert.match(main(), /理智上限 200/); assert.ok(document.querySelector('[role=img][aria-label="理智：74 / 200"]')); assert.match(main(), /每周任务还差 3/)
+  assert.match(main(), /来源没有提供：通行证/, 'an unreported pass is unknown, not zero')
+  assert.match(main(), /四号谷地等级 12≥46%武陵等级 5未知/, 'a count left out makes the share a lower bound')
   assert.match(main(), /干员寻访272 抽.*武器申领60 抽/); assert.doesNotMatch(main(), /332/)
   assert.doesNotMatch(main(), /需要.*授权|未配对/)
 })
@@ -39,9 +40,9 @@ test('stamina kept from an earlier reading is not called full, and finished task
   Object.assign(payload.report.overview.stamina, { current: 200, maximum: 200 })
   cloud.overrides['sk-1:account'] = { stale: true, error: '读取超时' }
   await open(t, 'overview', cloud)
-  await until(() => /档案UID/.test(main()))
+  await until(() => /档案UID/.test(main()) && /每日活跃/.test(main()))
   assert.match(main(), /上次读取的数据，待更新/); assert.match(main(), /上次读取时已完成/); assert.match(main(), /等待更新/)
-  assert.doesNotMatch(main(), /已满/)
+  assert.doesNotMatch(main(), /已满|做完了/)
 })
 
 test('with one authorization each page names the one it lacks, and the public parts stay open', async t => {
@@ -61,7 +62,7 @@ test('without the Hypergryph authorization the draws are missing, not zero', asy
   await until(() => button('连接鹰角寻访'))
   assert.match(main(), /需要鹰角寻访授权/); assert.doesNotMatch(main(), /抽卡规划 |0 抽/)
   visit('#/game/endfield?tab=overview'); await until(() => /抽卡统计需要鹰角授权/.test(main()))
-  assert.match(main(), /74 ?\/ 200/)
+  assert.ok(document.querySelector('[role=img][aria-label="理智：74 / 200"]'))
 })
 
 test('a single unpaired entry is borrowed and named as such; its own pages stay unmarked', async t => {
@@ -88,7 +89,7 @@ test('between several unpaired entries the reader chooses; a late answer of the 
   await pick('切换角色', '入口乙')
   await until(() => /乙档案/.test(main()))
   release(); await later()
-  assert.doesNotMatch(main(), /迟到的奖励|今天已签到|74 ?\/ 200/)
+  assert.doesNotMatch(main(), /迟到的奖励|今天已签到|四号谷地/)
 })
 
 test('a profile answered for another role is not shown', async t => {
@@ -156,7 +157,7 @@ test('single draws are read on demand, keep their page when the next one fails, 
 test('an incomplete region has no total, and the ship keeps values it cannot convert', async t => {
   const { visit } = await open(t, 'regions')
   const valley = await until(() => table('四号谷地各区域'))
-  assert.match(text(valley.tFoot), /33 \/ 63.*未知/); assert.match(text(valley), /未知 \/ 3/)
+  assert.match(words(document.querySelector('[aria-label=四号谷地的合计]')), /宝箱33 \/ 63.*装备制造模板未知/); assert.match(text(valley), /未知 \/ 3/)
   assert.match(main(), /派驻：没有派驻.*派驻：未提供/); assert.match(main(), /900 ?\/ 未知/); assert.match(main(), /据点 数量未知/)
   visit('#/game/endfield?tab=ship'); await until(() => /总控中枢/.test(main()))
   button('显示原始数值').click(); await later()
@@ -166,19 +167,19 @@ test('an incomplete region has no total, and the ship keeps values it cannot con
 
 test('medals and challenges tell apart nothing found, nothing read and nothing recorded', async t => {
   const cloud = cloudOf(), { visit } = await open(t, 'honor', cloud)
-  await until(() => table('已记录的奖章'))
+  const medals = () => document.querySelector('[aria-label=已记录的奖章]')
+  await until(medals)
   assert.match(main(), /来源成就总数71.*已记录奖章54/); assert.ok(![...document.querySelectorAll('dt')].some(element => text(element) === '已镀层'), 'a partial count would read as the total')
   type(document.querySelector('[aria-label=查找奖章]'), '没有这枚'); await until(() => /没有匹配的奖章/.test(main()))
-  button('清除筛选').click(); await until(() => table('已记录的奖章'))
-  visit('#/game/endfield?tab=challenges'); await until(() => table('战争记录'))
-  assert.match(main(), /星数未知/); assert.match(main(), /不代表完整历史/)
-  button('示例赛季四，查看关卡').click(); await until(() => /险境.*状态未知/.test(words(sheet())))
+  button('清除筛选').click(); await until(medals); assert.match(words(row(medals(), '远行者')), /探索，等级 3已镀层/); assert.match(words(row(medals(), '未分类的奖章')), /未提供分类，等级 未知镀层未知/)
+  visit('#/game/endfield?tab=challenges'); await until(() => button('战争回响'))
+  assert.match(main(), /示例赛季四21星第一周已通关 ≥4 \/ 6 关12星/); assert.match(main(), /危机合约.*历史最高值900挑战次数0次/)
+  assert.match(main(), /影拓丰碑.{0,20}更新这次没有更新，显示的是旧数据/); assert.doesNotMatch(main().split('影拓丰碑')[0], /旧数据/)
+  button('战争回响').click(); await until(() => /险境.*状态未知/.test(words(sheet())))
+  assert.match(words(sheet()), /不代表完整历史/); assert.match(words(sheet()), /示例赛季一.*星数未知/); assert.match(words(sheet()), /已有荣誉首个满星.*27 星合成荣誉首次通关时间未知星数未知/)
   button('关闭', sheet()).click(); await until(() => !sheet())
-  const [tab] = [...document.querySelectorAll('[role=tab]')].filter(element => element.textContent.trim() === '丰碑')
-  tab.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); await until(() => table('丰碑记录'))
-  assert.match(main(), /丰碑记录没有更新，显示上次的资料/)
   cloud.snapshots['sk-1'].combat = { schema_version: 1, reports: [] }
-  button('更新显示').click(); await until(() => /还没有读取过丰碑记录/.test(main()))
+  button('更新显示').click(); await until(() => /暂无同步数据影拓丰碑还没有数据.*不代表没有打过/.test(main())); assert.ok(!button('影拓丰碑'), 'there is nothing to open')
 })
 
 test('changing a map filter starts at the first page; a failure says so and shows no older marks', async t => {
