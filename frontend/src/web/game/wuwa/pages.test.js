@@ -181,7 +181,7 @@ test('a chosen report stays through polling, and a slower one never replaces a n
 
 test('activities keep every field the source sends', async t => {
   await open(t, 'activities')
-  assert.match(main(), /示例赏令等级 43，19 天后结束/); assert.match(main(), /地图数未知 \/ 9/); assert.match(main(), /没有给出进度数字/)
+  assert.match(main(), /示例赏令19 天后结束等级43 \/ 70/); assert.match(main(), /地图数未知 \/ 9/); assert.match(main(), /没有给出进度数字/)
   button('千道门扉的异想').click(); await until(sheet)
   assert.match(text(sheet()), /名称 示例收藏二，已解锁 否/); assert.match(text(sheet()), /来源的其他内容（1）strange_key/)
 })

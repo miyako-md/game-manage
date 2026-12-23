@@ -71,7 +71,8 @@ test('a difficulty without a time and a team is no clear, and 0 is no time', () 
 test('only a number beside its own limit becomes a progress row', () => {
   const [first, second] = activitySections({ b: { title: '乙', sort: 2, level: 4, max_level: 8, exp: 5, next_exp: null, end_time: '2026-12-25 04:00:00', items: [1] }, a: { sort: 1, high: { count: 0, total: 10 }, num: null, max_num: null, name: '文字' } }, NOW)
   assert.deepEqual([first.title, first.rows.map(row => [row.label, row.value, row.max])], ['未命名玩法', [['高难进度', 0, 10]]])
-  assert.deepEqual([second.rows.map(row => [row.label, row.value, row.max, row.percent]), second.ends, second.facts], [[['等级', 4, 8, 50], ['经验', 5, null, null]], '2 天后结束', ['等级 4']])
+  assert.deepEqual([second.rows.map(row => [row.label, row.value, row.max, row.percent]), second.ends, second.facts], [[['等级', 4, 8, 50], ['经验', 5, null, null]], '2 天后结束', []], 'the row already tells the level')
+  assert.deepEqual(activitySections({ a: { level: 4, level_name: '探路者', rank: 'A' } }, NOW)[0].facts, ['等级 4', '探路者', '评级 A'])
 })
 
 test('reports name their period, keep unknown sources visible and never guess a change', () => {

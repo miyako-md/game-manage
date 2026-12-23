@@ -6,7 +6,10 @@ import { cycleCard, sortCards } from '../progress/model.js'
 export { displayValue as shown, rows, sourceName as nameOf } from '../../../endfield-reports.js'
 /** A source time in Beijing time; 未知 when the source gave none. */
 export const timeOf = value => value == null || value === '' ? '未知' : displayBeijing(value)
-export const pairOf = value => `${displayValue(value?.current ?? value?.count)} / ${displayValue(value?.total ?? value?.maximum)}`
+export function pairOf(value) {
+  const current = value?.current ?? value?.count, total = value?.total ?? value?.maximum
+  return current == null && total == null ? '未知' : `${displayValue(current)} / ${displayValue(total)}`
+}
 
 /** Daily, weekly and pass progress as cards. 做完了 is only claimed by a complete and current reading. */
 export const dayCards = (progress, outdated) => sortCards(rows(progress).map((item, index) => cycleCard({

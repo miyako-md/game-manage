@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { ChevronRightIcon } from '@lucide/vue'
 import { rarityParts } from '../../../endfield-reports.js'
+import { readAt } from '@/app/format.js'
 import { gameAddress } from '@/app/router.js'
 import { Button } from '@/components/ui/button'
 import Block from '@/components/Block.vue'
@@ -16,7 +17,7 @@ import DrawDigest from './DrawDigest.vue'
 import LatestNews from './LatestNews.vue'
 import MissingSource from './MissingSource.vue'
 import SourceNote from './SourceNote.vue'
-import { dayCards, nameOf, regionShare, rows, shown, timeOf } from './profile.js'
+import { dayCards, nameOf, regionShare, rows, shown } from './profile.js'
 import { useSources } from './sources.js'
 
 const { skland, hypergryph, profile, report, outdated, now } = useSources()
@@ -47,7 +48,7 @@ const mission = computed(() => typeof base.value.main_mission === 'string' ? bas
         <Block v-if="skland && profile?.payload" title="档案" :note="base.role_id ? `UID ${base.role_id}` : ''">
           <div class="flex flex-wrap items-center gap-x-10 gap-y-4"><div class="flex min-w-0 items-center gap-3"><Artwork :src="base.avatar_url" :name="base.name || '管理员'" class="size-14 text-lg" /><div class="min-w-0"><p class="text-lg font-semibold [overflow-wrap:anywhere]">{{ base.name || '昵称未知' }}</p><p class="text-muted-foreground text-[13px]">主线 {{ mission || '未提供' }}</p></div></div><Numbers :rows="[['账号等级', base.level], ['探索等级', base.world_level]]" /></div>
           <ul class="mt-4 grid grid-cols-3 divide-x border-y"><li v-for="row in counts" :key="row.tab"><a :href="gameAddress('endfield', row.tab)" class="hover:bg-muted/60 focus-visible:ring-ring/50 block h-full px-3 py-2.5 outline-none focus-visible:ring-3 md:px-4"><span class="text-muted-foreground flex items-center justify-between gap-1 text-[13px]">{{ row.label }}<ChevronRightIcon class="size-3.5 shrink-0" aria-hidden="true" /></span><b class="num block text-2xl leading-8" :class="row.value == null && 'text-muted-foreground text-base'">{{ shown(row.value) }}</b><span v-if="row.note" class="text-muted-foreground block text-xs max-sm:hidden">{{ row.note }}</span></a></li></ul>
-          <p class="text-muted-foreground mt-3 text-[13px]">{{ outdated ? '正在显示已有资料，等待更新。' : '' }}游戏内观测于 {{ timeOf(report.observed_at) }}，同步于 {{ timeOf(profile.fetched_at || report.fetched_at) }}（北京时间）。</p>
+          <p class="text-muted-foreground mt-3 text-[13px]">{{ outdated ? '正在显示已有资料，等待更新。' : '' }}游戏内的数据到 {{ report.observed_at ? readAt(report.observed_at, now) : '未知时间' }}。</p>
         </Block>
         <DrawDigest v-if="hypergryph" />
         <Block v-else title="寻访摘要"><p class="text-muted-foreground">抽卡统计需要鹰角授权。<a href="#/accounts?login=endfield" class="text-foreground underline underline-offset-4">连接鹰角寻访</a></p></Block>
