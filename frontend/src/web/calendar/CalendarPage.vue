@@ -129,7 +129,7 @@ function save() {
     <Timeline v-else-if="view === 'chart'" ref="timeline" :events="visible" :range="range" :now="now" @today="showToday" />
     <p v-else-if="!visible.length" class="panel text-muted-foreground py-14 text-center">这段时间没有活动。</p>
     <DayList v-else-if="view === 'list'" :events="visible" :now="now" />
-    <div v-else class="grid gap-3.5 sm:grid-cols-2 md:gap-[1.125rem] lg:grid-cols-3 xl:grid-cols-4"><EventPoster v-for="(event, index) in posters" :key="event.id" :event="event" :snapshots="publicSnapshots" :now="now" :start="event.geometry.start" :end="event.geometry.end" :when="endWords(event)" :mark="marks.markOf(event)" :big="!index && posters.length > 4" :class="!index && posters.length > 4 && 'sm:col-span-2 lg:row-span-2'" @open="openEvent" /></div>
+    <div v-else class="grid gap-3.5 sm:grid-cols-2 md:gap-[1.125rem] lg:grid-cols-3 xl:grid-cols-4 3xl:grid-cols-5 min-[135rem]:grid-cols-6"><EventPoster v-for="(event, index) in posters" :key="event.id" :event="event" :snapshots="publicSnapshots" :now="now" :start="event.geometry.start" :end="event.geometry.end" :when="endWords(event)" :mark="marks.markOf(event)" :big="!index && posters.length > 4" :class="!index && posters.length > 4 && 'sm:col-span-2 lg:row-span-2'" @open="openEvent" /></div>
     <details class="panel px-4 py-3"><summary class="cursor-pointer font-medium">数据来源</summary><div class="mt-3 flex flex-col gap-4"><SourceStatus :rows="states.map(row => [row.name, publicSnapshots[row.game_id]?.events])" :format-time="value => formatBrowserDateTime(value) === '未知' ? '未提供' : formatBrowserDateTime(value)" /><VersionNotes :games="GAMES" :snapshots="publicSnapshots" :game="game" :now="now" /></div></details>
   </div>
 </template>

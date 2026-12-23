@@ -20,7 +20,7 @@ const moodNote = (operator, outdated) => operator.mood_percent == null ? operato
   <ProfileGate v-slot="{ report, outdated }" shows="各舱室驻守干员的心情与信赖">
     <Block plain title="帝江号" note="心情百分比由接口数值换算，不是官方直接给出的数字">
       <p v-if="!rows(report.ship?.rooms).length" class="panel text-muted-foreground px-4 py-5">还没有帝江号资料。</p>
-      <div class="grid items-stretch gap-3 md:gap-4 xl:grid-cols-2">
+      <div class="grid items-stretch gap-3 md:gap-4 xl:grid-cols-2 3xl:grid-cols-3">
         <section v-for="(room, index) in rows(report.ship?.rooms)" :key="room.id || index" class="panel flex flex-col px-4 pt-4 pb-4 md:px-5 md:pb-5" :class="!rows(room.operators).length && 'self-start'" :aria-label="room.name || '未命名舱室'">
           <header class="mb-4 flex items-start justify-between gap-3 border-b pb-3.5">
             <div class="min-w-0"><h3 class="title text-lg leading-snug [overflow-wrap:anywhere] md:text-xl">{{ room.name || '未命名舱室' }}</h3><p class="text-muted-foreground mt-0.5 text-[13px]">{{ staffNote(room) }}</p></div>

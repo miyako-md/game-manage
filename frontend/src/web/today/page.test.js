@@ -57,9 +57,11 @@ test('a deadline without a published hour gets no countdown on its poster', asyn
   assert.doesNotMatch(text(poster), /剩 ?\d/)
 })
 
-test('notices show three with their source, and the rest with the filters on demand', async t => {
+test('notices show three with their source, a fourth on a large screen, and the rest with the filters on demand', async t => {
   await openApp(t); await ready()
-  const news = () => text(block('新公告'))
+  // The fourth card is there for a large screen only; narrower ones read it in the list.
+  const news = () => [...block('新公告').querySelectorAll('.max-3xl\\:hidden')].reduce((all, card) => all.replace(text(card), ''), text(block('新公告')))
+  assert.equal(block('新公告').querySelectorAll('.max-3xl\\:hidden').length, 1)
   assert.match(news(), /鸣潮，B站官号，.*下一版本前瞻节目预告/)
   assert.doesNotMatch(news(), /主题签到活动说明/)
   button('更多公告').click(); await until(() => /主题签到活动说明/.test(news()))

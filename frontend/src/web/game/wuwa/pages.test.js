@@ -197,7 +197,8 @@ test('combat parts fail on their own, and a boss opens every record it has', asy
 test('the overview shows what runs in this game now, and a poster opens the event', async t => {
   await open(t, 'profile')
   const posters = [...[...document.querySelectorAll('section')].find(section => text(section.querySelector('h2')) === '进行中的活动').querySelectorAll('button')]
-  assert.deepEqual(posters.map(poster => /主题签到活动|深境区本期|示例角色唤取/.exec(text(poster))?.[0]), ['主题签到活动', '深境区本期', '示例角色唤取'], 'what ends first is in front')
+  assert.deepEqual(posters.slice(0, 3).map(poster => /主题签到活动|深境区本期|示例角色唤取/.exec(text(poster))?.[0]), ['主题签到活动', '深境区本期', '示例角色唤取'], 'what ends first is in front')
+  assert.deepEqual(posters.map(poster => poster.classList.contains('max-3xl:hidden')), [false, false, false, true], 'the fourth only on a large screen')
   assert.match(main(), /全部 6 个/)
   posters[0].click(); await until(sheet); assert.match(text(sheet()), /联觉等级达到 8 级/)
 })

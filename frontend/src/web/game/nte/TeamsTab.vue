@@ -25,7 +25,7 @@ const COLUMNS = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4']
     <template v-if="entries.length" #actions><div class="flex items-center gap-3 max-sm:w-full"><span class="text-muted-foreground order-last text-[13px] sm:order-first" :class="!search.trim() && 'sr-only'" role="status">显示 {{ rows.length }} / {{ entries.length }} 项</span><Input v-model="search" type="search" class="h-9 w-full sm:w-56" aria-label="搜索配队" placeholder="角色、名称或说明" autocomplete="off" /></div></template>
     <Part cap="teams" name="官方配队" :empty="payload => !list(payload.entries).length" empty-text="目前没有官方配队推荐">
       <p v-if="!rows.length" class="panel text-muted-foreground px-4 py-8 text-center">没有符合搜索的配队。</p>
-      <ul v-else class="grid gap-4 md:gap-5 lg:grid-cols-2">
+      <ul v-else class="grid gap-4 md:gap-5 lg:grid-cols-2 3xl:grid-cols-3">
         <li v-for="(entry, index) in rows" :key="`${entry.id}-${index}`" class="flex">
           <button type="button" class="panel group/team hover:border-(--line) focus-visible:ring-ring/50 flex w-full flex-col overflow-hidden text-left outline-none focus-visible:ring-3" @click="open(entry)">
             <span v-for="members in [membersOf(entry)]" :key="0" aria-hidden="true" class="on-art grid h-56 w-full shrink-0 gap-[3px] bg-[rgb(var(--shade))] md:h-[21.25rem]" :class="COLUMNS[members.length] || COLUMNS[1]">

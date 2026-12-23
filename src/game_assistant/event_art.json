@@ -24,6 +24,18 @@
   {"game": "wuthering_waves", "version": "4.0", "page": "https://www.kurobbs.com/forum/post/1583564417287954432", "image": "https://prod-alicdn-community.kurobbs.com/forum/dc8a56a0d7554ff18fa467b940ccabbf20261218.jpeg", "width": 1920, "height": 1080, "tiles": [
    {"name": "方块对决・命运博弈", "box": [0, 0, 1920, 1080]}
   ]},
+  {"game": "wuthering_waves", "version": "4.0", "page": "https://www.kurobbs.com/forum/post/1583557181281632256", "image": "https://prod-alicdn-community.kurobbs.com/forum/fe80de44031844d98f5bffc22cc46cfa20261218.jpeg", "width": 1920, "height": 1080, "tiles": [
+   {"name": "飞星自春天启航", "box": [0, 0, 1920, 1080]}
+  ]},
+  {"game": "wuthering_waves", "version": "4.0", "page": "https://www.kurobbs.com/forum/post/1583557181281632256", "image": "https://prod-alicdn-community.kurobbs.com/forum/eb4deb02307645e59788f0c8ecc47ab120261218.jpeg", "width": 1920, "height": 1080, "tiles": [
+   {"name": "纵使星光于无穷远", "box": [0, 0, 1920, 1080]}
+  ]},
+  {"game": "wuthering_waves", "version": "4.0", "page": "https://www.kurobbs.com/forum/post/1583557181281632256", "image": "https://prod-alicdn-community.kurobbs.com/forum/a670a60e57e54ea1b5592b921d0225af20261218.jpeg", "width": 1920, "height": 1080, "tiles": [
+   {"name": "永远的启明星", "box": [0, 0, 1920, 1080]}
+  ]},
+  {"game": "wuthering_waves", "version": "4.0", "page": "https://www.kurobbs.com/forum/post/1583557181281632256", "image": "https://prod-alicdn-community.kurobbs.com/forum/dcbc9d7228be4e4ab712c40b113bc5c120261218.jpeg", "width": 1920, "height": 1080, "tiles": [
+   {"name": "宙算仪轨", "box": [0, 0, 1920, 1080]}
+  ]},
   {"game": "nte", "version": "1.6", "page": "https://www.tajiduo.com/bbs/index.html#/post?postId=559868", "image": "https://bbs-upload.tajiduo.com/20261215/10100006/VV37KIIV31Q17EJ7M4CSV9SQCH6FLL42.jpeg", "width": 1920, "height": 3323, "tiles": [
    {"name": "环期赠礼", "box": [640, 1174, 400, 156]},
    {"name": "昔日旧影", "box": [1050, 1892, 400, 84]},
