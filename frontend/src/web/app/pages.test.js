@@ -128,6 +128,18 @@ test('leaving a changed draw plan asks first and keeps the input when declined',
   assert.deepEqual(asked(cloud, /^PUT/), [])
 })
 
+for (const [stage, moved, address] of [['before', '', '/'], ['after', '/classic.html', '/classic.html']]) {
+  test(`the menu leads to the former interface ${stage} it has moved`, async t => {
+    if (moved) document.documentElement.dataset.formerPage = moved
+    t.after(() => { delete document.documentElement.dataset.formerPage })
+    await openApp(t)
+    const menu = await until(() => document.querySelector('[data-slot=side-bar] [aria-label=我的]'))
+    menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); menu.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const item = await until(() => [...document.querySelectorAll('[role=menuitem]')].find(element => text(element) === '回到原界面'))
+    assert.equal(item.getAttribute('href'), address)
+  })
+}
+
 test('signing out with a changed draw plan asks as well', async t => {
   const { cloud } = await openApp(t, { hash: '#/game/wuthering_waves?tab=gacha' })
   const known = await until(() => [...document.querySelectorAll('label')].find(label => /我知道这个池的保底进度/.test(label.textContent)))

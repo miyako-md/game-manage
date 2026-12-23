@@ -10,11 +10,11 @@ import subprocess
 # with this script too, so a heap that has become too small fails there first.
 NODE_HEAP = '--max-old-space-size=128'
 
-# Two interfaces are published side by side while the site is being redesigned:
+# Two interfaces are published side by side until the former one is removed:
 #   trial     /  current site     /next.html  redesigned site
 #   switched  /  redesigned site  /next.html  redesigned site  /classic.html  former site
 # The updater never installs an older commit, so going back is setting this to 'trial' again.
-STAGE = 'trial'
+STAGE = 'switched'
 
 CLOUD_MARK = 'data-service-mode="cloud"'
 ENTRY_ASSET = re.compile(r'(?:src|href)="/assets/([^"]+)"')
@@ -43,7 +43,9 @@ def finish_pages(dist, stage=STAGE):
     if not companions:
         raise ValueError('Build page names no entry file')
     for page, text in pages.items():
-        text = text.replace('<html ', f'<html {CLOUD_MARK} ', 1)
+        # The redesigned page links to the former one, which has moved once this stage gives it a page of its own.
+        moved = ' data-former-page="/classic.html"' if 'classic.html' in pages and page != 'classic.html' else ''
+        text = text.replace('<html ', f'<html {CLOUD_MARK}{moved} ', 1)
         if page == 'index.html':
             text = text.replace('</head>', f'  <meta name="companion-assets" content="{" ".join(companions)}" />\n  </head>', 1)
         # The same bytes wherever it is built: releases are also packaged on Windows.

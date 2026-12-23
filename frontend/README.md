@@ -2,8 +2,8 @@
 
 | 目录 | 用途 | 构建 |
 | --- | --- | --- |
-| `src/` | 现有云端网页、Windows 本机版、QQ 图片 | `npm run build`，配置在 `vite.config.js` |
-| `src/web/` | 重新设计的云端网页，页面是 `next.html` | `npm run build:web`，配置在 `vite.web.config.js` |
+| `src/` | 原云端网页（线上为 `/classic.html`）、Windows 本机版、QQ 图片 | `npm run build`，配置在 `vite.config.js` |
+| `src/web/` | 新云端网页，构建出 `next.html`，线上同时作为首页 `/` | `npm run build:web`，配置在 `vite.web.config.js` |
 
 第一次构建清空 `dist`，第二次只往里添加 `next.html` 和 `assets/web-*`。云端用 `scripts/cloud/build_frontend.py` 依次执行两次。
 
@@ -76,7 +76,7 @@
 ## 开发
 
 ```powershell
-npm run dev          # 现有界面，http://127.0.0.1:5173/
+npm run dev          # 原界面，http://127.0.0.1:5173/
 npm run dev:web      # 新界面，http://127.0.0.1:5173/next.html
 npm run dev:web -- --mode demo   # 新界面加合成数据，不需要后端
 npm test
