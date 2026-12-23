@@ -40,3 +40,23 @@ test('readers without administration rights cannot refresh; a site that fails le
   await until(() => /官网公告读取失败/.test(page.textContent) && /版本更新维护说明/.test(page.textContent))
   assert.equal(byText(page, 'button', '刷新资讯'), undefined)
 })
+
+test('the three newest are cards, the others a list; a wide picture opens the article once, a long one stays in its text', async t => {
+  const row = (index, extra) => ({ id: `p${index}`, title: `第${index}条示例`, summary: `摘要${index}`, body: '正文。', url: `https://example.invalid/p/${index}`, published_at: new Date(now - index * 3600000).toISOString(), source: 'bilibili', source_name: 'B站官号', content_status: 'full', images: [], ...extra })
+  const wide = 'https://example.invalid/wide.png', long = 'https://example.invalid/long.png', second = 'https://example.invalid/second.png'
+  const { page } = await open(t, cloud => { cloud.routes[PUBLIC] = 503; cloud.feeds.endfield.news = [row(1, { images: [wide, second], tags: [] }), row(2, { images: [long] }), ...[3, 4, 5].map(index => row(index))] })
+  await until(() => /第5条示例/.test(page.textContent))
+  const entry = index => [...page.querySelectorAll('button')].find(button => button.textContent.includes(`第${index}条示例`))
+  assert.deepEqual([1, 2, 3, 4, 5].map(index => !!entry(index).closest('li')), [false, false, false, true, true])
+  assert.match(entry(1).textContent, /摘要1/); assert.doesNotMatch(entry(4).textContent, /摘要4/)
+  assert.ok([3, 4].every(index => entry(index).querySelector('img').getAttribute('src').startsWith('/api/art/')), 'a picture of the game stands in')
+  const sheet = () => document.querySelector('[role=dialog]'), pictures = () => [...sheet().querySelectorAll('img')].map(image => image.getAttribute('src'))
+  entry(1).click(); await until(sheet)
+  assert.deepEqual(pictures(), [wide, second])
+  sheet().querySelector('[data-slot=sheet-close]').click(); await until(() => !sheet())
+  entry(2).click(); await until(() => sheet() && pictures().includes(long))
+  const image = sheet().querySelector('img')
+  Object.defineProperties(image, { naturalWidth: { value: 800 }, naturalHeight: { value: 5000 } }); image.dispatchEvent(new Event('load'))
+  await until(() => pictures()[0] !== long)
+  assert.match(pictures()[0], /^\/api\/art\//); assert.deepEqual(pictures().slice(1), [long])
+})

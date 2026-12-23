@@ -2,10 +2,11 @@ import { DAY_MS, addBrowserDays, browserCalendarDaysRange, browserCalendarRange,
 import { calendarEventKey, categoryOf, exportCalendar } from '../../calendar-tools.js'
 import { calendarCategory } from '../../calendar-presentation.js'
 import { collectionState, hasFreshPublicFallback } from '../../snapshot-state.js'
+import { until } from '../app/format.js'
 
 // The calendar speaks the reader's own time zone, like the calendar it is imported into (calendar.js, browser*).
 const local = options => new Intl.DateTimeFormat('zh-CN', { hourCycle: 'h23', ...options })
-const dayFormat = local({ month: 'numeric', day: 'numeric' }), clockFormat = local({ hour: '2-digit', minute: '2-digit' }), headingFormat = local({ month: 'long', day: 'numeric', weekday: 'long' })
+const dayFormat = local({ month: 'numeric', day: 'numeric' }), clockFormat = local({ hour: '2-digit', minute: '2-digit' }), headingFormat = local({ month: 'long', day: 'numeric', weekday: 'long' }), weekFormat = local({ weekday: 'long' })
 export const zoneName = () => { const zone = browserTimeZone(); return zone === 'Asia/Shanghai' ? '北京时间' : `${zone} 时间` }
 export const localDay = time => dayFormat.format(time)
 export const localClock = time => clockFormat.format(time)
@@ -26,6 +27,22 @@ export function endLabel(event) {
 }
 /** The end with its clock when the source gave one. */
 export const endTime = event => event.geometry.end == null || event.geometry.permanent ? endLabel(event) : dateOnlyEnd(event) ? endLabel(event) + ' 当日' : `${endLabel(event)} ${localClock(event.geometry.end)}`
+export const endWords = event => event.geometry.end == null || event.geometry.permanent ? endLabel(event) : `${endTime(event)}${dateOnlyEnd(event) ? '' : ' '}截止`
+
+/** What stands under an event's name: the time left, or why none can be given. */
+export function timeLeft(event, now) {
+  const { start, end, kind, permanent } = event.geometry
+  if (kind === 'invalid') return '日期待核对'
+  if (kind === 'undated') return '起止时间未公布'
+  if (start != null && start > now) return `${until(start, now)}开始`
+  if (permanent) return '永久开放'
+  // “版本更新维护前” says more than that nothing is known.
+  if (end == null) return /前$/.test(event.end_text || '') && event.end_text.length < 15 ? `${event.end_text}截止，时间未定` : endLabel(event)
+  if (end <= now) return isEstimatedEnd(event) ? '预计已结束' : '已结束'
+  // Only the day is known, so hours would be made up.
+  const days = Math.round((browserDayStart(end - 1) - browserDayStart(now)) / DAY_MS), left = dateOnlyEnd(event) ? days ? `剩 ${days} 天` : '今天截止' : `剩 ${end - now < 60000 ? '不到 1 分钟' : until(end, now).replace(/后$/, '')}`
+  return (isEstimatedEnd(event) ? '预计' : '') + left + (start == null ? '，开始时间未公布' : '')
+}
 
 export function calendarRange(mode, anchor, events, now) {
   if (mode !== 'version') return browserCalendarRange(anchor, mode)
@@ -38,7 +55,7 @@ export function calendarRange(mode, anchor, events, now) {
 /** The events of a view: those of the current versions, or everything the range shows. */
 export function calendarEvents({ mode, games, snapshots, all, game, now }) {
   const rows = mode === 'version' ? collectVersionCalendars(games, snapshots, game, now).flatMap(calendar => calendar.events) : all.filter(event => !game || event.gameId === game)
-  return rows.map(event => ({ ...event, key: calendarEventKey(event), type: categoryOf(event), banner: isBanner(event), estimated: isEstimatedEnd(event) }))
+  return rows.map(event => ({ ...event, key: calendarEventKey(event), type: categoryOf(event), estimated: isEstimatedEnd(event) }))
 }
 export const withGeometry = (event, range, now) => ({ ...event, geometry: browserEventGeometry(event, range), status: browserEventStatus(event, now) })
 
@@ -56,11 +73,12 @@ export function dayGroups(events, now) {
     const time = starts ? start : end == null ? null : end - (dateOnlyEnd(event) ? 1 : 0)
     const day = kind === 'invalid' || permanent || time == null || (end != null && end <= now) ? null : browserDayStart(time)
     const [key, title] = kind === 'invalid' ? ['x3', '日期待核对'] : permanent ? ['x2', '永久开放'] : end != null && end <= now ? ['x4', '已结束'] : day == null ? ['x1', '截止未公布'] : [String(day), headingFormat.format(day)]
-    if (!groups.has(key)) groups.set(key, { key, title, note: day === today ? '今天' : day === addBrowserDays(today, 1) ? '明天' : '', soon: day != null && day - today < 3 * DAY_MS, day, rows: [] })
+    if (!groups.has(key)) groups.set(key, { key, title, date: day == null ? '' : localDay(day), week: day == null ? '' : weekFormat.format(day), note: day === today ? '今天' : day === addBrowserDays(today, 1) ? '明天' : '', soon: day != null && day - today < 3 * DAY_MS, day, rows: [] })
     groups.get(key).rows.push({ event, starts, time })
   }
   return [...groups.values()].sort((a, b) => (a.day ?? Infinity) - (b.day ?? Infinity) || (a.key < b.key ? -1 : 1))
-    .map(group => ({ ...group, rows: group.rows.sort((a, b) => group.key === 'x4' ? b.time - a.time : (a.time ?? 0) - (b.time ?? 0)) }))
+    // Red is for what ends, not for what begins.
+    .map(group => ({ ...group, soon: group.soon && group.rows.some(row => !row.starts), rows: group.rows.sort((a, b) => group.key === 'x4' ? b.time - a.time : (a.time ?? 0) - (b.time ?? 0)) }))
 }
 
 /**

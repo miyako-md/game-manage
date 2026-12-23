@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import Block from '@/components/Block.vue'
 import Meter from '@/components/Meter.vue'
 import { poolNames, poolRows } from './gacha.js'
 
@@ -26,7 +25,7 @@ async function saveRule() {
 }
 </script>
 <template>
-  <Block title="各卡池" note="UP 保底状态未知">
+  <div>
     <ul>
       <li v-for="row in rows" :key="row.id" class="grid grid-cols-2 items-center gap-x-6 gap-y-2 border-b py-3 md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_12rem]">
         <p class="font-medium [overflow-wrap:anywhere] max-md:col-span-2">{{ row.name }}</p>
@@ -34,8 +33,8 @@ async function saveRule() {
         <div class="max-md:col-span-2"><p v-if="row.pity === '未知'" class="text-muted-foreground">垫抽未知</p><p v-else>已垫 <b class="text-lg font-semibold">{{ row.pity }}</b> 抽<span v-if="row.left != null" class="text-muted-foreground">，距上限 {{ row.left }} 抽</span></p><Meter v-if="row.gauge" class="mt-1" :value="row.gauge.value" :max="row.gauge.max" game="wuthering_waves" :label="row.name + '的垫抽'" /></div>
       </li>
     </ul>
-    <p class="text-muted-foreground mt-2 text-[13px]">≥ 表示只能给出下限。垫抽是导入时的状态。</p>
-    <details class="mt-3"><summary class="cursor-pointer font-medium">垫抽的依据和保底规则</summary>
+    <p class="text-muted-foreground mt-2 text-[13px]">≥ 表示只能给出下限。垫抽是导入时的状态。UP 保底状态未知。</p>
+    <details class="mt-1"><summary class="cursor-pointer py-3 font-medium">垫抽的依据和保底规则</summary>
       <ul class="mt-2"><li v-for="row in rows" :key="row.id" class="border-b py-2"><span class="font-medium">{{ row.name }}</span><span class="text-muted-foreground block text-[13px]">{{ row.basis }}。{{ row.missing.length ? `还缺少：${row.missing.join('、')}。` : '' }}</span></li></ul>
       <form class="mt-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1.2fr)_8rem_minmax(0,1.4fr)_auto]" @submit.prevent="saveRule">
         <Field><FieldLabel for="rule-pool">卡池</FieldLabel><Select v-model="pool"><SelectTrigger id="rule-pool" class="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="(name, id) in poolNames(archive)" :key="id" :value="id">{{ name }}</SelectItem></SelectGroup></SelectContent></Select></Field>
@@ -45,5 +44,5 @@ async function saveRule() {
       </form>
       <p class="mt-2 text-[13px]" :class="error ? 'text-destructive' : 'text-muted-foreground'" role="status">{{ error || '规则由你填写，只用于这个卡池，各卡池分开计算。这里没有官方规则。' }}</p>
     </details>
-  </Block>
+  </div>
 </template>

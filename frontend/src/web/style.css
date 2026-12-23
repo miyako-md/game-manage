@@ -222,7 +222,9 @@
 .flash-row { animation: flash-row 1.6s ease-out; }
 
 @media (hover: none) and (pointer: coarse) {
-  [data-slot="button"], [data-slot="tabs-trigger"], [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="input-group"], [data-slot="input"] { min-height: 2.75rem; }
+  [data-slot="button"], [data-slot="tabs-trigger"], [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="input-group"], [data-slot="input"], [data-slot="sheet-close"], [data-slot="dialog-close"], summary { min-height: 2.75rem; }
+  [data-slot="sheet-close"], [data-slot="dialog-close"] { min-width: 2.75rem; }
+  summary { align-content: center; }
   [data-slot="tabs-list"] { height: auto !important; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../test-utils/dom.js'
 import { DAY_MS } from '../../calendar.js'
-import { calendarEvents, calendarRange, countEvents, dayGroups, emptyReason, endLabel, endTime, feedStates, withGeometry } from './model.js'
+import { calendarEvents, calendarRange, countEvents, dayGroups, emptyReason, endLabel, endTime, feedStates, timeLeft, withGeometry } from './model.js'
 import { collectCalendarEvents } from '../../calendar.js'
 
 const now = Date.now(), GAMES = [{ game_id: 'wuthering_waves', display_name: '鸣潮' }, { game_id: 'nte', display_name: '异环' }], iso = time => new Date(time).toISOString()
@@ -24,6 +24,20 @@ test('every kind of deadline keeps its own words', () => {
   assert.match(endTime(events[0]), /\d\d:\d\d$/)
   const titles = dayGroups(events, now).map(group => group.title)
   assert.deepEqual(titles.slice(1), ['截止未公布', '永久开放', '日期待核对'])
+})
+
+test('what is left is never made up', () => {
+  // A day is a day of the reader's own clock.
+  const day = days => new Date(now + days * DAY_MS).toLocaleDateString('sv'), start_at = iso(now - DAY_MS)
+  const { events } = view([
+    { name: '确切', start_at, end_at: iso(now + 5 * DAY_MS + 60000) }, { name: '推算', start_at, end_at: iso(now + 5 * DAY_MS + 60000), end_precision: 'estimated' }, { name: '当天', start_at, end_date: day(0) }, { name: '只有日期', start_at, end_date: day(3) },
+    { name: '永久', start_at, permanent: true, end_precision: 'permanent' }, { name: '未知', start_at, end_text: '分项公告时间待确认' }, { name: '条件', start_at, end_precision: 'version_end', end_text: '版本更新维护前' }, { name: '没有开始', end_at: iso(now + 5 * DAY_MS + 60000) },
+    { name: '未开始', start_at: iso(now + 3 * DAY_MS + 60000) }, { name: '结束', start_at: iso(now - 9 * DAY_MS), end_at: iso(now - DAY_MS) }, { name: '无日期' }, { name: '坏日期', start_at, end_at: '2026-99-99' },
+  ], 'version')
+  assert.deepEqual(Object.fromEntries(events.map(event => [event.name, timeLeft(event, now)])), {
+    确切: '剩 5 天', 推算: '预计剩 5 天', 当天: '今天截止', 只有日期: '剩 3 天', 永久: '永久开放', 未知: '截止未公布', 条件: '版本更新维护前截止，时间未定', 没有开始: '剩 5 天，开始时间未公布',
+    未开始: '3 天后开始', 结束: '已结束', 无日期: '起止时间未公布', 坏日期: '日期待核对',
+  })
 })
 
 test('estimated deadlines are not counted as certain ones', () => {
