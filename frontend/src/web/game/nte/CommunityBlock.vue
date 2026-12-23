@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import Block from '@/components/Block.vue'
+import PullCards from '@/components/PullCards.vue'
 import Meter from '@/components/Meter.vue'
 import { readAt } from '@/app/format.js'
 import { useGame } from '../use-game.js'
@@ -44,10 +45,11 @@ const silent = computed(() => view.value.pools.filter(row => !row.listed).map(ro
         <div class="mt-5 flex flex-wrap items-center justify-between gap-2 pb-1"><h3 class="font-semibold">已经出 S 的记录</h3><Choice v-model="chosen" label="记录的卡池" :options="[['', '全部卡池'], ...view.pools.map(row => [String(row.key), row.name])]" /></div>
         <p v-if="pool && !pool.listed" class="text-muted-foreground border-y py-4">来源没有提供这个卡池的明细。</p>
         <p v-else-if="!pulls.length" class="text-muted-foreground border-y py-4">{{ pool ? '这个卡池' : '社区' }}没有出 S 的记录。</p>
-        <table v-else class="w-full"><caption class="sr-only">出 S 的记录，新的在前</caption><thead class="sr-only"><tr><th scope="col">名称</th><th scope="col">这次用了多少抽</th><th scope="col">社区评价</th></tr></thead>
+        <template v-else><PullCards class="mt-2 mb-3" game="nte" :rows="pulls.map(row => ({ name: row.name, count: row.pity, pictures: pullPictures(row.entry, icons) }))" />
+        <table class="w-full"><caption class="sr-only">出 S 的记录，新的在前</caption><thead class="sr-only"><tr><th scope="col">名称</th><th scope="col">这次用了多少抽</th><th scope="col">社区评价</th></tr></thead>
           <tbody><tr v-for="row in pulls.slice(0, limit)" :key="row.key" class="border-b first:border-t"><th scope="row" class="w-1/2 py-2 pr-3 text-left font-normal sm:w-80"><span class="flex items-center gap-3"><Thumb :candidates="pullPictures(row.entry, icons)" :name="row.name" /><span class="min-w-0"><span class="block font-medium [overflow-wrap:anywhere]">{{ row.name }}</span><span class="text-muted-foreground block text-xs">{{ row.time == null ? '时间未提供' : displayBeijing(row.time) }}<span v-if="!pool" class="max-sm:block"><span class="max-sm:hidden"> · </span>{{ row.pool }}</span></span></span></span></th>
             <td><span v-if="row.pity != null" class="flex items-center gap-2"><i v-if="share(row) != null" class="h-4 min-w-0.5 rounded-r-[4px] bg-(--line)" :style="{ width: share(row) * 0.72 + '%' }" aria-hidden="true" /><span class="shrink-0"><b class="font-semibold">{{ row.pity }}</b> 抽</span></span><span v-else class="text-muted-foreground">抽数未提供</span></td>
-            <td class="w-14 text-right"><Badge v-if="row.rating" :variant="row.tone === 'short' ? 'secondary' : 'outline'">{{ row.rating }}</Badge></td></tr></tbody></table>
+            <td class="w-14 text-right"><Badge v-if="row.rating" :variant="row.tone === 'short' ? 'secondary' : 'outline'">{{ row.rating }}</Badge></td></tr></tbody></table></template>
         <Button v-if="pulls.length > limit" size="sm" variant="outline" class="mt-3" @click="limit += 20">再显示 {{ Math.min(20, pulls.length - limit) }} 条</Button>
         <p class="text-muted-foreground mt-3 max-w-prose text-pretty text-[13px]">横条是这一次出 S 用掉的抽数，按本池的保底抽数画，不是现在的垫抽。评价来自塔吉多{{ view.ratings.length ? `：${view.ratings.map(row => `${row.label} ${row.value} 次`).join('，')}` : '' }}。{{ silent.length ? `${silent.join('、')}没有提供明细。` : '' }}</p>
       </template>

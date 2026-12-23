@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import Block from '@/components/Block.vue'
 import OutLink from '@/components/OutLink.vue'
 import Picture from '@/components/Picture.vue'
+import { nteArt, nteNamed } from '@/app/art.js'
 import { useGame } from '../use-game.js'
 import Part from './Part.vue'
 import Thumb from './Thumb.vue'
@@ -23,7 +24,7 @@ const title = entry => entry.name || '未命名配队', pictures = entry => (Arr
     <Part cap="teams" name="官方配队" :empty="payload => !list(payload.entries).length" empty-text="目前没有官方配队推荐">
       <div class="flex flex-wrap items-center gap-2 pb-3"><Input v-model="search" type="search" class="w-full sm:w-60" aria-label="搜索配队" placeholder="名称或说明" autocomplete="off" /><span class="text-muted-foreground ml-auto text-[13px]" role="status">显示 {{ rows.length }} / {{ entries.length }} 项</span></div>
       <p v-if="!rows.length" class="text-muted-foreground border-y py-8 text-center">没有符合搜索的配队。</p>
-      <ul v-else class="border-t"><li v-for="(entry, index) in rows" :key="`${entry.id}-${index}`" class="border-b"><button type="button" class="hover:bg-muted/60 focus-visible:ring-ring/50 flex w-full items-center gap-4 py-3 text-left outline-none focus-visible:ring-3" @click="open(entry)"><Thumb :candidates="[entry.icon_url]" :name="title(entry)" class="size-12" /><span class="min-w-0 flex-1"><span class="block text-base font-medium [overflow-wrap:anywhere]">{{ title(entry) }}</span><span class="text-muted-foreground line-clamp-2 max-w-prose [overflow-wrap:anywhere]">{{ entry.description || '没有提供说明' }}</span></span><span class="text-muted-foreground shrink-0 text-[13px]">{{ pictures(entry).length ? `${pictures(entry).length} 张图` : '没有图片' }}</span></button></li></ul>
+      <ul v-else class="grid gap-3 md:grid-cols-2 md:gap-4"><li v-for="(entry, index) in rows" :key="`${entry.id}-${index}`" class="flex"><button type="button" class="bg-background hover:border-(--line) group/team focus-visible:ring-ring/50 flex w-full items-stretch overflow-hidden rounded-lg border text-left outline-none focus-visible:ring-3" @click="open(entry)"><Thumb :candidates="[...nteNamed(entry.name).map(name => nteArt(name)), entry.icon_url]" :name="title(entry)" class="h-auto min-h-40 w-32 rounded-none text-3xl md:min-h-52 md:w-44" /><span class="min-w-0 flex-1 px-4 py-3.5"><span class="title mb-1 block text-lg [overflow-wrap:anywhere]">{{ title(entry) }}</span><span class="text-muted-foreground line-clamp-2 max-w-prose [overflow-wrap:anywhere]">{{ entry.description || '没有提供说明' }}</span></span><span class="text-muted-foreground shrink-0 py-4 pr-4 text-[13px]">{{ pictures(entry).length ? `${pictures(entry).length} 张图` : '没有图片' }}</span></button></li></ul>
     </Part>
     <Sheet v-model:open="opened">
       <SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">

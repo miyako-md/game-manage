@@ -18,6 +18,8 @@ export function wuwaArt(name, kind = 'card') {
 }
 /** kind: card (upright) or poster (wide). */
 export const nteArt = (name, kind = 'card') => nte[name] ? address(`nte-${kind}-${nte[name].id}`) : ''
+/** The character a title speaks of, for a team or a banner. */
+export const nteNamed = text => Object.keys(nte).filter(name => names(text || '', name))
 export const sceneArt = key => manifest.scenes[key] ? address(`scene-${key}`) : ''
 
 export const newest = manifest.wuwa.newest

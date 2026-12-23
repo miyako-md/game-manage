@@ -173,10 +173,11 @@
   h1, h2, h3 { text-wrap: balance; }
 }
 
-/* Each game has one colour: --line for marks, --line-text where it is read, --line-on for text on top of it. */
-.line-wuthering_waves { --line: var(--line-wuwa); --line-text: var(--text-wuwa); --line-on: var(--on-wuwa); }
-.line-nte { --line: var(--line-nte); --line-text: var(--text-nte); --line-on: var(--on-nte); }
-.line-endfield { --line: var(--line-endfield); --line-text: var(--text-endfield); --line-on: var(--on-endfield); }
+/* Each game has one colour: --line for marks, --line-text where it is read, --line-on for text on top of it.
+   Worked out again inside a picture, which is dark by day too. */
+.line-wuthering_waves, .line-wuthering_waves .on-art { --line: var(--line-wuwa); --line-text: var(--text-wuwa); --line-on: var(--on-wuwa); }
+.line-nte, .line-nte .on-art { --line: var(--line-nte); --line-text: var(--text-nte); --line-on: var(--on-nte); }
+.line-endfield, .line-endfield .on-art { --line: var(--line-endfield); --line-text: var(--text-endfield); --line-on: var(--on-endfield); }
 /* A question can come from a sheet, whose portal may be later in the page. */
 [data-slot="alert-dialog-overlay"], [data-slot="alert-dialog-content"] { z-index: 60; }
 /* Text over a picture stays light by day and by night. */

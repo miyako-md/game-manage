@@ -67,7 +67,7 @@ const coverage = computed(() => archive.value?.coverage || {}), rarities = compu
   </Block>
   <template v-if="archive && !empty">
     <GachaPools v-if="list(archive.pools).length" :archive="archive" :account-key="accountKey" @saved="load(offset)" />
-    <PoolStats v-if="archive.analytics" :data="archive.analytics" rarity="五星" hint="缺少的部分可以用“导入记录”补全。" />
+    <PoolStats v-if="archive.analytics" game="wuthering_waves" :data="archive.analytics" rarity="五星" hint="缺少的部分可以用“导入记录”补全。" />
     <Block v-if="summaries?.total" title="第三方五星汇总" :note="`${summaries.total} 条，不计入逐抽统计`">
       <ul><li v-for="(item, index) in list(summaries.items)" :key="item.summary_id || index" class="flex items-start gap-3 border-b py-2.5"><GameIcon :src="gachaItemIcon(item)" :name="item.name || '垫'" /><div class="min-w-0 flex-1"><p class="flex flex-wrap items-baseline justify-between gap-x-3"><span class="font-medium">{{ item.name || '当前垫抽标记' }}</span><span>{{ aggregateKind(item) }} <b class="font-semibold">{{ value(item.period_count) }}</b> 抽</span></p><p class="text-muted-foreground text-[13px]">{{ names[item.pool] || `卡池 ${value(item.pool)}` }}，来自 {{ item.source }}，来源时间 {{ item.source_time }}（{{ item.time_basis === 'source_unix_timestamp' ? '来源的时间数值' : '来源显示的时间' }}）</p><p v-if="list(item.diagnostics).length" class="text-muted-foreground text-[13px]">{{ item.diagnostics.map(gachaReason).join('；') }}。</p></div></li></ul>
     </Block>

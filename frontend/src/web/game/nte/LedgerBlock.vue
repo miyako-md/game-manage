@@ -55,7 +55,7 @@ const details = row => [row.pity?.basis, ...(row.pity?.missing_requirements || [
       <p class="text-muted-foreground mt-2 max-w-prose text-[13px] text-pretty">≥ 表示连续记录里还没有找到上一次 S，只能给出下限。记录不连续、有缺页或来自截图时，垫抽显示未知。</p>
     </template>
   </Block>
-  <PoolStats v-if="state.summary?.analytics?.pools?.length" :data="state.summary.analytics" rarity="S 级" hint="可以在“逐抽账本”里导入更多记录来补全。" />
+  <PoolStats v-if="state.summary?.analytics?.pools?.length" game="nte" :data="state.summary.analytics" rarity="S 级" hint="可以在“逐抽账本”里导入更多记录来补全。" />
   <Block v-if="state.summary?.total_records" title="逐抽记录" :note="state.total == null ? '' : `${state.total} 条`">
     <template #actions><Choice :model-value="state.pool" label="逐抽记录的卡池" :options="choices" @update:model-value="value => show(value)" /></template>
     <Notice v-if="state.recordsError" tone="error" class="mb-3">{{ state.recordsError }}<template #action><Button size="sm" variant="outline" @click="readRecords">重新读取</Button></template></Notice>

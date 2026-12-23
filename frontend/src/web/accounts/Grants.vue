@@ -9,8 +9,10 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import Block from '@/components/Block.vue'
 import LineBadge from '@/components/LineBadge.vue'
 import Notice from '@/components/Notice.vue'
+import Picture from '@/components/Picture.vue'
+import { heroArt } from '@/app/art.js'
 import { confirm } from '@/app/confirm.js'
-import { gameOf, gameOfAccount, sourceName } from '@/app/games.js'
+import { GAMES, gameOf, gameOfAccount, sourceName } from '@/app/games.js'
 import { useWorkspace } from '@/app/workspace.js'
 import GameLogin from './GameLogin.vue'
 
@@ -21,6 +23,7 @@ const busy = ref(''), error = ref('')
 const wanted = computed(() => route.value.query.get('login') || ''), adding = computed(() => route.value.query.has('login'))
 const open = game => replaceQuery({ login: game || 'any' }), close = () => replaceQuery({ login: '' })
 const fullName = account => `${gameOf(gameOfAccount(account))?.display_name || ''}${sourceName(account)}`
+const games = computed(() => GAMES.map(game => ({ ...game, accounts: state.accounts.filter(account => gameOfAccount(account) === game.game_id) })))
 const isActive = account => account.state === 'active'
 async function run(account, action) {
   if (busy.value) return
@@ -44,18 +47,22 @@ function origin(account) {
 const defaultRole = account => account.roles?.find(role => role.is_default)?.role_id || ''
 </script>
 <template>
-  <Block title="游戏授权">
+  <Block title="游戏授权" plain>
     <template #actions><Button v-if="!adding" size="sm" @click="open()"><PlusIcon data-icon="inline-start" />添加授权</Button></template>
-    <GameLogin v-if="adding" class="mb-5" :wanted="wanted" @done="close" @close="close" />
+    <GameLogin v-if="adding" class="panel mb-5 px-5 py-4" :wanted="wanted" @done="close" @close="close" />
     <Notice v-if="error" tone="error" class="mb-3">{{ error }}</Notice>
-    <p v-if="!state.accounts.length" class="text-muted-foreground border-b py-6">还没有游戏授权。添加后会自动同步体力、角色、抽卡和进度。</p>
-    <ul v-else><li v-for="account in state.accounts" :key="account.account_id" class="grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-3 border-b py-3 sm:grid-cols-[1.5rem_minmax(0,1.2fr)_minmax(0,1fr)_7rem_auto]">
-      <LineBadge :game="gameOfAccount(account)" />
-      <p class="min-w-0"><span class="block font-medium">{{ gameOf(gameOfAccount(account))?.display_name }}</span><span class="text-muted-foreground text-[13px]">{{ [sourceName(account), origin(account)].filter(Boolean).join('，') }}</span></p>
-      <div class="max-sm:col-start-2"><Select v-if="account.roles?.length > 1" :model-value="defaultRole(account)" :disabled="!!busy || !isActive(account)" @update:model-value="role => setDefault(account, role)"><SelectTrigger class="w-full" :aria-label="`${fullName(account)}的默认角色`"><SelectValue placeholder="选择默认角色" /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="(role, index) in account.roles" :key="role.role_id" :value="role.role_id">{{ role.display_name || `角色 ${index + 1}` }}</SelectItem></SelectGroup></SelectContent></Select><p v-else>{{ account.roles?.[0]?.display_name || (account.roles?.length ? '未命名角色' : '没有角色') }}</p></div>
-      <p class="max-sm:col-start-2" :class="!isActive(account) && !['connected', 'configured'].includes(account.state) && 'text-destructive font-medium'">{{ STATES[account.state] || '状态未知' }}</p>
-      <div class="flex gap-1 max-sm:col-start-2 sm:justify-end"><Button v-if="!isActive(account) && account.provider !== 'skland'" size="sm" :disabled="!!busy" @click="open(gameOfAccount(account))">重新授权</Button><Button size="sm" variant="ghost" :disabled="!!busy || account.state === 'revoked'" @click="revoke(account)">{{ busy === account.account_id ? '正在处理' : '撤销' }}</Button></div>
-    </li></ul>
+    <p v-if="!state.accounts.length" class="text-muted-foreground mb-4">还没有游戏授权。添加后会自动同步体力、角色、抽卡和进度。</p>
+    <div class="grid gap-4 lg:grid-cols-3">
+      <section v-for="game in games" :key="game.game_id" class="panel overflow-hidden" :class="'line-' + game.game_id" :aria-label="game.display_name">
+        <div class="on-art relative h-28 bg-[#0b0e12]"><Picture :candidates="[heroArt(game.game_id)]" class="absolute inset-0 size-full object-cover object-[50%_30%]" /><i class="absolute inset-0 bg-linear-to-t from-black/75 to-transparent" /><h3 class="title absolute inset-x-4 bottom-3 flex items-center gap-3 text-xl"><LineBadge :game="game.game_id" size="lg" />{{ game.display_name }}</h3></div>
+        <p v-if="!game.accounts.length" class="flex items-center justify-between gap-3 px-4 py-4"><span class="text-muted-foreground">还没有授权</span><Button size="sm" variant="outline" @click="open(game.game_id)">连接{{ game.display_name }}</Button></p>
+        <ul v-else class="px-4"><li v-for="account in game.accounts" :key="account.account_id" class="flex flex-col gap-2.5 border-b py-3.5 last:border-b-0">
+          <div class="flex items-start justify-between gap-3"><p class="min-w-0"><span class="block font-medium">{{ sourceName(account) }}</span><span v-if="origin(account)" class="text-muted-foreground text-[13px]">{{ origin(account) }}</span></p><p class="shrink-0" :class="!isActive(account) && !['connected', 'configured'].includes(account.state) ? 'text-destructive font-medium' : 'text-ok'">{{ STATES[account.state] || '状态未知' }}</p></div>
+          <div><Select v-if="account.roles?.length > 1" :model-value="defaultRole(account)" :disabled="!!busy || !isActive(account)" @update:model-value="role => setDefault(account, role)"><SelectTrigger class="w-full" :aria-label="`${fullName(account)}的默认角色`"><SelectValue placeholder="选择默认角色" /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="(role, index) in account.roles" :key="role.role_id" :value="role.role_id">{{ role.display_name || `角色 ${index + 1}` }}</SelectItem></SelectGroup></SelectContent></Select><p v-else>{{ account.roles?.[0]?.display_name || (account.roles?.length ? '未命名角色' : '没有角色') }}</p></div>
+          <div class="-ml-2.5 flex gap-1"><Button v-if="!isActive(account) && account.provider !== 'skland'" size="sm" class="ml-2.5" :disabled="!!busy" @click="open(gameOfAccount(account))">重新授权</Button><Button size="sm" variant="ghost" :disabled="!!busy || account.state === 'revoked'" @click="revoke(account)">{{ busy === account.account_id ? '正在处理' : '撤销' }}</Button></div>
+        </li></ul>
+      </section>
+    </div>
     <p v-if="state.accounts.length" class="text-muted-foreground mt-2 text-[13px]">默认角色用于“今日”和 QQ 查询。游戏页可以随时切换其他角色。</p>
   </Block>
 </template>

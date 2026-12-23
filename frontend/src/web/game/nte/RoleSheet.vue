@@ -3,6 +3,8 @@ import { computed, shallowRef, watch } from 'vue'
 import { StarIcon } from '@lucide/vue'
 import { roleId } from '../../../nte-roles.js'
 import { Button } from '@/components/ui/button'
+import RoleBanner from '@/components/RoleBanner.vue'
+import { nteArt, tintOf } from '@/app/art.js'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -29,8 +31,9 @@ const starred = computed(() => props.favorites.has(id.value))
   <Sheet :open="!!role" @update:open="async open => { if (!open && await mayLeave()) emit('close') }">
     <SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
       <template v-if="shown">
-        <SheetHeader class="border-b px-5 pt-4 pb-3">
-          <div class="flex items-center gap-3.5 pr-8"><Thumb :candidates="rolePictures(shown)" :name="shown.name || ''" class="size-14 text-xl" /><div class="min-w-0"><SheetTitle class="text-xl leading-snug [overflow-wrap:anywhere]">{{ shown.name || '未命名角色' }}</SheetTitle><SheetDescription>品质 {{ show(shown.quality) }}，元素 {{ show(shown.element) }}</SheetDescription></div></div>
+        <RoleBanner :candidates="[nteArt(shown.name, 'poster')]" :tint="tintOf(shown.element)" />
+        <SheetHeader class="relative border-b px-5 pt-4 pb-3">
+          <div class="flex items-center gap-3.5 pr-8"><Thumb :candidates="rolePictures(shown)" :name="shown.name || ''" class="size-14 text-xl" /><div class="min-w-0"><SheetTitle class="title text-2xl leading-snug md:text-3xl [overflow-wrap:anywhere]">{{ shown.name || '未命名角色' }}</SheetTitle><SheetDescription>品质 {{ show(shown.quality) }}，元素 {{ show(shown.element) }}</SheetDescription></div></div>
           <div class="mt-3 flex flex-wrap items-center justify-between gap-2"><Tabs v-model="part"><TabsList aria-label="角色详情的内容"><TabsTrigger value="panel" class="px-3">我的面板</TabsTrigger><TabsTrigger value="guide" class="px-3" :disabled="!id">培养攻略</TabsTrigger></TabsList></Tabs><Button size="sm" variant="outline" :aria-pressed="starred" :disabled="!favorites.available || !id" @click="favorites.toggle(id)"><StarIcon data-icon="inline-start" :class="starred && 'fill-current'" />{{ starred ? '已收藏' : '收藏' }}</Button></div>
         </SheetHeader>
         <div class="line-nte flex-1 overflow-y-auto overscroll-contain px-5 py-5">
