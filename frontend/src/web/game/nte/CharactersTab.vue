@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { ArrowLeftIcon } from '@lucide/vue'
+import { ArrowLeftIcon, BookOpenIcon } from '@lucide/vue'
 import { gameAddress } from '@/app/router.js'
 import { Button } from '@/components/ui/button'
 import { useGame } from '../use-game.js'
@@ -45,6 +45,8 @@ watch(() => compared.value.length, count => { if (count < 2) comparing.value = f
   <div class="flex flex-col gap-6">
     <template v-if="view === 'guides'"><Button variant="outline" class="self-start" @click="turn('characters')"><ArrowLeftIcon data-icon="inline-start" />我的角色</Button><GuideBrowser :catalog="catalog" :roles="roles" @role="openOwned" /></template>
     <RosterBlock v-else :roles="roles" :favorites="favorites" :choosing="choosing" :chosen="chosen" :compared="compared" @open="open" @choose="choose" @compare="compare" @show="comparing = true" @guides="turn('guides')" />
+    <!-- The guides are public: they stay in reach while there is no roster with its own button. -->
+    <Button v-if="view !== 'guides' && !roles.length && !snapshots.roles?.reading" variant="outline" class="self-start" @click="turn('guides')"><BookOpenIcon data-icon="inline-start" />角色攻略</Button>
     <RoleSheet v-model:part="part" :role="opened" :roles="roles" :favorites="favorites" :catalog="catalog" @close="openedKey = ''" @role="openOwned" @compare="compareWith" @browse="openedKey = ''; turn('guides')" />
     <CompareSheet v-model:open="comparing" :roles="compared" @remove="compare" />
   </div>

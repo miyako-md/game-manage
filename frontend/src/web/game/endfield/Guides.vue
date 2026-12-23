@@ -30,7 +30,7 @@ const posts = computed(() => rows(data.value?.new_posts).filter(post => post?.ti
     <p v-else class="text-muted-foreground">{{ onlyOwned && !operators.length ? '还没有你的干员数据，关闭“只看已拥有”可以浏览全部攻略。' : available.length ? '请选择要查看的干员。' : '没有匹配的攻略，可以调整条件，或查看下面的外部攻略。' }}</p>
     <details class="border-t pt-3"><summary class="cursor-pointer font-medium">社区新帖，{{ posts.length }} 篇待核对</summary>
       <p class="text-muted-foreground mt-1 text-[13px]">{{ error ? '暂时无法读取新帖，已收录的攻略仍可查看。' : `${data?.checked_at ? `上次检查于 ${timeOf(data.checked_at)}。` : '还没有检查记录。'}新帖不会自动替换已核对的摘要。` }}</p>
-      <ul><li v-for="post in posts" :key="post.url" class="border-b py-2"><OutLink :href="post.url" referrerpolicy="no-referrer">{{ post.title }}</OutLink><span v-if="post.published_at" class="text-muted-foreground ml-2 text-[13px]">{{ timeOf(post.published_at) }}</span></li></ul>
+      <ul><li v-for="post in posts" :key="post.url" class="border-b py-2"><OutLink :href="post.url" class="pointer-coarse:min-h-11 pointer-coarse:items-center" referrerpolicy="no-referrer">{{ post.title }}</OutLink><span v-if="post.published_at" class="text-muted-foreground ml-2 text-[13px]">{{ timeOf(post.published_at) }}</span></li></ul>
     </details>
   </div>
 </template>

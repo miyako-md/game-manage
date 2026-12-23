@@ -94,6 +94,12 @@ test('a star changes only its own entry in what other tabs stored, and follows t
   assert.deepEqual(JSON.parse(localStorage.getItem(FAVORITES)), ['1076', '1003', '1075'])
 })
 
+test('the public guides stay in reach when the roster could not be read', async t => {
+  await open(t, 'characters', cloud => { cloud.overrides['nte-1:roles'] = { payload: null, fetched_at: null, state: 'auth_expired', error: 'auth_expired', stale: true } })
+  await until(() => /角色数据读取失败/.test(text())); assert.doesNotMatch(text(), /共 0 名/)
+  button('角色攻略').click(); await until(() => block('角色攻略')); assert.equal(location.hash, '#/game/nte?tab=guides')
+})
+
 test('a character opens beside the list, credits the unofficial weights and follows a new reading', async t => {
   const { cloud } = await open(t, 'characters')
   ;(await until(() => button('查看 早雾 的面板'))).click()

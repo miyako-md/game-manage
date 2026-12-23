@@ -25,7 +25,7 @@ const RATIOS = { glow: 'aspect-[3/4.1]', poster: 'aspect-[3/3.85]', plate: 'aspe
         <p v-for="note in notes" :key="note" class="text-muted-foreground mt-0.5">{{ note }}</p>
       </div>
       <p :class="level == null ? 'text-muted-foreground' : ['num leading-[0.9]', look === 'plate' ? 'text-[2rem] md:text-[2.375rem]' : 'text-[2rem] md:text-[2.625rem]']"><span class="sr-only">等级</span>{{ level ?? '未知' }}</p>
-      <p v-if="gear" class="col-span-full flex min-w-0 items-center gap-1.5" :class="look === 'plate' ? 'mt-0.5' : 'mt-1.5 border-t border-white/15 pt-1.5'"><Picture v-if="gearIcon.length" :candidates="gearIcon" class="size-5.5 shrink-0 object-contain max-md:size-4.5" /><span class="truncate">{{ gear }}</span></p>
+      <p v-if="gear" class="col-span-full flex min-w-0 items-center gap-1.5" :class="look === 'plate' ? 'mt-0.5' : 'mt-1.5 border-t border-white/15 pt-1.5'"><Picture v-if="gearIcon.length" :candidates="gearIcon" class="size-5.5 shrink-0 object-contain max-md:size-4.5" /><span class="max-md:line-clamp-2 md:truncate">{{ gear }}</span></p>
     </div>
     <div class="absolute top-1.5 right-1.5 z-10 flex flex-col items-center gap-1"><slot name="corner" /></div>
     <i v-if="look !== 'plate'" class="absolute inset-x-0 bottom-0 h-1" :class="look === 'poster' ? 'bg-[linear-gradient(90deg,var(--tint)_76%,#22d3ee_76%)]' : 'bg-[linear-gradient(90deg,var(--tint),color-mix(in_oklab,var(--tint)_45%,#fff))]'" aria-hidden="true" />

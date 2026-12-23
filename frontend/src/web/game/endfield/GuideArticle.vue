@@ -21,7 +21,7 @@ const version = value => value ? `V${value}` : '版本未确认'
     </section>
     <section v-if="review"><h4 class="font-medium">一图流，{{ review.author }}，{{ version(review.version) }}</h4><p class="text-muted-foreground text-[13px]">独立的原帖，核对于 {{ review.checked }}，和上面的资料分开参考。</p>
       <dl class="mt-1"><div v-for="point in review.points" :key="point.key" class="grid gap-x-4 border-b py-2 sm:grid-cols-[6rem_minmax(0,1fr)]"><dt class="text-muted-foreground">{{ point.title }}</dt><dd>{{ point.summary }}<span class="text-muted-foreground block text-[13px]">第 {{ point.page }} 页</span></dd></div></dl>
-      <OutLink v-if="safeExternalUrl(review.url)" :href="review.url" class="mt-2">查看{{ review.title }}</OutLink>
+      <OutLink v-if="safeExternalUrl(review.url)" :href="review.url" class="mt-2 pointer-coarse:min-h-11 pointer-coarse:items-center">查看{{ review.title }}</OutLink>
     </section>
   </article>
 </template>

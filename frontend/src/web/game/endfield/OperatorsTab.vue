@@ -61,7 +61,7 @@ const open = operator => { if (operator.id) opened.value = operator }
       <template #actions><Button size="sm" variant="outline" :aria-expanded="guidesOpen" @click="guidesOpen = !guidesOpen">{{ guidesOpen ? '收起攻略' : '查看攻略' }}</Button></template>
       <Guides v-if="guidesOpen" :operators="skland ? operators : []" />
       <p v-else class="text-muted-foreground">按干员查找配队和武器建议。{{ skland ? '' : '不需要授权也能看，连接森空岛后可以和你的干员对照。' }}</p>
-      <div class="mt-4 border-t pt-3"><h3 class="font-medium">外部攻略</h3><ul class="mt-1 flex flex-col gap-1"><li v-for="link in ENDFIELD_GUIDE_LINKS" :key="link.url"><OutLink :href="link.url" referrerpolicy="no-referrer">{{ link.label }}</OutLink></li></ul><p class="text-muted-foreground mt-1 text-[13px]">{{ ENDFIELD_GUIDE_NOTE }}。</p></div>
+      <div class="mt-4 border-t pt-3"><h3 class="font-medium">外部攻略</h3><ul class="mt-1 flex flex-col gap-1"><li v-for="link in ENDFIELD_GUIDE_LINKS" :key="link.url"><OutLink :href="link.url" class="pointer-coarse:min-h-11 pointer-coarse:items-center" referrerpolicy="no-referrer">{{ link.label }}</OutLink></li></ul><p class="text-muted-foreground mt-1 text-[13px]">{{ ENDFIELD_GUIDE_NOTE }}。</p></div>
     </Block>
     <OperatorSheet :operator="opened" :operators="operators" @close="opened = null" />
   </div>
