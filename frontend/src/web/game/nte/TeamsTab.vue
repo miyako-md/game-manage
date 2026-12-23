@@ -46,7 +46,7 @@ const COLUMNS = ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4']
           <SheetHeader class="border-b px-5 py-4 pr-14"><SheetTitle class="title text-2xl leading-snug [overflow-wrap:anywhere]">{{ title(team) }}</SheetTitle><SheetDescription>塔吉多官方配队推荐</SheetDescription></SheetHeader>
           <div class="focus-visible:ring-ring/50 flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 py-5 outline-none focus-visible:ring-3 focus-visible:ring-inset" tabindex="0" role="region" aria-label="配队说明">
             <p class="max-w-prose text-base leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]" :class="!team.description && 'text-muted-foreground'">{{ team.description || '来源没有提供说明。' }}</p>
-            <figure v-for="(url, index) in pictures(team)" :key="index"><Picture :candidates="[url]" :alt="`${title(team)}，图片 ${index + 1}`" class="h-auto max-w-full rounded-md"><p class="text-muted-foreground border-y py-4">图片暂时打不开。</p></Picture><figcaption class="mt-1.5 text-[13px]"><OutLink :href="url">打开原图 {{ index + 1 }}</OutLink></figcaption></figure>
+            <figure v-for="(url, index) in pictures(team)" :key="index"><Picture :candidates="[url]" :alt="`${title(team)}，图片 ${index + 1}`" class="h-auto max-w-full rounded-md"><p class="text-muted-foreground border-y py-4">图片暂时打不开。</p></Picture><figcaption class="mt-1.5 text-[13px]"><OutLink :href="url" class="max-md:min-h-11 max-md:items-center">打开原图 {{ index + 1 }}</OutLink></figcaption></figure>
           </div>
         </template>
       </SheetContent>

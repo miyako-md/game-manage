@@ -99,9 +99,9 @@ async function download() {
       <p v-if="items.length" class="text-muted-foreground mt-3 text-[13px]">分享码由你自己填写，保存在这个角色名下，不会提交到游戏。</p>
     </Block>
     <Sheet :open="editing" @update:open="close"><SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-      <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="text-xl">{{ id == null ? '添加蓝图' : '编辑蓝图' }}</SheetTitle><SheetDescription>名称和分享码必须填写。{{ changedAt ? `上次修改于 ${timeOf(changedAt)}。` : '' }}</SheetDescription></SheetHeader>
+      <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="title text-xl">{{ id == null ? '添加蓝图' : '编辑蓝图' }}</SheetTitle><SheetDescription>名称和分享码必须填写。{{ changedAt ? `上次修改于 ${timeOf(changedAt)}。` : '' }}</SheetDescription></SheetHeader>
       <form id="blueprint-form" class="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-5" @submit.prevent="save"><Field><FieldLabel for="blueprint-name">名称</FieldLabel><Input id="blueprint-name" v-model="form.name" maxlength="100" required :disabled="working" /></Field><Field><FieldLabel for="blueprint-code">分享码</FieldLabel><Textarea id="blueprint-code" v-model="form.code" maxlength="2000" rows="3" required class="font-mono" :disabled="working" /></Field><Field><FieldLabel for="blueprint-notes">备注</FieldLabel><Textarea id="blueprint-notes" v-model="form.notes" maxlength="2000" rows="4" :disabled="working" /></Field></form>
-      <SheetFooter class="flex-row flex-wrap items-center border-t px-5 py-4"><p class="min-w-40 flex-1 text-[13px]" :class="problem && 'text-destructive'" :role="problem ? 'alert' : 'status'">{{ problem }}</p><Button variant="outline" :disabled="working" @click="close(false)">取消</Button><Button type="submit" form="blueprint-form" :disabled="working || !dirty">{{ working ? '正在保存' : '保存' }}</Button></SheetFooter>
+      <SheetFooter class="flex-row flex-wrap items-center justify-end border-t px-5 py-4"><p class="grow text-[13px]" :class="problem ? 'text-destructive basis-full sm:basis-40' : 'basis-0'" :role="problem ? 'alert' : 'status'">{{ problem }}</p><Button variant="outline" :disabled="working" @click="close(false)">取消</Button><Button type="submit" form="blueprint-form" :disabled="working || !dirty">{{ working ? '正在保存' : '保存' }}</Button></SheetFooter>
     </SheetContent></Sheet>
   </div>
 </template>
