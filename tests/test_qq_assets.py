@@ -387,7 +387,8 @@ async def test_tls_connection_uses_pinned_ip_and_no_secrets(monkeypatch):
     monkeypatch.setattr(loop, 'getaddrinfo', dns)
     body = png()
     reader = asyncio.StreamReader()
-    reader.feed_data(b'HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: ' + str(len(body)).encode() + b'\r\n\r\n' + body)
+    # The NTE site's cache repeats this header while it fetches a picture.
+    reader.feed_data(b'HTTP/1.1 200 OK\r\nX-Cache-Lookup: Cache Hit\r\nX-Cache-Lookup: Hit From Inner Cluster\r\nContent-Type: image/png\r\nContent-Length: ' + str(len(body)).encode() + b'\r\n\r\n' + body)
     reader.feed_eof()
     class Writer:
         request = b''
@@ -410,6 +411,9 @@ async def test_tls_connection_uses_pinned_ip_and_no_secrets(monkeypatch):
     b'HTTP/1.1 302 Found\r\nLocation: https://127.0.0.1/a.png\r\n\r\n',
     b'HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: 99999999\r\n\r\n',
     b'HTTP/1.1 200 OK\r\nContent-Type: image/svg+xml\r\n\r\n',
+    b'HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Type: image/png\r\nContent-Length: 1\r\n\r\nx',
+    b'HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nxx',
+    b'HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n',
 ])
 @pytest.mark.parametrize('artwork',[False,True])
 async def test_redirect_and_oversized_http_rejected(monkeypatch, headers, artwork):

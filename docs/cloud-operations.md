@@ -73,6 +73,10 @@ CI 每次都在一次性机器上用真实服务演练：只核对、正常发�
 
 日志里的 `web_art_failed` 表示某张图没有取到，10 分钟后可再试，期间网页显示备用图。官方换了地址时运行 `scripts/update_web_art.py`，更新清单后发布。
 
+### 线程上限
+
+服务单元的 `TasksMax=128` 同时算上 QQ 出图的浏览器（常驻约 105 个线程）。网站自己的工作线程由 `cloud_app.py` 的 `WORKER_THREADS` 限制为 6 个。日志出现 `can't start new thread` 说明又到了上限，用 `systemctl show <服务名> -p TasksCurrent -p TasksMax` 查看。
+
 ### P3-C5 提醒兼容性
 
 提醒沿用 reminders.db 的个人规则、投递和站内消息表，未新增表。启用卡池提醒后，规则 JSON 含 draw_deadline_hours。旧版本模型严格拒绝未知字段，人工回退前须检查规则兼容性，在隔离副本验证并保留升级后增量。不要直接用旧版改写新规则。未启用该提醒的规则不保存此字段。发布助手自动恢复与人工回退应分开处理。

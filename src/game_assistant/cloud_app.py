@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 import inspect
 from pathlib import Path
 
+from anyio.to_thread import current_default_thread_limiter
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from starlette.responses import JSONResponse
@@ -164,6 +165,12 @@ class CloudBoundary:
         await self.app(scope, bounded_receive, secured_send)
 
 
+# Files and plain-function routes are served by worker threads. The service may hold 128 tasks and the QQ
+# image browser keeps about 100 of them, so a page asking for 60 files at once ran out ("can't start new
+# thread") and some answered 500. With fewer workers the files wait for their turn.
+WORKER_THREADS = 6
+
+
 def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAPI:
     if Path(settings.cloud_db_path).resolve() == Path(settings.db_path).resolve():
         raise ValueError('Cloud and local database paths must differ')
@@ -173,6 +180,7 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
         raise ValueError('Cloud origins must be explicit HTTPS origins')
     @asynccontextmanager
     async def lifespan(app):
+        current_default_thread_limiter().total_tokens = WORKER_THREADS
         if not settings.cloud_accounts_enabled:
             yield
             return

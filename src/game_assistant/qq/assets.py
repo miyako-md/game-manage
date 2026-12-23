@@ -56,6 +56,9 @@ DETERMINISTIC_FAILURES = frozenset(('qq_asset_http_not_found', 'qq_asset_content
                                     'qq_asset_pixels_or_animation', 'qq_asset_size_limit', 'qq_asset_sanitized_size_limit',
                                     'qq_asset_crop_source_mismatch', 'qq_asset_crop_unknown'))
 
+# These decide what the body is, so a second one is refused. Caches repeat others, such as X-Cache-Lookup.
+SINGLE_HEADERS = frozenset(('content-type', 'content-length', 'content-encoding', 'transfer-encoding'))
+
 
 def safe_public_url(value, *, hosts=ALLOWED_HOSTS):
     if not isinstance(value, str) or not 1 <= len(value) <= 1024 or not value.isascii():
@@ -216,9 +219,10 @@ async def _download(value, *, timeout_seconds=3, dns_resolver='system', artwork=
                         or len(line) > 2048):
                     raise ValueError('qq_asset_headers_invalid')
                 key, val = key.decode('ascii').lower(), val.decode('ascii').strip()
-                if key in headers:
+                if key not in headers:
+                    headers[key] = val
+                elif key in SINGLE_HEADERS:
                     raise ValueError('qq_asset_duplicate_header')
-                headers[key] = val
             if headers.get('content-type', '').split(';')[0].strip().lower() not in (
                     'image/png', 'image/jpeg', 'image/webp'):
                 raise ValueError('qq_asset_content_type')
