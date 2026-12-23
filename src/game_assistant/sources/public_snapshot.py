@@ -157,6 +157,8 @@ def read_public_snapshot(store, game, capability, settings, bilibili=None, *, no
             rows = resolve_deadlines(game, rows, meta, articles, now)
             if getattr(settings, 'cloud_accounts_enabled', False) and hasattr(store, 'calendar_corrections'):
                 rows = corrected_rows(store, game, rows)
+            from .event_pictures import with_own_pictures
+            rows = with_own_pictures(rows, articles, game)
     return dict(payload=rows if rows or any(snapshots.values()) else None,
                 fetched_at=max(times, default=None), stale=stale,
                 poll_status=effective, primary_source=primary_source, version=version,

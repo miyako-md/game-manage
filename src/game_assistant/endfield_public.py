@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 
 from .sources.endfield_notice import calendar_from_posts
-from .sources.article_content import article_content, retain_article_bodies
+from .sources.article_content import article_content, article_images, retain_article_bodies
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +76,8 @@ def _news_rows(values):
                       'source_name': '终末地官网',
                       'published_at': datetime.fromtimestamp(value['displayTime'], timezone.utc).isoformat(),
                       'url': f'{NEWS_URL}/{cid}', 'category': value.get('tab', ''),
-                      'summary': str(value.get('brief') or '')[:300]})
+                      'summary': str(value.get('brief') or '')[:300],
+                      **({'cover': cover[0]} if (cover := article_images(value.get('cover'))) else {})})
     return posts
 
 

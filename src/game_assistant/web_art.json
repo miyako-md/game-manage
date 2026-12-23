@@ -951,6 +951,149 @@
   "nte-city-10": {
    "url": "https://yh.wanmei.com/images/main260326/brand4-3.jpg",
    "width": 1000
+  },
+  "wuwa-place-1": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/sierraBuffalo_shui-niu-yan-db75a5c2.webp",
+   "width": 1000
+  },
+  "wuwa-place-2": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/sierraBuffalo_wu-fa-di-dai-634532bc.webp",
+   "width": 1000
+  },
+  "wuwa-place-3": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/sierraBuffalo_jiu-yi-dian-1e990ed8.webp",
+   "width": 1000
+  },
+  "wuwa-place-4": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/sierraBuffalo_huang-qi-ping-yuan-c1f0b1b4.webp",
+   "width": 1000
+  },
+  "wuwa-place-5": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/sierraBuffalo_da-yan-hu-quan-538cc030.webp",
+   "width": 1000
+  },
+  "wuwa-place-6": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/sierraBuffalo_sha-zhong-hai-yuan-2cbc298d.webp",
+   "width": 1000
+  },
+  "wuwa-place-7": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/lahaiRoi-d3c54473.webp",
+   "width": 1000
+  },
+  "wuwa-place-8": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/lahaiRoi_02-f943c144.webp",
+   "width": 1000
+  },
+  "wuwa-place-9": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/xuan-fang-cheng-3254914a.webp",
+   "width": 1000
+  },
+  "wuwa-place-10": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/septimont-7efaf8e7.webp",
+   "width": 1000
+  },
+  "endfield-dam": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.c8a7b6.png",
+   "width": 1000
+  },
+  "event-endfield-1d7-sweetpie": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.f0eef6.png",
+   "box": [
+    0,
+    0,
+    1256,
+    707
+   ],
+   "width": 1200,
+   "flat": true
+  },
+  "event-endfield-1d7-echoes": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.feb939.png",
+   "box": [
+    440,
+    0,
+    1880,
+    810
+   ],
+   "width": 1200,
+   "flat": true
+  },
+  "event-endfield-1d7-carrot": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.b43c7e.png",
+   "box": [
+    400,
+    0,
+    1880,
+    832
+   ],
+   "width": 1200,
+   "flat": true
+  },
+  "event-endfield-1d7-marcher": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.77a8a2.png",
+   "box": [
+    500,
+    0,
+    1920,
+    832
+   ],
+   "width": 1200,
+   "flat": true
+  },
+  "event-endfield-1d7-monument": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.6861e3.png",
+   "box": [
+    430,
+    0,
+    1910,
+    832
+   ],
+   "width": 1200,
+   "flat": true
+  },
+  "event-endfield-1d7-fungi": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.51c893.png",
+   "box": [
+    200,
+    0,
+    1680,
+    832
+   ],
+   "width": 1200,
+   "flat": true
+  },
+  "event-endfield-1d7-assault": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.bafcce.png",
+   "box": [
+    440,
+    0,
+    1920,
+    832
+   ],
+   "width": 1200,
+   "flat": true
+  },
+  "event-endfield-1d7-array": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.5b40a6.png",
+   "box": [
+    200,
+    0,
+    1680,
+    832
+   ],
+   "width": 1200,
+   "flat": true
+  },
+  "event-endfield-1d7-sorting": {
+   "url": "https://web.hycdn.cn/endfield/webview/_version_briefing/v1d7/assets/imgs/visual.f03c9c.png",
+   "box": [
+    440,
+    0,
+    1920,
+    832
+   ],
+   "width": 1200,
+   "flat": true
   }
  }
 }

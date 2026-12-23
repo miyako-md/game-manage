@@ -129,3 +129,10 @@ def test_a_failed_picture_is_not_cached_by_the_browser(identity, tmp_path, monke
     register(identity)
     answer = identity[3].get('/api/art/wuwa-card-anna.webp')
     assert answer.status_code == 503 and answer.headers['cache-control'] == 'no-store'
+
+
+def test_a_flat_picture_keeps_its_colours_where_the_publisher_fades_it_out():
+    plan = web_art.NAMES['scene-event-endfield-1d7-fungi'][1]
+    with Image.open(BytesIO(web_art.draw(source((1920, 897)), plan))) as image:
+        assert image.mode == 'RGB' and image.width == 1200
+        assert all(abs(a - b) < 12 for a, b in zip(image.getpixel((5, 5)), (200, 30, 30)))

@@ -1,0 +1,57 @@
+{
+ "about": "Which official picture belongs to which event, checked by a person. A tile names its event exactly as the notice does, for one version only. Its picture is a part of the image (box: x, y, width, height in source pixels), or a drawing listed in web_art.json (art). Only addresses are kept here. An event that is not listed uses the picture of its own notice, or a stand-in.",
+ "sources": [
+  {"game": "wuthering_waves", "version": "4.0", "page": "https://www.kurobbs.com/forum/post/1583170903197319168", "image": "https://prod-alicdn-community.kurobbs.com/forum/bb3fb38f6e82427b9dd65fffaf61f0ab20261217.jpg", "width": 652, "height": 10000, "tiles": [
+   {"name": "铠影跃升", "box": [58, 778, 532, 254]},
+   {"name": "昔影寻踪", "box": [60, 2072, 532, 264]},
+   {"name": "圆梦调音", "box": [58, 3382, 532, 259]},
+   {"name": "壳中之梦", "box": [58, 5150, 532, 259]},
+   {"name": "战域交锋", "box": [58, 6314, 532, 259]},
+   {"name": "踏潮探历・布法罗山脉", "box": [58, 7626, 532, 259]},
+   {"name": "回音盈域", "box": [56, 8818, 536, 119]},
+   {"name": "声弦涤荡", "box": [56, 9336, 536, 129]}
+  ]},
+  {"game": "wuthering_waves", "version": "4.0", "page": "https://www.kurobbs.com/forum/post/1583170903197319168", "image": "https://prod-alicdn-community.kurobbs.com/forum/4009f2e79fe3464a9e090e77086dde2820261217.jpg", "width": 673, "height": 9994, "tiles": [
+   {"name": "旷野赠礼", "box": [63, 5260, 544, 274]},
+   {"name": "布法罗淘金记", "box": [63, 6245, 544, 274]},
+   {"name": "新邦旧痕", "box": [63, 7600, 544, 274]},
+   {"name": "新联邦・启幕邀约", "box": [63, 8940, 544, 274]}
+  ]},
+  {"game": "wuthering_waves", "version": "4.0", "page": "https://www.kurobbs.com/forum/post/1583170903197319168", "image": "https://prod-alicdn-community.kurobbs.com/forum/5673915067ba489e8730c70ebd6cada220261217.jpg", "width": 3500, "height": 1969, "tiles": [
+   {"name": "沙与泪的晨曲", "box": [1130, 402, 532, 116]},
+   {"name": "喵呜", "box": [1130, 804, 532, 110]}
+  ]},
+  {"game": "wuthering_waves", "version": "4.0", "page": "https://www.kurobbs.com/forum/post/1583564417287954432", "image": "https://prod-alicdn-community.kurobbs.com/forum/dc8a56a0d7554ff18fa467b940ccabbf20261218.jpeg", "width": 1920, "height": 1080, "tiles": [
+   {"name": "方块对决・命运博弈", "box": [0, 0, 1920, 1080]}
+  ]},
+  {"game": "nte", "version": "1.6", "page": "https://www.tajiduo.com/bbs/index.html#/post?postId=559868", "image": "https://bbs-upload.tajiduo.com/20261215/10100006/VV37KIIV31Q17EJ7M4CSV9SQCH6FLL42.jpeg", "width": 1920, "height": 3323, "tiles": [
+   {"name": "环期赠礼", "box": [640, 1174, 400, 156]},
+   {"name": "昔日旧影", "box": [1050, 1892, 400, 84]},
+   {"name": "异象竞逐", "box": [1080, 2012, 450, 84]},
+   {"name": "零度同行", "box": [1060, 2130, 400, 84]},
+   {"name": "活力焕能", "box": [640, 2492, 264, 84]},
+   {"name": "德沃夏克超级杯赛", "box": [1400, 2250, 370, 84]},
+   {"name": "咔滋浔宝记", "box": [1560, 2370, 214, 84]},
+   {"name": "像素溢出", "box": [1640, 2612, 264, 84]},
+   {"name": "铸心环线", "box": [440, 2732, 128, 84]},
+   {"name": "缄默环线", "box": [820, 2850, 284, 84]},
+   {"name": "春回环线", "box": [1380, 2970, 184, 84]},
+   {"name": "临界环线", "box": [1780, 3090, 130, 84]}
+  ]},
+  {"game": "nte", "version": "1.6", "page": "https://www.tajiduo.com/bbs/index.html#/post?postId=559406", "image": "https://bbs-upload.tajiduo.com/20261214/10100006/0HHCVQ2RHFC482JVV6BFHDV6IE6FCCBS.jpeg", "width": 750, "height": 1334, "tiles": [
+   {"name": "雪停的夜", "box": [68, 300, 616, 288]}
+  ]},
+  {"game": "endfield", "version": "穿越甚大蘑境与你相逢", "page": "https://endfield.hypergryph.com/version_briefing/latest", "tiles": [
+   {"name": "蜜饼是我的祈愿", "art": "scene-event-endfield-1d7-sweetpie"},
+   {"name": "“幸运萝卜”的妙趣游乐", "art": "scene-event-endfield-1d7-carrot"},
+   {"name": "行军者的报到", "art": "scene-event-endfield-1d7-marcher"},
+   {"name": "丰碑揭示·暴虐", "art": "scene-event-endfield-1d7-monument"},
+   {"name": "蘑菇！蕈类！真菌！", "art": "scene-event-endfield-1d7-fungi"},
+   {"name": "方兴！竞技大会！", "art": "scene-event-endfield-1d7-assault"},
+   {"name": "阵列建设：旧伤弥合", "art": "scene-event-endfield-1d7-array"},
+   {"name": "分拣吧！管礼员", "art": "scene-event-endfield-1d7-sorting"},
+   {"name": "战争回响·游离赛季", "art": "scene-event-endfield-1d7-echoes"},
+   {"name": "战争回响·警觉赛季", "art": "scene-event-endfield-1d7-echoes"}
+  ]}
+ ]
+}

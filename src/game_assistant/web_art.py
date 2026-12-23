@@ -33,7 +33,8 @@ FILE = re.compile(r'[a-z0-9_-]+-[0-9a-f]{12}\.webp')
 
 def _names():
     """{name: (address, drawing)}; every picture the site may ask for."""
-    names = {'scene-' + key: (row['url'], {'box': row.get('box'), 'width': row['width'], 'quality': 78})
+    # flat drops the transparency: the publisher fades these pictures out over its own page.
+    names = {'scene-' + key: (row['url'], {'box': row.get('box'), 'width': row['width'], 'quality': 78, **({'flat': True} if row.get('flat') else {})})
              for key, row in MANIFEST['scenes'].items()}
     for name, role in MANIFEST['wuwa']['roles'].items():
         middle, top, width = role['crop']
@@ -65,7 +66,7 @@ def draw(raw, plan):
             if source.width * source.height > MAX_ARTWORK_SOURCE_PIXELS or getattr(source, 'n_frames', 1) != 1:
                 raise ValueError('web_art_size')
             clear = 'A' in source.getbands() or 'transparency' in source.info
-            image = source.convert('RGBA' if clear else 'RGB')
+            image = source.convert('RGBA' if clear and not plan.get('flat') else 'RGB')
     box = plan.get('box')
     if plan.get('part'):
         left, top, right, bottom = plan['part']
