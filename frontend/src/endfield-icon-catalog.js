@@ -1,14 +1,14 @@
 // Official public operator artwork; keys are website keys, not game character IDs.
 // No generic 管理员 alias: its two portraits are ambiguous without identity metadata.
 export default {
-  "updatedAt": "2026-10-18",
+  "updatedAt": "2026-12-23",
   "sources": [
     "https://endfield.hypergryph.com/",
     "https://wiki.skland.com/endfield/catalog?mainTypeId=1&subTypeId=2"
   ],
   "sourceHashes": {
-    "6753-58bf72aace2b00ef.js": "d50b8bdc6b715c3e3468592dcf14efa202f4348ebdc2faab399cb6fb95bf8583",
-    "layout-5e0d6ffb320689c2.js": "cda4f73e8552da9124dbcc13d9e59e17f6b61e011976a43f71104fd759cef919"
+    "6077-d8ac729fa96b6470.js": "14bec0ff6b917cc7958498979f2571ac10ad97a021d027f3caed5885f1c73488",
+    "layout-3cd03bc636d00dc1.js": "42ae0867a9bbbef69ee65b0164421d9f8e81e544cefb014424f63618ac6015d5"
   },
   "roles": {
     "akekuri": {
@@ -185,11 +185,21 @@ export default {
       "name": "明河",
       "icon": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/minghe.d65390b1.png",
       "portrait": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/minghe.372272bd.png"
+    },
+    "sweetpie": {
+      "name": "小刻",
+      "icon": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/sweetpie.15f224cd.png",
+      "portrait": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/sweetpie.b91ebec1.png"
+    },
+    "mimino": {
+      "name": "米米诺",
+      "icon": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/mimino.d0c0155f.png",
+      "portrait": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/mimino.ccea0d7a.png"
     }
   },
   "weaponSource": {
-    "observedAt": "2026-10-18",
-    "count": 84,
+    "observedAt": "2026-12-23",
+    "count": 87,
     "lookup": "Exact names from the official public weapon catalog; wiki IDs are not game IDs."
   },
   "weapons": {
@@ -528,6 +538,18 @@ export default {
     "塔尔11": {
       "name": "塔尔11",
       "icon": "https://bbs.hycdn.cn/image/common/20260702/4634516/6a45ea721afa8be818510152_db193eac.png"
+    },
+    "明日之星": {
+      "name": "明日之星",
+      "icon": "https://bbs.hycdn.cn/image/common/20261216/4634516/6b21f7883b84b103509722f6_db193eac.png"
+    },
+    "突击流星": {
+      "name": "突击流星",
+      "icon": "https://bbs.hycdn.cn/image/common/20261125/4634516/6b065ca5dfe4406168017de8_f1525633.png"
+    },
+    "甜美交易": {
+      "name": "甜美交易",
+      "icon": "https://bbs.hycdn.cn/image/common/20261125/5246026/6b0650fa14e90376c8c21c82_56331367.png"
     }
   }
 }
