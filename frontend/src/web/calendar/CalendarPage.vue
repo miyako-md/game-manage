@@ -1,6 +1,6 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { BellIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, LinkIcon, StarIcon } from '@lucide/vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { CalendarPlusIcon, ChartGanttIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, EyeOffIcon, GalleryHorizontalEndIcon, LinkIcon, ListIcon, LocateFixedIcon, SlidersHorizontalIcon, StarIcon } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { formatBrowserDateTime, shiftBrowserCalendarAnchor } from '../../calendar.js'
 import { categoryOptions } from '../../calendar-tools.js'
@@ -11,7 +11,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import EventPoster from '@/components/EventPoster.vue'
 import LineBadge from '@/components/LineBadge.vue'
@@ -22,14 +21,14 @@ import { useWorkspace } from '@/app/workspace.js'
 import DayList from './DayList.vue'
 import Timeline from './Timeline.vue'
 import VersionNotes from './VersionNotes.vue'
-import { MODES, calendarEvents, calendarRange, countEvents, downloadCalendar, emptyReason, endTime, feedStates, localDay, withGeometry, zoneName } from './model.js'
+import { MODES, calendarEvents, calendarRange, countEvents, downloadCalendar, emptyReason, endWords, feedStates, localDay, withGeometry, zoneName } from './model.js'
 
 const { route, user, now, marks, allEvents, openEvent, publicSnapshots, publicErrors, calendarLoading: loading, replaceQuery, openedKey, openedEvent, closeEvent } = useWorkspace()
 
 // The view is kept in the browser and shared with the current site. A game in the address goes first.
 const saved = readView(user.value, 'calendar') || {}, linked = !!route.value.game && route.value.game !== saved.game
 // `list` is the current site's own switch between its two views; the posters are this page's.
-const VIEWS = [['poster', '海报'], ['chart', '时间轴'], ['list', '列表']]
+const VIEWS = [['poster', '海报', GalleryHorizontalEndIcon], ['chart', '时间轴', ChartGanttIcon], ['list', '列表', ListIcon]]
 const view = ref(VIEWS.some(([id]) => id === saved.view) ? saved.view : 'poster'), list = computed(() => view.value === 'chart' ? false : view.value === 'list' ? true : saved.list === true)
 const mode = ref(MODES.some(([id]) => id === saved.mode) ? saved.mode : 'version'), anchor = ref(now.value)
 const game = ref(route.value.game || GAMES.find(row => row.game_id === saved.game)?.game_id || '')
@@ -40,6 +39,10 @@ watch(() => route.value.game, value => { if (route.value.page === 'calendar') ga
 function pickGame(value) { game.value = value === 'all' ? '' : value; replaceQuery({ game: game.value }) }
 const filtered = computed(() => !!(category.value || followed.value || hideDone.value))
 function clearFilters() { category.value = ''; followed.value = hideDone.value = false }
+// The lesser controls share one shape and have no frame until they are used.
+const quiet = 'data-[size=sm]:h-9 h-9 gap-1.5 border-transparent bg-transparent px-2.5 text-[13.5px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:border-border aria-pressed:bg-muted aria-pressed:text-foreground max-md:justify-start'
+// On a phone the lesser controls wait behind one button, which counts what they changed.
+const unfolded = ref(false), changed = computed(() => [category.value, followed.value, hideDone.value, mode.value !== 'version'].filter(Boolean).length)
 
 const collected = computed(() => calendarEvents({ mode: mode.value, games: GAMES, snapshots: publicSnapshots.value, all: allEvents.value, game: game.value, now: now.value }))
 const matching = computed(() => collected.value.filter(event => (!category.value || event.type === category.value) && (!followed.value || marks.markOf(event).follow) && (!hideDone.value || !marks.markOf(event).done)))
@@ -49,7 +52,6 @@ const visible = computed(() => mode.value === 'version' ? events.value : events.
 // Running ones by what ends first, then those with no known end, then what has not begun, then what is over.
 const rank = event => event.status === '已结束' ? 3 : event.status === '未开始' ? 2 : event.geometry.end == null || event.geometry.permanent ? 1 : 0
 const posters = computed(() => [...visible.value].sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? a.geometry.start - b.geometry.start : rank(a) === 3 ? b.geometry.end - a.geometry.end : (a.geometry.end ?? 0) - (b.geometry.end ?? 0))))
-const endWords = event => { const text = endTime(event); return event.geometry.permanent || event.geometry.end == null ? text : `${text} 截止` }
 const counts = computed(() => countEvents(events.value, now.value))
 const states = computed(() => feedStates(GAMES.filter(row => !game.value || row.game_id === game.value), publicSnapshots.value, publicErrors.value))
 const names = state => states.value.filter(row => row.state === state).map(row => row.name).join('、')
@@ -58,6 +60,8 @@ const empty = computed(() => emptyReason({ filtered: filtered.value && collected
 const title = computed(() => mode.value === 'month' ? formatBrowserDateTime(range.value.start).slice(0, 7).replace('-', ' 年 ') + ' 月' : `${localDay(range.value.start)} – ${localDay(range.value.end - 1)}`)
 const missing = computed(() => !!openedKey.value && !openedEvent.value && !loading.value && states.value.some(row => row.state !== 'unread'))
 const shift = direction => { anchor.value = shiftBrowserCalendarAnchor(anchor.value, mode.value, direction) }
+const timeline = useTemplateRef('timeline')
+function showToday() { anchor.value = now.value; timeline.value?.showToday() }
 
 // A subscription always holds one game or all of them, whatever the page is filtered to.
 const link = ref(''), linkName = ref(''), linking = ref(false)
@@ -79,25 +83,35 @@ function save() {
 }
 </script>
 <template>
-  <div class="wrap flex flex-col gap-5 pt-16 md:pt-9">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 class="title text-3xl md:text-4xl">活动日历</h1><p class="text-muted-foreground mt-0.5">{{ zoneName() }}<template v-if="events.length">，{{ counts.running }} 个进行中，{{ counts.soon }} 个 3 天内结束<template v-if="counts.maybe">，{{ counts.maybe }} 个预计 3 天内结束</template><template v-if="counts.upcoming">，{{ counts.upcoming }} 个未开始</template></template></p></div>
+  <div class="wrap flex flex-col gap-4 pt-16 md:pt-10">
+    <header class="flex flex-wrap items-end justify-between gap-x-7 gap-y-4">
+      <div><h1 class="title text-[2rem] leading-tight md:text-[2.5rem]">活动日历</h1><p class="text-muted-foreground mt-1">{{ events.length ? [`${counts.running} 个进行中`, counts.soon && `${counts.soon} 个 3 天内结束`, counts.maybe && `${counts.maybe} 个预计 3 天内结束`, counts.upcoming && `${counts.upcoming} 个未开始`].filter(Boolean).join('，') : '三款游戏的限时活动和卡池' }}</p></div>
+      <div class="flex max-w-full flex-wrap items-center gap-x-3 gap-y-2.5">
+        <ToggleGroup :model-value="game || 'all'" type="single" aria-label="按游戏筛选" @update:model-value="value => { if (value) pickGame(value) }"><ToggleGroupItem value="all">全部</ToggleGroupItem><ToggleGroupItem v-for="row in GAMES" :key="row.game_id" :value="row.game_id"><LineBadge :game="row.game_id" size="sm" class="max-[22rem]:hidden" />{{ row.display_name }}</ToggleGroupItem></ToggleGroup>
+        <ToggleGroup :model-value="view" type="single" aria-label="看法" @update:model-value="value => { if (value) view = value }"><ToggleGroupItem v-for="[value, label, icon] in VIEWS" :key="value" :value="value"><component :is="icon" class="max-[24rem]:hidden" aria-hidden="true" />{{ label }}</ToggleGroupItem></ToggleGroup>
+        <Button variant="outline" class="px-3 md:hidden" :aria-expanded="unfolded" aria-controls="calendar-filters" @click="unfolded = !unfolded"><SlidersHorizontalIcon data-icon="inline-start" class="max-[24rem]:hidden" />筛选<span v-if="changed" class="num">{{ changed }}</span></Button>
+      </div>
+    </header>
+
+    <div id="calendar-filters" class="items-center gap-1 max-md:rounded-lg max-md:border max-md:bg-card max-md:p-2 md:-mx-2.5 md:flex md:flex-wrap" :class="unfolded ? 'grid grid-cols-2' : 'hidden'">
+      <Select v-model="mode"><SelectTrigger size="sm" aria-label="时间范围" :class="[quiet, 'max-md:w-full max-md:justify-between']"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="[value, label] in MODES" :key="value" :value="value">{{ label }}</SelectItem></SelectGroup></SelectContent></Select>
+      <span class="text-muted-foreground flex flex-wrap items-center text-[13.5px] max-md:order-last max-md:col-span-2 md:mr-auto">
+        <Button v-if="mode !== 'version'" variant="ghost" size="icon-sm" :class="[quiet, 'justify-center pointer-coarse:size-11']" aria-label="上一段时间" @click="shift(-1)"><ChevronLeftIcon /></Button>
+        <span class="px-2.5 whitespace-nowrap md:px-1" aria-live="polite">{{ title }}，{{ visible.length }} 项<template v-if="zoneName() !== '北京时间'">，{{ zoneName() }}</template></span>
+        <Button v-if="mode !== 'version'" variant="ghost" size="icon-sm" :class="[quiet, 'justify-center pointer-coarse:size-11']" aria-label="下一段时间" @click="shift(1)"><ChevronRightIcon /></Button>
+        <Button v-if="mode !== 'version' || view === 'chart'" size="sm" variant="ghost" :class="[quiet, 'max-md:ml-auto']" @click="showToday"><LocateFixedIcon data-icon="inline-start" />回到今天</Button>
+      </span>
+      <Select :model-value="category || 'all'" @update:model-value="value => category = value === 'all' ? '' : value"><SelectTrigger size="sm" aria-label="按类型筛选" :class="[quiet, 'max-md:w-full max-md:justify-between']"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="option in categoryOptions" :key="option.value" :value="option.value || 'all'">{{ option.label }}</SelectItem></SelectGroup></SelectContent></Select>
+      <Button size="sm" variant="ghost" :class="quiet" :aria-pressed="followed" @click="followed = !followed"><StarIcon data-icon="inline-start" :class="followed && 'fill-current'" />只看关注</Button>
+      <Button size="sm" variant="ghost" :class="quiet" :aria-pressed="hideDone" @click="hideDone = !hideDone"><EyeOffIcon data-icon="inline-start" />隐藏已完成</Button>
+      <Button v-if="filtered" size="sm" variant="ghost" :class="[quiet, 'text-foreground underline underline-offset-4']" @click="clearFilters">清除筛选</Button>
       <DropdownMenu>
-        <DropdownMenuTrigger as-child><Button variant="outline"><BellIcon data-icon="inline-start" />加入系统日历</Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger as-child><Button size="sm" variant="ghost" :class="quiet" title="加入系统日历"><CalendarPlusIcon data-icon="inline-start" /><span class="md:max-xl:sr-only">加入系统日历</span></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" class="w-64">
           <DropdownMenuGroup><DropdownMenuItem :disabled="!visible.length" @select="save"><DownloadIcon />导出当前筛选的 {{ visible.length }} 项</DropdownMenuItem></DropdownMenuGroup><DropdownMenuSeparator />
           <DropdownMenuGroup><DropdownMenuLabel>复制订阅链接，不受筛选影响</DropdownMenuLabel><DropdownMenuItem v-for="[id, name] in [['all', '全部游戏'], ...GAMES.map(row => [row.game_id, row.display_name])]" :key="id" :disabled="linking" @select="subscribe(id, name)"><LinkIcon />{{ name }}</DropdownMenuItem></DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <ToggleGroup :model-value="game || 'all'" type="single" variant="outline" size="sm" aria-label="按游戏筛选" @update:model-value="value => { if (value) pickGame(value) }"><ToggleGroupItem value="all" class="px-2.5">全部</ToggleGroupItem><ToggleGroupItem v-for="row in GAMES" :key="row.game_id" :value="row.game_id" class="gap-1.5 px-2.5" :class="'line-' + row.game_id"><LineBadge :game="row.game_id" size="sm" />{{ row.display_name }}</ToggleGroupItem></ToggleGroup>
-      <Select :model-value="category || 'all'" @update:model-value="value => category = value === 'all' ? '' : value"><SelectTrigger size="sm" aria-label="按类型筛选"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="option in categoryOptions" :key="option.value" :value="option.value || 'all'">{{ option.label }}</SelectItem></SelectGroup></SelectContent></Select>
-      <Button size="sm" :variant="followed ? 'secondary' : 'ghost'" :aria-pressed="followed" @click="followed = !followed"><StarIcon data-icon="inline-start" :class="followed && 'fill-current'" />只看关注</Button>
-      <Button size="sm" :variant="hideDone ? 'secondary' : 'ghost'" :aria-pressed="hideDone" @click="hideDone = !hideDone">隐藏已完成</Button>
-      <Button v-if="filtered" size="sm" variant="link" @click="clearFilters">清除筛选</Button>
-      <Tabs v-model="view" class="ml-auto"><TabsList aria-label="显示方式"><TabsTrigger v-for="[value, label] in VIEWS" :key="value" :value="value" class="px-3">{{ label }}</TabsTrigger></TabsList></Tabs>
     </div>
 
     <Notice v-if="marks.failed.value" tone="warning">浏览器无法保存，标记只在这个页面有效。</Notice>
@@ -112,22 +126,10 @@ function save() {
 
     <p v-if="loading && !events.length" role="status" class="text-muted-foreground py-14 text-center">正在读取活动</p>
     <Empty v-else-if="!events.length" class="border"><EmptyHeader><EmptyTitle>{{ empty[0] }}</EmptyTitle><EmptyDescription>{{ empty[1] }}</EmptyDescription></EmptyHeader><EmptyContent v-if="filtered"><Button variant="outline" @click="clearFilters">清除筛选</Button></EmptyContent></Empty>
-    <div v-else class="flex flex-col gap-4">
-      <div class="flex flex-wrap items-center gap-1">
-        <template v-if="mode !== 'version'"><Button variant="ghost" size="icon-sm" class="pointer-coarse:size-11" aria-label="上一段时间" @click="shift(-1)"><ChevronLeftIcon /></Button><Button variant="outline" size="sm" @click="anchor = now">今天</Button><Button variant="ghost" size="icon-sm" class="pointer-coarse:size-11" aria-label="下一段时间" @click="shift(1)"><ChevronRightIcon /></Button></template>
-        <h2 class="px-1 font-medium" aria-live="polite">{{ title }}</h2><span class="text-muted-foreground text-[13px]">{{ visible.length }} 项</span>
-        <Tabs v-model="mode" class="ml-auto max-w-full overflow-x-auto"><TabsList aria-label="时间范围"><TabsTrigger v-for="[value, label] in MODES" :key="value" :value="value" class="px-3">{{ label }}</TabsTrigger></TabsList></Tabs>
-      </div>
-      <div v-if="view === 'poster'">
-        <div v-if="posters.length" class="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4"><EventPoster v-for="(event, index) in posters" :key="event.id" :event="event" :snapshots="publicSnapshots" :now="now" :start="event.geometry.start" :end="event.geometry.end" :when="endWords(event)" :mark="marks.markOf(event)" :big="!index && posters.length > 4" :class="!index && posters.length > 4 && 'sm:col-span-2 lg:row-span-2'" @open="openEvent" /></div>
-        <p v-else class="panel text-muted-foreground py-10 text-center">这段时间没有活动。</p>
-      </div>
-      <template v-else-if="view === 'list'"><DayList v-if="visible.length" :events="visible" :now="now" /><p v-else class="panel text-muted-foreground py-10 text-center">这段时间没有活动。</p></template>
-      <div v-else class="panel overflow-hidden">
-        <Timeline :events="visible" :range="range" :now="now" @today="anchor = now" />
-        <p class="text-muted-foreground flex flex-wrap gap-x-5 gap-y-1 border-t px-3 py-2.5 text-xs"><span class="flex items-center gap-1.5"><i class="bg-foreground h-2.5 w-5 rounded-[2px]" />卡池</span><span class="flex items-center gap-1.5"><i class="bg-foreground/30 h-2.5 w-5 rounded-[2px]" />其他活动</span><span class="flex items-center gap-1.5"><i class="bg-foreground/30 h-2.5 w-5 [background-image:repeating-linear-gradient(135deg,transparent_0_5px,var(--card)_5px_7px)]" />截止为推算</span><span class="flex items-center gap-1.5"><i class="bg-now h-3 w-0.5" />现在</span></p>
-      </div>
-    </div>
+    <Timeline v-else-if="view === 'chart'" ref="timeline" :events="visible" :range="range" :now="now" @today="showToday" />
+    <p v-else-if="!visible.length" class="panel text-muted-foreground py-14 text-center">这段时间没有活动。</p>
+    <DayList v-else-if="view === 'list'" :events="visible" :now="now" />
+    <div v-else class="grid gap-3.5 sm:grid-cols-2 md:gap-[1.125rem] lg:grid-cols-3 xl:grid-cols-4"><EventPoster v-for="(event, index) in posters" :key="event.id" :event="event" :snapshots="publicSnapshots" :now="now" :start="event.geometry.start" :end="event.geometry.end" :when="endWords(event)" :mark="marks.markOf(event)" :big="!index && posters.length > 4" :class="!index && posters.length > 4 && 'sm:col-span-2 lg:row-span-2'" @open="openEvent" /></div>
     <details class="panel px-4 py-3"><summary class="cursor-pointer font-medium">数据来源</summary><div class="mt-3 flex flex-col gap-4"><SourceStatus :rows="states.map(row => [row.name, publicSnapshots[row.game_id]?.events])" :format-time="value => formatBrowserDateTime(value) === '未知' ? '未提供' : formatBrowserDateTime(value)" /><VersionNotes :games="GAMES" :snapshots="publicSnapshots" :game="game" :now="now" /></div></details>
   </div>
 </template>
