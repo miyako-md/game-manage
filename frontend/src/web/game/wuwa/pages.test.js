@@ -145,6 +145,21 @@ test('the first screen counts the round of one pool and shows the latest five-st
   await until(() => /≥30 抽没出五星.*最多还要50抽/.test(main()))
 })
 
+test('an archive that only holds a summary shows its five-stars and does not call the record empty', async t => {
+  await open(t, 'gacha', cloud => { cloud.routes[`GET ${ROLE}wuwa/gacha`] = { ...fakeArchive(NOW, { pulls: [] }), state: 'available', aggregates: fakeArchive(NOW).aggregates } })
+  await until(() => /汇总里的五星.*没有核对过.*今汐74抽/.test(main()))
+  assert.match(main(), /没有逐抽明细，不能计算垫了多少抽/); assert.doesNotMatch(main(), /还没有五星|从 未知 到/)
+})
+
+test('a changed plan asks before the page is left, and stays as typed when the answer is no', async t => {
+  await open(t, 'gacha'); const known = await until(() => [...document.querySelectorAll('#main label')].find(label => /我知道这个池的保底进度/.test(text(label)))?.querySelector('[role=checkbox]'))
+  known.click(); await until(() => /保底进度有改动，还没有保存/.test(main())); const typed = document.querySelector('#odds-pity').value
+  const away = () => [...document.querySelectorAll('nav[aria-label="鸣潮的栏目"] a, nav[aria-label="鸣潮的栏目"] button')].find(link => text(link) === '探索').click()
+  away(); await until(() => question.open); assert.match(question.title, /放弃未保存的修改/); settleQuestion(false); await later()
+  assert.match(main(), /保底进度有改动，还没有保存/); assert.equal(document.querySelector('#odds-pity').value, typed)
+  away(); await until(() => question.open); settleQuestion(true); await until(() => !/抽卡规划/.test(main()))
+})
+
 test('an empty archive offers the import, a failed one a retry', async t => {
   const { cloud } = await open(t, 'gacha', cloud => { cloud.routes[`GET ${ROLE}wuwa/gacha`] = 502 })
   await until(() => /抽卡记录读取失败.*来源暂时不可用/.test(main()))

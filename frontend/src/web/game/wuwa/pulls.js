@@ -22,6 +22,14 @@ export function rounds(archive, rules) {
 }
 
 const picturesOf = name => [wuwaArt(name, 'scene'), wuwaArt(name)].filter(Boolean)
+/** The five-stars a third party summed up. They stand in while no single pull was imported; the count is what that source says. */
+export function summaryPulls(archive, rules) {
+  const caps = new Map(poolRows(archive).map(row => [row.id, capOf(row.gauge, rules, row.id)]))
+  return list(archive?.aggregates?.items).filter(item => item.name && item.kind !== 'current_count').map(item => {
+    const pool = String(item.pool), art = picturesOf(item.name)
+    return { name: item.name, vague: false, item: !art.length && (item.resource_type === '武器' || WEAPONS.has(pool)), count: item.period_count > 0 ? item.period_count : null, cap: caps.get(pool) ?? rules?.[RULES[pool]]?.hard ?? null, pictures: [...art, gachaItemIcon(item)].filter(Boolean) }
+  })
+}
 /** Every five-star of the archive, newest first. Times keep the clock of their source, so they are compared as text. */
 export function goldPulls(archive, rules) {
   const types = new Map(list(archive?.gold).map(row => [row.name, row.resource_type]))

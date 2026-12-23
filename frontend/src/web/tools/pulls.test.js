@@ -49,6 +49,12 @@ test('Wuwa: five-stars of all pools, newest first; the count of the oldest one i
   assert.deepEqual(wuwa.ownedCards([{ name: '漂泊者', star_level: 5 }, { name: '秧秧', star_level: 4 }, { name: '今汐', star_level: 5, chain: null }]).map(row => [row.name, row.note]), [['今汐', '']])
 })
 
+test('Wuwa: a summary of a third party gives its five-stars, never its mark of the current count', () => {
+  const only = { ...fakeArchive(NOW, { pulls: [] }), aggregates: fakeArchive(NOW).aggregates }
+  assert.deepEqual(wuwa.summaryPulls(only, RULES).map(row => [row.name, row.count, row.cap]), [['今汐', 74, 80]])
+  assert.deepEqual(wuwa.rounds(only, RULES), []); assert.deepEqual(wuwa.summaryPulls(null), [])
+})
+
 test('NTE: only the imported pulls have a round, and the mystery box has none', () => {
   const ledger = fakeLedger(NOW), rounds = nte.rounds(ledger, ledger.rules, RULES)
   assert.deepEqual(rounds.map(row => [row.label, row.count, row.least, row.cap, row.average]), [['限定角色棋盘', 12, false, 90, 44], ['弧盘研募', 7, true, 40, null]])

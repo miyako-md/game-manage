@@ -16,14 +16,14 @@ import GachaRecords from './GachaRecords.vue'
 import { useArchive } from './archive.js'
 import { useWuwa } from './data.js'
 import { poolList, poolNames } from './gacha.js'
-import { goldPulls, ownedCards, rounds } from './pulls.js'
+import { goldPulls, ownedCards, rounds, summaryPulls } from './pulls.js'
 
 /** How far the current round is, the latest five-stars, then the plan and the records. */
 const { snaps, accountKey, roles, now, id } = useWuwa()
 const records = useArchive(() => accountKey.value), { archive, offset, busy, error, outcome, empty, load } = records
 const rules = ref(null), chosen = ref(''), importing = ref(false), importer = ref(null)
 const pools = computed(() => rounds(archive.value, rules.value)), round = computed(() => roundOf(pools.value, chosen.value))
-const cards = computed(() => cardsOf(goldPulls(archive.value, rules.value))), owned = computed(() => ownedCards(roles.value))
+const pulled = computed(() => cardsOf(goldPulls(archive.value, rules.value))), summed = computed(() => archive.value?.total ? [] : cardsOf(summaryPulls(archive.value, rules.value))), owned = computed(() => ownedCards(roles.value))
 function imported(result) { outcome.value = result; importing.value = false; load(0) }
 function paste() { outcome.value = null; importing.value = true; importer.value.paste() }
 const POINTS = [['这一轮垫了多少抽', '各个卡池分开计算'], ['离保底最多还要多少抽', '按卡池的保底上限计算'], ['每个五星用了多少抽', '抽得少的是绿色，抽得多的是红色']]
@@ -40,7 +40,7 @@ const POINTS = [['这一轮垫了多少抽', '各个卡池分开计算'], ['离�
     <PullScreen v-else-if="archive && empty" :game="id" :title="owned.length > 2 ? '你的五星共鸣者' : '最近的五星'" :note="owned.length > 2 ? '导入记录后，这里换成最近抽到的五星' : ''" :cards="owned.length > 2 ? owned : []" :art="[wuwaArt(newest, 'scene')]" empty="导入记录后，这里显示最近抽到的五星">
       <PullInvite title="还没有抽卡记录" text="导入以后，这里就能看到：" :points="POINTS" note="可以用官方记录链接、文件或截图导入。写入之前会先给你看预览。"><Button @click="importing = true"><UploadIcon data-icon="inline-start" />导入记录</Button><Button variant="outline" title="点击后才读取剪贴板。先核对角色和区服，再给出预览，确认后才写入。" @click="paste"><ClipboardPasteIcon data-icon="inline-start" />从剪贴板读取链接</Button></PullInvite>
     </PullScreen>
-    <PullScreen v-else-if="archive" :game="id" title="最近的五星" :cards="cards" :art="[wuwaArt(newest, 'scene')]" empty="导入的记录里还没有五星">
+    <PullScreen v-else-if="archive" :game="id" :title="summed.length ? '汇总里的五星' : '最近的五星'" :note="summed.length ? '抽数由第三方来源提供，没有核对过' : ''" :cards="summed.length ? summed : pulled" :art="[wuwaArt(newest, 'scene')]" empty="导入的记录里还没有五星">
       <PullRound v-if="round" :game="id" :pools="pools" :pool="round.key" :count="round.count" :least="round.least" :cap="round.cap" caption="抽没出五星" :figures="figuresOf(round)" :note="round.note" @update:pool="key => chosen = key" />
       <PullInvite v-else title="这一轮" text="已导入的只有五星汇总，没有逐抽明细，不能计算垫了多少抽。"><Button @click="importing = true"><UploadIcon data-icon="inline-start" />导入逐抽记录</Button></PullInvite>
     </PullScreen>

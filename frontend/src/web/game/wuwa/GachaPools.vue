@@ -34,7 +34,7 @@ async function saveRule() {
       </li>
     </ul>
     <p class="text-muted-foreground mt-2 text-[13px]">≥ 表示只能给出下限。垫抽是导入时的状态。UP 保底状态未知。</p>
-    <details class="mt-3"><summary class="cursor-pointer font-medium">垫抽的依据和保底规则</summary>
+    <details class="mt-1"><summary class="cursor-pointer py-3 font-medium">垫抽的依据和保底规则</summary>
       <ul class="mt-2"><li v-for="row in rows" :key="row.id" class="border-b py-2"><span class="font-medium">{{ row.name }}</span><span class="text-muted-foreground block text-[13px]">{{ row.basis }}。{{ row.missing.length ? `还缺少：${row.missing.join('、')}。` : '' }}</span></li></ul>
       <form class="mt-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1.2fr)_8rem_minmax(0,1.4fr)_auto]" @submit.prevent="saveRule">
         <Field><FieldLabel for="rule-pool">卡池</FieldLabel><Select v-model="pool"><SelectTrigger id="rule-pool" class="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="(name, id) in poolNames(archive)" :key="id" :value="id">{{ name }}</SelectItem></SelectGroup></SelectContent></Select></Field>
