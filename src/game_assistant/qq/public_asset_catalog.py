@@ -1767,8 +1767,8 @@ OWNED_EMBLEMS = {'wuthering_waves': 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3Gw
 # Audited official-site operator avatars; website keys are not game character IDs.
 MANIFEST['exports'].append({'game': 'endfield',
  'file': 'frontend/src/endfield-icon-catalog.js',
- 'sha256': '8c4013d65ebc60f8834dfc7f3d9d8c78a02296c22ed4d4f275f08c1654058d9d',
- 'updated_at': '2026-10-18',
+ 'sha256': 'bc02f7c0c489af06248f658a4a5dc83912f04d5b668c137a8ca79738fa20a7e3',
+ 'updated_at': '2026-12-23',
  'sources': ['https://endfield.hypergryph.com/', 'https://wiki.skland.com/endfield/catalog?mainTypeId=1&subTypeId=2']})
 CATALOG['games']['endfield'] = {'role': {'akekuri': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/akekuri.3df4a3dc.png',
           '秋栗': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/akekuri.3df4a3dc.png',
@@ -2002,3 +2002,22 @@ CATALOG['games']['endfield'].setdefault('weapon', {}).update({'聚合工业': 'h
  '奥佩罗77': 'https://bbs.hycdn.cn/image/common/20260702/4634516/6a4635b9bf92cb409e378162_6ad0f152.png',
  '达尔霍夫7': 'https://bbs.hycdn.cn/image/common/20260702/4634516/6a460ed01afa8be81851017a_db193eac.png',
  '塔尔11': 'https://bbs.hycdn.cn/image/common/20260702/4634516/6a45ea721afa8be818510152_db193eac.png'})
+
+# Endfield operators and weapons added on 2026-12-23.
+CATALOG['games']['endfield']['role'].update({
+    'sweetpie': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/sweetpie.15f224cd.png',
+    '小刻': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/sweetpie.15f224cd.png',
+    'mimino': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/mimino.d0c0155f.png',
+    '米米诺': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/mimino.d0c0155f.png',
+})
+CATALOG['games']['endfield']['portrait'].update({
+    'sweetpie': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/sweetpie.b91ebec1.png',
+    '小刻': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/sweetpie.b91ebec1.png',
+    'mimino': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/mimino.ccea0d7a.png',
+    '米米诺': 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/mimino.ccea0d7a.png',
+})
+CATALOG['games']['endfield']['weapon'].update({
+    '明日之星': 'https://bbs.hycdn.cn/image/common/20261216/4634516/6b21f7883b84b103509722f6_db193eac.png',
+    '突击流星': 'https://bbs.hycdn.cn/image/common/20261125/4634516/6b065ca5dfe4406168017de8_f1525633.png',
+    '甜美交易': 'https://bbs.hycdn.cn/image/common/20261125/5246026/6b0650fa14e90376c8c21c82_56331367.png',
+})

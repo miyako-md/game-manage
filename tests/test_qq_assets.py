@@ -55,7 +55,7 @@ def test_endfield_public_catalog_and_exact_cdn_hosts():
     from game_assistant.qq.public_asset_catalog import CATALOG
     cache = module().PublicAssetCache()
     roles = CATALOG['games']['endfield']['role']
-    assert len(set(roles.values())) == 35
+    assert len(set(roles.values())) == 37
     assert cache.ref_for('endfield', 'role', '佩丽卡') == cache.ref_for('endfield', 'role', 'perlica')
     assert cache.ref_for('endfield', 'role', '祀')
     # The official site has two portraits called 管理员; a name alone is insufficient.
