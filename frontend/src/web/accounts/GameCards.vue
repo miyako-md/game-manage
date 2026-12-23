@@ -14,14 +14,14 @@ import { gameCards } from './model.js'
 /** The three games: whose account each shows and whether it works. What can be done with it is in the sheet. */
 const emit = defineEmits(['login', 'skland'])
 const { state, cards, now } = useWorkspace()
-const games = computed(() => gameCards(state.accounts, cards.value, now.value)), managed = ref('')
+const games = computed(() => gameCards(state.accounts, cards.value, now.value)), managed = ref(''), grid = ref(null)
 const BADGES = { ok: ['正常', CheckIcon], none: ['还没连接', UnplugIcon], expired: ['授权过期', TriangleAlertIcon], failed: ['同步失败', RefreshCwOffIcon] }
 const MAIN = 'bg-(--line) text-(--line-on) hover:bg-[color-mix(in_oklab,var(--line)_86%,#fff)]'
 const bad = card => ['expired', 'failed'].includes(card.state)
 const repair = card => card.repair === 'skland' ? emit('skland') : emit('login', card.game)
 </script>
 <template>
-  <div class="grid gap-3.5 md:gap-[18px] md:grid-cols-2 lg:grid-cols-3">
+  <div ref="grid" class="grid gap-3.5 md:gap-[18px] md:grid-cols-2 lg:grid-cols-3">
     <section v-for="card in games" :key="card.game" class="panel flex flex-col overflow-hidden" :class="['line-' + card.game, bad(card) && 'border-[color-mix(in_oklab,var(--now)_45%,var(--border))]']" :aria-label="card.title">
       <div class="relative h-[8.5rem] shrink-0 bg-[#0c0f12]"><Picture :candidates="[heroArt(card.game)]" class="absolute inset-0 size-full object-cover object-[50%_30%]" :class="card.state === 'none' && 'brightness-[.65] grayscale'" eager /><i class="from-card absolute inset-0 bg-linear-to-t to-transparent to-55%" /><LineBadge :game="card.game" size="xl" class="border-card absolute -bottom-[26px] left-5 z-10 size-[68px] border-[3px] shadow-lg" :class="card.state === 'none' && 'brightness-[.65] grayscale'" /></div>
       <div class="flex flex-1 flex-col items-start px-5 pt-[34px] pb-5">
@@ -41,6 +41,6 @@ const repair = card => card.repair === 'skland' ? emit('skland') : emit('login',
         </template>
       </div>
     </section>
-    <ManageSheet :card="games.find(card => card.game === managed) || null" @close="managed = ''" @login="game => emit('login', game)" @skland="emit('skland')" />
+    <ManageSheet :card="games.find(card => card.game === managed) || null" @close="managed = ''" @login="game => emit('login', game)" @skland="emit('skland')" @emptied="game => grid.querySelector(`.line-${game} button`)?.focus()" />
   </div>
 </template>

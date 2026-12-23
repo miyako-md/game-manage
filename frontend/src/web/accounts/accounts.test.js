@@ -113,7 +113,21 @@ test('grants are revoked only after a question, and an unusable one offers a new
   await until(() => !cloud.accounts.some(row => row.account_id === 'acc-wuwa'))
   await until(() => !/示例漂泊者/.test(text()))
   assert.match(text(card('鸣潮')), /还没连接账号/)
-  assert.ok(button('连接鸣潮', card('鸣潮')))
+  await until(() => document.activeElement === button('连接鸣潮', card('鸣潮')), 'the focus to stay on the card')
+})
+
+test('unlinking a QQ and ending a session ask first, and keep the focus in their panel', async t => {
+  const { cloud } = await openApp(t, { hash: '#/accounts' }), sessions = cloud.sessions.length
+  const unlink = await until(() => button('解除群聊 1的绑定'))
+  unlink.click(); await until(() => question.open); settleQuestion(false); await later()
+  button('查看会话').click()
+  const end = await until(() => [...document.querySelectorAll('button')].find(element => /登录的会话$/.test(element.getAttribute('aria-label'))))
+  end.click(); await until(() => question.open); settleQuestion(false); await later()
+  assert.deepEqual(asked(cloud, /^DELETE/), [])
+  unlink.focus(); unlink.click(); await until(() => question.open); settleQuestion(true)
+  await until(() => /还没有绑定的 QQ/.test(text()) && /^QQ 机器人/.test(text(document.activeElement)), 'the QQ panel to take the focus')
+  end.focus(); end.click(); await until(() => question.open); settleQuestion(true)
+  await until(() => cloud.sessions.length === sessions - 1 && /^网站/.test(text(document.activeElement)), 'the site panel to take the focus')
 })
 
 test('the sheet changes the default character and leads to another login', async t => {

@@ -54,7 +54,7 @@ defineExpose({ jump })
           <p class="items-baseline gap-2 md:flex" :class="row.done && 'opacity-60'"><b class="num text-lg leading-tight" :class="row.group === 'now' ? 'text-now' : row.at == null && 'text-muted-foreground font-sans text-[13px] font-normal'">{{ timeOf(row, now)[0] }}</b><span v-if="timeOf(row, now)[1]" class="text-muted-foreground block text-xs leading-tight md:text-[13px]">{{ timeOf(row, now)[1] }}</span></p>
           <LineBadge :game="row.game" size="sm" />
           <p class="min-w-0 [overflow-wrap:anywhere] md:flex md:items-baseline md:gap-2.5" :class="[row.done && 'text-muted-foreground', !row.total && 'md:col-span-2']">
-            <button v-if="row.event" type="button" class="focus-visible:ring-ring/50 rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 md:line-clamp-2" @click="openEvent(row.event)">{{ row.title }}</button>
+            <button v-if="row.event" type="button" class="focus-visible:ring-ring/50 rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 md:line-clamp-2 max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-[11px]" @click="openEvent(row.event)">{{ row.title }}</button>
             <span v-else class="font-medium">{{ row.title }}</span>
             <span class="text-muted-foreground text-[13px] max-md:block md:shrink-0">{{ [row.game ? gameOf(row.game).display_name : '我的待办', row.detail].filter(Boolean).join('，') }}<Badge v-if="row.estimated" variant="outline" class="ml-1.5 border-dashed">预计</Badge></span>
           </p>

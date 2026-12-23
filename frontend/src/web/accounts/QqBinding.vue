@@ -7,10 +7,11 @@ import { generateQqLinkCode, listQqLinks, unlinkQqLink } from '../../qq-api.js'
 import { displayBeijing } from '../../time.js'
 import { Button } from '@/components/ui/button'
 import { confirm } from '@/app/confirm.js'
+import { refocus } from './focus.js'
 import SettingRow from './SettingRow.vue'
 import SettingsPanel from './SettingsPanel.vue'
 
-const code = ref(''), expires = ref(''), links = ref([]), busy = ref(false), error = ref('')
+const code = ref(''), expires = ref(''), links = ref([]), busy = ref(false), error = ref(''), panel = ref(null)
 let generation = 0
 function clear() { generation++; code.value = expires.value = error.value = ''; links.value = []; busy.value = false }
 const stop = subscribeSessionInvalidation(clear)
@@ -24,13 +25,13 @@ async function load(current) { const data = await listQqLinks(); if (current()) 
 const generate = () => run(async current => { const data = await generateQqLinkCode(); if (!current()) return; code.value = data.code; expires.value = data.expires_at; await load(current) })
 async function copy() { try { await navigator.clipboard.writeText(`绑定 ${code.value}`); toast.success('绑定指令已复制') } catch { error.value = '无法自动复制，请手动复制上面的指令。' } }
 async function unlink(link, name) {
-  if (await confirm({ title: `解除${name}的绑定？`, text: '解除后，这个 QQ 不能再查询你的数据。已有数据和聊天记录不会删除。', action: '解除绑定' })) run(async current => { await unlinkQqLink(link.link_id); await load(current) })
+  if (await confirm({ title: `解除${name}的绑定？`, text: '解除后，这个 QQ 不能再查询你的数据。已有数据和聊天记录不会删除。', action: '解除绑定' })) { await run(async current => { await unlinkQqLink(link.link_id); await load(current) }); refocus(() => panel.value?.$el) }
 }
 const nameOf = (link, index) => `${link.identity.scene === 'group' ? '群聊' : '私聊'} ${index + 1}`
 onMounted(() => run(load)); onBeforeUnmount(() => { stop(); clear() })
 </script>
 <template>
-  <SettingsPanel title="QQ 机器人">
+  <SettingsPanel ref="panel" title="QQ 机器人" tabindex="-1" class="outline-none">
     <template #actions><Button size="sm" variant="ghost" class="text-muted-foreground" :disabled="busy" @click="run(load)">刷新</Button></template>
     <SettingRow name="绑定 QQ" note="生成绑定码，在群里 @ 机器人发送。群里查到的昵称、角色和记录，群成员都能看到。">
       <Button v-if="!code" variant="outline" :disabled="busy" @click="generate">生成绑定码</Button>

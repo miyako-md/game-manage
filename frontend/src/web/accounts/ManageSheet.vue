@@ -14,7 +14,7 @@ import { GIVES, STATES, originOf, works } from './model.js'
 
 /** The grants of one game (model.js); null closes the sheet. Logging in happens on the page, where a security check can be drawn. */
 const props = defineProps({ card: { type: Object, default: null } })
-const emit = defineEmits(['close', 'login', 'skland'])
+const emit = defineEmits(['close', 'login', 'skland', 'emptied'])
 const { state, dashboard } = useWorkspace()
 const shown = ref(null), busy = ref(''), error = ref('')
 let leaving = false
@@ -33,6 +33,8 @@ async function revoke(account) {
 }
 /** The page takes the focus over, so the closing sheet must not give it back to its button. */
 function leave(event, ...values) { leaving = true; emit('close'); emit(event, ...values) }
+// With its last grant a card loses the button that opened this sheet.
+function returnFocus(event) { if (leaving) event.preventDefault(); else if (!shown.value.accounts.length) { event.preventDefault(); emit('emptied', shown.value.game) } }
 const defaultRole = account => account.roles?.find(role => role.is_default)?.role_id || ''
 // The card also knows of a grant the game refuses while the site still lists it as good.
 const sound = account => works(account) && shown.value.sources.find(source => source.provider === account.provider)?.state !== 'broken'
@@ -40,7 +42,7 @@ const missing = card => card.game === 'endfield' && card.sources.find(source => 
 </script>
 <template>
   <Sheet :open="!!card" @update:open="open => { if (!open) emit('close') }">
-    <SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md" @close-auto-focus="event => { if (leaving) event.preventDefault() }">
+    <SheetContent class="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md" @close-auto-focus="returnFocus">
       <template v-if="shown">
         <SheetHeader class="border-b px-5 py-4 pr-12"><SheetTitle class="title flex items-center gap-2.5 text-xl"><LineBadge :game="shown.game" />{{ shown.title }}的登录</SheetTitle><SheetDescription>默认角色用于“今日”和 QQ 查询，游戏页可以随时切换其他角色。</SheetDescription></SheetHeader>
         <div class="flex flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 py-5 text-[15px]" :class="'line-' + shown.game">
