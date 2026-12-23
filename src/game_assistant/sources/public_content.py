@@ -241,9 +241,10 @@ def parse_post_events(post, game, version):
                                      end_precision='permanent', end_text='永久开放', time_text=phase_text)
                     found = True
                     headings = [heading]
-                    if game == 'wuthering_waves' and line.startswith('「'):
-                        headings = [(name, category) for names, category in re.findall(r'((?:「[^」]+」[、]?)+)((?:角色|武器)(?:活动|联动)唤取)', line)
-                                    for name in re.findall(r'「([^」]+)」', names)] or headings
+                    # One line may announce every pool of a phase, the characters' names in square brackets.
+                    if game == 'wuthering_waves' and line.startswith(('「', '[')):
+                        headings = [(name, category) for names, category in re.findall(r'((?:(?:「[^」]+」|\[[^\]]+\])、?)+)((?:角色|武器)(?:活动|联动)唤取)', line)
+                                    for name in re.findall(r'[「\[]([^」\]]+)[」\]]', names)] or headings
                     elif game == 'nte' and line.startswith('「'):
                         headings = [(name, '角色卡池' if kind == '限定棋盘' else '弧盘研募') for name,kind in re.findall(r'「([^」]+)」(限定棋盘|弧盘研募)', line)] or headings
                     for name, category in headings:

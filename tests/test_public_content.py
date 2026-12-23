@@ -147,3 +147,20 @@ def test_equal_quality_news_preserves_native_pictures_and_their_provenance():
     assert merged['image_sources']==[{'url':native['images'][0],'source_url':native['url']}]
     native['version']='1.3'
     assert len(merge_news([primary],[native]))==2
+
+def test_wuwa_line_announcing_every_pool_of_a_phase_gives_one_event_per_pool():
+    line = '[沉溺猩红夜色]、[飞星自春天启航]、[纵使星光于无穷远]角色活动唤取，「魇欲」、「永远的启明星」、「宙算仪轨」武器活动唤取限时开启！'
+    phase = notice('4.0版本内容说明\n' + line + '\n活动时间：4.0版本更新后 ~ 2027年1月14日09:59')
+    events = parse_post_events(phase, 'wuthering_waves', '4.0')
+    assert [(e['name'], e['category']) for e in events] == [
+        ('沉溺猩红夜色', '角色活动唤取'), ('飞星自春天启航', '角色活动唤取'), ('纵使星光于无穷远', '角色活动唤取'),
+        ('魇欲', '武器活动唤取'), ('永远的启明星', '武器活动唤取'), ('宙算仪轨', '武器活动唤取')]
+    assert {e['end_at'] for e in events} == {'2027-01-14T09:59:00+08:00'}
+
+    # The pool's own notice is the same pool, not a second one.
+    base = notice('4.0版本内容说明\n更新维护时间：2026年12月22日04:00 ~ 11:00\n' + line + '\n活动时间：4.0版本更新后 ~ 2027年1月14日09:59',
+                  '2', '2026-12-20T00:00:00+00:00')
+    alone = notice('#鸣潮# #鸣潮4.0版本#\n[沉溺猩红夜色]角色活动唤取\n活动时间：4.0版本更新后 ~ 2027年1月14日09:59', '3', '2026-12-21T00:00:00+00:00')
+    now = datetime(2026, 12, 23, tzinfo=timezone.utc)
+    names = [e['name'] for e in calendar_from_posts([alone, base], 'wuthering_waves', now)['events']]
+    assert len(names) == 6 and names.count('沉溺猩红夜色') == 1

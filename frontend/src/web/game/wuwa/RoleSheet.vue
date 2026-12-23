@@ -6,16 +6,17 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import Notice from '@/components/Notice.vue'
 import RoleDialog from '@/components/RoleDialog.vue'
+import RoleStar from '@/components/RoleStar.vue'
 import { tintOf, wuwaArt } from '@/app/art.js'
 import { readAt } from '@/app/format.js'
 import { useWorkspace } from '@/app/workspace.js'
 import Guide from './Guide.vue'
 import PanelHead from './PanelHead.vue'
 import RoleDetail from './RoleDetail.vue'
-import { portraitOf } from './roles.js'
+import { portraitOf, starId } from './roles.js'
 
 /** One character: the panel, read from the game when opened, and the guide, which does not need it. */
-const props = defineProps({ role: Object, roles: { type: Array, default: () => [] }, accountKey: { type: String, default: '' }, now: Number })
+const props = defineProps({ role: Object, roles: { type: Array, default: () => [] }, accountKey: { type: String, default: '' }, now: Number, favorites: { type: Object, required: true } })
 const emit = defineEmits(['close', 'guide'])
 const { mayLeave } = useWorkspace()
 const shown = ref(null), view = ref('panel'), editing = ref(false), detail = ref(null), error = ref(''), loading = ref(false)
@@ -52,6 +53,6 @@ const guideRoles = computed(() => {
       <Notice v-if="error" class="mt-5" tone="error" title="面板读取失败">{{ error }}<template #action><Button size="sm" variant="outline" @click="load">重试</Button></template></Notice>
       <RoleDetail v-if="detail" :key="shown.role_id" :data="detail.payload.data || {}" :scope-key="accountKey" live @editing="value => editing = value" />
     </template>
-    <template #actions><Button variant="secondary" class="border-border" @click="turn(view === 'guide' ? 'panel' : 'guide')"><component :is="view === 'guide' ? ArrowLeftIcon : BookOpenIcon" data-icon="inline-start" />{{ view === 'guide' ? '回到面板' : '培养攻略' }}</Button></template>
+    <template #actions><RoleStar v-if="favorites.available && starId(shown)" wide :on="favorites.has(starId(shown))" @toggle="favorites.toggle(starId(shown))" /><Button variant="secondary" class="border-border" @click="turn(view === 'guide' ? 'panel' : 'guide')"><component :is="view === 'guide' ? ArrowLeftIcon : BookOpenIcon" data-icon="inline-start" />{{ view === 'guide' ? '回到面板' : '培养攻略' }}</Button></template>
   </RoleDialog>
 </template>

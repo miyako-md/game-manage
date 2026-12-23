@@ -818,6 +818,41 @@
      70
     ],
     "poster": "https://yh.wanmei.com/images/main260702/role-poster-zhenhong.jpg"
+   },
+   "妮夏": {
+    "id": "nx",
+    "at": [
+     690,
+     70
+    ],
+    "poster": "https://yh.wanmei.com/images/main261217/role-poster-nx.jpg"
+   },
+   "曳尔沐": {
+    "id": "yem",
+    "at": [
+     752,
+     70
+    ],
+    "poster": "https://yh.wanmei.com/images/main261105/role-poster-yem.jpg"
+   },
+   "Exe": {
+    "id": "exe",
+    "at": [
+     715,
+     120
+    ],
+    "poster": "https://yh.wanmei.com/images/main261126/role-poster-exe.jpg",
+    "aliases": [
+     "EXE"
+    ]
+   },
+   "伊洛伊": {
+    "id": "yi",
+    "at": [
+     731,
+     80
+    ],
+    "poster": "https://yh.wanmei.com/images/main260721/role-poster-yi.jpg"
    }
   }
  },
@@ -951,6 +986,26 @@
   "nte-city-10": {
    "url": "https://yh.wanmei.com/images/main260326/brand4-3.jpg",
    "width": 1000
+  },
+  "wuwa-land-huanglong": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/small1-c2cdc393.jpg",
+   "width": 1400
+  },
+  "wuwa-land-rinascita": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/rinascita-9c7cece0.jpg",
+   "width": 1400
+  },
+  "wuwa-land-roya": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/lahaiRoi_04-74b7ace4.webp",
+   "width": 1400
+  },
+  "wuwa-land-federation": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/sierraBuffalo-8476f104.webp",
+   "width": 1400
+  },
+  "wuwa-land-shores": {
+   "url": "https://wutheringwaves.kurogames.com/static4.0/assets/heiHaiAn-09552824.jpg",
+   "width": 1400
   },
   "wuwa-place-1": {
    "url": "https://wutheringwaves.kurogames.com/static4.0/assets/sierraBuffalo_shui-niu-yan-db75a5c2.webp",

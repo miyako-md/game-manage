@@ -10,11 +10,13 @@ export function luckOf({ count, least, cap }) {
   return count >= Math.round(cap * 0.78) ? 'late' : !least && count <= cap * 0.44 ? 'early' : ''
 }
 
+/** As many cards as the widest screen has room for; a narrower one cuts the row off. */
+export const ROW = 12
 /**
  * The cards of one row out of all pulls, newest first: characters lead, and weapons only fill what is left,
  * each of them once, so that the row is never the same picture five times. `vague` names come last.
  */
-export function cardsOf(rows, limit = 5) {
+export function cardsOf(rows, limit = ROW) {
   const people = rows.filter(row => !row.item && !row.vague), seen = new Set()
   const things = [...rows.filter(row => row.item && !row.vague), ...rows.filter(row => row.vague)].filter(row => !seen.has(row.name) && seen.add(row.name))
   return [...people, ...things].slice(0, limit)

@@ -37,7 +37,7 @@ function open(item) { opened.value = item; visible.value = true }
       <p v-if="data?.supported === false" class="panel text-muted-foreground mt-4 px-4 py-5">这类资料暂时无法读取。</p>
       <template v-else-if="data?.payload">
         <p v-if="!found.length" class="panel text-muted-foreground mt-4 px-4 py-5">没有匹配的资料。</p>
-        <ul v-else class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3 xl:grid-cols-4" :aria-label="`${label}资料`">
+        <ul v-else class="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3 xl:grid-cols-4 3xl:grid-cols-6" :aria-label="`${label}资料`">
           <li v-for="(item, index) in page" :key="item.id || index" class="flex"><button type="button" class="panel hover:border-(--line)/50 focus-visible:ring-ring/50 w-full min-w-0 px-3.5 py-3 text-left outline-none focus-visible:ring-3" @click="open(item)"><span class="block leading-snug font-semibold [overflow-wrap:anywhere]">{{ shown(item.name) }}</span><span class="text-muted-foreground mt-0.5 block text-[13px]">{{ summaryOf(kind, item) || '资料待补充' }}</span><span v-if="descriptionOf(kind, item)" class="text-muted-foreground mt-1 line-clamp-1 text-[13px] [overflow-wrap:anywhere]">{{ descriptionOf(kind, item) }}</span></button></li>
         </ul>
         <Pager :offset="offset" :size="PAGE" :total="found.length" @turn="value => offset = value" />

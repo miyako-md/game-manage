@@ -7,7 +7,7 @@ defineProps({ entries: { type: Array, required: true }, showId: [String, Number]
 defineEmits(['open'])
 </script>
 <template>
-  <ul class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-4 xl:grid-cols-4">
+  <ul class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-4 xl:grid-cols-4 3xl:grid-cols-6">
     <li v-for="(entry, index) in entries" :key="`${entry.id}-${index}`" class="flex">
       <button type="button" class="panel group/car hover:border-(--line) focus-visible:ring-ring/50 flex w-full flex-col overflow-hidden text-left outline-none focus-visible:ring-3" @click="$emit('open', entry)">
         <CarPicture :entry="entry" :class="`aspect-[1.9] w-full shrink-0 ${entry.owned === true ? '' : 'opacity-60 grayscale'}`" />

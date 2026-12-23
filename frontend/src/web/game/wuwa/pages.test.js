@@ -29,7 +29,7 @@ test('the overview names what is unknown instead of showing a zero, and lists th
   assert.match(main(), /结晶波片上限 240来源未提供/); assert.ok(document.querySelector('[role=img][aria-label="结晶波片：未知"]'))
   assert.match(main(), /今天活跃度做完了/); assert.ok(document.querySelector('[role=img][aria-label="活跃度：100 / 100"]')); assert.match(main(), /战歌重奏还差 2/)
   assert.match(main(), /冥歌海墟22,500 \/ 24,000，已可重置，等待同步/)
-  assert.match(main(), /来源没有提供：来源没有给出数值的示例周期玩法/); assert.match(main(), /罗伊冰原未知/)
+  assert.match(main(), /来源没有提供：来源没有给出数值的示例周期玩法/); assert.match(main(), /示例新地区未知/)
   assert.match(main(), /成就星数未提供/); assert.match(main(), /当前主角是今汐/)
   button('完整档案').click()
   const box = await until(sheet)
@@ -197,7 +197,8 @@ test('combat parts fail on their own, and a boss opens every record it has', asy
 test('the overview shows what runs in this game now, and a poster opens the event', async t => {
   await open(t, 'profile')
   const posters = [...[...document.querySelectorAll('section')].find(section => text(section.querySelector('h2')) === '进行中的活动').querySelectorAll('button')]
-  assert.deepEqual(posters.map(poster => /主题签到活动|深境区本期|示例角色唤取/.exec(text(poster))?.[0]), ['主题签到活动', '深境区本期', '示例角色唤取'], 'what ends first is in front')
+  assert.deepEqual(posters.slice(0, 3).map(poster => /主题签到活动|深境区本期|示例角色唤取/.exec(text(poster))?.[0]), ['主题签到活动', '深境区本期', '示例角色唤取'], 'what ends first is in front')
+  assert.deepEqual(posters.map(poster => poster.classList.contains('max-3xl:hidden')), [false, false, false, true], 'the fourth only on a large screen')
   assert.match(main(), /全部 6 个/)
   posters[0].click(); await until(sheet); assert.match(text(sheet()), /联觉等级达到 8 级/)
 })
@@ -222,9 +223,9 @@ test('activities keep every field the source sends', async t => {
   assert.match(text(sheet()), /名称 示例收藏二，已解锁 否/); assert.match(text(sheet()), /来源的其他内容（1）strange_key/)
 })
 
-test('the archive compares seasons, opens a record and never turns an old request into the new list', async t => {
-  const { cloud } = await open(t, 'history'); await until(() => /每期深境区星数/.test(main()))
-  assert.match(main(), /本期深境区30 \/ 36 星比上一期 \+3 星/); assert.match(main(), /首次记录/)
+test('the archive starts with the characters, opens a record and never turns an old request into the new list', async t => {
+  const { cloud } = await open(t, 'history'); await until(() => /等级 80 → 90/.test(main()))
+  assert.match(main(), /首次记录/); assert.doesNotMatch(main(), /深塔|深境区/); assert.ok(button('补记现有数据'))
   const slow = held(cloud, `GET ${ROLE}wuwa/history`, null), tab = name => [...document.querySelectorAll('[aria-label=记录的类型] button')].find(item => text(item) === name)
   tab('完整面板变化').click(); await until(() => slow.answer)
   const stale = slow.answer; delete cloud.routes[`GET ${ROLE}wuwa/history`]
@@ -249,4 +250,70 @@ test('the scoring tool saves, compares and restores for the character on screen'
   button('恢复默认', sheet()).click(); await until(() => question.open); assert.deepEqual(asked(cloud, /^DELETE/), [])
   settleQuestion(true); await until(() => asked(cloud, /^DELETE .*1505\/model/).length === 1)
   await until(() => /默认权重，非官方/.test(text(sheet())) && !/保存权重/.test(text(sheet())))
+})
+
+const STARS = 'game-manage:cloud:wuthering_waves:user-1:acc-wuwa:wuwa-1:favorites:v1', stored = () => JSON.parse(localStorage.getItem(STARS))
+const cards = () => [...document.querySelectorAll('[aria-label^=角色列表] .role-name')].map(text)
+test('starred characters come first, are kept per character and can be shown alone', async t => {
+  await open(t, 'roles', cloud => { cloud.snapshots['wuwa-1'].roles.push({ ...cloud.snapshots['wuwa-1'].roles[0], role_id: null, name: '编号未知的角色' }) })
+  const last = cards().filter(name => name !== '编号未知的角色').at(-1), star = button(`收藏 ${last}`)
+  assert.ok(!button('收藏 编号未知的角色'), 'without a number there is nothing to keep')
+  button('只看收藏').click(); await later()
+  assert.match(main(), /还没有收藏的角色。点卡片右上角的星标/); button('只看收藏').click(); await later()
+  const again = button(`收藏 ${last}`); assert.equal(again.getAttribute('aria-pressed'), 'false'); again.focus(); again.click(); await later()
+  assert.ok(star && !sheet(), 'the star does not open the panel')
+  assert.equal(cards()[0], last); assert.equal(document.activeElement, button(`取消收藏 ${last}`)); assert.equal(document.activeElement.getAttribute('aria-pressed'), 'true')
+  button('今汐').click(); await until(() => button('收藏', sheet() || undefined)); button('收藏', sheet()).click(); await later()
+  assert.ok(button('已收藏', sheet())); assert.deepEqual(stored(), [stored()[0], '1304']); assert.equal(stored().length, 2)
+  button('只看收藏').click(); await later(); assert.equal(cards().length, 2); assert.match(main(), /筛选出 2 位，共 15 位/)
+  await pick('切换角色', '示例小号甲')
+  await until(() => cards().length === 2 && !cards().includes('今汐'), 'the other roster')
+  assert.ok(![...document.querySelectorAll('button')].some(item => /^取消收藏/.test(item.getAttribute('aria-label'))), 'the stars stay with their character')
+})
+
+test('a star is added to what another tab saved, and a refused storage is said', async t => {
+  await open(t, 'roles')
+  localStorage.setItem(STARS, '["9999"]')
+  button('收藏 今汐').click(); await later(); assert.deepEqual(stored(), ['9999', '1304'])
+  localStorage.setItem(STARS, '[]'); dispatchEvent(new StorageEvent('storage', { key: STARS })); await later()
+  const real = localStorage, swap = value => Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value })
+  assert.ok(button('收藏 今汐')); swap({ getItem: key => real.getItem(key), setItem() { throw new Error('denied') } }); t.after(() => swap(real))
+  button('收藏 今汐').click(); await later()
+  assert.match(main(), /收藏保存失败/); assert.ok(button('取消收藏 今汐'))
+})
+
+test('the regions open with what is left; finished, untouched and unknown ones do not pretend to be more', async t => {
+  await open(t, 'exploration')
+  const card = name => [...document.querySelectorAll('article')].find(item => item.getAttribute('aria-label') === name)
+  assert.match(text(card('瑝珑')), /共 16 个区域，6 个已完成66\.56%云陵谷98\.2%/); assert.match(text(card('黎那汐塔')), /1 个未知.*里奥利海域未知/)
+  assert.match(text(card('新联邦')), /共 7 个区域还没开始/); assert.doesNotMatch(text(card('新联邦')), /0%/); assert.equal(card('新联邦').querySelector('details').open, false)
+  assert.ok(!card('黑海岸') && !card('示例新地区')); assert.match(main(), /黑海岸共 1 个区域，全部完成100%/); assert.match(main(), /示例新地区来源没有提供各区域的进度探索度未知/)
+  assert.match(main(), /差一点就满85% 以上的区域.*云陵谷瑝珑98\.2%还差 1\.8%/); assert.match(main(), /205 只已收录轻波级96 只巨浪级67 只怒涛级30 只海啸级12 只/)
+})
+
+test('the tower switches between its seasons, each by its last reading', async t => {
+  await open(t, 'combat'); await until(() => /上期（.*结束）36 \/ 36 星/.test(main()))
+  button('逆境深塔').click(); await until(sheet)
+  const list = () => [...sheet().querySelectorAll('[aria-label=各期深境区星数] button')]
+  assert.equal(list().length, 5); assert.match(text(list()[0]), /^本期30 \/ 36/); assert.equal(list()[0].getAttribute('aria-pressed'), 'true')
+  assert.match(text(sheet()), /满星层数10 \/ 12这一期19 天后结束/); assert.doesNotMatch(text(sheet()), /最后一次记录/)
+  list()[1].click(); await later(); assert.equal(list()[1].getAttribute('aria-pressed'), 'true')
+  assert.match(text(sheet()), /深境区星数36 \/ 36满星层数12 \/ 12最后一次记录/); assert.match(text(sheet()), /第 4 层.*今汐/)
+  button('全部 6 期', sheet()).click(); await later(); assert.match(text(list()[5]), /未知$/)
+  await pick('看哪一期', '本期'); assert.equal(list()[0].getAttribute('aria-pressed'), 'true')
+})
+
+test('a tower history that fails or is empty leaves the live season alone', async t => {
+  const { cloud } = await open(t, 'combat', cloud => { cloud.routes[`GET ${ROLE}wuwa/history`] = 502 })
+  button('逆境深塔').click(); await until(sheet); await until(() => /以前各期没有读到/.test(text(sheet())))
+  assert.match(text(sheet()), /30 \/ 36/); assert.doesNotMatch(main(), /上期/); assert.ok(!sheet().querySelector('[aria-label=各期深境区星数]'))
+  cloud.routes[`GET ${ROLE}wuwa/history`] = { role_id: '100000001', server_id: SERVER, kind: 'tower', items: [], total: 0 }
+  button('重新读取', sheet()).click(); await until(() => /还没有以前各期的记录/.test(text(sheet()))); assert.match(text(sheet()), /第 4 层/)
+})
+
+test('the tower history of one account never reaches the next one', async t => {
+  const { cloud } = await open(t, 'combat'), slow = held(cloud, `GET ${ROLE}wuwa/history`, null)
+  assert.ok(slow); await until(() => /上期/.test(main()))
+  const other = cloud.snapshots['wuwa-1'].account; cloud.snapshots['wuwa-1'].account = { ...other, extra: { ...other.extra, role_id: '100000009' } }
+  button('更新显示').click(); await until(() => !/上期/.test(main())); slow.answer?.(); await later(); assert.doesNotMatch(main(), /上期/)
 })

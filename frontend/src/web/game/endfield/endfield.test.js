@@ -262,3 +262,15 @@ test('a code that cannot be copied says how to take it by hand, and an empty not
   await until(() => /还没有收藏蓝图/.test(main()))
   button('添加蓝图').click(); await until(() => sheet()); assert.match(words(sheet()), /名称和分享码必须填写/)
 })
+
+test('stars belong to the Skland character, whichever entry is selected', async t => {
+  const key = 'game-manage:cloud:endfield:user-1:acc-sk:sk-1:favorites:v1', names = () => [...operators().querySelectorAll('.role-name')].map(text)
+  const cloud = cloudOf(); cloud.snapshots['sk-1'].account.report.training.items.push({ ...cloud.snapshots['sk-1'].account.report.training.items[0], id: '', name: '编号未知的干员' })
+  await open(t, 'operators', cloud); await until(operators)
+  assert.ok(!button('收藏 编号未知的干员'))
+  button('只看收藏').click(); await until(() => /还没有收藏的角色/.test(main())); button('清除筛选').click(); await until(operators)
+  button('收藏 秋栗').click(); await later()
+  assert.ok(!sheet()); assert.equal(names()[0], '秋栗'); assert.deepEqual(JSON.parse(localStorage.getItem(key)), ['op-10'])
+  button('秋栗，查看配装').click(); await until(() => sheet() && button('已收藏', sheet())); button('已收藏', sheet()).click(); await later()
+  assert.ok(button('收藏', sheet())); assert.deepEqual(JSON.parse(localStorage.getItem(key)), [])
+})

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { list, stamp, value } from '../../../wuwa-display.js'
+import { list, value } from '../../../wuwa-display.js'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import StarBar from '../progress/StarBar.vue'
 import TeamList from './TeamList.vue'
@@ -13,7 +13,7 @@ const areaName = (area, index) => area.area_name || `区域 ${index + 1}`
 <template>
   <p v-if="data?.is_unlock === false" class="text-muted-foreground">尚未解锁。</p>
   <div v-else class="flex flex-col gap-5">
-    <div class="flex flex-wrap items-center justify-between gap-2"><ToggleGroup :model-value="chosen" type="single" aria-label="深塔分区" @update:model-value="next => { if (next) chosen = next }"><ToggleGroupItem v-for="row in zones" :key="row.difficulty" :value="String(row.difficulty)">{{ row.difficulty_name || `分区 ${row.difficulty}` }}</ToggleGroupItem></ToggleGroup><p v-if="data?.season_end_at" class="text-muted-foreground text-[13px]">到北京时间 {{ stamp(data.season_end_at) }}</p></div>
+    <ToggleGroup :model-value="chosen" type="single" aria-label="深塔分区" @update:model-value="next => { if (next) chosen = next }"><ToggleGroupItem v-for="row in zones" :key="row.difficulty" :value="String(row.difficulty)">{{ row.difficulty_name || `分区 ${row.difficulty}` }}</ToggleGroupItem></ToggleGroup>
     <p v-if="!zone" class="text-muted-foreground border-y py-4">来源没有提供这个分区的记录。</p>
     <template v-else>
       <p v-if="lacksCaps(zone)" class="text-muted-foreground text-[13px]">来源没有提供部分楼层的星数上限，这些楼层只写已得星数。</p>
