@@ -85,7 +85,7 @@ const statusRows = computed(() => {
   <div :class="'line-' + id">
     <header ref="head" class="page-head on-art relative isolate overflow-hidden bg-[#0b0e12]">
       <Picture :candidates="[heroArt(id)]" class="absolute inset-0 size-full object-cover max-md:h-[72%]" :class="POSITIONS[id]" eager />
-      <Picture v-if="id === 'wuthering_waves'" :candidates="[newestFull]" class="absolute top-2 right-[min(7%,calc(47%-34rem))] h-[53rem] max-w-none max-md:top-3 max-md:-right-[4%] max-md:h-auto max-md:w-[108%]" eager />
+      <Picture v-if="id === 'wuthering_waves'" :candidates="[newestFull]" class="absolute top-2 right-[7%] h-[53rem] max-w-none max-md:top-3 max-md:-right-[4%] max-md:h-auto max-md:w-[108%]" eager />
       <div class="absolute inset-0 bg-[linear-gradient(0deg,rgb(var(--shade)/0.94),rgb(var(--shade)/0.3)_34%,transparent_60%),linear-gradient(90deg,rgb(var(--shade)/0.92),rgb(var(--shade)/0.62)_36%,transparent_68%)] max-md:bg-[linear-gradient(0deg,rgb(var(--shade))_30%,rgb(var(--shade)/0.74)_58%,transparent_88%)]" />
       <div class="wrap relative flex min-h-[20rem] flex-col justify-center gap-5 py-7 max-md:gap-4 max-md:pt-40 max-md:pb-5">
         <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 md:contents">
