@@ -1,16 +1,28 @@
 import { createApp, nextTick } from 'vue'
 import AccountSheet from './AccountSheet.vue'
+import AchievementsSheet from './AchievementsSheet.vue'
+import AreasSheet from './AreasSheet.vue'
 import CalendarSheet from './CalendarSheet.vue'
+import CarsSheet from './CarsSheet.vue'
+import ChallengesSheet from './ChallengesSheet.vue'
+import CombatSheet from './CombatSheet.vue'
 import GuideSheet from './GuideSheet.vue'
 import HelpSheet from './HelpSheet.vue'
+import HousesSheet from './HousesSheet.vue'
+import IncomeSheet from './IncomeSheet.vue'
+import LandsSheet from './LandsSheet.vue'
+import MedalsSheet from './MedalsSheet.vue'
 import NewsSheet from './NewsSheet.vue'
 import NoticeSheet from './NoticeSheet.vue'
 import OverviewSheet from './OverviewSheet.vue'
 import PlanSheet from './PlanSheet.vue'
 import PullsSheet from './PullsSheet.vue'
+import RegionsSheet from './RegionsSheet.vue'
 import RoleSheet from './RoleSheet.vue'
 import RosterSheet from './RosterSheet.vue'
+import ShipSheet from './ShipSheet.vue'
 import SummarySheet from './SummarySheet.vue'
+import TeamsSheet from './TeamsSheet.vue'
 import TrialSheet from './TrialSheet.vue'
 import { GAMES } from './games.js'
 import { createPictures } from './pictures.js'
@@ -20,7 +32,8 @@ import '@fontsource/noto-sans-sc/700.css'
 import '@fontsource/noto-sans-sc/900.css'
 import './sheet.css'
 
-const SHEETS = { account: AccountSheet, calendar: CalendarSheet, guide: GuideSheet, help: HelpSheet, news: NewsSheet, overview: OverviewSheet, plan: PlanSheet, pulls: PullsSheet, role: RoleSheet, roster: RosterSheet, summary: SummarySheet, tip: NoticeSheet, trial: TrialSheet }
+const SHEETS = { account: AccountSheet, calendar: CalendarSheet, guide: GuideSheet, help: HelpSheet, news: NewsSheet, overview: OverviewSheet, plan: PlanSheet, pulls: PullsSheet, role: RoleSheet, roster: RosterSheet, summary: SummarySheet, tip: NoticeSheet, trial: TrialSheet,
+  lands: LandsSheet, combat: CombatSheet, income: IncomeSheet, areas: AreasSheet, achievements: AchievementsSheet, houses: HousesSheet, cars: CarsSheet, teams: TeamsSheet, regions: RegionsSheet, challenges: ChallengesSheet, ship: ShipSheet, medals: MedalsSheet }
 const INTERNAL_NAME = /角色[ \t]*\d{3,}|共鸣者[ \t]*\d{3,}|角色\/弧盘|fork_[a-z_]+|CHARACTER_[A-Z_]+|char_\d+_[a-z]+/g
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
 let app = null

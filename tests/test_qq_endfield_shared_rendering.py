@@ -15,36 +15,36 @@ from tests.test_qq_endfield_challenges import setup, stored, synthetic_challenge
 
 NOW = datetime.fromisoformat('2026-10-15T12:00:00+08:00')
 
-@pytest.mark.parametrize('command,cap', [('exploration','exploration'),('ship','ship'),('honor','honor')])
-def test_profile_commands_forward_shared_report_and_zero_without_scope_identifiers(command, cap):
-    query=CachedQuery();payload=synthetic_account(35)
+def medals(count):
+    return {'count':count,'medals':[{'level':1,'achievementData':{'id':f'PRIVATE_MEDAL_{i}','name':f'奖章{i}','cateName':f'类别{i//2}'}} for i in range(count)]}
+
+
+@pytest.mark.parametrize('command,kind', [('exploration','regions'),('ship','ship'),('honor','medals')])
+def test_profile_commands_send_only_what_is_shown_and_zero_without_scope_identifiers(command, kind):
+    query=CachedQuery();payload=synthetic_account(35);payload['achievements']=medals(34);payload['availability']['honor']=True
     payload['base']['role_id']='123456789';payload['uid']='PRIVATE_SOURCE_ID';payload['token']='PRIVATE_TOKEN'
     query.add('endfield','skland','scope-account',{'account':payload},role='internal-role-uuid')
     context={};service(query).query(IDENTITY,command,'endfield',image_context=context)
-    snapshot=context['render_snapshot'];assert snapshot['kind']=='game_snapshot'
-    panel=next(panel for panel in snapshot['display_data']['panels'] if panel['capability']==cap)
-    data=panel['snapshot']['payload'];assert data['report']['overview']['stamina']['current']==0
-    assert len(data['report']['training']['items'])==35
-    assert data['report']['training']['summary']['listed_count']==35
-    assert data['report']['training']['summary']['rarity_counts']=={'6':12,'5':23}
-    assert 'PRIVATE_' not in json.dumps(snapshot) and '123456789' not in json.dumps(snapshot)
+    snapshot=context['render_snapshot'];assert snapshot['kind']==kind
+    data=snapshot['display_data'];text=json.dumps(data,ensure_ascii=False)
+    if kind=='regions':assert data['hero']['value']=='28' and data['rows'][0]['sums'][1]=={'value':'0','total':'/ 8'}
+    elif kind=='ship':
+        assert (data['hero']['value'],data['hero']['label'])==('1','心情偏低') and data['rooms'][0]['people'][0]['value']=='0%'
+        assert '1200' not in text and '8500' not in text
+    else:assert data['hero']['value']=='34' and len(data['rows'])==16 and data['more']=='其余 18 枚没有列出。'
+    for private in ('PRIVATE_','123456789','char_0','internal-role','domain01','settlement01','room01','area01'):assert private not in json.dumps(snapshot)
     assert context['grants'][0][0].role_id=='internal-role-uuid'
     assert validate_snapshot(snapshot)==snapshot
 
 
-@pytest.mark.parametrize('command,cap',[('exploration','exploration')])
-def test_regions_projection_preserves_all_collection_labels_keys_zero_and_known_summary(command,cap):
+def test_regions_picture_keeps_all_collection_labels_and_zero():
     query=CachedQuery();query.add('endfield','skland','scope-account',{'account':synthetic_account(3)})
-    context={};service(query).query(IDENTITY,command,'endfield',image_context=context)
-    panel=next(panel for panel in context['render_snapshot']['display_data']['panels'] if panel['capability']==cap)
-    report=panel['snapshot']['payload']['report']['regions']
-    assert report['summary']=={'region_count':2,'settlement_count':1}
-    collections=report['items'][0]['areas'][0]['collections']
-    assert [(item['key'],item['label']) for item in collections]==[('chests','宝箱'),('puzzles','醚质'),('blackboxes','协议采录桩'),('equipment_chests','装备制造模板'),('pieces','维修灵感点')]
-    assert collections[1]['current']==0 and collections[1]['remaining']==8
-    assert collections[2]['current'] is None and collections[2]['remaining'] is None
-    assert collections[4]['remaining']==0
-    assert 'source_url' not in panel['snapshot']['payload']['report']['ship']['conversion_model']
+    context={};service(query).query(IDENTITY,'exploration','endfield',image_context=context)
+    rows=context['render_snapshot']['display_data']['rows']
+    assert [(row['name'],len(row['bases'])) for row in rows]==[('四号谷地',1),('武陵',0)]
+    assert rows[0]['kinds']==['宝箱','醚质','协议采录桩','装备制造模板','维修灵感点']
+    # What is left to find: 0 of 8 leaves 8, 6 of 6 is complete, a missing number stays unknown.
+    assert rows[0]['areas'][0]['cells']==['12','8','未知','未知','收齐']
 
 
 def test_named_operator_detail_forwards_existing_cache_and_independent_time(tmp_path):
@@ -58,19 +58,16 @@ def test_named_operator_detail_forwards_existing_cache_and_independent_time(tmp_
     assert query.refreshes==[] and not bundle.private_root.exists()
 
 
-def test_all_challenge_categories_forward_every_returned_week_and_independent_times(tmp_path):
+def test_all_challenge_categories_are_shown_with_independent_times(tmp_path):
     values=synthetic_challenges();week=values['war']['records'][0]['weeks'][0]
     values['war']['records'][0]['weeks']=[{**deepcopy(week),'name':f'周次{i}'} for i in range(40)]
     query,scope,grant=setup(values=values)
     context={};service(query).query(IDENTITY,'combat','endfield',image_context=context)
-    panel=context['render_snapshot']['display_data']['panels'][0]
-    assert panel['capability']=='combat'
-    reports=panel['snapshot']['payload']['reports']
-    assert [report['kind'] for report in reports]==['war','monument','crisis']
-    assert len(reports[0]['records'][0]['weeks'])==40
-    assert [report['fetched_at'] for report in reports]==[value['fetched_at'] for value in values.values()]
-    assert reports[1]['stale'] is True and reports[2]['summary']['highest']==0
-    assert 'RAW_ERROR_MUST_NOT_LEAK' not in json.dumps(reports)
+    snapshot=context['render_snapshot'];data=snapshot['display_data'];assert snapshot['kind']=='challenges'
+    assert [week['name'] for week in data['war']['weeks']]==[f'周次{i}' for i in range(4)] and '另有 36 周没有列出' in ''.join(data['notes'])
+    assert [data[kind]['text'] for kind in ('war','monument','crisis')]==['10月14日 的数据','10月14日 10:30 的数据','10月14日 的数据']
+    assert '影拓丰碑最近一次读取失败' in ''.join(data['notes']) and data['crisis']['figures'][0]['value']=='0'
+    assert 'RAW_ERROR_MUST_NOT_LEAK' not in json.dumps(data)
 
 
 def test_gacha_keeps_all_seventeen_returned_pools_and_history_rows():
@@ -122,7 +119,7 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
     if command=='roles_icon':
         scoped._service._operator_cache['c1']['operator']['skills'][0]['icon_url']=skill_icon
     payload=synthetic_account(35);payload['operators'][0].update(id='c1',name='佩丽卡');payload['operators'][1]['name']='祀'
-    payload['achievements']={'count':34,'medals':[{'level':1,'achievementData':{'id':f'm{i}','name':f'奖章{i}','cateName':f'类别{i//2}'}} for i in range(34)]};payload['availability']['honor']=True
+    payload['achievements']=medals(34);payload['availability']['honor']=True
     query.data[('sk','account')]=QueryResult(payload,NOW.isoformat(),'ok',None)
     gacha=synthetic_gacha();gacha['schema_version']=1;sample=gacha['pools'][0]
     gacha['pools']=[{**deepcopy(sample),'key':f'pool-{i}','label':f'合成池{i}'} for i in range(17)]
@@ -138,8 +135,7 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
     with svc.bindings.store.connect(write=True) as db:db.execute("INSERT INTO users(user_id,username,password_hash) VALUES('u','fixture','fixture')")
     svc.bindings.redeem_link_code(identity,svc.bindings.create_link_code(Principal('u',False))['code'],'fixture-binding')
     renderer=svc.render_queue.renderer
-    # The roster, one operator and the pulls have the redesigned page, the others still the former one.
-    root='.qq-sheet' if command in ('roster','roles','roles_icon','gacha') else '.lab-sheet'
+    root='.qq-sheet'  # every command of 终末地 has the redesigned page
     captured=[];original=Page.evaluate
     async def evaluate(page,expression,*args,**kwargs):
         value=await original(page,expression,*args,**kwargs)
@@ -157,23 +153,12 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
                         tiles:[document.querySelectorAll('.qq-sheet .rc > .tile').length,document.querySelectorAll('.qq-sheet .rs > .rw').length],
                         levels:[...document.querySelectorAll('.qq-sheet .sk > div')].map(element => ({
                             images:element.querySelectorAll('img').length,level:element.querySelector('.num').innerText,name:element.querySelector('p').innerText})),
-                        skills:[...document.querySelectorAll('.skill-art')].map(element => ({
-                            artwork:box(element.querySelector('.endfield-artwork')),
-                            level:box(element.querySelector('.skill-level')),
-                            level_font:getComputedStyle(element.querySelector('.skill-level')).fontSize,
-                            images:element.querySelectorAll('img').length,
-                        })),
                         pulls:{pools:[...document.querySelectorAll('.qq-sheet .go.dr p b')].map(element => element.innerText),tiles:document.querySelectorAll('.qq-sheet .rc > .tile').length,
                             rows:[...document.querySelectorAll('.qq-sheet .rl > div')].map(element => ({value:element.querySelector('.v').innerText.replace(/\\s+/g,''),unknown:element.querySelector('.bar').classList.contains('un'),width:element.querySelector('.bar').getBoundingClientRect().width}))},
-                        ticks:[...document.querySelectorAll(':is(#render-content, .ov-ef-combat) :is(h2,h3)')].filter(element => getComputedStyle(element,'::before').content.includes('counter(ef-block')).map(element => element.innerText),
-                        tick_titles:[...document.querySelectorAll(':is(#render-content, .ov-ef-combat) h3')].filter(element => getComputedStyle(element,'::before').content.includes('counter(ef-block')).map(element => element.innerText),
-                        ov_sections:[...document.querySelectorAll('.ef-op-weapon-cap, .ov-section-title')].map(element => (element.querySelector('.ov-title-text') || element.querySelector('span:last-child'))?.innerText?.trim() || element.innerText.trim()),
-                        phases:[...document.querySelectorAll('.ef-phases .stack-bar > i')].map(element => getComputedStyle(element).backgroundColor),
-                        cards:[...document.querySelectorAll('.ef-roster .ef-operator')].map(element => ({card:box(element),art:box(element.querySelector('.ef-avatar')),
-                            portrait:!!element.querySelector('.endfield-artwork.is-portrait'),rarity:element.querySelector('.role-rarity')?.innerText})),
-                        regions:[...document.querySelectorAll('.ef-region')].map(element => ({totals:element.querySelectorAll('.ef-totals > li').length,
-                            details:element.querySelectorAll('.ef-settlement, .ef-subsection, .ring-gauge').length})),
-                        unknown_notes:[...document.querySelectorAll('.ef-resident .unknown-meter')].map(box),
+                        regions:[...document.querySelectorAll('.qq-sheet table.tb')].map(element => [element.querySelectorAll('tr').length,element.querySelectorAll('tr:last-child td').length]),
+                        people:[...document.querySelectorAll('.qq-sheet .op > div')].map(element => [element.classList.contains('low'),element.querySelector('h4').innerText.replace(/\\s+/g,' ')]),
+                        medals:[document.querySelectorAll('.qq-sheet .cat > div').length,document.querySelectorAll('.qq-sheet .md > div').length],
+                        stages:[...document.querySelectorAll('.qq-sheet .d3 > span')].map(element => element.className),
                     };
                 }""")})
         return value
@@ -208,8 +193,10 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
             assert '合成干员34' in text and '35 名干员' in text
             # The six highest are large, all others follow small: nobody is left out.
             assert layout['tiles']==[6,29]
-        # The image is an icon wall: every medal name, no per-medal category text.
-        elif command=='honor':assert '奖章0' in text and '奖章33' in text and '类别16' not in text
+        # The eight largest categories and the rest together, then the sixteen newest medals.
+        elif command=='honor':
+            assert layout['medals']==[9,16] and '奖章0' in text and '奖章15' in text and '奖章16' not in text
+            assert '其余分类' in text and '其余 18 枚没有列出' in text
         elif command=='gacha':
             assert all(f'合成池{i}' in text for i in range(17)) and '更早的 36 个没有列出' in text
             pulls=captured[-1]['layout']['pulls']
@@ -218,23 +205,23 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
             assert all(row['value']=='58抽' and row['unknown'] and row['width']>=200 for row in pulls['rows'])
             assert text.count('至少已垫')==17 and '10月14日' in text
         elif command=='combat':
-            assert all(label+'观测时间' in text for label in ('战争','丰碑','危机'))
-            assert layout['ticks'][:3]==['战争 · 挑战记录','合成赛季','已有荣誉'] and '已有荣誉' in layout['tick_titles']
-            assert all(moment in text for moment in ('2026-10-14 09:30','2026-10-14 10:30','2026-10-14 11:30'))
-            assert '已有资料待更新' in text
+            assert layout['headings'][:3]==['战争回响','影拓丰碑','危机合约'] and '合成荣誉 0 星' in text
+            assert layout['stages']==['y','','u']*2
+            assert '10月14日 10:30 的数据' in text and '影拓丰碑最近一次读取失败，显示的是旧数据' in text
         elif command in ('roles','roles_icon'):
             assert '已观测详情武器' in text and '佩丽卡' in text and '已观测详情战技' in text
             assert [(row['images'],row['name']) for row in layout['levels']]==[(int(command=='roles_icon'),'已观测详情战技')]
             assert layout['headings'][:2]==['武器和技能','装备']
         elif command=='ship':
-            assert '0%' in text and '未知' in text
-            assert layout['unknown_notes'] and all(note['width']>=120 for note in layout['unknown_notes'])
+            assert [low for low,_ in layout['people']]==[True,False,False] and '0%' in layout['people'][0][1]
+            assert '信赖未知' in text and '没有安排干员' in text and '心情原始值' not in text
         elif command=='exploration':
-            assert '四号谷地' in text and '武陵' in text and '地区数 2' in text
-            assert all(label in text for label in ('宝箱','醚质','协议采录桩','装备制造模板','维修灵感点'))
-            # Region progress and collection totals only; settlements and per-area lists stay on the website.
-            assert [region['totals'] for region in layout['regions']]==[5,0] and all(region['details']==0 for region in layout['regions'])
-            assert '枢纽区据点' not in text and '剩余' not in text
+            flat=''.join(text.split())
+            assert '四号谷地' in text and '武陵' in text
+            assert all(label in flat for label in ('宝箱','醚质','协议采录桩','装备制造模板','维修灵感点'))
+            # One region has a table (head, one area, the sum), the other only says that nothing is known.
+            assert layout['regions']==[[3,6]] and '来源没有给出各区域的收集数量' in text
+            assert '枢纽区据点' in text and '12,500/30,000' in flat
         assert len(renderer._browser.contexts)==1 and renderer._a_context is renderer._browser.contexts[0]
         assert await renderer._a_page.locator('#app').inner_html()=='' and renderer._a_images=={}
         assert query.refreshes==[]

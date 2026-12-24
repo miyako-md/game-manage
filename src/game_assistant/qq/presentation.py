@@ -131,31 +131,6 @@ def help_document():
         notices=['[ ] 里的字可以换，发送时不带括号。游戏填鸣潮、异环、终末地，角色填全名。','每个群要单独绑定一次。群里查到的内容，群成员都能看到。'])
 
 
-def account_fields(game, provider, payload):
-    data = obj(payload)
-    base = obj(data.get('base')) if provider=='skland' else data
-    out = [field('昵称', base.get('name') if provider=='skland' else base.get('nickname')), field('等级', base.get('level'))]
-    for key,title in (('server_name','服务器'),('world_level','世界等级'),('active_days','活跃天数')):
-        if key in base: out.append(field(title,base[key]))
-    if game=='nte':
-        for key,title in (('tycoon_level','大亨等级'),('character_count','角色数'),('achievement_count','成就数')):
-            if key in data:out.append(field(title,data[key]))
-        for current,maximum,title in (('achievement_count','achievement_total','成就'),('house_count','house_total','房产'),('vehicle_count','vehicle_total','车辆')):
-            if current in data or maximum in data:out.append(metric_field(title,data.get(current),data.get(maximum)))
-    if game=='wuthering_waves':
-        profile=obj(obj(data.get('extra')).get('profile'))
-        for key,title in (('world_level','世界等级'),('active_days','活跃天数'),('achievement_count','成就数')):
-            if key in profile:out.append(field(title,profile[key]))
-        for key,title in (('achievement_star','成就星数'),('big_count','大信标'),('small_count','小信标')):
-            if key in profile:out.append(field(title,profile[key]))
-        for key,title in (('box_list','收集'),('treasure_box_list','宝箱'),('phantom_box_list','声骸收集')):
-            for item in rows(profile.get(key)):
-                if 'num' in item:out.append(field(title+' · '+text(item.get('name') or item.get('box_name'),22),item.get('num')))
-    if provider=='skland' and isinstance(data.get('stamina'),dict):
-        stamina=data['stamina']; out.append(metric_field('体力',stamina.get('current'),stamina.get('maximum')))
-    return out
-
-
 def role_entries(game, payload, provider=''):
     if game=='nte':return rows(obj(payload).get('entries'))
     if game=='endfield':return rows(obj(payload).get('operators')) if provider=='skland' else []
@@ -254,88 +229,6 @@ def wuwa_detail_sections(payload,asset_cache=None):
             echo_sections.append(with_image({'title':'声骸 · '+text(info.get('name')),'layout':'equipment','fields':values},image_ref(asset_cache,'wuthering_waves','echo',info.get('name'),info.get('icon_url'))))
         sections.extend(echo_sections)
     return sections
-
-
-def capability_section(game, provider, capability, snapshot,asset_cache=None):
-    data=obj(snapshot.payload)
-    fields=[]; found=[]
-    if capability in ('calabash','activities','resources','realestate','vehicles','teams'):
-        from .extras import extra_section
-        section=extra_section(game,capability,snapshot.payload)
-        if section is not None:
-            section['title']=label(game,provider)+' · '+LABELS[capability]
-            section['layout']='stats' if capability=='calabash' else 'rows'
-            for item in section.get('fields',[]):
-                if item['label']=='报告更新时间':item['value']=format_time(obj(data.get('current')).get('fetched_at'))
-            return section
-    if capability=='account':
-        fields=account_fields(game,provider,snapshot.payload)
-    elif capability=='stamina':
-        fields=[metric_field('体力',data.get('current'),data.get('maximum')),time_field('预计回满',data.get('expected_full_at'))]
-        if game=='nte':
-            fields += [metric_field('都市体力',data.get('city_current'),data.get('city_maximum')),field('每日活跃',data.get('daily_activity')),
-                       field('周本剩余',data.get('weekly_remaining'))]
-    elif capability=='exploration':
-        if game=='wuthering_waves':
-            for group in rows(data.get('country_groups')):
-                progress=group.get('progress')
-                metric=metric_field('探索度',progress,100);metric['value']='未知' if progress is None else text(progress)+'%'
-                found.append({'title':text(group.get('name')),'fields':[metric]})
-                for area in rows(group.get('areas')):
-                    progress=area.get('progress')
-                    metric=metric_field('探索度',progress,100);metric['value']='未知' if progress is None else text(progress)+'%'
-                    found.append({'title':text(area.get('name')),'fields':[metric]})
-        elif game=='nte':
-            for area in rows(data.get('areas')):
-                found.append({'title':text(area.get('name')),'fields':[metric_field('进度',area.get('current'),area.get('total'))]})
-                found.extend({'title':text(a.get('name')),'fields':[metric_field('进度',a.get('current'),a.get('total'))]} for a in rows(area.get('details')))
-        else:
-            for region in rows(data.get('regions')):
-                found.append({'title':text(region.get('name')), 'fields':[field('地区等级',region.get('level'))]})
-                for area in rows(region.get('levels')):
-                    af=[]
-                    for key,title in (('puzzles','解谜'),('chests','宝箱'),('equipment_chests','装备箱'),('pieces','碎片'),('blackboxes','黑箱')):
-                        counts=obj(area.get(key))
-                        if counts:af.append(metric_field(title,counts.get('count'),counts.get('total')))
-                    found.append({'title':text(area.get('name')),'fields':af})
-    elif capability=='progress':
-        if game=='nte':
-            fields=[metric_field('成就',data.get('completed'),data.get('total')),field('铜',data.get('bronze')),field('银',data.get('silver')),field('金',data.get('gold'))]
-            found=[{'title':text(item.get('name')),'fields':[metric_field('进度',item.get('current'),item.get('total'))]} for item in rows(data.get('categories'))]
-        else:
-            entries=rows(snapshot.payload) if isinstance(snapshot.payload,list) else rows(data.get('progress'))
-            found=[{'title':text(item.get('name')),'fields':[metric_field('进度',item.get('cur'),item.get('total')),time_field('刷新时间',item.get('refresh_at'))]} for item in entries]
-    elif capability=='combat' and game=='wuthering_waves':
-        for key,title in (('tower','逆境深塔'),('hologram','战术全息'),('slash','冥歌海墟')):
-            source=obj(data.get(key)); detail=obj(source.get('data'))
-            pf=[field('来源状态','可用' if source.get('state')=='ok' else '不可用'),time_field('更新时间',source.get('fetched_at'))]
-            for count_key,count_title in (('star','星数'),('max_star','总星数'),('season_end_at','周期截止')):
-                if count_key in detail:pf.append(time_field(count_title,detail[count_key]) if count_key=='season_end_at' else field(count_title,detail[count_key]))
-            found.append({'title':title,'fields':pf})
-            if key=='tower':
-                for difficulty in rows(detail.get('difficulty_list')):
-                    for area in rows(difficulty.get('tower_area_list')):
-                        found.append({'title':text(area.get('area_name') or difficulty.get('name') or '深塔分区'),
-                                      'fields':[metric_field('星数',area.get('star'),area.get('max_star'))]})
-    elif capability=='record':
-        found=[{'title':text(item.get('nickname')),'fields':[field('等级',item.get('level')),field('服务器',item.get('server_name'))]} for item in rows(data.get('cards'))]
-    elif capability in ('events','news'):
-        entries=rows(snapshot.payload) if isinstance(snapshot.payload,list) else rows(data.get('events'))
-        for item in entries:
-            pf=[time_field('截止' if capability=='events' else '发布时间',item.get('end_at') if capability=='events' else item.get('published_at'))]
-            if capability=='events':
-                pf.insert(0,time_field('开始',item.get('start_at')))
-                if item.get('start_text'):pf.append(field('开始说明',item['start_text']))
-            found.append({'title':text(item.get('title') or item.get('name')),'fields':pf})
-    if not fields and not found:fields=[field('数据','暂无数据' if snapshot.payload is None else '当前缓存没有已采集字段')]
-    return {'title':label(game,provider)+' · '+LABELS.get(capability,capability),'layout':'stats' if fields and not found else 'rows', 'fields':fields, 'rows':found}
-
-
-def snapshot_card(game, provider, capability, snapshot,asset_cache=None):
-    section=capability_section(game,provider,capability,snapshot,asset_cache)
-    notices=[metadata(snapshot)[0]['value'], '完整性：'+metadata(snapshot)[2]['value']]
-    return document('list' if section['rows'] else 'summary',game,label(game,provider)+' · '+LABELS.get(capability,capability),
-       sections=[section],notices=notices,footer='更新时间：'+format_time(snapshot.fetched_at))
 
 
 def long_document(card, requested_page=1,asset_cache=None):

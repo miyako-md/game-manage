@@ -29,11 +29,11 @@ from tests.test_qq_unified_queries import no_external_network
     ('终末地 总览', 'summary', '', 7),
     ('终末地 干员 佩丽卡', 'roles', '佩丽卡', 2),
     ('终末地 角色', 'roles', '全员练度', 1),
-    ('终末地 探索', 'exploration', '地区建设', 1),
+    ('终末地 探索', 'exploration', '探索', 1),
     ('终末地 帝江号', 'ship', '帝江号', 1),
     ('终末地 寻访战报', 'gacha', '抽卡', 2),
-    ('终末地 光荣之路', 'honor', '光荣之路', 1),
-    ('终末地 挑战', 'combat', '挑战记录', 3),
+    ('终末地 光荣之路', 'honor', '奖章', 1),
+    ('终末地 挑战', 'combat', '挑战', 3),
 ])
 async def test_endfield_commands_render_upload_and_passively_send_once(
         tmp_path, monkeypatch, raw, command, title, snapshots):
@@ -154,7 +154,7 @@ async def test_endfield_commands_render_upload_and_passively_send_once(
         assert (body['command'], body['game'], body['image_requested']) == (command, 'endfield', True)
         assert body.get('role_name') == ('佩丽卡' if raw.endswith('佩丽卡') else None)
         payload = render_calls[0][1]
-        assert payload['card']['title'] == (' ' if command == 'gacha' else ' · ').join(filter(None, ('终末地', title)))
+        assert payload['card']['title'] == (' · ' if command in ('summary', 'roles') else ' ').join(filter(None, ('终末地', title)))
         assert len(payload['snapshot_fingerprints']) == snapshots
         assert NOW in payload['snapshot_times'] or command in ('gacha', 'combat')
         if raw.endswith('佩丽卡'):
@@ -162,7 +162,7 @@ async def test_endfield_commands_render_upload_and_passively_send_once(
             assert '2026-10-14T00:00:00Z' in payload['snapshot_times']
         if command == 'combat':
             assert payload['snapshot_times'] == [value['fetched_at'] for value in synthetic_challenges().values()]
-            assert render_calls[0][1]['render_snapshot']['display_data']['panels'][0]['snapshot']['payload']['reports'][1]['stale'] is True
+            assert render_calls[0][1]['render_snapshot']['display_data']['monument']['text'] == '10月14日 10:30 的数据'
         assert sends[0] == {'msg_type': 7, 'media': {'file_info': uploads[0][1]},
                             'msg_id': 'first', 'msg_seq': 1}
 

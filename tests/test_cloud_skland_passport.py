@@ -479,7 +479,7 @@ async def test_challenge_poll_renews_once_and_qq_reads_only_the_snapshot(cloud, 
     qq = QqQueryService(SimpleNamespace(resolve_qq_identity=lambda identity:P),query,None)
     identity = QqIdentity('app','group','group','sender')
     response = qq.query(identity,'combat','endfield')
-    assert '同步赛季' in response['text'] and '最高值：0' in response['text'] and 'secret' not in response['text']
+    assert '同步赛季' in response['text'] and '历史最高：0' in response['text'] and 'secret' not in response['text']
     assert Client.calls == 2 and len(Client.challenges) == 3  # QQ read starts no upstream request.
     accounts.revoke(P,hg['account_id'])
     response = qq.query(identity,'combat','endfield')
