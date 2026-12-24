@@ -131,43 +131,6 @@ def help_document():
         notices=['[ ] 里的字可以换，发送时不带括号。游戏填鸣潮、异环、终末地，角色填全名。','每个群要单独绑定一次。群里查到的内容，群成员都能看到。'])
 
 
-def draw_plan_document(game, summary, now_ms):
-    labels = {
-        'wuthering_waves': {'limited': '活动角色', 'standard': '常驻角色或武器', 'weapon': '活动武器'},
-        'nte': {'limited': '限定角色', 'standard': '常驻角色', 'weapon': '弧盘'},
-        'endfield': {'limited': '特许干员', 'standard': '常驻干员', 'weapon': '武器申领'},
-    }[game]
-    fields = []
-    for key, label in labels.items():
-        prefix = '至少 ' if summary['uncertainPools'][key] else ''
-        fields.append(field(label, prefix + f"{summary['available'][key]:,} 抽"))
-    fields.append(field('手动校准', format_time(summary['calibratedAt'])))
-    sections = [{'title': '各池当前可抽 · 共用资源不可相加', 'fields': fields}]
-    notices = ['时间为北京时间，抽数按自定预算计算，不代表保底。']
-    target = summary['target']
-    if not target:
-        notices.append('暂无未截止目标，请到网站抽卡页设置。')
-    else:
-        # Names are user input, including possible chat markup and bidi controls.
-        name = ''.join(c for c in text(target['name']) if c.isprintable())
-        name = re.sub(r'[][<>@&]', ' ', name).strip() or '未命名目标'
-        minutes = (target['deadline'] - now_ms + 59999) // 60000
-        days, rest = divmod(minutes, 1440)
-        hours, mins = divmod(rest, 60)
-        remaining = (f'{days} 天 ' if days else '') + (f'{hours} 小时 ' if hours else '') + f'{mins} 分钟'
-        sections.append({'title': '首要目标 · ' + labels[target['pool']], 'fields': [
-            field('目标', name),
-            field('现有可分', f"{target['current']} 抽"),
-            field('含预计收入', f"{target['projected']} / {target['required']} 抽"),
-            field('预计缺口', f"{target['gap']} 抽"),
-            field('截止', format_time(target['deadline'])),
-            field('倒计时', '约 ' + remaining),
-        ]})
-        if target['uncertain']:
-            notices.append('部分余额未知，缺口只按已知资源估算。')
-    return document('summary', game, GAME_NAMES[game]+' · 抽卡规划', sections=sections, notices=notices)
-
-
 def account_fields(game, provider, payload):
     data = obj(payload)
     base = obj(data.get('base')) if provider=='skland' else data
@@ -191,78 +154,6 @@ def account_fields(game, provider, payload):
     if provider=='skland' and isinstance(data.get('stamina'),dict):
         stamina=data['stamina']; out.append(metric_field('体力',stamina.get('current'),stamina.get('maximum')))
     return out
-
-
-def gacha_document(game,provider,snapshot,asset_cache=None,*,ledger=None):
-    """NTE community window is distinct from the optional imported ledger."""
-    if game!='nte':
-        return record_gacha_document(game,provider,snapshot,asset_cache)
-    data=obj(snapshot.payload);sections=[]
-    fields=[field('统计来源','塔吉多社区 · 统计窗口内数据'),field('总抽数',data.get('total_draws')),field('出 S 数量',data.get('total_s'))]
-    if data.get('schema_version')==1 and data.get('luck_title'):fields.append(field('塔吉多近期评价',data['luck_title']))
-    code=data.get('luck_type')
-    tone='green' if type(code) is int and 1<=code<=5 else 'yellow' if type(code) is int and 6<=code<=10 else 'red' if type(code) is int and 11<=code<=15 else 'unknown'
-    sections.append({'title':'社区统计','layout':'stats','tone':tone,'fields':fields+metadata(snapshot)})
-    if snapshot.payload is not None and data.get('schema_version')!=1:
-        sections.append({'title':'社区统计格式','fields':[field('状态','格式已升级；请在网站刷新后查询')]})
-    else:
-        for pool in rows(data.get('pools')):
-            values=[field('抽数',pool.get('total_draws')),field('出 S 数量',pool.get('s_count')),field('S 级平均',pool.get('average'))]
-            if pool.get('guarantee') is not None:values.append(field('本池标尺',pool['guarantee']))
-            entries=[]
-            for detail in rows(pool.get('details')):
-                code=detail.get('lucky_type') if type(detail.get('lucky_type')) is int else None
-                color={0:'yellow',1:'green',2:'green',3:'yellow',4:'red'}.get(code,'unknown')
-                lucky={1:'超欧',2:'欧',3:'非',4:'超非'}.get(code,'')
-                draws=number(detail.get('pity'));guarantee=number(pool.get('guarantee'))
-                draws=int(draws) if draws is not None and int(draws)==draws else None
-                guarantee=int(guarantee) if guarantee is not None and int(guarantee)==guarantee and guarantee>0 else None
-                obtained=detail.get('obtained_at')
-                # NTE source strings without a zone are explicitly Beijing.
-                if isinstance(obtained,str) and re.fullmatch(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?',obtained):obtained=obtained.replace(' ','T')+'+08:00'
-                item={'title':text(detail.get('name') or detail.get('item_id')),'fields':[field('本次出 S 抽数',draws),time_field('获取时间',obtained)],
-                      'gacha':{'draws':draws,'guarantee':guarantee,'lucky_type':code,'color':color,'lucky_text':lucky}}
-                ref=image_ref(asset_cache,game,'role',detail.get('item_id')) or image_ref(asset_cache,game,'weapon',detail.get('item_id'))
-                with_image(item,ref)
-                entries.append(item)
-            sections.append({'title':text(pool.get('name') or '未命名卡池'),'layout':'gacha','fields':values,'rows':entries})
-    if ledger is None:
-        sections.append({'title':'本人逐抽账本','fields':[field('导入状态','未导入')]})
-    else:
-        section=capability_section(game,provider,'gacha',ledger,asset_cache)
-        section['title']='本人逐抽账本';section['fields']+=metadata(ledger);sections.append(section)
-    card=document('list',game,label(game,provider)+' · 抽卡',sections=sections,footer='更新时间：'+format_time(snapshot.fetched_at))
-    card['version']=3
-    return card
-
-
-def record_gacha_document(game,provider,snapshot,asset_cache=None):
-    data=obj(snapshot.payload);sections=[]
-    sections.append({'title':'已记录抽卡','layout':'stats','fields':[field(title,data[key]) for key,title in (('total','记录数'),('gold_total','5星数量')) if key in data]+metadata(snapshot)})
-    notices=['仅展示已导入或已同步的抽卡记录。']
-    for pool in rows(data.get('pools')):
-        values=[];entries=[]
-        for key,title in (('total','记录数'),('six_star','6星'),('five_star','5星'),('free','免费抽取'),('gaps','已知记录缺口'),('pending','待同步')):
-            if key in pool:values.append(field(title,pool[key]))
-        if game=='wuthering_waves':
-            values += [field(str(rarity)+'星',count) for rarity,count in obj(pool.get('rarity_distribution')).items() if rarity in ('3','4','5','unknown')]
-            for item in rows(data.get('gold')):
-                if str(item.get('pool'))!=str(pool.get('pool')):continue
-                entries.append(with_image({'title':text(item.get('name')),'fields':[field('类型',item.get('resource_type')),time_field('获取时间',item.get('time'))]},image_ref(asset_cache,game,'role',item.get('name'))))
-        else:
-            pity=obj(pool.get('since_last_six'))
-            if pity:
-                values.append(field('距上次6星（记录边界）',('至少 ' if pity.get('status')=='lower_bound' else '')+text(pity.get('count')) if pity.get('status') in ('exact','lower_bound') else '未知'))
-            for item in rows(pool.get('history')):
-                count=text(item.get('pulls'));count=('至少 '+count) if item.get('status')=='lower_bound' else count
-                entries.append(with_image({'title':text(item.get('name')),'fields':[field('该次6星抽数',count),field('记录边界',{'exact':'记录内准确','lower_bound':'下限'}.get(item.get('status'),'未知')),time_field('获取时间',item.get('obtained_at'))]},image_ref(asset_cache,game,'role',item.get('name'))))
-        sections.append({'title':text(pool.get('label') or pool.get('name') or pool.get('key') or pool.get('pool')),'layout':'rows','fields':values,'rows':entries})
-    coverage=obj(data.get('coverage'))
-    if game=='wuthering_waves':
-        sections.append({'title':'导入范围','fields':[time_field('最早记录',coverage.get('earliest')),time_field('最新记录',coverage.get('latest')),field('完整历史','不完整' if coverage.get('complete') is False else '未知')]})
-        if number(data.get('gold_total')) is not None and data['gold_total']>len(rows(data.get('gold'))):notices.append('出货详情超过本次读取范围；仅展示最新500条，完整内容请在网站查看。')
-    if data.get('state')=='need_import':notices.append('尚未导入本人抽卡记录；请在网站导入。')
-    return document('list',game,label(game,provider)+' · 抽卡',sections=sections,notices=notices,footer='更新时间：'+format_time(snapshot.fetched_at))
 
 
 def role_entries(game, payload, provider=''):
@@ -384,15 +275,6 @@ def capability_section(game, provider, capability, snapshot,asset_cache=None):
         if game=='nte':
             fields += [metric_field('都市体力',data.get('city_current'),data.get('city_maximum')),field('每日活跃',data.get('daily_activity')),
                        field('周本剩余',data.get('weekly_remaining'))]
-    elif capability=='gacha':
-        keys=(('total_records','记录数'),('total_draws','抽取次数'),('total','记录数'),('total_s','S 数量'),('gold_total','5星数量'))
-        fields=[field(title,data[key]) for key,title in keys if key in data]
-        for pool in rows(data.get('pools')):
-            pf=[]
-            for key,title in (('total_draws','抽取次数'),('total_records','记录数'),('total_pulls','抽取次数'),('total','记录数'),('s_count','S 数量'),('six_star','6星数量')):
-                if key in pool:pf.append(field(title,pool[key]))
-            found.append({'title':text(pool.get('name') or pool.get('label') or pool.get('pool_id')),'fields':pf[:4]})
-        if not fields:fields=[field('抽卡缓存','未知；请在网站导入本人记录')]
     elif capability=='exploration':
         if game=='wuthering_waves':
             for group in rows(data.get('country_groups')):
@@ -450,12 +332,8 @@ def capability_section(game, provider, capability, snapshot,asset_cache=None):
 
 
 def snapshot_card(game, provider, capability, snapshot,asset_cache=None):
-    if capability=='gacha':return gacha_document(game,provider,snapshot,asset_cache)
     section=capability_section(game,provider,capability,snapshot,asset_cache)
     notices=[metadata(snapshot)[0]['value'], '完整性：'+metadata(snapshot)[2]['value']]
-    if capability=='gacha':
-        notices.append('仅代表已采集或已导入记录；不推算保底、评分或排名。')
-        if obj(snapshot.payload).get('state')=='need_import':notices.append('尚未导入本人抽卡记录；请在网站导入。')
     return document('list' if section['rows'] else 'summary',game,label(game,provider)+' · '+LABELS.get(capability,capability),
        sections=[section],notices=notices,footer='更新时间：'+format_time(snapshot.fetched_at))
 

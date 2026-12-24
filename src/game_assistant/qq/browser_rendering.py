@@ -23,7 +23,7 @@ from .rendering import SummaryRenderer, RenderingUnavailable, RenderingPageUnava
 from .a_rendering import AImageRenderer, SHEET_PAGE
 
 ORIGIN = 'https://render.invalid'
-KINDS = frozenset(('calendar', 'wuwa_role', 'nte_role', 'wuwa_gacha', 'nte_gacha','game_snapshot','notice','guide','overview','help','summary','news','account','tip','role','roster'))
+KINDS = frozenset(('calendar', 'wuwa_role', 'nte_role', 'wuwa_gacha', 'nte_gacha','game_snapshot','notice','guide','overview','help','summary','news','account','tip','role','roster','pulls','plan','trial'))
 UPLOAD_TARGET_BYTES = 256 * 1024
 PAGE_WIDTH = 720
 PAGE_MAX_HEIGHT = 1440
@@ -75,9 +75,10 @@ def validate_snapshot(value):
     try: datetime.fromisoformat(value['as_of'])
     except ValueError: raise RenderingUnavailable('qq_browser_invalid_snapshot') from None
     if not isinstance(value['display_data'], dict): raise RenderingUnavailable('qq_browser_invalid_snapshot')
+    from . import draw_sheet
     expected = {'calendar':{'games','snapshots'},'wuwa_role':{'detail','fetched_at'},'nte_role':{'snapshot'},'wuwa_gacha':{'archive'},'nte_gacha':{'snapshot','ledger','roles'},'game_snapshot':{'panels','notices'},'notice':{'title','sections','notices'},'guide':{'guide'},**dict.fromkeys(('overview','summary'),{'cards','missing','games','snapshots'}),'news':{'sources','articles','limit'},'account':{'grants','reason','steps','footer'},
         'tip':{'title','reason','look','steps','lines','also','rows','footer','portrait_url'},'help':{'sections','portrait_url'},
-        'role':{'entry','detail','source','observed','form','art','guide','fallback_url'},'roster':{'entries','source','command'}}
+        'role':{'entry','detail','source','observed','form','art','guide','fallback_url'},'roster':{'entries','source','command'},**{kind:set(shape) for kind,shape in draw_sheet.SHAPES.items()}}
     if set(value['display_data']) != expected[value['kind']]: raise RenderingUnavailable('qq_browser_invalid_snapshot')
     count = 0
     from .render_snapshot import CALENDAR_SHEET, VERSION, ROLE, GACHA, DISPLAY_FIELDS, PANEL_CAPS, PROVIDERS, panel_payload
@@ -107,13 +108,14 @@ def validate_snapshot(value):
             if not isinstance(row,dict) or set(row)!={'payload','fetched_at','state','complete','stale'}:raise RenderingUnavailable('qq_browser_invalid_snapshot')
             if type(row['stale']) is not bool or row['complete'] is not None and type(row['complete']) is not bool or not isinstance(row['state'],str) or row['fetched_at'] is not None and not isinstance(row['fetched_at'],str):raise RenderingUnavailable('qq_browser_invalid_snapshot')
             if panel_payload(game,provider,cap,row['payload'])!=row['payload']:raise RenderingUnavailable('qq_browser_private_field')
-    if value['kind'] in ('overview','summary','news','account','tip','role','roster'):
+    if value['kind'] in ('overview','summary','news','account','tip','role','roster',*draw_sheet.SHAPES):
         # These are built field by field; anything else in them did not come from there.
         from . import account_view, news, role_sheet, tips
         from .overview import clean_card, clean_missing
         data=value['display_data']
         try:
-            if value['kind'] in ('role','roster'):known=value['game']!='all' and (role_sheet.clean if value['kind']=='role' else role_sheet.clean_roster)(data)==data
+            if value['kind'] in draw_sheet.SHAPES:known=value['game']!='all' and draw_sheet.clean(value['kind'],data)==data
+            elif value['kind'] in ('role','roster'):known=value['game']!='all' and (role_sheet.clean if value['kind']=='role' else role_sheet.clean_roster)(data)==data
             elif value['kind'] in ('news','account','tip'):known={'news':news,'account':account_view,'tip':tips}[value['kind']].clean(data)==data
             else:known=len(data['cards'])<=(3 if value['kind']=='overview' else 1) and [clean_card(card) for card in data['cards']]==data['cards'] and clean_missing(data['missing'])==data['missing']
         except (KeyError,TypeError,AttributeError,ValueError):raise RenderingUnavailable('qq_browser_invalid_snapshot') from None
@@ -132,7 +134,7 @@ def validate_snapshot(value):
         strings(freshness['lines'])
         if len(freshness['lines'])>4 or any(len(line)>120 for line in freshness['lines']):raise RenderingUnavailable('qq_browser_data_limit')
     from . import account_view, news, overview, role_sheet, tips
-    own_fields={'role':role_sheet,'roster':role_sheet,'overview':overview,'summary':overview,'news':news,'account':account_view,'tip':tips}.get(value['kind'])
+    own_fields={'role':role_sheet,'roster':role_sheet,'overview':overview,'summary':overview,'news':news,'account':account_view,'tip':tips,**dict.fromkeys(draw_sheet.SHAPES,draw_sheet)}.get(value['kind'])
     sheet_fields=own_fields.FIELDS if own_fields else frozenset(('syntax','text','lines','portrait_url')) if value['kind']=='help' else frozenset()
     display_keys=sheet_fields|CALENDAR_SHEET|VERSION|ROLE|GACHA|DISPLAY_FIELDS|guide_fields|frozenset('games snapshots game_id display_name events payload fetched_at state complete stale detail snapshot archive ledger roles wuthering_waves nte endfield all 0 1 2 3 4 5 6 S A B unknown panels game provider capability notices sections items 轻波级 巨浪级 怒涛级 海啸级'.split())
     def inspect(node, depth=0):

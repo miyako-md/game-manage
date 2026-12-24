@@ -72,7 +72,7 @@ def test_original_article_links_stay_exact_without_allowing_private_urls():
 @pytest.mark.parametrize('game,provider,cap,payload',[
  ('nte','tajiduo','progress',{'schema_version':1,'completed':0,'total':100,'gold':None}),
  ('wuthering_waves','kuro','exploration',{'country_groups':[{'name':'区域','progress':None}]}),
- ('endfield','hypergryph','gacha',{'schema_version':1,'total':0,'complete':False,'pools':[]}),
+ ('endfield','hypergryph','gacha',{'schema_version':1,'total':3,'complete':False,'pools':[{'key':'E_CharacterGachaPoolType_Standard','label':'基础寻访','total':3,'six_star':0}]}),
  ('wuthering_waves','kuro','roles',[{'role_id':1304,'name':'今汐','level':0}]),
 ])
 def test_cached_data_commands_emit_component_panel_without_detail_fetch(game,provider,cap,payload):
@@ -82,6 +82,7 @@ def test_cached_data_commands_emit_component_panel_without_detail_fetch(game,pro
     value=context['render_snapshot']
     assert context['shared_required'] is True
     if cap=='roles':assert value['kind']=='roster' and value['display_data']['entries']
+    elif cap=='gacha':assert value['kind']=='pulls' and [pool['name'] for pool in value['display_data']['pools']]==['基础寻访']
     else:assert value['kind']=='game_snapshot' and value['display_data']['panels'][0]['capability']==cap
     assert 'private-account' not in json.dumps(value)
     assert 'text' in reply

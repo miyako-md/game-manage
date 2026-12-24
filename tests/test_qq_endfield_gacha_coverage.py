@@ -7,9 +7,9 @@ from game_assistant.accounts.models import QueryResult
 from game_assistant.endfield_gacha import _pool_summary
 from game_assistant.endfield_reports import build_gacha_report
 from game_assistant.qq.cards import card_to_text
-from game_assistant.qq.endfield_presentation import gacha_document, operator_document
+from game_assistant.qq.endfield_presentation import operator_document
 from game_assistant.qq.presentation import long_document
-from tests.test_qq_endfield_reports import snapshot, synthetic_account
+from tests.test_qq_endfield_reports import pulls, snapshot, synthetic_account
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service, no_external_network
 
 
@@ -48,44 +48,36 @@ def test_old_snapshots_keep_unknown_rarity_and_unknown_limit_without_losing_zero
     assert unknown['history_total'] is unknown['history_truncated'] is None
 
 
-def _coverage(card):
-    stats=next(section['rows'] for section in card['sections'] if section.get('category')=='ef_gacha_pools')
-    detail={section['title'].removesuffix(' · 最近 6 星'):len(section['rows']) for section in card['sections'] if section.get('category')=='ef_gacha_pool'}
-    for row in stats:
-        coverage=next(field['value'] for field in row['fields'] if field['label']=='6 星覆盖')
-        assert coverage.startswith('本图 '+str(detail.get(row['title'],0))+' / 报告 50 / 账本 60')
-        assert len(row['fields'])==8
-    return stats,detail
+def _sections(card):
+    return {section['title']:section['fields'] for section in card['sections']}
 
 
-def test_single_pool_preserves_all_report_history_and_states_earlier_omission():
-    card=long_document(gacha_document(snapshot(stress_gacha(1))))
-    stats,detail=_coverage(card)
-    assert list(detail.values())==[50]
-    assert '报告上限 50' in stats[0]['fields'][-1]['value'] and '有省略' in stats[0]['fields'][-1]['value']
-    assert any('完整逐抽' in notice for notice in card['notices'])
-    assert '合成轮换1' in str(card) and '其他或未知 1' in str(card)
+def test_a_long_history_lists_the_newest_fifteen_and_counts_the_rest():
+    card=long_document(pulls(snapshot(stress_gacha(1))))
+    sections=_sections(card);listed=sections['六星记录，从新到旧']
+    assert len(listed)==15 and listed[0]
+    assert '至少 50 抽' in listed[0]['value'] and '51 抽' in listed[1]['value'] and '10月14日' in listed[0]['value']
+    # 60 are recorded, and the ledger itself keeps the newest 50 of them.
+    assert any('更早的 45 个没有列出' in notice for notice in card['notices'])
+    assert sections['其他卡池'][0]['value'].endswith('共 3000 抽，六星 60 个')
 
 
-def test_six_pool_long_card_keeps_every_stat_and_fair_counts():
+def test_every_pool_keeps_its_totals_beside_the_shared_list():
     query=CachedQuery();query.add('endfield','hypergryph','hg',{'gacha':stress_gacha()})
     context={};service(query).query(IDENTITY,'gacha','endfield',image_context=context)
-    card=context['card'];stats,detail=_coverage(card)
-    assert len(stats)==6 and len(set(detail.values()))==1 and 0<min(detail.values())<50
-    text=card_to_text(card)
+    card=context['card'];sections=_sections(card);text=card_to_text(card)
+    assert len(sections['其他卡池'])==6 and len(sections['六星记录，从新到旧'])==15
     for index in range(6):
-        assert f'合成卡池{index+1:02}' in text and f'2026-10-14 {index+8:02}:00' in text
-    assert len(text)<=1800 and '逐条明细见图片或网站' in text
+        assert f'合成卡池{index+1:02}' in text and f"{'至少' if index%2 else ''}已垫 {index} " in text
+    assert len(text)<=1800 and '更早的 345 个没有列出' in text and '3 处缺口' in text
     assert query.refreshes==[]
 
 
-def test_too_many_pools_keep_complete_stats_for_declared_subset_and_label_omission():
-    card=long_document(gacha_document(snapshot(stress_gacha(30))))
-    stats,detail=_coverage(card)
-    assert len(stats)==16 and all(len(row['fields'])==8 for row in stats)
-    assert any('卡池 16 / 30' in notice for notice in card['notices'])
-    text=card_to_text(card)
-    assert len(text)<=1800 and '文字统计 ' in text and '其余卡池' in text
+def test_many_pools_are_all_listed_and_beyond_that_counted():
+    assert len(_sections(pulls(snapshot(stress_gacha(30))))['其他卡池'])==30
+    card=long_document(pulls(snapshot(stress_gacha(43))))
+    assert len(_sections(card)['其他卡池'])==40 and any('另有 3 个卡池没有列出' in notice for notice in card['notices'])
+    assert len(card_to_text(card))<=1800
 
 
 @pytest.mark.parametrize('state',['error','never','ok'])
@@ -96,8 +88,8 @@ def test_ledger_success_time_does_not_replace_latest_cached_source_status(state)
     api._ledger_snapshot=lambda *args:QueryResult(data,'2026-10-14T00:00:00Z','ok',False)
     context={};api.query(IDENTITY,'gacha','endfield',image_context=context)
     assert context['snapshots'][0].state==state and context['snapshots'][0].fetched_at=='2026-10-14T00:00:00Z'
-    expected='最近查询成功' if state=='ok' else '同步状态未确认' if state=='never' else '最近查询失败'
-    assert expected in str(context['card'])
+    # Only a known failure is said; the time is always that of the saved records.
+    assert '记录更新于 10月14日 08:00' in str(context['card']) if state!='error' else '最近一次读取失败，记录停在 10月14日 08:00' in str(context['card'])
 
 
 def test_ledger_without_valid_source_status_is_unknown_and_does_not_request_it():
@@ -105,7 +97,7 @@ def test_ledger_without_valid_source_status_is_unknown_and_does_not_request_it()
     api=service(query);api._ledger_snapshot=lambda *args:QueryResult(stress_gacha(1),None,'ok',None)
     context={};api.query(IDENTITY,'gacha','endfield',image_context=context)
     assert context['snapshots'][0].state=='unknown' and query.reads==query.refreshes==[]
-    assert '同步状态未确认' in str(context['card'])
+    assert '没有可用的更新时间' in str(context['card'])
 
 
 def test_operator_skill_mastery_zero_is_visible_and_missing_stays_absent():
@@ -131,12 +123,11 @@ def test_banner_breakdowns_and_six_star_banner_ids_reach_the_shared_image_view()
 
 def test_weapon_rewards_and_unverified_history_are_preserved_in_image_and_text_notices():
     from game_assistant.qq.render_snapshot import game_panel
-    from game_assistant.qq.endfield_presentation import gacha_document
     payload=stress_gacha(1)
     payload['pools'][0].update(kind='weapon',gifts=1,unverified_records=10)
     row=QueryResult(payload,'2026-10-20T07:00:00+00:00','ok',None)
     projected=game_panel('endfield','hypergryph','gacha',row)['snapshot']['payload']['pools'][0]
     assert (projected['gifts'],projected['unverified_records'])==(1,10)
-    card=gacha_document(row)
-    assert any('1 条额外奖励' in notice for notice in card['notices'])
-    assert any('10 条旧武器记录' in notice for notice in card['notices'])
+    card=pulls(row)
+    assert any('1 份赠送的奖励没有算进去' in notice for notice in card['notices'])
+    assert any('10 条武器记录还没有读完' in notice for notice in card['notices'])
