@@ -388,7 +388,7 @@ def test_status_legacy_page_and_cold_role_cache_remain_actionable():
     text=service(query).query(IDENTITY,'status',page=2)['text']
     assert '9 个授权，都正常' in text and '（默认）' in text
     query.data[('0','roles')]=QueryResult(None,None,'never',None)
-    assert '暂无' in service(query).query(IDENTITY,'roles','nte')['text']
+    assert '还没有读到角色' in service(query).query(IDENTITY,'roles','nte')['text']
 
 
 def test_detail_does_not_project_scoring_credentials_or_untrusted_urls_from_source_fields():

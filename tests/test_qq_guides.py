@@ -165,14 +165,14 @@ def test_wuwa_role_without_static_entry_shows_the_live_draft_marked_for_review(r
     draft=live('1311','心','导电',NEW_POST,images=10)
     card,snapshot=reply('wuthering_waves','心',NOW,sources=GuideSources(FakeWuwa({'1311':check('1311','心','导电',[candidate(NEW_POST)],draft)})))
     guide=guide_of(snapshot)
-    assert guide['freshness']['mark']=='自动提炼·待校对' and snapshot['title'].endswith('心 · 自动提炼·待校对')
+    assert guide['freshness']['mark']=='自动提炼·待校对' and snapshot['title']=='鸣潮 心 攻略' and guide['notices'][0]=='自动提炼的内容，还没有人核对过'
     assert guide['freshness']['lines']==['攻略检查于 2026-10-22 05:31','原帖至少 10 张图，可在网站攻略页「查看原帖」查看']
     assert guide['id']=='1311' and guide['asset_hints'] and len(guide['sections'])==5  # role image at least
     assert guide['sections'][4]['title']=='技能加点优先级' and guide['sections'][4]['text']==''
     assert all('待核对' in s['note'] for s in guide['sections'])
     assert not PRIVATE_KEYS&keys_of(guide)
     text=card_to_text(card)
-    assert '自动提炼·待校对' in text and '未经人工核对' in text
+    assert '自动提炼的内容，还没有人核对过' in text
 
 def test_wuwa_role_without_static_entry_and_a_reviewed_extraction_is_not_marked_as_draft(roster):
     reviewed=live('1311','心','导电',NEW_POST,status='reviewed')
@@ -192,7 +192,7 @@ def test_live_matching_requires_exact_registered_source(roster):
     def match(row):
         return guide_fit('wuthering_waves',row,[dict(name=name) for name in ['心','千咲','穗穗']])
     card,snapshot=reply('wuthering_waves','心',NOW,sources=sources,match=match)
-    assert '2026-10-01' in card_to_text(card)
+    assert '2026年10月1日 核对' in card_to_text(card)
     assert '心 + 千咲 + 穗穗' in guide_of(snapshot)['suggestion']
     guide['fingerprint']='0'*64
     assert 'suggestion' not in guide_of(reply('wuthering_waves','心',NOW,sources=sources,match=match)[1])
@@ -221,7 +221,7 @@ def test_nte_guide_overlays_summary_change_check_time_and_source_images():
     guide=guide_of(snapshot)
     assert guide['sections']==guide_of(reply('nte','安魂曲',NOW)[1])['sections']
     assert guide['freshness']=={'mark':None,'lines':['原帖有更新，摘要待复核','攻略检查于 2026-10-22 06:00','原帖共 12 张图，可在网站「原图与来源」查看',path]}
-    assert '摘要待复核' in card_to_text(card)
+    assert '原帖有更新，这里的内容还没有跟着改' in card_to_text(card)
     status[560562].update(summary_changed=False)
     guide=guide_of(reply('nte','安魂曲',NOW,sources=GuideSources(None,FakeNte(status)))[1])
     assert guide['freshness']['lines']==['攻略检查于 2026-10-22 06:00',path]
@@ -271,18 +271,21 @@ def test_endfield_guide_names_the_external_source_without_a_link():
     for row in rows:
         card,snapshot=reply('endfield',row['name'],NOW)
         assert snapshot['kind']=='guide' and validate_snapshot(snapshot)==snapshot
-        assert '培养要点' in card_to_text(card)
-        assert row['checkedAt'] in card_to_text(card)
+        year,month,day=row['checkedAt'].split('-')
+        assert f'{year}年{int(month)}月{int(day)}日 核对' in card_to_text(card)
+        # Every section reaches a block, unless the other source already names the same gear or weapons.
+        words=json.dumps(snapshot['display_data']['guide']['blocks'],ensure_ascii=False)
+        assert all(section['text'] in words or section['key'] in ('advice','weapons') for section in snapshot['display_data']['guide']['sections'])
 
 
 def test_stale_review_and_discovered_unreviewed_guide():
     from types import SimpleNamespace
     card, snapshot = reply('wuthering_waves', '散华', datetime.fromisoformat('2027-04-01T00:00:00+08:00'))
-    assert '待复核' in card_to_text(card) and '待复核' in guide_of(snapshot)['review']
+    assert '已满 90 天，可能过时' in card_to_text(card) and '待复核' in guide_of(snapshot)['review']
     source = SimpleNamespace(new_posts=lambda:[dict(role='新角色',id=900001),dict(role='黑羽',id=900002)])
     for name in ['新角色','黑羽']:
         card,snapshot=reply('nte',name,NOW,sources=GuideSources(nte=source))
-        assert ('还没有核对' if snapshot is None else '待核查') in card_to_text(card)
+        assert ('还没有核对' if snapshot is None else '新攻略，还没有核对') in card_to_text(card)
         assert snapshot is None or validate_snapshot(snapshot)==snapshot
 
 
@@ -329,7 +332,7 @@ def test_nte_discovered_supplement_matches_reviewed_post_only(monkeypatch,role,p
         return guide_fit('nte', row, [dict(name=name) for name in row['teams'][0]])
     card,snapshot=reply('nte',role,NOW,sources=source,match=match)
     guide=guide_of(validate_snapshot(snapshot))
-    assert '优先参考' in guide['suggestion'] and '补充来源' in card_to_text(card)
+    assert guide['suggestion'].startswith('你能组这一队：') and '补充来源' in card_to_text(card)
     assert next(s for s in guide['sections'] if s['key']=='teams')['sourceId']=='supplement'
     post['id']+=1
     assert 'suggestion' not in guide_of(reply('nte',role,NOW,sources=source,match=match)[1])

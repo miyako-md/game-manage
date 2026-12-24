@@ -22,6 +22,7 @@ from .internal_routes import IdentityBody
 from .rendering import RENDER_TIMING, RenderQueue, RenderingPageUnavailable, RenderingUnavailable, elapsed_ms
 from .cards import card_to_text
 from . import presentation as view
+from . import role_sheet
 from . import tips
 from . import render_snapshot as shared_view
 
@@ -154,7 +155,7 @@ class QqQueryService:
                     context['render_snapshot']=shared_view.game_snapshot(context['panels'],self.clock(),page,title=presentation_card['title'],
                         command=context['next_command'],notices=context.get('panel_notices',[])+context.get('shared_notices',presentation_card.get('notices',[])))
                 else:context['render_snapshot']=shared_view.notice_snapshot(presentation_card,self.clock(),page,command=context['next_command'])
-            if context['render_snapshot']['kind'] not in ('wuwa_role','nte_role'):
+            if context['render_snapshot']['kind'] not in ('wuwa_role','nte_role','role'):
                 context['render_snapshot']['next_command']=context['next_command']
         return {'text':card_to_text(card)}
 
@@ -569,7 +570,7 @@ class QqQueryService:
         found=[row['provider'] for row in self.query_service.accounts.list_accounts(principal) if row['game']==game and row['state']!='revoked']
         return tips.expired(game,list(dict.fromkeys(found))) if found else tips.needs_grant(game,GAME_SOURCES[game],command)
 
-    def _endfield_document(self, selected, command, context, cache, role_name=None):
+    def _endfield_document(self, selected, command, context, cache, role_name=None, page=1):
         """One picture of one source; the two sources are never joined."""
         from . import endfield_presentation as endfield
         # Shared website components carry their own coverage/state text. Legacy
@@ -612,9 +613,15 @@ class QqQueryService:
                               'operator_detail':operator,'operator_detail_id':str(basic.get('id') or ''),
                               'operator_fetched_at':detail.fetched_at if detail is not None else None,
                               'operator_stale':detail.state not in ('ok','success') if detail is not None else False}
-                        self._panel(context,row,'operator_detail',QueryResult(data,snapshot.fetched_at,snapshot.state,snapshot.complete))
+                        if context is not None and 'role' in shared_view.SHEET_KINDS:
+                            seen=detail is not None and detail.payload is not None
+                            self._character(context,'endfield',operator,role_sheet.meta(snapshot),page,observed=role_sheet.meta(detail) if seen else None)
+                        else:self._panel(context,row,'operator_detail',QueryResult(data,snapshot.fetched_at,snapshot.state,snapshot.complete))
                     return endfield.operator_document(snapshot,role_name,self.asset_cache,detail=detail,now=self.clock())
-                self._panel(context,row,command,projected)
+                if command=='roles' and snapshot.payload is None:return self._no_data('endfield','干员')
+                if command=='roles' and context is not None and 'roster' in shared_view.SHEET_KINDS:
+                    self._roster(context,'endfield',view.role_entries('endfield',snapshot.payload,'skland'),snapshot,page)
+                else:self._panel(context,row,command,projected)
                 return {'roles':endfield.training_document,'exploration':endfield.regions_document,
                         'ship':endfield.ship_document,'honor':endfield.honor_document}[command](snapshot,self.asset_cache)
             snapshot=self._snapshot(row,scope,'gacha',context,cache)
@@ -622,6 +629,15 @@ class QqQueryService:
             from game_assistant.endfield_reports import build_gacha_report
             self._panel(context,row,'gacha',QueryResult({**view.obj(snapshot.payload),'report':build_gacha_report(snapshot.payload)},snapshot.fetched_at,snapshot.state,snapshot.complete))
             return endfield.gacha_document(snapshot,self.asset_cache)
+
+    def _character(self,context,game,entry,source,page,*,detail=None,observed=None):
+        """Put the picture of one character into the context; its last line names the guide there is, if any."""
+        from .guides import guide_name
+        content=role_sheet.role_content(game,entry,source,detail=detail,observed=observed,guide=guide_name(game,entry,self.guides))
+        context['render_snapshot']=shared_view.character_snapshot(game,content,self.clock(),page,command=context['next_command'])
+
+    def _roster(self,context,game,entries,snapshot,page):
+        context['render_snapshot']=shared_view.roster_snapshot(game,role_sheet.roster_content(game,entries,role_sheet.meta(snapshot)),self.clock(),page)
 
     def _broken(self,principal,game):
         """The sources of a game whose authorization cannot be used; all of them when that cannot be told."""
@@ -712,7 +728,7 @@ class QqQueryService:
             if planning:return reply(self._draw_plan(selected,game,context,command,pool,pulls))
             if challenge:return reply(self._endfield_challenge_document(selected,context))
             if game=='endfield' and command in ('roles','exploration','ship','gacha','honor'):
-                return reply(self._endfield_document(selected,command,context,read_cache,role_name))
+                return reply(self._endfield_document(selected,command,context,read_cache,role_name,page))
             row,scope=selected[0];cap=command
             self._capture_scope(context,scope)
             snapshot=self._snapshot(row,scope,cap,context,read_cache)
@@ -729,7 +745,7 @@ class QqQueryService:
                 if context is not None:context['render_snapshot']=shared_view.gacha_snapshot(game,snapshot,self.clock(),page,ledger=ledger)
                 return reply(card)
             if cap=='roles':
-                if role_name is not None and snapshot.payload is None:return reply(self._no_data(game,'角色'))
+                if snapshot.payload is None:return reply(self._no_data(game,'角色'))
                 resolution=view.resolve_role(game,row['provider'],snapshot,role_name) if role_name is not None else None
                 card=view.role_card(game,row['provider'],snapshot,role_name,self.asset_cache,resolution=resolution,now=self.clock())
                 detail=None
@@ -756,9 +772,15 @@ class QqQueryService:
                         detail=with_assessment(detail,assessment_store,scope,game) if game=='wuthering_waves' else detail
                         self._capture_snapshot(context,scope,'assessment',detail if detail is not None else projected)
                         from ..character_search import character_id
-                        context['render_snapshot']=shared_view.role_snapshot(game,projected,self.clock(),page,detail=detail,
-                            resolved_id=character_id(resolution['entry']) if resolution is not None else None)
-                        if context['render_snapshot'] is None:
+                        chosen=character_id(resolution['entry']) if resolution is not None else None
+                        if resolution is None and 'roster' in shared_view.SHEET_KINDS:self._roster(context,game,view.role_entries(game,projected.payload),projected,page)
+                        elif resolution is not None and 'role' in shared_view.SHEET_KINDS:
+                            from ..wuwa_role_detail import role_detail_data
+                            reading=role_detail_data(detail.payload,chosen,allow_flat_missing_identity=True) if game=='wuthering_waves' and detail is not None else None
+                            self._character(context,game,resolution['entry'] if game=='wuthering_waves' else projected.payload['entries'][0],role_sheet.meta(projected),page,
+                                detail=reading,observed=role_sheet.meta(detail) if reading is not None else None)
+                        else:context['render_snapshot']=shared_view.role_snapshot(game,projected,self.clock(),page,detail=detail,resolved_id=chosen)
+                        if context.get('render_snapshot') is None:
                             self._panel(context,row,cap,projected,resolved=resolution['entry'] if resolution is not None else None)
                 return reply(card)
             if command=='gacha' and context is not None:

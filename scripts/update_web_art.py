@@ -4,8 +4,9 @@
   python scripts/update_web_art.py --write  save it
 
 Only addresses are stored: the pictures belong to the publishers and never enter this repository.
-A new character is listed with its id; add its name and crop to the manifest by hand.
+A new character is listed with its id; add its name and position (crop, or head and box) to the manifest by hand.
 """
+import gzip
 import json
 from pathlib import Path
 import re
@@ -21,7 +22,9 @@ WUWA_KINDS = {'full': ('desktop/role/lihui/', ''), 'smoke': ('desktop/role/detai
 def fetch(url):
     request = urllib.request.Request(url, headers={'User-Agent': 'game-manage-web-art/1'})
     with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read().decode('utf-8')
+        data = response.read()
+    # One of the publishers compresses its scripts without being asked to.
+    return (gzip.decompress(data) if data[:2] == b'\x1f\x8b' else data).decode('utf-8')
 
 
 def wuwa_addresses(script):
@@ -35,6 +38,46 @@ def wuwa_addresses(script):
             if path.startswith(folder) and '/' not in name and name.endswith(ending) and values.get(variable) in urls:
                 found.setdefault(name.removesuffix(ending) if ending else name, {})[kind] = urls[values[variable]]
     return found
+
+
+ENDFIELD_PAGE = 'https://endfield.hypergryph.com/'
+ENDFIELD_MEDIA = 'https://web.hycdn.cn/endfield/official-v4/_next/static/media/'
+
+
+def endfield_files():
+    """({picture name: {file name}} of the official site, the ids of its operators)."""
+    page = fetch(ENDFIELD_PAGE)
+    scripts = {('https:' + url if url.startswith('//') else url) for url in re.findall(r'(?:https?:)?//[^"\' \\]+?/_next/static/chunks/[^"\' \\]+?\.js', page)}
+    text = page + ''.join(fetch(url) for url in sorted(scripts))
+    found = {}
+    for name in re.findall(r'static/media/([\w-]+\.[0-9a-f]{8}\.(?:png|webp|jpg))', text):
+        found.setdefault(name.split('.')[0], set()).add(name)
+    return found, set(re.findall(r'operator\.content\.(\w+)\.name', text)) - {'endministrator1', 'endministrator2'}
+
+
+def size_of(url):
+    request = urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'game-manage-web-art/1'})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return int(response.headers.get('Content-Length') or 0)
+
+
+def update_endfield(roles):
+    """An address the site no longer has is replaced by the largest picture of that operator. Returns the changes."""
+    (files, operators), changed = endfield_files(), 0
+    if not files:
+        raise SystemExit('The official page has changed: no operator pictures were recognised.')
+    for name, role in roles.items():
+        if 'full' not in role or role['full'].removeprefix(ENDFIELD_MEDIA) in files.get(role['id'], ()):
+            continue
+        choices = [ENDFIELD_MEDIA + file for file in files.get(role['id'], ())]
+        if choices:
+            role['full'] = max(choices, key=size_of)
+            changed += 1
+            # head and box are pixels of the former original.
+            print(f'{name}: new picture, check head and box')
+    known = {role['id'] for role in roles.values()}
+    print(f'{changed} operator addresses changed. New operators: {", ".join(sorted(operators - known)) or "none"}')
+    return changed
 
 
 def main():
@@ -52,6 +95,7 @@ def main():
                 changed += 1
     known = {role['id'] for role in roles.values()}
     print(f'{changed} addresses changed. New characters: {", ".join(sorted(set(addresses) - known)) or "none"}')
+    changed += update_endfield(manifest['endfield']['roles'])
     if '--write' in sys.argv and changed:
         MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
 

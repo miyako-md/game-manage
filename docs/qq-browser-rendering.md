@@ -25,8 +25,8 @@ account profiles and private database files must never be placed in `dist`.
 
 `dist/render-b.html` (`frontend/src/qq-sheet/`) draws the kinds in
 `render_snapshot.SHEET_KINDS`: `calendar`, `overview` (我的), `summary` (one game),
-`news`, `account`, `tip` (every notice) and `help`; `render-a.html` draws the rest. Taking `calendar` out of that set brings its
-former picture back; the others then become a plain notice with the same facts. One page is
+`news`, `account`, `tip` (every notice), `help`, `role`, `roster` and `guide`; `render-a.html` draws the rest. Taking `calendar`,
+`role`, `roster` or `guide` out of that set brings its former picture back; the others then become a plain notice with the same facts. One page is
 open at a time: a switch closes the other page's context first. Warm-up opens
 the redesigned page. Its styles share nothing with the website or `qq-image/`.
 
@@ -54,6 +54,27 @@ the lines of `commands.REGISTRY` and reads nothing.
 from whitelisted fields only, and each module's `clean` is what `validate_snapshot`
 compares with. Covers of articles use the cache mode `event`; an article without a
 cover gets a scene of its game that no other article in the picture has.
+
+`role` and `roster` are built in `qq/role_sheet.py` from whitelisted fields; its
+`clean` functions are what `validate_snapshot` compares with. Identifiers stay out,
+except the piece IDs of 异环, which carry the shape of a drive. The score has its own
+files, `role-score.js` and `RoleScore.vue`: everything the picture says about a score
+comes from them. `guide` keeps its former content and adds `blocks`, the sections by
+subject (`guides.blocks`), with its credit and warnings; the text reply uses the same.
+
+| Character picture | Source |
+| --- | --- |
+| 鸣潮 | `wuwa-full-*`, else the card, the portrait on a ground, or only the ground |
+| 异环 | `nte-poster-*`, then the same |
+| 终末地 | `endfield-full-*`, else the official half-length portrait |
+| List | six cards (`wuwa-card-*`, `nte-card-*`, portraits of 终末地), 192-pixel avatars for the rest |
+
+`portrait.js` places each figure by `crop`, `at`, or `head` and `box` in `web_art.json`;
+`hero` overrides the rule. After adding a character, check that its face is clear of
+the name, the level and the score.
+
+At most two pictures are decoded at once (`assets.DECODING`). The page closes after 30
+images (`a_rendering.PAGE_IMAGES`), and the next render opens a fresh one.
 
 Event pictures are the cache mode `event`: at most 640 pixels, with references,
 fingerprints and files apart from the other modes. The shared host list is

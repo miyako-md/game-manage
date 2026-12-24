@@ -42,6 +42,8 @@ MAX_SOURCE_PIXELS = 4_000_000
 MAX_ARTWORK_DOWNLOAD_BYTES = 6 * 1024 * 1024
 MAX_ARTWORK_SOURCE_PIXELS = 12_000_000
 MAX_ICON_EDGE = 192
+# Pictures decoded at the same time.
+DECODING = 2
 MAX_SANITIZED_BYTES = 192 * 192 * 4 + 2048
 MAX_PORTRAIT_EDGE = 512
 MAX_PORTRAIT_BYTES = 512 * 512 * 4 + 4096
@@ -333,6 +335,8 @@ class PublicAssetCache:
         self._crop_locks = {}
         self._lock = threading.RLock()
         self._semaphore = asyncio.Semaphore(max(1, min(concurrency, 8)))
+        # Decoding is what takes memory: a large original is 48 MB of pixels.
+        self._decoding = asyncio.Semaphore(DECODING)
         self._bytes = 0
         self.prefetch_tasks=max(1,min(int(prefetch_tasks),256))
         # Downloads a reply stopped waiting for are fetched again later, one at a time and
@@ -489,8 +493,10 @@ class PublicAssetCache:
                 if deferred:
                     await self._idle.wait()
                 # Decoding and resizing a large picture must not stall the event loop.
-                png = await (asyncio.to_thread(sanitize_event_image, raw) if event else
-                             asyncio.to_thread(sanitize_image, raw, portrait=ref in self._portrait_refs, artwork=ref in self._artwork_refs))
+                async with self._decoding:
+                    png = await (asyncio.to_thread(sanitize_event_image, raw) if event else
+                                 asyncio.to_thread(sanitize_image, raw, portrait=ref in self._portrait_refs, artwork=ref in self._artwork_refs))
+                del raw
                 self._store(ref, png)
                 return 'ok'
         except (ValueError, OSError, TimeoutError, UnicodeError, asyncio.IncompleteReadError,
@@ -525,7 +531,10 @@ class PublicAssetCache:
             def cut():
                 return {url: sanitize_event_image(png) if event else sanitize_image(png, artwork=True)
                         for url, png in crop_tiles(raw, source).items()}
-            for url, png in (await asyncio.to_thread(cut)).items():
+            async with self._decoding:
+                tiles = await asyncio.to_thread(cut)
+            del raw
+            for url, png in tiles.items():
                 key = 'qqasset_' + hashlib.sha256((_prefix(not event, False, event) + url).encode('ascii')).hexdigest()
                 # Crops no current image asked for go to the disk tier only, so they
                 # cannot evict mounted icons from the memory LRU.

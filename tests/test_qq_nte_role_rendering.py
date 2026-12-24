@@ -53,15 +53,13 @@ def test_query_routes_preserve_roster_and_selected_character_semantics(selected)
     query.add('nte', 'tajiduo', 'fixture-role', {'roles': rich_roster().payload})
     context = {}
     reply = service(query).query(IDENTITY, 'roles', 'nte', role_name='9008' if selected else None, image_context=context)
-    assert context['render_snapshot']['kind'] == 'nte_role'
-    data = context['render_snapshot']['display_data']['snapshot']
-    assert data['display_mode'] == ('detail' if selected else 'roster')
-    assert len(data['payload']['entries']) == (1 if selected else 21)
-    if not selected:
-        assert all('weapon' not in entry and 'skills' not in entry and 'assessment' not in entry for entry in data['payload']['entries'])
+    data = context['render_snapshot']['display_data']
+    assert context['render_snapshot']['kind'] == ('role' if selected else 'roster')
     if selected:
-        assert data['payload']['entries'][0]['id'] == '9008'
+        assert data['entry']['weapon'] and data['entry']['skills'] and data['entry']['assessment']
         assert context['render_snapshot']['next_command'] == '异环 角色 9008'
+    else:
+        assert len(data['entries']) == 21 and all('weapon' not in entry and 'skills' not in entry and 'assessment' not in entry for entry in data['entries'])
     assert reply['text']
 
 

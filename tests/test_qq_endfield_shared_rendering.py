@@ -15,7 +15,7 @@ from tests.test_qq_endfield_challenges import setup, stored, synthetic_challenge
 
 NOW = datetime.fromisoformat('2026-10-15T12:00:00+08:00')
 
-@pytest.mark.parametrize('command,cap', [('roles','roles'),('exploration','exploration'),('ship','ship'),('honor','honor')])
+@pytest.mark.parametrize('command,cap', [('exploration','exploration'),('ship','ship'),('honor','honor')])
 def test_profile_commands_forward_shared_report_and_zero_without_scope_identifiers(command, cap):
     query=CachedQuery();payload=synthetic_account(35)
     payload['base']['role_id']='123456789';payload['uid']='PRIVATE_SOURCE_ID';payload['token']='PRIVATE_TOKEN'
@@ -51,12 +51,10 @@ def test_named_operator_detail_forwards_existing_cache_and_independent_time(tmp_
     from tests.test_qq_endfield_cached_details import fixture
     query,scope,grant,bundle,scoped=fixture(tmp_path)
     context={};service(query).query(IDENTITY,'roles','endfield',role_name='佩丽卡',image_context=context)
-    panel=context['render_snapshot']['display_data']['panels'][0]
-    assert panel['capability']=='operator_detail'
-    data=panel['snapshot']['payload']
-    assert data['operator_detail']['weapon']['name']=='已观测详情武器'
-    assert data['operator_detail_id']=='c1' and data['operator_fetched_at']=='2026-10-14T00:00:00Z'
-    assert data['operator_stale'] is False
+    assert context['render_snapshot']['kind']=='role'
+    data=context['render_snapshot']['display_data']
+    assert data['entry']['weapon']['name']=='已观测详情武器'
+    assert data['observed']=={'fetched_at':'2026-10-14T00:00:00Z','state':'ok','stale':False} and 'c1' not in json.dumps(data)
     assert query.refreshes==[] and not bundle.private_root.exists()
 
 

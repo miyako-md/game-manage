@@ -4,10 +4,12 @@
   python scripts/qq_samples.py --out DIR --events events.json  public events as /api/public/games/{game}/events answers,
                                                                {game: answer}; their official pictures are downloaded
   python scripts/qq_samples.py --out DIR 日历 异环日历          only these samples
-  python scripts/qq_samples.py --out DIR overview help          all samples of a kind (calendar, overview, help, summary, news, account, tip)
+  python scripts/qq_samples.py --out DIR overview help          all samples of a kind (calendar, overview, help, summary, news, account, tip,
+                                                               role, roster, guide)
   --news news.json takes public articles as {game: [article, …]}, like --events.
 
---art takes the server's web-art folder, or a folder of {name}.webp for names in web_art.json.
+--art takes the server's web-art folder, or a folder of {name}.webp for names in web_art.json. With it the
+icons of characters, weapons and equipment are the official ones too; without it everything is drawn.
 Build the frontend first (npm run build). Nothing is sent to QQ and no account is read.
 Prints size, bytes, time and missing pictures. Official pictures must not be added to the repository.
 """
@@ -285,8 +287,150 @@ def later_variants(events, news, now):
     }
 
 
+def stat(name, value, identity=None):
+    return {'name': name, 'value': value, **({'id': identity} if identity else {})}
+
+
+def fake_detail(name='今汐', identity=1304, element='衍射', kind='长刃', weapon='时和岁稔', echoes=5):
+    """The separate reading of one character of 鸣潮. Names are those of the game, the numbers are invented."""
+    def rows(*pairs):
+        return [{'attribute_name': key, 'attribute_value': value} for key, value in pairs]
+    worn = [('角', 4, 25, ('暴击', '22%'), ('攻击', '150')), ('霁息兽尊', 3, 25, (f'{element}伤害加成', '30%'), ('攻击', '100')), ('天傀劫煞', 3, 25, ('攻击', '30%'), ('攻击', '100')),
+            ('融躯战士', 1, 25, ('攻击', '18%'), ('生命', '2280')), ('不熄猎手', 1, 10, ('攻击', '18%'), ('生命', '2280'))][:echoes]
+    minor = rows(('暴击', '8.7%'), ('暴击伤害', '17.4%'), ('攻击', '9.4%'), ('共鸣效率', '10%'), ('防御', '50'))
+    return {'level': 90, 'role': {'role_id': identity, 'role_name': name, 'attribute_name': element, 'weapon_type_name': kind, 'star_level': 5, 'level': 90, 'breach': 6},
+            'role_attribute_list': rows(('生命', '14800'), ('攻击', '2040'), ('防御', '1190'), ('共鸣效率', '119.2%'), ('暴击', '63.4%'), ('暴击伤害', '241.6%'), (f'{element}伤害加成', '52%')),
+            'weapon_data': {'level': 90, 'breach': 6, 'reson_level': 1, 'weapon': {'weapon_name': weapon, 'weapon_star_level': 5}, 'main_prop_list': rows(('攻击', '587'), ('暴击', '24.3%'))},
+            'skill_list': [{'level': level, 'skill': {'name': '示例' + type_, 'type': type_}} for type_, level in (('常态攻击', 9), ('共鸣技能', 8), ('共鸣回路', 7), ('共鸣解放', 9), ('变奏技能', 8), ('固有技能', None))],
+            'chain_list': [{'order': index, 'unlocked': index <= 2} for index in range(1, 7)],
+            'phantom_data': {'cost': 12, 'equip_phantom_list': [{'level': level, 'cost': cost, 'quality': 5, 'phantom_prop': {'phantom_id': 390080 + index, 'name': echo}, 'fetter_detail': {'name': '浮星祛暗', 'num': 5},
+                                                                  'main_props': rows(*main), 'sub_props': None if index == 4 else minor} for index, (echo, cost, level, *main) in enumerate(worn)]},
+            'equip_phantom_attribute_list': rows(('攻击', '680'), ('暴击', '56.8%')), 'equip_phantom_add_prop_list': rows((f'{element}伤害加成', '30%'))}
+
+
+def fake_nte_role():
+    def piece(identity, name, main, *minor):
+        return {'id': identity, 'name': name, 'level': 20, 'main_properties': main, 'properties': list(minor)}
+    drive, minor = [stat('攻击力', '63', 'atkadd')], [stat('暴击率', '3%', 'critbase'), stat('暴击伤害', '6%', 'critdamagebase'), stat('攻击力百分比', '3.8%', 'atkup'), stat('生命值', '420', 'hpadd')]
+    return {'id': '1076', 'name': '真红', 'quality': 'S', 'element': '光', 'level': 80, 'awaken_level': 2, 'mix_level': 3,
+            'weapon': {'name': '穿过胭红蜃景', 'level': 80, 'mix_level': 1, 'breakthrough_level': 4, 'properties': [stat('基础攻击力', '570'), stat('暴击率', '18%')]},
+            'properties': [stat(*pair) for pair in (('生命值', '16060'), ('攻击力', '1932'), ('防御力', '892'), ('暴击率', '54.8%'), ('暴击伤害', '112.6%'), ('充能效率', '100%'), ('环合强度', '108'), ('治疗加成', '0%'), ('光属性异能伤害增强', '0%'), ('通用伤害增强', '10.2%'))],
+            'skills': [{'name': name, 'level': level} for name, level in (('普通攻击', 8), ('变轨技能', 7), ('极轨终结', 6), ('援护技', 5))], 'city_skills': [{'name': '偶尔摸鱼', 'level': 2}, {'name': '处处好胜', 'level': 1}],
+            'suit': {'name': '失落光芒', 'activation_count': 4, 'core': [piece('nature_orange', '失落光芒', [stat('暴击率', '30%', 'CritBase')], stat('暴击伤害', '20%', 'critdamagebase'), stat('攻击力百分比', '9.6%', 'atkup'), stat('防御力', '80', 'defadd'), stat('环合强度', '24', 'magbase'))],
+                     'pie': [piece('cell2_style1_1_orange', 'Ⅱ型驱动', drive, *minor), piece('cell3_style5_1_purple', 'Ⅲ型驱动', drive, *minor), piece('cell4_style5_1_orange', 'Ⅳ型驱动', drive, *minor), piece('cell4_style6_1_purple', 'Ⅳ型驱动', [])]}}
+
+
+def fake_operator():
+    return {'id': 'op-1', 'name': '伊冯', 'weapon': {'name': '艺术暴君', 'level': 90, 'refine_level': 2, 'gem': {'name': '示例基质', 'terms': [{'name': '攻击提升', 'cost': 3}, {'name': '源石技艺', 'cost': None}]}},
+            'skills': [{'name': '普通攻击', 'level': 9}, {'name': '示例战技', 'level': 12, 'mastery': 3}, {'name': '示例连携技', 'level': 9}, {'name': '示例终结技', 'level': None}],
+            'equipment': [{'slot': 'bodyEquip', 'name': '拓荒护甲', 'level': 70}, {'slot': 'armEquip', 'name': '拓荒手套', 'level': 70}, {'slot': 'firstAccessory', 'name': '示例挂件', 'level': 50}],
+            'tactical_item': {'name': '示例信标', 'rarity': 5, 'active_effect': '恢复生命值。', 'passive_effect': '生命值低于一半时，恢复量提高。'}}
+
+
+WUWA_FIVE = '今汐 长离 守岸人 折枝 坎特蕾拉 菲比 弗洛洛 椿 珂莱塔 相里要 忌炎 吟霖 维里奈 安可 凌阳 鉴心 卡卡罗 布兰特 洛可可 赞妮 露帕 奥古斯塔'.split()
+WUWA_FOUR = '渊武 丹瑾 散华 莫特斐 秋水 白芷 炽霞 桃祈 灯灯 釉瑚'.split()
+OPERATORS = '伊冯 洁尔佩塔 小刻 弧光 秋栗 阿列什 余烬 佩丽卡 别礼 卡契尔 卡缪 噗切娜 埃特拉 大潘 安塔尔 庄方宜 弭弗 提弗洛斯 明河 昼雪 梨诺 汤汤 洛茜 狼卫'.split()
+
+
+def fake_characters(now=NOW):
+    """The accounts of fake_accounts with characters, as in the approved pictures."""
+    from game_assistant.qq.public_asset_catalog import CATALOG
+    from game_assistant.web_art import MANIFEST
+    person = fake_accounts(now)
+    ids = {url: key for key, url in CATALOG['games']['wuthering_waves']['role'].items() if key.isdigit()}
+    high = [90, 90, 90, 80, 80, 80, 70, 70, 70, 70, 60, 60]
+    def level(index):
+        return high[index] if index < 12 else 50 if index < 20 else 40 if index < 26 else 20
+    chains = [2, 1, 0, 0, 0, 1, 0, 3, 0, 0, 1, 0]
+    known = CATALOG['games']['wuthering_waves']['role']
+    person['kuro']['roles'] = [{'role_id': int(ids.get(known.get(name), 900000 + index)), 'name': name, 'level': level(index), 'star_level': 5 if name in WUWA_FIVE else 4, 'attribute': '衍射' if name == '今汐' else '热熔',
+                                'chain': chains[index] if index < 12 else 6 if index % 5 == 0 else index % 3} for index, name in enumerate(WUWA_FIVE + WUWA_FOUR)]
+    person['kuro']['details'] = {str(row['role_id']): fake_detail() if row['name'] == '今汐' else fake_detail('长离', row['role_id'], '热熔', '迅刀', '赫奕流明') for row in person['kuro']['roles'] if row['name'] in ('今汐', '长离')}
+    names = [name for name in MANIFEST['nte']['roles'] if not name.startswith('零-') and name != '真红']
+    person['tajiduo']['roles'] = {'schema_version': 1, 'entries': [fake_nte_role(), *({'id': str(1100 - index), 'name': name, 'quality': 'S' if index % 3 else 'A', 'level': 80 - index * 3, 'awaken_level': index % 7, 'mix_level': index % 5} for index, name in enumerate(names))]}
+    facts = MANIFEST['endfield']['roles']
+    person['skland']['account']['operators'] = [{'id': f'op-{index + 1}', 'name': name, 'level': 90 if index < 2 else 80 if index < 6 else 70 if index < 12 else 40 if index < 18 else 20, 'rarity': facts[name]['facts'][2], 'potential': [2, 0, 1, 5, 0, 1][index] if index < 6 else index % 3,
+                                                  'evolve_phase': 4 if index < 2 else 3, 'profession': facts[name]['facts'][0], 'property': facts[name]['facts'][1]} for index, name in enumerate(OPERATORS)]
+    person['skland']['account']['operators'][0]['obtained_at'] = '2026-09-15T12:00:00+08:00'
+    person['skland']['details'] = {'op-1': fake_operator()}
+    person['skland']['read'] = now.replace(hour=19, minute=52).isoformat()
+    return person
+
+
+def character_variants(now):
+    """{sample name: (command, accounts)} of one character, all characters and the guides."""
+    full, old = fake_characters(now), (now - timedelta(days=4)).isoformat()
+    def changed(change):
+        person = fake_characters(now)
+        change(person)
+        return person
+    def early(person):
+        person['skland']['read'] = (now - timedelta(minutes=3)).isoformat()
+    def rows(person):
+        return person['kuro']['roles'], person['tajiduo']['roles']['entries'], person['skland']['account']['operators']
+    def bare(person):
+        person['kuro']['details'] = {}
+        nte = rows(person)[1]
+        nte[0] = {key: value for key, value in nte[0].items() if key not in ('weapon', 'properties', 'skills', 'city_skills', 'suit')}
+        person['skland']['details'] = {}
+    def gaps(person):
+        detail = person['kuro']['details']['1304']
+        detail.update(weapon_data=None, equip_phantom_attribute_list=[], equip_phantom_add_prop_list=[])
+        detail['role_attribute_list'] = [row for row in detail['role_attribute_list'] if row['attribute_name'] not in ('暴击', '衍射伤害加成')] + [{'attribute_name': '共鸣技能伤害加成', 'attribute_value': '30.9%'}, {'attribute_name': '治疗效果加成', 'attribute_value': '0%'}]
+        for skill in detail['skill_list']:
+            skill['level'] = None
+        worn = detail['phantom_data']['equip_phantom_list']
+        worn[0]['sub_props'] = [{'attribute_name': name, 'attribute_value': '10.1%'} for name in ('暴击', '共鸣技能伤害加成', '共鸣解放伤害加成', '普攻伤害加成', '共鸣效率')]
+        del worn[3:]
+        detail['observed_at'] = old
+        nte = rows(person)[1][0]
+        nte.update(weapon=None, level=None, awaken_level=None)
+        nte['skills'][1]['level'] = None
+        del nte['suit']['pie'][1:]
+        nte['suit']['pie'][0]['properties'] = []
+        operator = person['skland']['details']['op-1']
+        operator.update(weapon=None, equipment=[], tactical_item=None)
+        rows(person)[2][0].update(level=None, potential=None, obtained_at=None, evolve_phase=None)
+    def names(person):
+        wuwa, nte, endfield = rows(person)
+        wuwa[1].update(name='名字特别长的示例联动角色限定演出形态')
+        nte[1].update(name='名字特别长的示例联动角色·限定演出形态', icon_url=None)
+        endfield[1].update(name='名字特别长的示例干员丙·第二形态')
+        wuwa[2].update(name='漂泊者', role_id=1604, attribute='湮灭')
+        nte[2].update(name='异能者·零', id='1051')
+        endfield[2].update(name='管理员')
+    def crowd(person):
+        from game_assistant.web_art import MANIFEST
+        for index, group in enumerate(rows(person)):
+            have = {row['name'] for row in group}
+            more = [name for name in MANIFEST[('wuwa', 'nte', 'endfield')[index]]['roles'] if name not in have and '-' not in name]
+            while len(group) + len(more) < 60:
+                more.append(f'示例新角色{len(more)}')
+            group.extend({**group[-1], 'name': name, 'id': str(700 + place), 'role_id': 700 + place, 'level': None if place % 9 == 0 else 1 + place % 60, 'star_level': None if place % 11 == 0 else 5, 'chain': None if place % 7 == 0 else 1} for place, name in enumerate(more[:60 - len(group)]))
+    def one(person):
+        for group in rows(person):
+            del group[1:]
+    def nobody(person):
+        for group in rows(person):
+            del group[:]
+    def expired(person):
+        for part in person.values():
+            part.update(state='auth_expired', read=old)
+    group = {'今汐': ('鸣潮 今汐', full), '长离': ('鸣潮 长离', full), '真红': ('异环 真红', full), '伊冯': ('终末地 伊冯', changed(early)), '鸣潮角色': ('鸣潮 角色', full), '异环角色': ('异环 角色', full), '终末地干员': ('终末地 角色', full)}
+    for label, change in (('没有详情', bare), ('缺数据', gaps), ('数据过期', expired)):
+        group.update({f'鸣潮{label}': ('鸣潮 今汐', changed(change)), f'异环{label}': ('异环 真红', changed(change)), f'终末地{label}': ('终末地 伊冯', changed(change))})
+    long = changed(names)
+    group.update({'鸣潮长名': ('鸣潮 名字特别长的示例联动角色限定演出形态', long), '异环长名': ('异环 名字特别长的示例联动角色·限定演出形态', long), '终末地长名': ('终末地 名字特别长的示例干员丙·第二形态', long), '漂泊者': ('鸣潮 角色 漂泊者', long), '异能者零': ('异环 角色 异能者·零', long), '管理员': ('终末地 管理员', long),
+                  '鸣潮角色长名': ('鸣潮 角色', long)})
+    for label, change in (('一名', one), ('六十名', crowd), ('没有人', nobody)):
+        group.update({f'鸣潮角色{label}': ('鸣潮 角色', changed(change)), f'异环角色{label}': ('异环 角色', changed(change)), f'终末地角色{label}': ('终末地 角色', changed(change))})
+    group.update({'今汐攻略': ('鸣潮 今汐 攻略', full), '真红攻略': ('异环 真红 攻略', full), '伊冯攻略': ('终末地 伊冯 攻略', full), '没有绑定的攻略': ('鸣潮 今汐 攻略', None), '没有场景图的攻略': ('鸣潮 散华 攻略', full), '伊冯攻略没绑定': ('终末地 伊冯 攻略', None), '管理员攻略': ('终末地 管理员 攻略', full), '漂泊者攻略': ('鸣潮 漂泊者·湮灭 攻略', full)})
+    return group
+
+
 KINDS = {'calendar': '日历', 'overview': '我的', 'help': '帮助'}
 KINDS_OF = {text: kind for kind, text in KINDS.items()}
+CHARACTER_KINDS = {'guide': lambda text: '攻略' in text, 'roster': lambda text: text.split()[-1] == '角色', 'role': lambda text: True}
 LATER_KINDS = {'news': lambda text: '公告' in text, 'account': lambda text: text == '账号', 'summary': lambda text: text in ('鸣潮', '异环', '终末地')}
 
 
@@ -301,8 +445,24 @@ class SampleAccounts:
         self.person = {}
         self.accounts = SimpleNamespace(_listeners=[], list_accounts=self.list_accounts, describe=lambda scope: {'version': 1},
                                         require_scope=lambda principal, account, role: AccountScope(principal.user_id, account, role))
-        self.private = SimpleNamespace(ledger=lambda scope, kind: SimpleNamespace(read=lambda *args: self.part(scope).get('ledger'), summary=lambda *args: self.part(scope).get('ledger')))
+        self.private = SimpleNamespace(ledger=lambda scope, kind: SimpleNamespace(read=lambda *args, subject=None: self.part(scope).get('ledger') if subject is None else self.history(scope, subject), summary=lambda *args: self.part(scope).get('ledger')),
+                                       cached_skland_operator=self.operator)
         self.snapshots = None
+
+    def history(self, scope, subject):
+        """The newest separate reading of one character of 鸣潮, as the archive returns it."""
+        part = self.part(scope)
+        found = (part.get('details') or {}).get(str(subject))
+        if found is None:
+            return {'items': []}
+        found = deepcopy(found)
+        seen = found.pop('observed_at', part['read'])
+        return {'items': [{'subject': str(subject), 'observed_at': seen, 'payload': {'schema_version': 1, 'role_id': 'PRIVATE', 'server_id': 'PRIVATE', 'character_id': str(subject), 'provenance': {}, 'data': found}}]}
+
+    def operator(self, scope, identity):
+        part = self.part(scope)
+        found = (part.get('details') or {}).get(identity)
+        return None if found is None else {'operator': found, 'fetched_at': part['read'], 'stale': part['state'] != 'ok', 'error': None}
 
     def principal(self, identity):
         if not self.bound:
@@ -353,7 +513,13 @@ def prepare_art(directory, source=None):
     for index, name in enumerate(NAMES):
         target = art.file(name)
         if source is None:
-            if name.startswith('scene-') or name in SHOWN_ART:
+            if '-full-' in name:
+                figure = Image.new('RGBA', (900, 900))
+                pen = ImageDraw.Draw(figure)
+                pen.ellipse([330, 60, 570, 300], fill='#f2f5f7')
+                pen.polygon([(450, 260), (760, 900), (140, 900)], fill='#8a62c4')
+                figure.save(target, 'WEBP', quality=60)
+            elif name.startswith(('scene-', 'wuwa-smoke-', 'nte-poster-', 'wuwa-card-', 'nte-card-')) or name in SHOWN_ART or name == 'wuwa-scene-changli':
                 color = GAMES['nte' if 'nte' in name else 'endfield' if 'endfield' in name else 'wuthering_waves'][2]
                 placeholder(index, (510, 700) if 'card' in name else (960, 540), color).save(target, 'WEBP', quality=70)
             continue
@@ -361,6 +527,17 @@ def prepare_art(directory, source=None):
         if found:
             shutil.copyfile(found, target)
     return art.directory
+
+
+class DrawnCache(PublicAssetCache):
+    """Answers every address with a small drawn picture, so that nothing is downloaded."""
+    async def prefetch(self, refs, *, budget_seconds=1.5):
+        for ref in refs:
+            if self.get_png(ref) is None and ref in self._sources:
+                output = BytesIO()
+                placeholder(int(ref[-2:], 16), (96, 96), '#5be6cc').save(output, 'PNG')
+                self._store(ref, output.getvalue())
+        return await super().prefetch(refs, budget_seconds=budget_seconds)
 
 
 def prepare_event_pictures(cache, events, news):
@@ -387,7 +564,7 @@ def prepare_portraits(cache):
 
 async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font='', browser='', dist='', attempts=4):
     """Write the samples and return one row of numbers for each."""
-    invented = events is None and news is None
+    invented = events is None and news is None and art is None
     news = news or fake_news(now)
     events = events or {game: {'payload': rows, 'fetched_at': now.isoformat()} for game, rows in fake_events(now).items()}
     out = Path(out)
@@ -395,7 +572,7 @@ async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font=
     rows = []
     with tempfile.TemporaryDirectory(prefix='qq-samples-') as folder:
         # The local proxy answers the system resolver with invented addresses.
-        cache = PublicAssetCache(dns_resolver='cloudflare', cache_entries=256, cache_bytes=32 * 1024 * 1024, prefetch_tasks=192,
+        cache = (DrawnCache if invented else PublicAssetCache)(dns_resolver='cloudflare', cache_entries=256, cache_bytes=32 * 1024 * 1024, prefetch_tasks=192,
                                  disk_directory=None if invented else out / 'event-pictures')
         if invented:
             prepare_event_pictures(cache, events, news)
@@ -411,11 +588,14 @@ async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font=
             samples = {name: (KINDS_OF[text.split()[-1]], text, data, person, {}, IDENTITY) for name, (text, data, person) in variants(events, now).items()}
             for name, (text, *rest) in later_variants(events, news, now).items():
                 samples[name] = (next((kind for kind, fits in LATER_KINDS.items() if fits(text)), 'tip'), text, *rest)
+            quiet = {game: PublicRow([], now.isoformat(), 'ok', None) for game in GAMES}
+            for name, (text, person) in character_variants(now).items():
+                samples[name] = (next(kind for kind, fits in CHARACTER_KINDS.items() if fits(text)), text, quiet, person, {}, GROUP)
             for name, (kind, text, data, person, articles, identity) in samples.items():
                 if only and name not in only and kind not in only:
                     continue
                 accounts.use(person)
-                command, public.rows, public.news = parse_command(text), data, articles
+                command, public.rows, public.news = parse_command(text, owned=lambda *_: True), data, articles
                 for attempt in range(1 if invented else attempts):
                     renderer.cache.clear()
                     started = time.monotonic()

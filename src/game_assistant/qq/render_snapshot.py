@@ -19,7 +19,7 @@ CALENDAR |= frozenset('image_urls image_url banner source article_id version_id 
 CALENDAR_SHEET = CALENDAR | {'own_images','aliases'}
 # Kinds drawn by the redesigned page (render-b.html); the others use render-a.html. Taking a kind out
 # of this set brings its former picture back.
-SHEET_KINDS = frozenset(('calendar','overview','help','summary','news','account','tip'))
+SHEET_KINDS = frozenset(('calendar','overview','help','summary','news','account','tip','role','roster','guide'))
 # The page and the cache need a bounded number of pictures per event, like sources/event_pictures.py.
 MAX_OWN_IMAGES = 3
 VERSION = frozenset('image_urls image_url banner version_id source source_url source_post_id article_id id game server status start_at end_at start_date end_date start_precision end_precision start_text end_text fetched_at source_stale coverage diagnostics sources start_source end_source post_id title url source_name published_at'.split())
@@ -375,6 +375,19 @@ def news_snapshot(content,now,page=1):
     return snapshot('news',games[0] if len(games)==1 else 'all',content,now,page,command.replace(' ',''),command)
 
 
+def character_snapshot(game,content,now,page=1,*,command):
+    """The picture of one character, made by role_sheet.role_content."""
+    from .role_sheet import clean
+    content=clean(content)
+    return snapshot('role',game,content,now,page,GAME_NAMES[game]+' '+(content['entry'].get('name') or '角色')[:64],command)
+
+
+def roster_snapshot(game,content,now,page=1):
+    """The picture of all characters, made by role_sheet.roster_content."""
+    command=GAME_NAMES[game]+' 角色'
+    return snapshot('roster',game,content,now,page,command,command)
+
+
 def account_snapshot(content,now,page=1):
     return snapshot('account','all',content,now,page,'账号','账号')
 
@@ -457,6 +470,14 @@ def asset_requests(node, *, sheets=True):
     if sheets and isinstance(node,dict) and node.get('kind') in SHEET_KINDS:
         # One request per address: the kinds of the redesigned page know what they show.
         data=node['display_data']
+        if node['kind'] in ('role','roster'):
+            from . import role_sheet
+            yield from dict.fromkeys((role_sheet.role_requests if node['kind']=='role' else role_sheet.roster_requests)(node['game'],data))
+            return
+        if node['kind']=='guide':
+            from .guides import picture_requests
+            yield from dict.fromkeys(picture_requests(data['guide']))
+            return
         portraits=[data.get('portrait_url'),*(card.get('portrait_url') for card in data.get('cards',[]))]
         covers=[row['cover_url'] for row in data.get('articles',[]) if row['cover_url']]
         yield from dict.fromkeys((*((url,'event') for url in covers),*((url,'portrait') for item in portraits if (url:=safe_public_url(item))),*(_event_requests(node) if 'snapshots' in data else ())))

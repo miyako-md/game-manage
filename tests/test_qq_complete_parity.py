@@ -81,8 +81,8 @@ def test_cached_data_commands_emit_component_panel_without_detail_fetch(game,pro
     reply=api.query(IDENTITY,cap,game,image_context=context)
     value=context['render_snapshot']
     assert context['shared_required'] is True
-    assert value['kind']=='game_snapshot'
-    assert value['display_data']['panels'][0]['capability']==cap
+    if cap=='roles':assert value['kind']=='roster' and value['display_data']['entries']
+    else:assert value['kind']=='game_snapshot' and value['display_data']['panels'][0]['capability']==cap
     assert 'private-account' not in json.dumps(value)
     assert 'text' in reply
     assert len(context['grants'])==1 and context['fingerprints']
@@ -91,10 +91,9 @@ def test_cached_data_commands_emit_component_panel_without_detail_fetch(game,pro
 def test_endfield_named_operator_uses_only_selected_cached_operator():
     query=CachedQuery();query.add('endfield','skland','private-account',{'account':{'base':{'name':'昵称','role_id':'PRIVATE'},'operators':[{'id':'1','name':'陈千语','level':0},{'id':'2','name':'另一干员'}]}})
     context={};service(query).query(IDENTITY,'roles','endfield',role_name='陈千语',image_context=context)
-    value=context['render_snapshot'];panel=value['display_data']['panels'][0]
-    assert [row['name'] for row in panel['snapshot']['payload']['operators']]==['陈千语']
-    assert [row['name'] for row in panel['snapshot']['payload']['report']['training']['items']]==['陈千语']
-    assert '另一干员' not in json.dumps(panel['snapshot']['payload'],ensure_ascii=False)
+    value=context['render_snapshot']
+    assert value['kind']=='role' and value['display_data']['entry']=={'name':'陈千语','level':0} and value['display_data']['observed'] is None
+    assert '另一干员' not in json.dumps(value,ensure_ascii=False)
     assert 'PRIVATE' not in json.dumps(value)
 
 
@@ -102,9 +101,9 @@ def test_endfield_named_operator_uses_only_selected_cached_operator():
 def test_shared_full_roster_does_not_inherit_legacy_document_clipping_notices():
     query=CachedQuery();query.add('wuthering_waves','kuro','private-account',{'roles':[{'role_id':i,'name':f'合成角色{i:03}','level':0} for i in range(300)]})
     context={};service(query).query(IDENTITY,'roles','wuthering_waves',image_context=context)
-    value=context['render_snapshot'];payload=value['display_data']['panels'][0]['snapshot']['payload']
-    assert len(payload)==300
-    assert not any('省略' in text or '缓存快照' in text for text in value['display_data']['notices'])
+    value=context['render_snapshot']
+    assert value['kind']=='roster' and len(value['display_data']['entries'])==300 and {row['level'] for row in value['display_data']['entries']}=={0}
+    assert not any(word in json.dumps(value,ensure_ascii=False) for word in ('省略','缓存快照'))
 
 
 @pytest.mark.parametrize('command',['status','refresh'])

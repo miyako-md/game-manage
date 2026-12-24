@@ -2,6 +2,7 @@
 from datetime import date
 from functools import lru_cache
 import json
+import re
 from pathlib import Path
 import sqlite3
 from urllib.parse import urlsplit
@@ -90,15 +91,183 @@ def review_line(row, now, mark):
     return update+label+' '+stamp[:10]+(' · 已满 90 天，待复核' if age >= 90 else '')
 
 
+# What a picture writes of one subject: its key, its title for each game, and the sections that speak of it.
+# The text of a one-picture guide comes first, then what the other sources add.
+BLOCKS=(('teams',('配队','配队','配队'),('sheet_teams','teams')),('weapons',('武器','弧盘','武器'),('sheet_weapons','weapons')),
+        ('sets',('声骸','卡带','装备'),('echo_sets','sets','sheet_sets','sheet_stats','gear')),('stats',('声骸词条','卡带词条','词条'),('echo_stats','stats')),
+        ('skills',('技能加点',)*3,('skill_priority','skills','sheet_skills')),('advice',('培养要点',)*3,('advice',)))
+# Titles this program gave a source that has none of its own.
+OWN_TITLES=('培养参考','阵容参考','补充资料','弧盘补充资料')
+
+
+def _gear(text):
+    return [re.sub(r'^(?:M\.I\.|50式)|·[壹贰叁叄肆]型$','',name.removesuffix('两件')) for name in re.split('[、，]',text.removeprefix('可尝试搭配').rstrip('。'))]
+
+
+def blocks(guide):
+    """The sections of a guide by subject, so that several sources of one subject stand together."""
+    found={}
+    for section in guide['sections']:found.setdefault(section.get('key'),[]).append(section)
+    text=lambda key:'\n'.join(part['text'].strip() for part in found.get(key,[]) if part.get('text','').strip())
+    if guide.get('game')=='endfield' and text('advice').startswith('可尝试搭配'):
+        # The same pieces with their full names; said once when the other source already names them.
+        gear=found.pop('advice')
+        if not all(name in text('sheet_sets') for name in _gear(gear[0]['text'])):found['gear']=gear
+    index=['wuthering_waves','nte','endfield'].index(guide.get('game'))
+    result=[];used=set()
+    for key,titles,sources in BLOCKS:
+        own=[source for source in sources if source in found]
+        used.update(own)
+        if not own:continue
+        parts=[];also=[];listed=[]
+        for source in own:
+            words=text(source)
+            if not words:continue
+            if source=='teams' and 'sheet_teams' in own and text('sheet_teams'):words='其他组合：'+words
+            if source=='weapons' and 'sheet_weapons' in own and text('sheet_weapons'):
+                listed=words.split('、')
+                rest=[name for name in words.split('、') if name not in text('sheet_weapons')]
+                # The picture shows these by their icon.
+                also.extend(rest)
+                continue
+            parts.append(words)
+            parts.extend('（'+note+'）' for part in found[source] if (note:=part.get('note') or '') and '待核' in note and '自动提炼' not in note)
+        result.append({'key':key,'title':titles[index],'parts':list(dict.fromkeys(parts)),'also':also,'listed':listed})
+    result.extend({'key':'other','title':section['title'],'parts':[section['text']],'also':[],'listed':[]} for key,sections in found.items() if key not in used for section in sections if section.get('text','').strip())
+    return result
+
+
+def _day(stamp):
+    found=re.match(r'(\d{4})-(\d\d)-(\d\d)',stamp or '')
+    return f'{found[1]}年{int(found[2])}月{int(found[3])}日' if found else ''
+
+
+def credit(guide,review):
+    """(who wrote it and for which version, when it was checked); no address."""
+    def version(source):
+        # 1.7（作者暂标） is 1.7 版本（作者暂标）.
+        number,mark,rest=(source.get('version') or '').lstrip('vV').partition('（')
+        return f'{number} 版本{mark}{rest}' if number else '版本未确认'
+    versions=[version(source) for source in guide['sources']];same=len(set(versions))==1
+    titles={}
+    for source,own in zip(guide['sources'],versions):
+        title=source.get('title') or '';author=(source.get('author') or '社区').replace(' · ',' ')
+        named=titles.setdefault((author,own),[])
+        if title and title.split(' · ')[-1] not in OWN_TITLES and title not in named:named.append(title)
+    names=[author+''.join(f'《{title}》' for title in found)+('' if same else ' '+own) for (author,own),found in titles.items()]
+    sources='来源：'+'；'.join(names)+(f'，{versions[0]}' if same else '')+'。' if names else ''
+    checked=re.search(r'(内容核查|部分核查) (\S+)',review)
+    if checked:return sources,_day(checked[2])+(' 核对' if checked[1]=='内容核查' else ' 核对了一部分')+('，已满 90 天，可能过时。' if '已满 90 天' in review else '。')
+    return sources,'' if '自动提炼' in review else '没有核对日期。'
+
+
+def _source_lines(sources):
+    """The sources in lines of at most 170 characters, as a text notice allows."""
+    lines=['']
+    for part in re.split('(?<=；)',sources):
+        for at in range(0,len(part),170):
+            piece=part[at:at+170]
+            if len(lines[-1])+len(piece)>170:lines.append('')
+            lines[-1]+=piece
+    return [line for line in lines if line]
+
+
+def warnings(guide,gap):
+    """What a reader has to know before following it."""
+    freshness=guide.get('freshness') or {};lines=[]
+    if freshness.get('mark'):lines.append('自动提炼的内容，还没有人核对过')
+    lines.extend(line.replace('可在网站查看原帖。','').replace('，待核查','，还没有核对').replace('，摘要待复核','，这里的内容还没有跟着改') for line in freshness.get('lines',[]) if '待核查' in line or '待复核' in line)
+    if guide['missing']:lines.append('还没有整理出文字：'+'、'.join(guide['missing']) if guide['blocks'] else '还没有整理出文字，可以到网站看原图')
+    if gap:lines.append(gap.rstrip('。'))
+    return lines
+
+
+def _facts(guide):
+    """Element, weapon or class, and rarity, as far as they are published."""
+    from game_assistant.web_art import MANIFEST
+    name=guide['name']
+    if guide['game']=='endfield':
+        facts=MANIFEST['endfield']['roles'].get(name,{}).get('facts')
+        return [facts[0],facts[1],{4:'四星',5:'五星',6:'六星'}[facts[2]]] if facts else []
+    return [value for value in (guide.get('attribute') or guide.get('element'),WUWA_WEAPONS.get(name) if guide['game']=='wuthering_waves' else guide.get('role')) if value]
+
+
+WUWA_WEAPONS={name:kind for kind,names in {
+    '迅刀':'散华 绯雪 长离 爱弥斯 秧秧 卡提希娅 仇远 丹瑾 椿 布兰特 秧秧·玄翎 漂泊者','长刃':'露帕 莫宁 卡卡罗 今汐 奥古斯塔 忌炎 清宵 灯灯 千咲 桃祈','佩枪':'珂莱塔 穗穗 炽霞 莫特斐 丽贝卡 秋水 夏空 琳奈 露西 嘉贝莉娜',
+    '臂铠':'凌阳 釉瑚 渊武 相里要 鉴心 尤诺 赞妮 陆·赫斯 西格莉卡 洛可可','音感仪':'白芷 折枝 洛瑟菈 安可 达妮娅 吟霖 卜灵 心 维里奈 守岸人 菲比 坎特蕾拉 弗洛洛'}.items() for name in names.split()}
+
+
+def _named(guide):
+    """Pictures of the operators and weapons that the text of a 终末地 guide names."""
+    from .public_asset_catalog import CATALOG
+    icons=CATALOG['games']['endfield'];found={}
+    text='\n'.join(section.get('text') or '' for section in guide['sections'] if section.get('key') in ('teams','sheet_teams','weapons','sheet_weapons'))
+    for bucket in ('role','weapon'):
+        found.update({name:url for name,url in icons[bucket].items() if len(name)>1 and not name.isascii() and name in text})
+        found.update({name:url for name,url in icons[bucket].items() if len(name)==1 and re.search(rf'(?<![\u4e00-\u9fff]){name}(?![\u4e00-\u9fff])',text)})
+    return found
+
+
+def _picture(guide,review,gap):
+    """Add what the picture shows beside the sections themselves."""
+    from .role_sheet import art_name
+    form=guide.get('attribute') if guide['name']=='漂泊者' else ''
+    found=blocks(guide)
+    guide['blocks']=[block for block in found if block['parts']]
+    guide['missing']=[block['title'] for block in found if not block['parts']]
+    guide['credit']=''.join(credit(guide,review))
+    guide['notices']=warnings(guide,gap)
+    guide['facts']=_facts(guide)
+    guide['command']=guide['name']+(f'·{form}' if form else '')
+    guide['art']=art_name(guide['game'],guide['name'],guide.get('id'))
+    if guide['game']=='endfield':
+        guide['asset_hints']=list(dict.fromkeys((*guide['asset_hints'],*_named(guide).values())))
+
+
+def picture_requests(guide):
+    """(address, cache mode) for the picture: the icons its words name, and the portrait when there is no larger art."""
+    if guide.get('image') and safe_public_url(guide['image']):yield guide['image'],'event'
+    for url in guide['asset_hints']:
+        if url!=guide.get('image'):yield url,'icon'
+
+
+def _matches(rows,name):
+    found=[]
+    for g in rows:
+        element = g.get('attribute') or g.get('element') or ''
+        form = g['name']+'·'+element
+        names = [g['name'], form, *g.get('aliases',[])]
+        if g['name']=='漂泊者':
+            names.extend((element+g['name'], form+'·'+g['id']))
+        if name in names:
+            found.append(g)
+    # Both genders use the same build for a given Rover element.
+    if len(found)>1 and all(g['name']=='漂泊者' for g in found):
+        forms = {g.get('attribute'):g for g in found}
+        found = list(forms.values())
+    return found
+
+
+def guide_name(game,entry,sources=None):
+    """The word to send for this character's guide, '' when there is none to show."""
+    from .role_sheet import form_of
+    name=str(entry.get('name') or '');form=form_of(game,entry)
+    rows=endfield_catalog() if game=='endfield' else catalog()['guides'].get(game,[])
+    for word in dict.fromkeys((name+'·'+form if form else name,name)):
+        if word and len(_matches(rows,word))==1:return word
+    if name and sources is not None and (_draft(name,sources) if game=='wuthering_waves' else sources.discovered(name) if game=='nte' else None):return name
+    return ''
+
+
 def recommendation(fit,game):
     if not fit:
         return ''
     parts = []
     if fit.get('team'):
-        parts.append(' + '.join(fit['team']))
+        parts.append('你能组这一队：'+' + '.join(fit['team']))
     if fit.get('weapon'):
-        parts.append(('弧盘 ' if game=='nte' else '已观测武器 ' if game=='wuthering_waves' else '武器 ')+fit['weapon'])
-    return '优先参考 · '+' / '.join(parts) if parts else ''
+        parts.append('你已经装着推荐的'+('弧盘' if game=='nte' else '武器')+'：'+fit['weapon'])
+    return '；'.join(parts)
 
 class GuideSources:
     """The shared guide services, read only through their synchronous cache methods.
@@ -302,21 +471,9 @@ def reply(game,name,now,page=1,sources=None,match=None):
         rows=endfield_catalog()
     title=(view.GAME_NAMES[game]+' ' if game else '')+'角色攻略'
     if name is not None:
-        found=[]
-        for g in rows:
-            element = g.get('attribute') or g.get('element') or ''
-            form = g['name']+'·'+element
-            names = [g['name'], form, *g.get('aliases',[])]
-            if g['name']=='漂泊者':
-                names.extend((element+g['name'], form+'·'+g['id']))
-            if name in names:
-                found.append(g)
+        found=_matches(rows,name)
         if not found and game=='nte' and sources and (candidate:=sources.discovered(name)):
             found=[candidate]
-        # Both genders use the same build for a given Rover element.
-        if len(found)>1 and all(g['name']=='漂泊者' for g in found):
-            forms = {g.get('attribute'):g for g in found}
-            found = list(forms.values())
         overlay=mark=post=live=None
         if len(found)==1:
             row=found[0]
@@ -365,18 +522,14 @@ def reply(game,name,now,page=1,sources=None,match=None):
             suggestion = recommendation(match(reviewed_row),game) if reviewed and match and not mark else ''
             if suggestion:
                 guide['suggestion'] = suggestion
-            versions = list(dict.fromkeys((s.get('author') or s.get('title') or '社区')+' '+('V'+s['version'].lstrip('vV') if s.get('version') else '版本未确认') for s in guide['sources']))
-            heading=title+' · '+guide['name']+(' · '+mark if mark else '')
-            sections = []
-            for part in guide['sections']:
-                if not part.get('text', '').strip():
-                    continue
-                fields = [view.field('建议',part['text'])]
-                if part.get('note'):
-                    fields.append(view.field('说明',part['note']))
-                sections.append({'title':part['title'],'fields':fields})
+            _picture(guide,review,(found[0].get('gap_note') or '')[:95] if static else '')
+            sources_line,checked_line=credit(guide,review)
+            heading=view.GAME_NAMES[game]+' '+guide['command'].replace('·',' ')+' 攻略'
+            # A field holds at most 180 characters; longer words go on in the next one.
+            sections = [{'title':block['title'],'fields':[{'label':'建议' if len(pieces)==1 else str(index),'value':piece} for index,piece in enumerate(pieces,1)]}
+                        for block in guide['blocks'] for parts in [block['parts']+(['也可以用：'+'、'.join(block['also'])] if block['also'] else [])] for pieces in [[part[at:at+170] for part in parts for at in range(0,len(part),170)]]]
             card=view.document('detail',game,heading,sections=sections,
-                               subtitle=suggestion, footer=view.text('来源 · '+' / '.join(versions),160), notices=[review]+lines)
+                               subtitle=suggestion, footer=checked_line, notices=[*guide['notices'][:4],*_source_lines(sources_line)][:6])
             return card,shared.snapshot('guide',game,{'guide':guide},now,page,heading,command)
         known=view.GAME_NAMES.get(game,'鸣潮')
         if len(found)>1:
