@@ -34,17 +34,20 @@ MAX_FILE_BYTES = 4 * 1024 * 1024
 FILE = re.compile(r'[a-z0-9_-]+-[0-9a-f]{12}\.webp')
 
 
+# How large the QQ pictures draw a whole operator, against the official original.
+ENDFIELD_SCALE = .797
+
+
 def _names():
     """{name: (address, drawing)}; every picture the site may ask for."""
     # flat drops the transparency: the publisher fades these pictures out over its own page.
     names = {'scene-' + key: (row['url'], {'box': row.get('box'), 'width': row['width'], 'quality': 78, **({'flat': True} if row.get('flat') else {})})
              for key, row in MANIFEST['scenes'].items()}
-    for name, role in MANIFEST['wuwa']['roles'].items():
+    for role in MANIFEST['wuwa']['roles'].values():
         middle, top, width = role['crop']
         box = [middle - width // 2, top, middle + width // 2, top + round(width * 1.4)]
         names['wuwa-card-' + role['id']] = (role['full'], {'box': box, 'width': 440, 'quality': 80})
-        if name == MANIFEST['wuwa']['newest']:
-            names['wuwa-full-' + role['id']] = (role['full'], {'width': 1100, 'quality': 82})
+        names['wuwa-full-' + role['id']] = (role['full'], {'width': 1100, 'quality': 82})
         if 'smoke' in role:
             names['wuwa-smoke-' + role['id']] = (role['smoke'], {'width': 560, 'quality': 70})
         if 'scene' in role:
@@ -55,6 +58,11 @@ def _names():
         wide, high = .74 * .75 * 9 / 16, .74
         names['nte-card-' + role['id']] = (role['poster'], {'part': [middle - wide / 2, top, middle + wide / 2, top + high], 'width': 510, 'quality': 78})
         names['nte-poster-' + role['id']] = (role['poster'], {'part': [middle - .34, 0, middle + .34, 1], 'width': 1000, 'quality': 76})
+    # Only the QQ pictures show these, at this size: qq-sheet/portrait.js places them by the same numbers.
+    for role in MANIFEST['endfield']['roles'].values():
+        if 'full' in role:
+            left, _, right, _ = role['box']
+            names['endfield-full-' + role['id']] = (role['full'], {'box': role['box'], 'width': round((right - left) * role.get('scale', ENDFIELD_SCALE)), 'quality': 82})
     return names
 
 
@@ -175,8 +183,9 @@ class WebArt:
         async def run():
             await asyncio.sleep(delay)
             await asyncio.to_thread(self._tidy)
-            # What every page shows comes first, then the character lists.
-            order = ('scene-', 'wuwa-full-', 'nte-card-', 'wuwa-card-', 'wuwa-smoke-', 'nte-poster-', 'wuwa-scene-')
+            # What every page shows comes first, then the character lists, then what only QQ shows.
+            newest = MANIFEST['wuwa']['roles'][MANIFEST['wuwa']['newest']]['id']
+            order = ('scene-', 'wuwa-full-' + newest, 'nte-card-', 'wuwa-card-', 'wuwa-smoke-', 'nte-poster-', 'wuwa-scene-')
             for name in sorted(self.names, key=lambda item: next((index for index, start in enumerate(order) if item.startswith(start)), 9)):
                 if not self.file(name).is_file():
                     await self.get(name)

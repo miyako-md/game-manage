@@ -62,7 +62,7 @@ def test_image_page_requests_keep_the_complete_projection_and_selected_page():
     assert '无需翻页' not in result['text']
     assert context['render_snapshot']['page']==2
     assert context['render_snapshot']['next_command']=='异环 角色'
-    assert len(context['render_snapshot']['display_data']['snapshot']['payload']['entries'])==45
+    assert len(context['render_snapshot']['display_data']['entries'])==45
     assert 'page' not in context['card'] and len(context['card']['sections'][0]['rows'])==45
     # Existing plain-text callers retain their compatibility notice.
     plain=service(query).query(IDENTITY,'roles','nte',page=2)

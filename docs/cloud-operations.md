@@ -69,13 +69,24 @@ CI 每次都在一次性机器上用真实服务演练：只核对、正常发�
 
 ### 网页图片缓存
 
-新界面的官方图片由服务下载、裁剪后放在 `cloud_data_root` 旁边的 `web-art/`，与 `qq-public-assets/` 并排。清单固定为 260 张，约 16 MB（按现有平均大小估算）。服务启动 60 秒后在后台逐张补齐，清单里去掉或改过的旧图会自动删除。这个目录不进备份，删掉后会重新生成。
+新界面的官方图片由服务下载、裁剪后放在 `cloud_data_root` 旁边的 `web-art/`，与 `qq-public-assets/` 并排。清单固定为 353 张，约 36 MB（原有 260 张按平均大小估算约 16 MB，QQ 角色图新增的 93 张本机实测 20 MB）。服务启动 60 秒后在后台逐张补齐，网页用的图在前，只给 QQ 用的 93 张在最后，清单里去掉或改过的旧图会自动删除。这个目录不进备份，删掉后会重新生成。
 
 日志里的 `web_art_failed` 表示某张图没有取到，10 分钟后可再试，期间网页显示备用图。官方换了地址时运行 `scripts/update_web_art.py`，更新清单后发布。
 
 ### 线程上限
 
 服务单元的 `TasksMax=128` 同时算上 QQ 出图的浏览器（常驻约 105 个线程）。网站自己的工作线程由 `cloud_app.py` 的 `WORKER_THREADS` 限制为 6 个。日志出现 `can't start new thread` 说明又到了上限，用 `systemctl show <服务名> -p TasksCurrent -p TasksMax` 查看。
+
+### 图片处理后的内存
+
+2026-12-24 新版 QQ 图上线后，发 6 张图，主服务从 319 MB 涨到 781 MB，最高 843 MB（限速线 896 MB）。主进程 344 MB 里有 207 MB 是多个线程解压大图后留下、没有还给系统的内存。
+
+当天给主服务加了三个环境变量：`MALLOC_ARENA_MAX=2`、`MALLOC_MMAP_THRESHOLD_=262144`、`MALLOC_TRIM_THRESHOLD_=262144`。用合成图片在服务器上测试，处理完后的占用从 108 MB 降到 16 MB，最高从 297 MB 降到 207 MB。真实出图的效果还没确认。线上写在服务的环境文件里，仓库模板写在 [game-manage.service](../deploy/cloud/game-manage.service)。
+
+QQ 角色图上线前另加两项限制，服务器上的效果还没测：
+
+- 同时解码的图片最多 2 张（`qq/assets.py` 的 `DECODING`）。
+- 出图页面每画 30 张关掉重开（`qq/a_rendering.py` 的 `PAGE_IMAGES`）。本机连续出 90 张时，不换页面浏览器各进程合计从 0.5 GB 涨到约 1.4 GB，换页面后回落到约 0.6 GB。这是 Windows 上的数，各进程共用的内存会重复计算，只用来比较。
 
 ### P3-C5 提醒兼容性
 

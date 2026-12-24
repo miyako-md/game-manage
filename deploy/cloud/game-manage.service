@@ -10,6 +10,8 @@ Type=simple
 User=game-manage-cloud
 Group=game-manage-cloud
 WorkingDirectory=/opt/game-manage-cloud/current
+# Give memory back after decoding pictures. By default every worker thread keeps a pool of its own.
+Environment=MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=262144 MALLOC_TRIM_THRESHOLD_=262144
 EnvironmentFile=/etc/game-manage-cloud/service.env
 ExecStart=/opt/game-manage-cloud/current/.venv/bin/python -m game_assistant.cloud_runtime --config /etc/game-manage-cloud/cloud.toml
 Restart=on-failure

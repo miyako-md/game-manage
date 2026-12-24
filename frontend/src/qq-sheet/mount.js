@@ -1,10 +1,13 @@
 import { createApp, nextTick } from 'vue'
 import AccountSheet from './AccountSheet.vue'
 import CalendarSheet from './CalendarSheet.vue'
+import GuideSheet from './GuideSheet.vue'
 import HelpSheet from './HelpSheet.vue'
 import NewsSheet from './NewsSheet.vue'
 import NoticeSheet from './NoticeSheet.vue'
 import OverviewSheet from './OverviewSheet.vue'
+import RoleSheet from './RoleSheet.vue'
+import RosterSheet from './RosterSheet.vue'
 import SummarySheet from './SummarySheet.vue'
 import { GAMES } from './games.js'
 import { createPictures } from './pictures.js'
@@ -14,7 +17,7 @@ import '@fontsource/noto-sans-sc/700.css'
 import '@fontsource/noto-sans-sc/900.css'
 import './sheet.css'
 
-const SHEETS = { account: AccountSheet, calendar: CalendarSheet, help: HelpSheet, news: NewsSheet, overview: OverviewSheet, summary: SummarySheet, tip: NoticeSheet }
+const SHEETS = { account: AccountSheet, calendar: CalendarSheet, guide: GuideSheet, help: HelpSheet, news: NewsSheet, overview: OverviewSheet, role: RoleSheet, roster: RosterSheet, summary: SummarySheet, tip: NoticeSheet }
 const INTERNAL_NAME = /角色[ \t]*\d{3,}|共鸣者[ \t]*\d{3,}|角色\/弧盘|fork_[a-z_]+|CHARACTER_[A-Z_]+|char_\d+_[a-z]+/g
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
 let app = null

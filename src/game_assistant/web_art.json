@@ -1,5 +1,5 @@
 {
- "about": "Addresses of official pictures. The pictures belong to the publishers and are never stored in this repository; web_art.py fetches, crops and caches them for signed-in users. crop is [middle of the head, top, width] on the 1200 px original; at is [middle, top] in thousandths of the poster.",
+ "about": "Addresses of official pictures. The pictures belong to the publishers and are never stored in this repository; web_art.py fetches, crops and caches them for signed-in users. crop is [middle of the head, top, width] on the 1200 px original; at is [middle, top] in thousandths of the poster. hero is [left, top, width] of the whole original at the top of a QQ picture, where the rule from crop does not fit. For endfield, head is the middle of the face and box the part the QQ pictures show, both on the original; facts are its class, element and rarity on the official site; scale differs from the usual size where the figure is drawn smaller.",
  "checked": "2026-12-23",
  "wuwa": {
   "newest": "安娜",
@@ -110,7 +110,12 @@
     ],
     "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/changli-9cb79b87.png",
     "full": "https://wutheringwaves.kurogames.com/static4.0/assets/changli-0a88e386.png",
-    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/changli-super-d8c8dd9d.jpg"
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/changli-super-d8c8dd9d.jpg",
+    "hero": [
+     0,
+     20,
+     1240
+    ]
    },
    "炽霞": {
     "id": "chixia",
@@ -228,7 +233,12 @@
     ],
     "smoke": "https://wutheringwaves.kurogames.com/static4.0/assets/jinxi-1d016930.png",
     "full": "https://wutheringwaves.kurogames.com/static4.0/assets/jinxi-422f1400.png",
-    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/jinxi-super-ce098a6f.jpg"
+    "scene": "https://wutheringwaves.kurogames.com/static4.0/assets/jinxi-super-ce098a6f.jpg",
+    "hero": [
+     152,
+     -73,
+     1333
+    ]
    },
    "忌炎": {
     "id": "jiyan",
@@ -853,6 +863,668 @@
      80
     ],
     "poster": "https://yh.wanmei.com/images/main260721/role-poster-yi.jpg"
+   }
+  }
+ },
+ "endfield": {
+  "roles": {
+   "秋栗": {
+    "id": "akekuri",
+    "facts": [
+     "先锋",
+     "灼热",
+     4
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/akekuri.751608ae.png",
+    "head": [
+     759,
+     384
+    ],
+    "box": [
+     0,
+     0,
+     1164,
+     1146
+    ],
+    "scale": 1.05
+   },
+   "阿列什": {
+    "id": "alesh",
+    "facts": [
+     "先锋",
+     "寒冷",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/alesh.bfe6a583.png",
+    "head": [
+     818,
+     345
+    ],
+    "box": [
+     0,
+     0,
+     1351,
+     1349
+    ]
+   },
+   "安塔尔": {
+    "id": "antal",
+    "facts": [
+     "辅助",
+     "电磁",
+     4
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/antal.5a3548af.png",
+    "head": [
+     601,
+     240
+    ],
+    "box": [
+     0,
+     0,
+     1006,
+     1002
+    ],
+    "scale": 1.05
+   },
+   "弧光": {
+    "id": "arclight",
+    "facts": [
+     "先锋",
+     "电磁",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/arclight.e46ed671.png",
+    "head": [
+     884,
+     235
+    ],
+    "box": [
+     0,
+     0,
+     1417,
+     1239
+    ]
+   },
+   "艾尔黛拉": {
+    "id": "ardelia",
+    "facts": [
+     "辅助",
+     "自然",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/ardelia.36d836c7.png",
+    "head": [
+     886,
+     515
+    ],
+    "box": [
+     0,
+     0,
+     1419,
+     1519
+    ]
+   },
+   "艾维文娜": {
+    "id": "avywenna",
+    "facts": [
+     "突击",
+     "电磁",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/avywenna.3346feee.png",
+    "head": [
+     873,
+     531
+    ],
+    "box": [
+     0,
+     0,
+     1406,
+     1535
+    ]
+   },
+   "卡缪": {
+    "id": "camille",
+    "facts": [
+     "先锋",
+     "灼热",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/camille.33b70889.webp",
+    "head": [
+     1029,
+     555
+    ],
+    "box": [
+     0,
+     0,
+     1562,
+     1559
+    ]
+   },
+   "卡契尔": {
+    "id": "catcher",
+    "facts": [
+     "重装",
+     "物理",
+     4
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/catcher.d4e72ab0.png",
+    "head": [
+     297,
+     334
+    ],
+    "box": [
+     0,
+     0,
+     830,
+     1338
+    ]
+   },
+   "陈千语": {
+    "id": "chen",
+    "facts": [
+     "近卫",
+     "物理",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/chen.2a091fd4.png",
+    "head": [
+     933,
+     504
+    ],
+    "box": [
+     0,
+     0,
+     1466,
+     1508
+    ]
+   },
+   "大潘": {
+    "id": "dapan",
+    "facts": [
+     "突击",
+     "物理",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/dapan.8a1d195a.png",
+    "head": [
+     900,
+     633
+    ],
+    "box": [
+     0,
+     31,
+     1433,
+     1637
+    ]
+   },
+   "余烬": {
+    "id": "ember",
+    "facts": [
+     "重装",
+     "灼热",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/ember.9364370e.png",
+    "head": [
+     1154,
+     586
+    ],
+    "box": [
+     12,
+     0,
+     1687,
+     1590
+    ]
+   },
+   "埃特拉": {
+    "id": "estella",
+    "facts": [
+     "近卫",
+     "寒冷",
+     4
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/estella.0c009bcd.png",
+    "head": [
+     568,
+     442
+    ],
+    "box": [
+     0,
+     0,
+     973,
+     1204
+    ],
+    "scale": 1.05
+   },
+   "萤石": {
+    "id": "fluorite",
+    "facts": [
+     "术师",
+     "自然",
+     4
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/fluorite.cf452cf1.png",
+    "head": [
+     588,
+     240
+    ],
+    "box": [
+     0,
+     0,
+     993,
+     1002
+    ],
+    "scale": 1.05
+   },
+   "洁尔佩塔": {
+    "id": "gilberta",
+    "facts": [
+     "辅助",
+     "自然",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/gilberta.92aa17d4.png",
+    "head": [
+     756,
+     486
+    ],
+    "box": [
+     0,
+     0,
+     1289,
+     1490
+    ]
+   },
+   "祀": {
+    "id": "jsspsi",
+    "facts": [
+     "辅助",
+     "寒冷",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/jsspsi.892faf1a.webp",
+    "head": [
+     984,
+     661
+    ],
+    "box": [
+     0,
+     59,
+     1517,
+     1665
+    ]
+   },
+   "莱万汀": {
+    "id": "laevatain",
+    "facts": [
+     "突击",
+     "灼热",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/laevatain.d0ca2837.png",
+    "head": [
+     855,
+     546
+    ],
+    "box": [
+     0,
+     0,
+     1388,
+     1550
+    ]
+   },
+   "别礼": {
+    "id": "lastrite",
+    "facts": [
+     "突击",
+     "寒冷",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/lastrite.4a02d8bb.png",
+    "head": [
+     909,
+     736
+    ],
+    "box": [
+     0,
+     134,
+     1442,
+     1740
+    ]
+   },
+   "黎风": {
+    "id": "lifeng",
+    "facts": [
+     "近卫",
+     "物理",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/lifeng.7253579c.png",
+    "head": [
+     865,
+     671
+    ],
+    "box": [
+     0,
+     69,
+     1398,
+     1675
+    ]
+   },
+   "梨诺": {
+    "id": "liino",
+    "facts": [
+     "辅助",
+     "电磁",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/liino.f5676406.png",
+    "head": [
+     1165,
+     596
+    ],
+    "box": [
+     23,
+     0,
+     1698,
+     1600
+    ]
+   },
+   "诀": {
+    "id": "lizhiyan",
+    "facts": [
+     "术师",
+     "自然",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/lizhiyan.5e6e07c8.png",
+    "head": [
+     918,
+     398
+    ],
+    "box": [
+     0,
+     0,
+     1451,
+     1402
+    ]
+   },
+   "弭弗": {
+    "id": "mifu",
+    "facts": [
+     "近卫",
+     "物理",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/mifu.e1456694.webp",
+    "head": [
+     763,
+     587
+    ],
+    "box": [
+     0,
+     0,
+     1296,
+     1543
+    ]
+   },
+   "米米诺": {
+    "id": "mimino",
+    "facts": [
+     "辅助",
+     "物理",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/mimino.e1a1685e.png",
+    "head": [
+     1007,
+     522
+    ],
+    "box": [
+     0,
+     0,
+     1540,
+     1526
+    ]
+   },
+   "明河": {
+    "id": "minghe",
+    "facts": [
+     "近卫",
+     "电磁",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/minghe.84b067b7.webp",
+    "head": [
+     960,
+     350
+    ],
+    "box": [
+     0,
+     0,
+     1493,
+     1354
+    ]
+   },
+   "骏卫": {
+    "id": "pogranichnik",
+    "facts": [
+     "先锋",
+     "物理",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/pogranichnik.6983f122.png",
+    "head": [
+     958,
+     442
+    ],
+    "box": [
+     0,
+     0,
+     1491,
+     1446
+    ]
+   },
+   "噗切娜": {
+    "id": "purrche",
+    "facts": [
+     "重装",
+     "物理",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/purrche.40bd09e1.webp",
+    "head": [
+     766,
+     619
+    ],
+    "box": [
+     0,
+     17,
+     1299,
+     1623
+    ]
+   },
+   "洛茜": {
+    "id": "rossi",
+    "facts": [
+     "近卫",
+     "物理",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/rossi.b7ae95b5.png",
+    "head": [
+     897,
+     585
+    ],
+    "box": [
+     0,
+     0,
+     1430,
+     1589
+    ]
+   },
+   "昼雪": {
+    "id": "snowshine",
+    "facts": [
+     "重装",
+     "寒冷",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/snowshine.1f6d3a0e.png",
+    "head": [
+     689,
+     339
+    ],
+    "box": [
+     0,
+     0,
+     1222,
+     1343
+    ]
+   },
+   "小刻": {
+    "id": "sweetpie",
+    "facts": [
+     "先锋",
+     "自然",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/sweetpie.0995df19.png",
+    "head": [
+     739,
+     459
+    ],
+    "box": [
+     0,
+     0,
+     1272,
+     1463
+    ]
+   },
+   "汤汤": {
+    "id": "tangtang",
+    "facts": [
+     "术师",
+     "寒冷",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/tangtang.2602b587.png",
+    "head": [
+     813,
+     563
+    ],
+    "box": [
+     0,
+     0,
+     1346,
+     1529
+    ]
+   },
+   "提弗洛斯": {
+    "id": "typhoea",
+    "facts": [
+     "突击",
+     "自然",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/typhoea.302313be.webp",
+    "head": [
+     766,
+     655
+    ],
+    "box": [
+     0,
+     53,
+     1299,
+     1659
+    ]
+   },
+   "狼卫": {
+    "id": "wulfgard",
+    "facts": [
+     "术师",
+     "灼热",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/wulfgard.53a6686b.png",
+    "head": [
+     933,
+     324
+    ],
+    "box": [
+     0,
+     0,
+     1466,
+     1328
+    ]
+   },
+   "赛希": {
+    "id": "xaihi",
+    "facts": [
+     "辅助",
+     "寒冷",
+     5
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/xaihi.43d608d9.png",
+    "head": [
+     818,
+     534
+    ],
+    "box": [
+     0,
+     0,
+     1351,
+     1538
+    ]
+   },
+   "伊冯": {
+    "id": "yvonne",
+    "facts": [
+     "突击",
+     "寒冷",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/yvonne.a74396e6.png",
+    "head": [
+     786,
+     639
+    ],
+    "box": [
+     0,
+     37,
+     1319,
+     1643
+    ]
+   },
+   "庄方宜": {
+    "id": "zhuangfy",
+    "facts": [
+     "突击",
+     "电磁",
+     6
+    ],
+    "full": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/zhuangfy.c6750f9c.png",
+    "head": [
+     853,
+     619
+    ],
+    "box": [
+     0,
+     17,
+     1386,
+     1623
+    ]
+   },
+   "佩丽卡": {
+    "id": "perlica",
+    "facts": [
+     "术师",
+     "电磁",
+     5
+    ]
    }
   }
  },

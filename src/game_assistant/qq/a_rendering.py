@@ -16,6 +16,9 @@ ART_ADDRESS=re.compile(r'/art/(event/)?([a-z0-9_-]{1,80})\.webp')
 ART_EVENT_EDGE=640
 # About 100 KB each.
 EVENT_ART_KEPT=32
+# Chromium and Playwright keep something of every picture a page was given. After this many
+# images the page is closed, and the next render opens a fresh one.
+PAGE_IMAGES=30
 # Only these mean the browser itself is gone; any other known failure closes just the page.
 BROWSER_FAILURES=frozenset(('qq_browser_runtime_unavailable','qq_browser_cleanup_failed'))
 
@@ -114,7 +117,7 @@ class AImageRenderer:
         self._a_page=await self._a_context.new_page()
         await self._a_page.goto(f'{ORIGIN}/{entry}',wait_until='domcontentloaded')
         self._a_session=await self._a_context.new_cdp_session(self._a_page)
-        self._a_build=build;self._a_loaded=entry
+        self._a_build=build;self._a_loaded=entry;self._a_drawn=0
 
     async def prewarm(self):
         """Launch Chromium and load the render page before the first reply; False when not configured."""
@@ -194,6 +197,8 @@ class AImageRenderer:
                     if image.size!=(width,height) or getattr(image,'n_frames',1)!=1:raise RenderingUnavailable('qq_image_pixel_limit')
                 timing.update(encode_ms=elapsed_ms(started),bytes=len(png))
                 if len(png)>self.max_bytes:raise RenderingUnavailable('qq_image_size_limit')
+                self._a_drawn+=1
+                if self._a_drawn>=PAGE_IMAGES:await self._a_close_page()
                 png=RenderedImage(png,page=1,total_pages=1)
                 self.last_state={**self.last_state,'encoding':encoding,'bytes':len(png)}
                 with self.lock:

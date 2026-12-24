@@ -129,6 +129,8 @@ def _catalog_names(game):
     names={name for row in catalog_entries(game) for name in (row['canonical_name'],*row['aliases'])}
     for row in endfield_catalog() if game=='endfield' else catalog()['guides'].get(game,()):
         names.update((row['name'],*row.get('aliases',())))
+        # The forms of one name, as the pictures write them: 漂泊者·湮灭.
+        if row['name']=='漂泊者':names.add(row['name']+'·'+row['attribute'])
     # The picture catalogue also holds numbers and file names.
     names.update(name for name in CATALOG['games'][game]['role'] if not name.isascii())
     return frozenset(map(normalize_search,names))
