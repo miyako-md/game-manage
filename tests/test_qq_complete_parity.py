@@ -185,7 +185,46 @@ async def test_new_component_images_still_recheck_authorization_after_render():
     assert 'image' not in reply and '变更' in reply['text']
 
 
-@pytest.mark.parametrize('case',['wuwa_roster','endfield_selected','nte_empty_realestate'])
+@pytest.mark.parametrize('case',['wuwa_roster','endfield_selected'])
+async def test_real_character_command_shows_everything_known_on_the_redesigned_page(case,monkeypatch):
+    from PIL import Image
+    from playwright.async_api import Page
+    from game_assistant.qq.browser_rendering import BrowserRenderer
+    from game_assistant.qq.rendering import RenderQueue
+    executable,font=os.environ.get('QQ_RENDER_TEST_EXECUTABLE'),os.environ.get('QQ_RENDER_TEST_FONT')
+    if not executable or not font:pytest.skip('Explicit isolated Chromium/font required')
+    texts=[];original=Page.evaluate
+    async def evaluate(page,expression,*args,**kwargs):
+        value=await original(page,expression,*args,**kwargs)
+        if expression=='window.__LONG_RENDER_STATE__':texts.append('\n'.join(await page.locator('.qq-sheet').all_inner_texts()))
+        return value
+    monkeypatch.setattr(Page,'evaluate',evaluate)
+    query=CachedQuery()
+    if case=='wuwa_roster':
+        query.add('wuthering_waves','kuro','PRIVATE-ACCOUNT',{'roles':[{'role_id':f'char-{i}','name':f'合成共鸣者{i:02}','level':0,'extra':{'total_skill_level':None,'token':'PRIVATE'}} for i in range(21)]})
+        command,game,role='roles','wuthering_waves',None
+        expected=('合成共鸣者00','合成共鸣者20','0 级')
+    elif case=='endfield_selected':
+        query.add('endfield','skland','PRIVATE-ACCOUNT',{'account':{'base':{'name':'合成档案','role_id':'PRIVATE'},'operators':[
+            {'id':'1','name':'陈千语','level':0,'potential':None,'weapon':{'name':'缓存长剑','level':0,'refine_level':None,'gem':{'name':'合成基质','terms':[{'name':'词条末尾','cost':0}]}},'equipment':[{'name':'合成护甲','level':None}],'skills':[{'name':'合成技能末尾','level':0}]},
+            {'id':'2','name':'未选干员'}]}})
+        command,game,role='roles','endfield','陈千语'
+        expected=('陈千语','缓存长剑','合成护甲','合成技能末尾','词条末尾')
+    renderer=BrowserRenderer(template='a',executable_path=executable,font_path=font)
+    api=service(query,queue=RenderQueue(renderer))
+    try:
+        reply=await api.query_reply(IDENTITY,command,game,role_name=role,image_requested=True,budget_seconds=10)
+        assert 'image' in reply,reply
+        raw=base64.b64decode(reply['image'])
+        with Image.open(BytesIO(raw)) as image:assert image.width==1080 and 0<image.height<=16000 and len(raw)<=1048576
+        assert renderer.last_state['state']=='ready' and renderer.last_state['min_font']>=26
+        assert all(text in texts[-1] for text in expected),texts[-1]
+        assert not any(text in texts[-1] for text in ('PRIVATE','未选干员','role_id','server_id','来源补充字段'))
+        assert all(cap!='role_detail' for _,cap in query.reads)
+    finally:await api.aclose()
+
+
+@pytest.mark.parametrize('case',['nte_empty_realestate'])
 async def test_real_basic_command_through_projection_queue_and_browser(case,tmp_path):
     from PIL import Image
     from game_assistant.qq.browser_rendering import BrowserRenderer
@@ -201,21 +240,10 @@ async def test_real_basic_command_through_projection_queue_and_browser(case,tmp_
     renderer=Inspectable(executable_path=executable,font_path=font)
     queue=RenderQueue(renderer)
     query=CachedQuery()
-    if case=='wuwa_roster':
-        query.add('wuthering_waves','kuro','PRIVATE-ACCOUNT',{'roles':[{'role_id':f'char-{i}','name':f'合成共鸣者{i:02}','level':0,'extra':{'total_skill_level':None,'token':'PRIVATE'}} for i in range(21)]})
-        command,game,role='roles','wuthering_waves',None
-        expected=('合成共鸣者00','合成共鸣者20','Lv.0')
-    elif case=='endfield_selected':
-        query.add('endfield','skland','PRIVATE-ACCOUNT',{'account':{'base':{'name':'合成档案','role_id':'PRIVATE'},'operators':[
-            {'id':'1','name':'陈千语','level':0,'potential':None,'weapon':{'name':'缓存长剑','level':0,'refine_level':None,'gem':{'name':'合成基质','terms':[{'name':'词条末尾','cost':0}]}},'equipment':[{'name':'合成护甲','level':None}],'skills':[{'name':'合成技能末尾','level':0}]},
-            {'id':'2','name':'未选干员'}]}})
-        command,game,role='roles','endfield','陈千语'
-        expected=('陈千语','缓存长剑','合成护甲','合成技能末尾','词条末尾')
-    else:
-        # Help and the notices have their own page now; an unread capability still answers on the former one.
-        query.add('nte','tajiduo','PRIVATE-ACCOUNT',{'realestate':{'schema_version':1,'entries':[]}})
-        command,game,role='realestate','nte',None
-        expected=('异环','房产')
+    # Help, notices and characters have their own page now; an unread capability still answers on the former one.
+    query.add('nte','tajiduo','PRIVATE-ACCOUNT',{'realestate':{'schema_version':1,'entries':[]}})
+    command,game,role='realestate','nte',None
+    expected=('异环','房产')
     api=service(query,queue=queue)
     try:
         reply=await api.query_reply(IDENTITY,command,game,role_name=role,image_requested=True,budget_seconds=10)

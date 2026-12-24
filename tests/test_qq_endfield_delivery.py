@@ -158,7 +158,7 @@ async def test_endfield_commands_render_upload_and_passively_send_once(
         assert len(payload['snapshot_fingerprints']) == snapshots
         assert NOW in payload['snapshot_times'] or command in ('gacha', 'combat')
         if raw.endswith('佩丽卡'):
-            assert render_calls[0][1]['render_snapshot']['display_data']['panels'][0]['snapshot']['payload']['operator_detail']['tactical_item']['name']=='已观测战术道具'
+            assert render_calls[0][1]['render_snapshot']['display_data']['entry']['tactical_item']['name']=='已观测战术道具'
             assert '2026-10-14T00:00:00Z' in payload['snapshot_times']
         if command == 'combat':
             assert payload['snapshot_times'] == [value['fetched_at'] for value in synthetic_challenges().values()]

@@ -139,12 +139,14 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
     with svc.bindings.store.connect(write=True) as db:db.execute("INSERT INTO users(user_id,username,password_hash) VALUES('u','fixture','fixture')")
     svc.bindings.redeem_link_code(identity,svc.bindings.create_link_code(Principal('u',False))['code'],'fixture-binding')
     renderer=svc.render_queue.renderer
+    # The roster and one operator have the redesigned page, the others still the former one.
+    root='.qq-sheet' if command in ('roster','roles','roles_icon') else '.lab-sheet'
     captured=[];original=Page.evaluate
     async def evaluate(page,expression,*args,**kwargs):
         value=await original(page,expression,*args,**kwargs)
         if expression=='window.__LONG_RENDER_STATE__':
-            captured.append({'state':value,'text':'\n'.join(await page.locator('.lab-sheet').all_inner_texts()),
-                'sheet_count':await page.locator('.lab-sheet').count(),
+            captured.append({'state':value,'text':'\n'.join(await page.locator(root).all_inner_texts()),
+                'sheet_count':await page.locator(root).count(),
                 'forbidden_requests':list(renderer._a_forbidden),
                 'layout':await original(page,"""() => {
                     const box = element => {
@@ -152,6 +154,10 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
                         return {x:rect.x,y:rect.y,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height};
                     };
                     return {
+                        headings:[...document.querySelectorAll('.qq-sheet h2')].map(element => element.firstElementChild.nextSibling.textContent.trim()),
+                        tiles:[document.querySelectorAll('.qq-sheet .rc > .tile').length,document.querySelectorAll('.qq-sheet .rs > .rw').length],
+                        levels:[...document.querySelectorAll('.qq-sheet .sk > div')].map(element => ({
+                            images:element.querySelectorAll('img').length,level:element.querySelector('.num').innerText,name:element.querySelector('p').innerText})),
                         skills:[...document.querySelectorAll('.skill-art')].map(element => ({
                             artwork:box(element.querySelector('.endfield-artwork')),
                             level:box(element.querySelector('.skill-level')),
@@ -205,14 +211,9 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
         text=captured[-1]['text']
         layout=captured[-1]['layout']
         if command=='roster':
-            assert '合成干员34' in text and '35' in text
-            # Portrait role cards like the website, five a row; the elite bar steps up from a neutral grey (no olive track).
-            cards=layout['cards'];assert len(cards)==35 and all(card['portrait'] and card['rarity'] for card in cards)
-            assert len({round(card['card']['x']) for card in cards})==5 and all(round(card['art']['height'])==160 for card in cards)
-            low=layout['phases'][0];channels=[float(v) for v in re.findall(r'[\d.]+',low)[:3]]
-            # Olive is a dark yellow: blue far below red and green. The skin's neutral is grey to slightly cool.
-            assert channels[2]>=channels[0] and max(channels)-min(channels)<=(12 if low.startswith('rgb') else 12/255),layout['phases']
-            assert layout['ov_sections'][:3]==['全员练度','精英阶段','干员档案']
+            assert '合成干员34' in text and '35 名干员' in text
+            # The six highest are large, all others follow small: nobody is left out.
+            assert layout['tiles']==[6,29]
         # The image is an icon wall: every medal name, no per-medal category text.
         elif command=='honor':assert '奖章0' in text and '奖章33' in text and '类别16' not in text
         elif command=='gacha':
@@ -236,11 +237,8 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
             assert '已有资料待更新' in text
         elif command in ('roles','roles_icon'):
             assert '已观测详情武器' in text and '佩丽卡' in text and '已观测详情战技' in text
-            skills=captured[-1]['layout']['skills'];assert len(skills)==1
-            assert skills[0]['images']==int(command=='roles_icon')
-            assert skills[0]['level_font']=='26px'
-            assert skills[0]['level']['y']>=skills[0]['artwork']['bottom']+7
-            assert layout['ov_sections'][:4]==['武器与基质','装备','技能','战术道具']
+            assert [(row['images'],row['name']) for row in layout['levels']]==[(int(command=='roles_icon'),'已观测详情战技')]
+            assert layout['headings'][:2]==['武器和技能','装备']
         elif command=='ship':
             assert '0%' in text and '未知' in text
             assert layout['unknown_notes'] and all(note['width']>=120 for note in layout['unknown_notes'])
