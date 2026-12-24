@@ -9,9 +9,9 @@ from ..guide_ocr import reviews
 from ..guide_batch import endfield_sections
 from . import render_snapshot as shared
 from . import presentation as view
+from . import tips
 from .assets import safe_public_url
 
-ENDFIELD_TEXT='暂未收录这名干员的攻略。可在 B 站搜索猫冬MT「终末地攻略合集」或靡弦「全角色一图流」。'
 DRAFT_MARK='自动提炼·待校对'
 WUWA_TITLES={'weapons':'武器推荐','teams':'配队推荐','echo_sets':'声骸配装','echo_stats':'声骸词条','skill_priority':'技能加点优先级'}
 # The extractor keeps at most this many image references of a post.
@@ -295,6 +295,7 @@ def _draft(name,sources):
     return (*_wuwa_overlay(base,state,draft=True),state['active_guide'])
 
 def reply(game,name,now,page=1,sources=None,match=None):
+    """(card, snapshot); a notice has no snapshot of its own."""
     command=(view.GAME_NAMES[game]+' ' if game else '')+'攻略'+(' '+name if name else '')
     rows=[g for current,items in catalog()['guides'].items() if game is None or current==game for g in items]
     if game=='endfield':
@@ -377,20 +378,20 @@ def reply(game,name,now,page=1,sources=None,match=None):
             card=view.document('detail',game,heading,sections=sections,
                                subtitle=suggestion, footer=view.text('来源 · '+' / '.join(versions),160), notices=[review]+lines)
             return card,shared.snapshot('guide',game,{'guide':guide},now,page,heading,command)
+        known=view.GAME_NAMES.get(game,'鸣潮')
         if len(found)>1:
-            text='角色名对应多个形态，请使用：'+'、'.join(g['name']+'·'+(g.get('attribute') or g.get('element') or '') for g in found)
-        elif game in ('wuthering_waves','endfield') and sources and name in sources.candidates(game):
-            text='已发现该角色的新攻略，摘要待核查。请前往网站查看来源。'
-        elif game=='endfield':text=ENDFIELD_TEXT
-        elif game=='nte' and sources and sources.nte_post([name]):
-            text='已发现该角色的新攻略，摘要待核查。请前往网站查看社区原帖。'
-        else:text='当前项目尚未收录可核验的'+(view.GAME_NAMES.get(game,'')+'角色攻略。')
-        card=view.message(game,title,text)
-        return card,shared.notice_snapshot(card,now,page,command=command)
-    # No index image: a bare 攻略 points to the named form and the website list.
-    text=('发送「终末地 攻略 干员名」查看培养建议。已收录 '+str(len(rows))+' 名干员 · '+'、'.join(row['name'] for row in rows) if game=='endfield' else
-          '请发送「'+(view.GAME_NAMES[game]+' 攻略 角色名」' if game else '鸣潮 攻略 角色名」或「异环 攻略 角色名」')+'查看单个角色攻略；可用角色见网站攻略页。')
-    if game in ('wuthering_waves','endfield') and sources and (candidates:=sources.candidates(game)):
-        text=f'新发现 {len(candidates)} 篇攻略待核查。'+text
-    card=view.message(game,title,text)
-    return card,shared.notice_snapshot(card,now,page,command=command)
+            card=tips.tip(game,'有多种形态',f'{name}的几种形态攻略不同',look='role',
+                          lines=[(f"{known} 攻略 {g['name']}·{g.get('attribute') or g.get('element') or ''}",'这种形态的攻略') for g in found])
+            return card,None
+        waiting=game in ('wuthering_waves','endfield') and sources and name in sources.candidates(game) or game=='nte' and sources and sources.nte_post([name])
+        short=name if len(name)<=6 else '这个角色'
+        reason='来源有新攻略，内容还没有核对' if waiting else '还没有收录核对过的内容'
+        lines=[('网站','到网站上看来源'),(f'{known} 角色','自己的全部角色'),('帮助','全部指令')]
+        card=tips.tip(game,f'没有{short}的攻略',reason,look='role',lines=lines,footer='B 站可以搜猫冬MT“终末地攻略合集”，或靡弦“全角色一图流”。' if game=='endfield' and not waiting else '')
+        return card,None
+    # No index image: a bare 攻略 points to the named form.
+    example={'wuthering_waves':'鸣潮 今汐 攻略','nte':'异环 娜娜莉 攻略','endfield':'终末地 伊冯 攻略'}
+    lines=[(line,'换成要查的角色名') for key,line in example.items() if game in (None,key)]
+    waiting=len(sources.candidates(game)) if game in ('wuthering_waves','endfield') and sources else 0
+    card=tips.tip(game,'要写角色名',f'已收录 {len(rows)} 名角色的攻略',look='role',lines=lines,footer=f'另有 {waiting} 篇新攻略还没有核对。' if waiting else '')
+    return card,None

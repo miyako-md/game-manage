@@ -15,7 +15,7 @@ from tests.test_qq_endfield_challenges import setup, stored, synthetic_challenge
 
 NOW = datetime.fromisoformat('2026-10-15T12:00:00+08:00')
 
-@pytest.mark.parametrize('command,cap', [('summary','account'),('roles','roles'),('exploration','exploration'),('ship','ship'),('honor','honor')])
+@pytest.mark.parametrize('command,cap', [('roles','roles'),('exploration','exploration'),('ship','ship'),('honor','honor')])
 def test_profile_commands_forward_shared_report_and_zero_without_scope_identifiers(command, cap):
     query=CachedQuery();payload=synthetic_account(35)
     payload['base']['role_id']='123456789';payload['uid']='PRIVATE_SOURCE_ID';payload['token']='PRIVATE_TOKEN'
@@ -24,8 +24,7 @@ def test_profile_commands_forward_shared_report_and_zero_without_scope_identifie
     snapshot=context['render_snapshot'];assert snapshot['kind']=='game_snapshot'
     panel=next(panel for panel in snapshot['display_data']['panels'] if panel['capability']==cap)
     data=panel['snapshot']['payload'];assert data['report']['overview']['stamina']['current']==0
-    # The overview sheet shows six operators (level order); every count stays the full roster's.
-    assert len(data['report']['training']['items'])==(6 if command=='summary' else 35)
+    assert len(data['report']['training']['items'])==35
     assert data['report']['training']['summary']['listed_count']==35
     assert data['report']['training']['summary']['rarity_counts']=={'6':12,'5':23}
     assert 'PRIVATE_' not in json.dumps(snapshot) and '123456789' not in json.dumps(snapshot)
@@ -33,7 +32,7 @@ def test_profile_commands_forward_shared_report_and_zero_without_scope_identifie
     assert validate_snapshot(snapshot)==snapshot
 
 
-@pytest.mark.parametrize('command,cap',[('summary','account'),('exploration','exploration')])
+@pytest.mark.parametrize('command,cap',[('exploration','exploration')])
 def test_regions_projection_preserves_all_collection_labels_keys_zero_and_known_summary(command,cap):
     query=CachedQuery();query.add('endfield','skland','scope-account',{'account':synthetic_account(3)})
     context={};service(query).query(IDENTITY,command,'endfield',image_context=context)

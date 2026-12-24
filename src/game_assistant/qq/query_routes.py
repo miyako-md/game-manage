@@ -4,6 +4,8 @@ import base64
 import hashlib
 import json
 import logging
+import re
+import sqlite3
 import time
 from datetime import datetime
 
@@ -20,6 +22,7 @@ from .internal_routes import IdentityBody
 from .rendering import RENDER_TIMING, RenderQueue, RenderingPageUnavailable, RenderingUnavailable, elapsed_ms
 from .cards import card_to_text
 from . import presentation as view
+from . import tips
 from . import render_snapshot as shared_view
 
 logger = logging.getLogger(__name__)
@@ -29,7 +32,7 @@ class QueryBody(BaseModel):
     model_config=ConfigDict(extra='forbid')
     identity: IdentityBody
     command: Literal['help','status','overview','summary','roles','exploration','combat','progress','gacha',
-                     'calendar','events','recent_events','refresh','dashboard','resources','realestate','vehicles','teams',
+                     'calendar','events','recent_events','news','refresh','dashboard','resources','realestate','vehicles','teams',
                      'ship','honor','guide','retired','draw_plan','draw_pity','draw_odds','draw_sim','draw_decision']
     pool: Literal['limited','standard','weapon'] | None = None
     pulls: int | None = Field(default=None, strict=True, ge=1, le=500)
@@ -133,13 +136,21 @@ class QqQueryService:
         context['snapshots'].append(snapshot)
         context['fingerprints'].append(hashlib.sha256(encoded).hexdigest())
 
+    @property
+    def _sends_address(self):
+        """Whether 网站 answers with the address of the site."""
+        return bool(self.urls_approved and self.dashboard_url)
+
     def _reply(self, card, page, context):
+        if isinstance(card,tips.Tip) and not self._sends_address:card=tips.without_address(card)
         presentation_card=card
         card=view.long_document(card,1 if context is not None else page,asset_cache=self.asset_cache)
         if context is not None:
             context['card']=card
             if context.get('render_snapshot') is None:
-                if context.get('panels'):
+                if isinstance(presentation_card,tips.Tip) and 'tip' in shared_view.SHEET_KINDS:
+                    context['render_snapshot']=shared_view.tip_snapshot(presentation_card,self.clock(),page,command=context['next_command'])
+                elif context.get('panels'):
                     context['render_snapshot']=shared_view.game_snapshot(context['panels'],self.clock(),page,title=presentation_card['title'],
                         command=context['next_command'],notices=context.get('panel_notices',[])+context.get('shared_notices',presentation_card.get('notices',[])))
                 else:context['render_snapshot']=shared_view.notice_snapshot(presentation_card,self.clock(),page,command=context['next_command'])
@@ -147,14 +158,9 @@ class QqQueryService:
                 context['render_snapshot']['next_command']=context['next_command']
         return {'text':card_to_text(card)}
 
-    def _panel(self,context,row,cap,snapshot,*,summary=False,resolved=None):
+    def _panel(self,context,row,cap,snapshot,*,resolved=None):
         if context is None or cap not in shared_view.PANEL_CAPS.get(row['game'],{}):return
-        context['panels'].append(shared_view.game_panel(row['game'],row['provider'],cap,snapshot,summary=summary,resolved=resolved))
-        if summary and cap=='roles':
-            # The sheet's unlocked/gold counts must not come from the six shown roles.
-            account=next((panel for panel in reversed(context['panels']) if panel['capability']=='account' and (panel['game'],panel['provider'])==(row['game'],row['provider'])),None)
-            if account is not None and isinstance(account['snapshot']['payload'],dict):account['snapshot']['payload'].update(shared_view.role_totals(row['game'],snapshot.payload))
-            context['panel_notices'].append(GAME_NAMES[row['game']]+'总览最多展示 6 名角色；完整角色请使用角色指令。')
+        context['panels'].append(shared_view.game_panel(row['game'],row['provider'],cap,snapshot,resolved=resolved))
 
     def _with_owned_team_roles(self,identity,snapshot,context,cache):
         """Bound users get their NTE roster names so the team image keeps teams they can field.
@@ -228,11 +234,11 @@ class QqQueryService:
         from game_assistant.draw_plans import PROVIDERS, read_scoped_plan, summarize_plan
         scope = next((scope for row, scope in selected if row['provider'] == PROVIDERS[game]), None)
         if scope is None:
-            return view.message(game, '终末地 · 抽卡规划', '请先在网站授权鹰角通行证。')
+            return tips.needs_grant(game, ('hypergryph',), '终末地 抽卡规划', '抽卡规划要用鹰角通行证的授权')
         self._capture_scope(context, scope)
         plan = read_scoped_plan(self.query_service.snapshots, scope, game)
         if plan is None and command != 'draw_pity' and pulls is None:
-            return view.message(game, GAME_NAMES[game]+' · 抽卡规划', '默认角色尚未保存规划，请在网站抽卡页填写余额和目标。')
+            return tips.tip(game, '还没有抽卡规划', '默认角色没有保存过资源和目标', steps=(tips.SITE, f'在{GAME_NAMES[game]}的抽卡页填写资源和目标', f'回到这里发 `{GAME_NAMES[game]} 抽卡规划`'))
         now = self.clock()
         now_ms = int(now.timestamp() * 1000)
         if command == 'draw_plan':
@@ -332,7 +338,7 @@ class QqQueryService:
         from .endfield_presentation import challenge_document,challenge_image_reports
         selected=[item for item in selected if item[0]['provider']=='skland']
         if not selected:
-            return view.message('endfield','终末地 · 挑战','挑战需要本人森空岛档案授权；请先在网站授权。')
+            return tips.needs_grant('endfield',('skland',),'终末地 挑战','挑战记录要用森空岛的授权')
         row,scope=selected[0]
         self._capture_scope(context,scope)
         # The scheduler's same-grant combat snapshot; a failed latest poll marks every kind stale.
@@ -351,8 +357,8 @@ class QqQueryService:
         if context is not None:context['panel_notices']+=notices
         return challenge_document(reports)
 
-    def _public_events(self,games,command,context,page=1):
-        from .event_views import event_document
+    def _read_events(self,games,context):
+        """{game: public events}, with the pictures of their notices when a picture is wanted."""
         snapshots={}
         for current in games:
             try:
@@ -366,25 +372,205 @@ class QqQueryService:
                 self._capture_snapshot(context,None,current+':news',news)
                 snapshot=shared_view.events_with_artwork(snapshot,news,current)
             snapshots[current]=snapshot
+        return snapshots
+
+    def _public_events(self,games,command,context,page=1):
+        from .event_views import event_document
+        snapshots=self._read_events(games,context)
         if context is not None:
             context['render_snapshot']=shared_view.calendar_snapshot(snapshots,self.clock(),page) if command=='calendar' else shared_view.filtered_events_snapshot(snapshots,command,self.clock(),page)
         return event_document(command,snapshots,now=self.clock(),asset_cache=self.asset_cache)
 
-    def _endfield_overview_roles(self,projected,context):
-        """The overview sheet shows six operators in the report's level order.
+    def _news(self,games,context,page):
+        """The newest official articles of these games; nobody's account is read."""
+        from . import news
+        snapshots={}
+        for game in games:
+            try:snapshot=self.public.read(game,'news') if self.public is not None else QueryResult(None,None,'never',None)
+            except (AccountNotFoundError,HTTPException,ValueError,RuntimeError,OSError):snapshot=QueryResult(None,None,'error',None)
+            self._capture_snapshot(context,None,game+':news',snapshot)
+            snapshots[game]=snapshot
+        content=news.content(snapshots)
+        if context is not None and 'news' in shared_view.SHEET_KINDS:context['render_snapshot']=shared_view.news_snapshot(content,self.clock(),page)
+        return news.document(content,self.clock())
 
-        Counts stay full: the report summary and the raw roster are kept; only the
-        shown list, and so the prefetched pictures, is cut."""
-        from game_assistant.role_order import overview_roles
-        report=projected.payload['report'];training=report.get('training')
-        if not isinstance(training,dict) or not isinstance(training.get('items'),list) or not training['items']:return projected
-        shown=overview_roles('endfield',training['items'])[:6]
-        if context is not None:context['panel_notices'].append(GAME_NAMES['endfield']+'总览最多展示 6 名角色；完整角色请使用角色指令。')
-        payload={**projected.payload,'report':{**report,'training':{**training,'items':shown}}}
-        return QueryResult(payload,projected.fetched_at,projected.state,projected.complete)
+    def _grant_state(self,row,scope):
+        """(状态, newest successful reading) of one working authorization, from what the scheduler recorded."""
+        from . import account_view as accounts
+        capabilities=row.get('capabilities') or []
+        states=[self.query_service.status(scope,capability) for capability in capabilities]
+        if row['provider']=='hypergryph':
+            ledger=self._ledger_snapshot(scope,row['game'])
+            if ledger is not None and ledger.fetched_at:states.append({'state':'ok','last_success_at':ledger.fetched_at})
+        found={state['state'] for state in states}
+        read=max((state['last_success_at'] for state in states if state.get('last_success_at')),default=None)
+        return accounts.EXPIRED if 'auth_expired' in found else accounts.FAILED if 'error' in found and not found-{'error','never'} else accounts.FINE,read
+
+    def _account(self,principal,identity,context,page):
+        from . import account_view as accounts
+        known=[row for row in self.query_service.list_accounts(principal) if row['game'] in GAME_NAMES and row['provider'] in tips.SOURCES]
+        working={(row['game'],row['provider']) for row in known if row['state']=='active'}
+        # An authorization that was taken back says nothing once the same source has another.
+        known=[row for row in known if row['state']!='revoked' or (row['game'],row['provider']) not in working]
+        rows=[]
+        for row in known:
+            pair=(row['game'],row['provider']);several=sum((other['game'],other['provider'])==pair for other in known)>1
+            options=dict(default=bool(several and row['is_default']),capabilities=row.get('capabilities') or [],now=self.clock())
+            if row['state']!='active' or not row['roles'] or row.get('query_state')=='credential_unavailable':
+                status=accounts.CANCELLED if row['state']=='revoked' else accounts.UNREADABLE
+                rows.append(accounts.grant(*pair,status=status,**options));continue
+            role=min(row['roles'],key=lambda role:(not bool(role['is_default']),role['role_id']))
+            scope=self.query_service.accounts.require_scope(principal,row['account_id'],role['role_id'])
+            self._capture_scope(context,scope)
+            status,read=self._grant_state(row,scope)
+            account=self.query_service.read(scope,'account') if 'account' in options['capabilities'] else None
+            shown=view.obj(account.payload) if account is not None else {}
+            if row['provider']=='skland':shown={'nickname':view.obj(shown.get('base')).get('name'),'level':view.obj(shown.get('base')).get('level')}
+            rows.append(accounts.grant(*pair,status=status,account=shown,read=read or (account.fetched_at if account is not None else None),**options))
+        content=accounts.clean(accounts.content(rows,[(row['game'],row['provider']) for row in known],identity.scene))
+        if not self._sends_address:content['steps']=tips.steps_without_address(content['steps'])
+        self._capture_snapshot(context,None,'account_page',QueryResult(content,None,'ok',None))
+        if context is not None and 'account' in shared_view.SHEET_KINDS:context['render_snapshot']=shared_view.account_snapshot(content,self.clock(),page)
+        return accounts.document(content)
+
+    def _since(self,value):
+        """A time as a notice writes it: 20:27, or with its day when that is not today."""
+        from .event_views import moment
+        from .overview import _when
+        stamp=moment(value)
+        return '' if stamp is None else _when(stamp,self.clock()).replace('今天 ','')
+
+    def _refresh(self,game,selected,context):
+        """Ask for a new reading of every source of a game, and say only what happened."""
+        from .account_view import GAME_SOURCES, words
+        selected=sorted(selected,key=lambda item:GAME_SOURCES[game].index(item[0]['provider']))
+        name=GAME_NAMES[game];rows=[];expired=[];times=[];queued=False
+        for row,scope in selected:
+            self._capture_scope(context,scope)
+            capabilities=self.query_service.capabilities(scope);provider=row['provider'];states=set()
+            for capability in capabilities:
+                try:states.add(self.query_service.request_refresh(scope,capability).state)
+                except HTTPException as error:
+                    if error.detail!='authorization_expired':raise
+                    states.add('expired')
+            text='、'.join(words(game,provider,capabilities))
+            if 'expired' in states:
+                expired.append(provider);times.append(self.query_service.read(scope,capabilities[0]).fetched_at)
+                rows.append((tips.SOURCES[provider],text,'授权过期',True))
+            else:
+                queued=queued or 'queued' in states
+                rows.append((tips.SOURCES[provider],text,'排队中' if 'queued' in states else '已在排队' if states else '不能刷新',not states))
+        if len(expired)==len(selected):return tips.expired(game,expired,self._since(max(filter(None,times),default=None)))
+        if all(row[2] in ('不能刷新','授权过期') for row in rows):return tips.unavailable(game,'没有可以刷新的数据','这些授权没有可以重新读取的数据')
+        return tips.tip(game,'已开始刷新' if queued else '已经在排队',f'完成后发 {name} 查看',look='refresh',rows=rows,
+                        footer='重复发送不会加快。刷新完成前，查到的还是上次的数据。'+('授权过期的要先到网站重新登录。' if expired else ''))
+
+    def owns_role(self,identity,game,name):
+        """Whether this bound sender's cached roster has a character of exactly this name."""
+        from game_assistant.character_search import normalize_search
+        if self.query_service is None:return False
+        try:
+            for row,scope in self._accounts(self.bindings.resolve_qq_identity(identity),game):
+                snapshot=None if row['provider']=='hypergryph' else self._snapshot(row,scope,'roles',None)
+                if snapshot is not None and any(normalize_search(entry.get('name'))==normalize_search(name)
+                        for entry in view.role_entries(game,snapshot.payload,row['provider']) if entry.get('name')):return True
+        except (QqBindingError,AccountNotFoundError,CredentialStoreError,HTTPException,PermissionError,ValueError):pass
+        return False
+
+    def _overview_card(self,game,selected,events,context,cache,*,full=False):
+        """What 我的 shows of one game, from what is already cached. ``events`` are the game's public ones.
+
+        ``full`` adds what only the picture of one game has."""
+        from game_assistant.draw_plans import PROVIDERS, read_scoped_plan
+        from . import overview
+        card={'game_id':game};sources={row['provider']:(row,scope) for row,scope in selected}
+        for _,scope in selected:self._capture_scope(context,scope)
+        row,scope=sources.get('skland') or selected[0]
+        account=self._snapshot(row,scope,'account',context,cache)
+        def part(capability,snapshot,payload):
+            card[capability]=shared_view.metadata(snapshot,payload)
+        if row['provider']=='skland':
+            account=account or QueryResult(None,None,'never',None)
+            data=view.obj(account.payload);base=view.obj(data.get('base'))
+            part('account',account,{'nickname':base.get('name'),'level':base.get('level')} if base else None)
+            part('stamina',account,{'schema_version':1,**data['stamina']} if isinstance(data.get('stamina'),dict) else None)
+            part('progress',account,{'items':data['progress']} if isinstance(data.get('progress'),list) else None)
+            from game_assistant.endfield_challenges import challenge_reports
+            stored=self.query_service.read(scope,'combat') if 'combat' in self.query_service.capabilities(scope) else None
+            war,monument,crisis=challenge_reports(stored.payload if stored else None,stale=bool(stored and stored.state in ('error','auth_expired')))
+            record=overview.war_record(war,events.payload if events is not None else None,self.clock())
+            if record is not None:
+                challenge=overview.challenge_result(war,record)
+                self._capture_snapshot(context,scope,'challenge:war',challenge)
+                part('challenge',challenge,record)
+            highest=crisis['summary'].get('highest')
+            for name,report,found in (('monument',monument,overview.monument_record(monument,self.clock())),('crisis',crisis,None if highest is None else {'highest':highest})):
+                if full and found is not None:
+                    challenge=overview.challenge_result(report,found)
+                    self._capture_snapshot(context,scope,'challenge:'+name,challenge)
+                    part(name,challenge,found)
+        else:
+            if account is not None:part('account',account,view.obj(account.payload) or None)
+            if game!='endfield':
+                stamina=self._snapshot(row,scope,'stamina',context,cache) or QueryResult(None,None,'never',None)
+                part('stamina',stamina,view.obj(stamina.payload) or None)
+            if game=='wuthering_waves':
+                progress=self._snapshot(row,scope,'progress',context,cache)
+                if progress is not None:part('progress',progress,progress.payload if isinstance(progress.payload,list) else None)
+        if game=='endfield':
+            from .public_asset_catalog import CATALOG
+            card['portrait_url']=CATALOG['games'][game]['portrait'].get('伊冯')
+        owner=sources.get(PROVIDERS[game]);ledger=plan=None;failed=False
+        if owner is not None:
+            try:ledger=self._ledger_snapshot(owner[1],game)
+            except (OSError,ValueError,PermissionError,sqlite3.Error):failed=True
+            snapshots=getattr(self.query_service,'snapshots',None)
+            if snapshots is not None:plan=read_scoped_plan(snapshots,owner[1],game)
+            if ledger is not None:self._capture_snapshot(context,owner[1],'gacha',ledger)
+        draws=[overview.draw_facts(game,ledger,plan,self.clock(),kind,access=owner is not None,failed=failed) for kind in (overview.POOLS[game] if full else ('limited',))]
+        card['draw']=draws[0]
+        if full:card['draws']=draws
+        if owner is not None:self._capture_snapshot(context,owner[1],'overview_draw',QueryResult(draws,None,'ok',None))
+        return overview.clean_card(card)
+
+    def _overview(self,principal,context,page):
+        from . import overview
+        states={}
+        for row in self.query_service.accounts.list_accounts(principal):states.setdefault(row['game'],[]).append(row['state'])
+        selected={game:self._accounts(principal,game) for game in GAME_NAMES}
+        missing=[{'game_id':game,'reason':'inactive' if states.get(game) else 'none'} for game in GAME_NAMES if not selected[game]]
+        games=[game for game in GAME_NAMES if selected[game]]
+        if not games:return self._no_grants(states,'我的')
+        cache={};events=self._read_events(games,context)
+        cards=[self._overview_card(game,selected[game],events[game],context,cache) for game in games]
+        snapshot,picked=shared_view.overview_snapshot(cards,missing,events,self.clock(),page)
+        if context is not None and 'overview' in shared_view.SHEET_KINDS:context['render_snapshot']=snapshot
+        return overview.overview_document(cards,missing,events,picked,self.clock())
+
+    def _summary(self,game,selected,context,page):
+        """The picture of one game: 我的 for it alone, with everything that has room there."""
+        from . import overview
+        events=self._read_events([game],context)
+        card=self._overview_card(game,selected,events[game],context,{},full=True)
+        snapshot,picked=shared_view.overview_snapshot([card],[],events,self.clock(),page,game=game)
+        if context is not None and 'summary' in shared_view.SHEET_KINDS:context['render_snapshot']=snapshot
+        return overview.summary_document(card,events,picked,self.clock())
+
+    @staticmethod
+    def _no_grants(states,command):
+        """Nothing of any game can be read. ``states`` are those of the authorizations there are, by game."""
+        if any(states.values()):
+            return tips.tip(None,'授权都用不了','原来的授权已取消或读不出来',look='expired',steps=(tips.SITE,'在账号页重新登录要查的游戏',f'回到这里发 `{command}`'))
+        return tips.tip(None,'还没有授权','授权以后才能查自己的数据',steps=(tips.SITE,'在账号页授权要查的游戏',f'回到这里发 `{command}`'))
+
+    def _no_grant(self,principal,game,command):
+        """Why nothing of this game can be read: never authorized, or no longer."""
+        from .account_view import GAME_SOURCES
+        found=[row['provider'] for row in self.query_service.accounts.list_accounts(principal) if row['game']==game and row['state']!='revoked']
+        return tips.expired(game,list(dict.fromkeys(found))) if found else tips.needs_grant(game,GAME_SOURCES[game],command)
 
     def _endfield_document(self, selected, command, context, cache, role_name=None):
-        """Project each default provider independently; never join game identities."""
+        """One picture of one source; the two sources are never joined."""
         from . import endfield_presentation as endfield
         # Shared website components carry their own coverage/state text. Legacy
         # text-card image budgets must never describe this complete Vue image.
@@ -393,26 +579,24 @@ class QqQueryService:
         if command in account_commands:
             selected = [item for item in selected if item[0]['provider']=='skland']
             if not selected:
-                return view.message('endfield','终末地','此查询需要本人森空岛档案授权；鹰角寻访身份没有档案角色缓存。请在网站授权。')
+                return tips.needs_grant('endfield',('skland',),'账号','这些内容要用森空岛的授权')
         elif command=='gacha':
             selected = [item for item in selected if item[0]['provider']=='hypergryph']
             if not selected:
-                return view.message('endfield','终末地 · 寻访战报','此查询需要本人鹰角寻访授权；森空岛档案不提供寻访账本。请在网站授权。')
-        sections=[];notices=[]
-        if command=='summary':
-            if not any(row['provider']=='skland' for row,_ in selected):
-                notices.append('尚未授权森空岛档案；理智、干员与建设数据需在网站授权后采集。')
+                return tips.needs_grant('endfield',('hypergryph',),'终末地 抽卡','寻访记录要用鹰角通行证的授权')
         for row,scope in selected:
             self._capture_scope(context,scope)
             if row['provider']=='skland':
                 snapshot=self._snapshot(row,scope,'account',context,cache)
                 if snapshot is None:
-                    notices.append('森空岛档案尚无可用账号缓存；请在网站采集。');continue
+                    return self._no_data('endfield','森空岛的数据')
+                if snapshot.payload is None and snapshot.state=='auth_expired':return tips.expired('endfield',['skland'],self._since(snapshot.fetched_at))
                 from game_assistant.endfield_reports import build_endfield_report
                 raw=view.obj(snapshot.payload)
                 projected=QueryResult({**raw,'report':build_endfield_report(raw,fetched_at=snapshot.fetched_at)},
                     snapshot.fetched_at,snapshot.state,snapshot.complete)
                 if command=='roles' and role_name is not None:
+                    if snapshot.payload is None:return self._no_data('endfield','干员')
                     matches=[entry for entry in view.role_entries('endfield',snapshot.payload,'skland') if entry.get('name')==role_name]
                     detail=None
                     if len(matches)==1:
@@ -429,73 +613,67 @@ class QqQueryService:
                               'operator_fetched_at':detail.fetched_at if detail is not None else None,
                               'operator_stale':detail.state not in ('ok','success') if detail is not None else False}
                         self._panel(context,row,'operator_detail',QueryResult(data,snapshot.fetched_at,snapshot.state,snapshot.complete))
-                    return endfield.operator_document(snapshot,role_name,self.asset_cache,detail=detail)
-                if command=='summary':projected=self._endfield_overview_roles(projected,context)
-                self._panel(context,row,'account' if command=='summary' else command,projected)
-                builder={'roles':endfield.training_document,'exploration':endfield.regions_document,
-                         'ship':endfield.ship_document,'honor':endfield.honor_document}.get(command)
-                card=builder(snapshot,self.asset_cache) if builder else endfield.overview_document(snapshot,self.asset_cache)
-                if command!='summary':return card
-                card['sections'][0]['fields']+=view.metadata(snapshot)
-                sections=card['sections']+sections;notices+=card['notices']
-            else:
-                snapshot=self._snapshot(row,scope,'gacha',context,cache)
-                if snapshot is not None:
-                    from game_assistant.endfield_reports import build_gacha_report
-                    projected=QueryResult({**view.obj(snapshot.payload),'report':build_gacha_report(snapshot.payload)},snapshot.fetched_at,snapshot.state,snapshot.complete)
-                    self._panel(context,row,'gacha',projected)
-                    card=endfield.gacha_document(snapshot,self.asset_cache,compact=command=='summary')
-                    if command=='gacha':return card
-                    sections+=card['sections'][:1]
-                account=self._snapshot(row,scope,'account',context,cache) if command=='summary' else None
-                if account is not None:
-                    sections.append({'title':'鹰角寻访 · 独立授权身份','layout':'stats',
-                                     'fields':view.account_fields('endfield','hypergryph',account.payload)+view.metadata(account)})
-                if snapshot is None:notices.append('鹰角寻访尚无已采集账本；请在网站同步本人记录。')
-        if command=='summary':
-            notices=['森空岛与鹰角寻访按独立授权分区；未核实同一角色时不拼接账号身份。']+list(dict.fromkeys(notices))[:3]
-            if context is not None:context['shared_notices']=notices
-        return view.document('summary','endfield','终末地 · 今日总览' if command=='summary' else '终末地 · 查询状态',
-            sections=sections,notices=notices,footer='时间均为北京时间')
+                    return endfield.operator_document(snapshot,role_name,self.asset_cache,detail=detail,now=self.clock())
+                self._panel(context,row,command,projected)
+                return {'roles':endfield.training_document,'exploration':endfield.regions_document,
+                        'ship':endfield.ship_document,'honor':endfield.honor_document}[command](snapshot,self.asset_cache)
+            snapshot=self._snapshot(row,scope,'gacha',context,cache)
+            if snapshot is None:return self._no_data('endfield','寻访记录')
+            from game_assistant.endfield_reports import build_gacha_report
+            self._panel(context,row,'gacha',QueryResult({**view.obj(snapshot.payload),'report':build_gacha_report(snapshot.payload)},snapshot.fetched_at,snapshot.state,snapshot.complete))
+            return endfield.gacha_document(snapshot,self.asset_cache)
+
+    def _broken(self,principal,game):
+        """The sources of a game whose authorization cannot be used; all of them when that cannot be told."""
+        from .account_view import GAME_SOURCES
+        try:rows=self.query_service.list_accounts(principal)
+        except (AccountNotFoundError,CredentialStoreError):rows=[]
+        found={row['provider'] for row in rows if row['game']==game and (row['state']!='active' or row.get('query_state'))}
+        return [provider for provider in GAME_SOURCES[game] if provider in found] or GAME_SOURCES[game]
+
+    def _no_data(self,game,what):
+        name=GAME_NAMES[game]
+        return tips.tip(game,'还没有数据',f'还没有读到{what}',lines=((f'刷新 {name}','重新读取，再查一次'),('账号','看授权是不是过期了')))
 
     def query(self,identity,command,game=None,*,image_context=None,role_name=None,page=1,retired=None,pool=None,pulls=None):
         context=image_context
         read_cache={}
+        labels={'help':'帮助','status':'状态','overview':'我的','summary':'总览','roles':'角色',
+                'exploration':'探索','combat':'挑战','progress':'进度','gacha':'抽卡','draw_plan':'规划','calendar':'日历','news':'公告','events':'活动',
+                'recent_events':'近期活动','refresh':'刷新','resources':'资源','realestate':'房产','vehicles':'车辆','teams':'队伍',
+                'ship':'帝江号','honor':'光荣之路','guide':'攻略','retired':'帮助',**DRAW_COMMANDS}
+        continuation=(GAME_NAMES[game]+' ' if game is not None and command not in ('overview','status','help') else '')+labels.get(command,command)
+        if role_name is not None:continuation+=' '+role_name
+        if pool is not None:continuation+=' '+next(label for label,key in DRAW_POOLS.items() if key==pool)
+        if pulls is not None:continuation+=' '+str(pulls)
         if context is not None:
-            labels={'help':'帮助','status':'状态','overview':'总览','summary':'查询','roles':'角色',
-                    'exploration':'探索','combat':'挑战','progress':'进度','gacha':'抽卡','draw_plan':'规划','calendar':'日历','events':'活动',
-                    'recent_events':'近期活动','refresh':'刷新','resources':'资源','realestate':'房产','vehicles':'车辆','teams':'队伍',
-                    'ship':'帝江号','honor':'光荣之路','guide':'攻略','retired':'帮助',**DRAW_COMMANDS}
-            continuation=(GAME_NAMES[game]+' ' if game is not None and command not in ('overview','status') else '')+labels.get(command,command)
-            if role_name is not None:continuation+=' '+role_name
-            if pool is not None:continuation+=' '+next(label for label,key in DRAW_POOLS.items() if key==pool)
-            if pulls is not None:continuation+=' '+str(pulls)
             context.update(grants=[],grant_ids={},snapshots=[],fingerprints=[],user_id=None,panels=[],panel_notices=[],shared_required=True,
                            next_command=continuation)
         reply=lambda card:self._reply(card,page,context)
         if command=='retired':
             # Fixed notice only: no binding, account or public-source read.
-            return reply(view.message(game,'指令已下线',retired_reply(retired,game)))
+            return reply(tips.retired(game,re.search('「(.+?)」',retired_reply(retired,game))[1]))
         if command=='help':
-            card=view.help_document(game)
-            return reply(card)
+            if context is not None and 'help' in shared_view.SHEET_KINDS:context['render_snapshot']=shared_view.help_snapshot(self.clock(),page)
+            return reply(view.help_document())
         if command=='guide':
             from .guides import reply as guide_reply
             card,snapshot=guide_reply(game,role_name,self.clock(),page,sources=self.guides,
                                       match=lambda row:self._guide_match(identity,row,context))
             if context is not None:context['render_snapshot']=snapshot
-            self._capture_snapshot(context,None,'guides',QueryResult(snapshot['display_data'],None,'ok',None))
+            self._capture_snapshot(context,None,'guides',QueryResult(snapshot['display_data'] if snapshot is not None else card.content,None,'ok',None))
             return reply(card)
         if command=='dashboard':
-            value=self.dashboard_url if self.urls_approved and self.dashboard_url else '看板网址尚未启用；请通过已保存的网站入口查看。'
+            value=self.dashboard_url if self._sends_address else '网站网址尚未启用；请通过已保存的网站入口查看。'
             return {'text':safe_text(value,urls_approved=self.urls_approved)}
         if command in ('calendar','events','recent_events') and game is not None:
             return reply(self._public_events([game],command,context,page))
+        if command=='news':return reply(self._news([game] if game else list(GAME_NAMES),context,page))
         if command=='teams' and game=='nte':
             # Public official recommendations must not be read through an
             # account capability list, which excludes PUBLIC_CAPABILITIES.
             if self.public is None:
-                return reply(view.message(game,'官方配队推荐','官方配队缓存尚未采集。'))
+                return reply(tips.tip(game,'还没有官方配队','还没有读到官方推荐的队伍',lines=(('异环 角色','自己的全部角色'),('帮助','全部指令'))))
             try:
                 snapshot=self.public.read(game,'teams')
                 self._capture_snapshot(context,None,game+':teams',snapshot)
@@ -503,21 +681,14 @@ class QqQueryService:
                 if context is not None:self._panel(context,{'game':game,'provider':'public'},'teams',snapshot)
                 return reply(view.snapshot_card(game,'','teams',snapshot,self.asset_cache))
             except AccountNotFoundError:
-                return reply(view.message(game,'官方配队推荐','官方配队缓存暂不可用。'))
+                return reply(tips.unavailable(game,reason='读取官方配队时出错'))
         try:
             principal=self.bindings.resolve_qq_identity(identity)
         except QqBindingError:
-            scene='当前群' if identity.scene=='group' else '当前私聊'
-            card=view.document('status',game or 'all',scene+'尚未绑定',
-                sections=[{'title':'请在当前会话完成绑定','fields':[
-                    view.field('1 登录看板','没有网站身份时，请向管理员获取邀请注册入口。'),
-                    view.field('2 网站生成绑定码','进入网站 QQ 绑定页面，生成新的绑定码。'),
-                    view.field('3 本会话发送绑定指令','在'+scene+'发送「绑定 实际绑定码」，收到绑定成功即完成。')]}],
-                notices=['公共活动可直接发送「鸣潮 活动」「异环 日历」等带游戏前缀指令。'])
-            return reply(card)
+            return reply(tips.unbound(identity.scene))
         if context is not None:
             context.update(user_id=principal.user_id,binding_revision=self._binding_revision(identity))
-        if self.query_service is None:return reply(view.message(game,'账号查询','账号查询服务暂不可用。'))
+        if self.query_service is None:return reply(tips.unavailable(game,reason='网站的账号服务没有开启'))
         try:
             if command in ('calendar','events','recent_events'):
                 games=[]
@@ -526,158 +697,79 @@ class QqQueryService:
                     if accounts:
                         games.append(current)
                         for _,scope in accounts:self._capture_scope(context,scope)
-                if not games:return reply(view.message(None,'活动查询','暂无有效游戏授权；请在网站授权，或使用「游戏 活动」公共查询。'))
+                if not games:return reply(tips.tip(None,'还没有授权','三款一起看要先授权游戏',lines=[(name+' 日历','不授权也能看') for name in GAME_NAMES.values()]))
                 return reply(self._public_events(games,command,context,page))
             if command=='status':
-                account_rows=self.query_service.list_accounts(principal)
-                items=[]
-                for row in account_rows:
-                    if row['game'] not in GAME_NAMES:continue
-                    state='已授权' if row['state']=='active' else '需重新授权'
-                    if row.get('query_state')=='credential_unavailable':state='授权凭据不可用，请重新授权'
-                    items.append({'title':view.label(row['game'],row['provider']),
-                                  'fields':[view.field('授权',state),view.field('默认账号','是' if row['is_default'] else '否')]})
-                return reply(view.document('status','all','QQ 网站绑定已确认。我的账号',sections=[{'title':'授权状态','rows':items}],
-                    notices=['暂无游戏账号；请在网站完成游戏授权。'] if not items else []))
-            if command=='overview':
-                selected=[];notices=[]
-                for current in GAME_NAMES:
-                    accounts=self._accounts(principal,current)
-                    selected.extend(accounts)
-                    if not accounts:notices.append(GAME_NAMES[current]+'暂无有效授权账号；请在网站授权。')
-                sections=[]
-                for row,scope in selected:
-                    self._capture_scope(context,scope)
-                    snapshot=self._snapshot(row,scope,'account',context,read_cache)
-                    if snapshot is None:
-                        notices.append(view.label(row['game'],row['provider'])+'：当前缓存不支持账号总览。');continue
-                    self._panel(context,row,'account',snapshot)
-                    fields=view.account_fields(row['game'],row['provider'],snapshot.payload)
-                    if row['provider']!='skland':
-                        stamina=self._snapshot(row,scope,'stamina',context,read_cache)
-                        if stamina is not None:
-                            self._panel(context,row,'stamina',stamina)
-                            fields+=view.capability_section(row['game'],row['provider'],'stamina',stamina,self.asset_cache)['fields']
-                            fields.append(view.time_field('体力更新时间',stamina.fetched_at))
-                            if stamina.state not in ('ok','success'):fields.append(view.field('体力状态',view.metadata(stamina)[0]['value']))
-                    section={'title':view.label(row['game'],row['provider']),'layout':'stats', 'fields':fields+view.metadata(snapshot)}
-                    view.with_image(section,view.image_ref(self.asset_cache,row['game'],'game',row['game']))
-                    sections.append(section)
-                    roles=self._snapshot(row,scope,'roles',context,read_cache)
-                    if roles is not None:
-                        self._panel(context,row,'roles',roles,summary=True)
-                        details={}
-                        if row['game']=='wuthering_waves':
-                            from game_assistant.role_order import overview_roles
-                            for entry in overview_roles(row['game'],view.role_entries(row['game'],roles.payload,row['provider']))[:6]:
-                                detail=self._role_detail_snapshot(scope,entry.get('role_id'))
-                                if detail is not None:
-                                    self._capture_snapshot(context,scope,'role_detail',detail)
-                                    details[str(entry.get('role_id'))]=detail.payload
-                        sections+=view.overview_roles(row['game'],row['provider'],roles,self.asset_cache,details=details)
-                    if row['game']=='wuthering_waves':
-                        calabash=self._snapshot(row,scope,'calabash',context,read_cache)
-                        if calabash is not None:
-                            self._panel(context,row,'calabash',calabash,summary=True)
-                            sections.append(view.capability_section(row['game'],row['provider'],'calabash',calabash,self.asset_cache))
-                card=view.document('overview','all','我的 · 三游戏总览',sections=sections,notices=notices)
-                card['version']=3
-                return reply(card)
+                return reply(self._account(principal,identity,context,page))
+            if command=='overview':return reply(self._overview(principal,context,page))
             if game is None or game not in GAME_NAMES:return reply(view.help_document())
             challenge=game=='endfield' and command=='combat'
             planning=command=='draw_plan' or command in DRAW_COMMANDS
             selected=self._accounts(principal,game,metadata_only=challenge or planning)
-            if not selected:return reply(view.message(game,GAME_NAMES[game],GAME_NAMES[game]+'暂无有效授权账号；请在网站授权。'))
+            if not selected:return reply(self._no_grant(principal,game,GAME_NAMES[game] if command=='summary' else continuation))
+            if command=='summary':return reply(self._summary(game,selected,context,page))
+            if command=='refresh':return reply(self._refresh(game,selected,context))
             if planning:return reply(self._draw_plan(selected,game,context,command,pool,pulls))
             if challenge:return reply(self._endfield_challenge_document(selected,context))
-            if game=='endfield' and command in ('summary','roles','exploration','ship','gacha','honor'):
+            if game=='endfield' and command in ('roles','exploration','ship','gacha','honor'):
                 return reply(self._endfield_document(selected,command,context,read_cache,role_name))
-            sections=[];notices=[]
-            for row,scope in selected:
-                self._capture_scope(context,scope)
-                if command=='refresh':
-                    receipt_fields=[]
-                    for cap in self.query_service.capabilities(scope):
-                        receipt=self.query_service.request_refresh(scope,cap)
-                        receipt_fields.append(view.field(view.LABELS.get(cap,cap),'刷新已排队' if receipt.state=='queued' else '已有刷新任务，已合并'))
-                    sections.append({'title':view.label(game,row['provider']), 'fields':receipt_fields})
-                    continue
-                wanted=('account','stamina','gacha','record','roles') if command=='summary' else (command,)
-                for cap in wanted:
-                    snapshot=self._snapshot(row,scope,cap,context,read_cache)
-                    nte_ledger=self._ledger_snapshot(scope,game) if cap=='gacha' and game=='nte' else None
-                    if snapshot is None and nte_ledger is not None:
-                        snapshot=QueryResult(None,None,'never',None)
-                    if snapshot is None:
-                        if command!='summary':notices.append(view.label(game,row['provider'])+'：当前缓存不支持此查询；请在网站查看已开放能力。')
-                        continue
-                    if cap=='gacha' and game=='nte':
-                        ledger=nte_ledger
-                        if ledger is not None:self._capture_snapshot(context,scope,'gacha_ledger',ledger)
-                        card=view.gacha_document(game,row['provider'],snapshot,self.asset_cache,ledger=ledger)
-                        if command!='summary':
-                            if context is not None:context['render_snapshot']=shared_view.gacha_snapshot(game,snapshot,self.clock(),page,ledger=ledger)
-                            return reply(card)
-                        self._panel(context,row,cap,snapshot,summary=True)
-                        sections+=card['sections'];notices+=card['notices'];continue
-                    if cap=='roles' and command=='roles':
-                        resolution=view.resolve_role(game,row['provider'],snapshot,role_name) if role_name is not None else None
-                        card=view.role_card(game,row['provider'],snapshot,role_name,self.asset_cache,resolution=resolution)
-                        detail=None
-                        if game=='wuthering_waves' and role_name is not None and card['kind']=='detail':
-                            entry=resolution['entry']
-                            detail=self._role_detail_snapshot(scope,entry.get('role_id'))
-                            if detail is not None:
-                                self._capture_snapshot(context,scope,'role_detail',detail)
-                                card['sections']+=view.wuwa_detail_sections(detail.payload,self.asset_cache)
-                                card['footer']+=' · 观测时间：'+view.format_time(detail.fetched_at)
-                                view.with_image(card,view.image_ref(self.asset_cache,game,'role',entry.get('role_id') or role_name,
-                                    view.obj(view.obj(detail.payload).get('role')).get('role_icon_url')))
-                                card['notices'].append('详情来自网站成功观测缓存；该次观测之后的变化未知。')
-                            else:
-                                card['notices'].append('详情未采集；请在网站查看该角色后重试。')
-                        if context is not None:
-                            projected=snapshot
-                            if game=='nte' and resolution is not None and resolution['status']=='resolved':
-                                projected=QueryResult({'schema_version':1,'entries':[resolution['entry']]},snapshot.fetched_at,snapshot.state,snapshot.complete)
-                            if resolution is None or resolution['status']=='resolved':
-                                from ..assessment_projection import with_assessment
-                                assessment_store=getattr(self.query_service,'assessments',None)
-                                projected=with_assessment(projected,assessment_store,scope,game) if game=='nte' and resolution is not None else projected
-                                detail=with_assessment(detail,assessment_store,scope,game) if game=='wuthering_waves' else detail
-                                self._capture_snapshot(context,scope,'assessment',detail if detail is not None else projected)
-                                from ..character_search import character_id
-                                context['render_snapshot']=shared_view.role_snapshot(game,projected,self.clock(),page,detail=detail,
-                                    resolved_id=character_id(resolution['entry']) if resolution is not None else None)
-                                if context['render_snapshot'] is None:
-                                    self._panel(context,row,cap,projected,resolved=resolution['entry'] if resolution is not None else None)
-                        return reply(card)
-                    if command=='gacha' and context is not None:
-                        context['render_snapshot']=shared_view.gacha_snapshot(game,snapshot,self.clock(),page)
-                    self._panel(context,row,cap,snapshot,summary=command=='summary')
-                    if command!='summary':return reply(view.snapshot_card(game,row['provider'],cap,snapshot,self.asset_cache))
-                    if cap=='roles':
-                        card=view.role_card(game,row['provider'],snapshot,asset_cache=self.asset_cache)
-                        if not card['sections'][0]['rows']:continue
-                        section=card['sections'][0]
-                        section['title']=view.label(game,row['provider'])+' · '+section['title']
-                    else:section=view.capability_section(game,row['provider'],cap,snapshot,self.asset_cache)
-                    section.setdefault('fields',[]).extend(view.metadata(snapshot))
-                    sections.append(section)
-                if command=='summary' and game=='wuthering_waves' and context is not None:
-                    calabash=self._snapshot(row,scope,'calabash',context,read_cache)
-                    if calabash is not None:self._panel(context,row,'calabash',calabash,summary=True)
-            if not sections and not notices:notices=['当前授权没有可用查询能力；请在网站检查授权。']
-            if command=='refresh':
-                notices.append('只提交现有能力的刷新队列；查询时仍读取缓存。抽卡导入和缺失详情请在网站操作。')
-            card=view.document('status' if command=='refresh' else 'summary',game,GAME_NAMES[game]+' · '+('刷新' if command=='refresh' else '总览'),
-                               sections=sections,notices=notices)
-            if command not in ('refresh','summary'):card['title']=GAME_NAMES[game]+' · '+view.LABELS.get(command,command)
-            return reply(card)
+            row,scope=selected[0];cap=command
+            self._capture_scope(context,scope)
+            snapshot=self._snapshot(row,scope,cap,context,read_cache)
+            nte_ledger=self._ledger_snapshot(scope,game) if cap=='gacha' and game=='nte' else None
+            if snapshot is None and nte_ledger is not None:
+                snapshot=QueryResult(None,None,'never',None)
+            if snapshot is None:
+                return reply(self._no_data(game,view.LABELS.get(command,'这项数据')+'的数据'))
+            if snapshot.payload is None and snapshot.state=='auth_expired' and nte_ledger is None:return reply(tips.expired(game,[row['provider']],self._since(snapshot.fetched_at)))
+            if cap=='gacha' and game=='nte':
+                ledger=nte_ledger
+                if ledger is not None:self._capture_snapshot(context,scope,'gacha_ledger',ledger)
+                card=view.gacha_document(game,row['provider'],snapshot,self.asset_cache,ledger=ledger)
+                if context is not None:context['render_snapshot']=shared_view.gacha_snapshot(game,snapshot,self.clock(),page,ledger=ledger)
+                return reply(card)
+            if cap=='roles':
+                if role_name is not None and snapshot.payload is None:return reply(self._no_data(game,'角色'))
+                resolution=view.resolve_role(game,row['provider'],snapshot,role_name) if role_name is not None else None
+                card=view.role_card(game,row['provider'],snapshot,role_name,self.asset_cache,resolution=resolution,now=self.clock())
+                detail=None
+                if game=='wuthering_waves' and role_name is not None and card['kind']=='detail':
+                    entry=resolution['entry']
+                    detail=self._role_detail_snapshot(scope,entry.get('role_id'))
+                    if detail is not None:
+                        self._capture_snapshot(context,scope,'role_detail',detail)
+                        card['sections']+=view.wuwa_detail_sections(detail.payload,self.asset_cache)
+                        card['footer']+=' · 观测时间：'+view.format_time(detail.fetched_at)
+                        view.with_image(card,view.image_ref(self.asset_cache,game,'role',entry.get('role_id') or role_name,
+                            view.obj(view.obj(detail.payload).get('role')).get('role_icon_url')))
+                        card['notices'].append('详情来自网站成功观测缓存；该次观测之后的变化未知。')
+                    else:
+                        card['notices'].append('详情未采集；请在网站查看该角色后重试。')
+                if context is not None:
+                    projected=snapshot
+                    if game=='nte' and resolution is not None and resolution['status']=='resolved':
+                        projected=QueryResult({'schema_version':1,'entries':[resolution['entry']]},snapshot.fetched_at,snapshot.state,snapshot.complete)
+                    if resolution is None or resolution['status']=='resolved':
+                        from ..assessment_projection import with_assessment
+                        assessment_store=getattr(self.query_service,'assessments',None)
+                        projected=with_assessment(projected,assessment_store,scope,game) if game=='nte' and resolution is not None else projected
+                        detail=with_assessment(detail,assessment_store,scope,game) if game=='wuthering_waves' else detail
+                        self._capture_snapshot(context,scope,'assessment',detail if detail is not None else projected)
+                        from ..character_search import character_id
+                        context['render_snapshot']=shared_view.role_snapshot(game,projected,self.clock(),page,detail=detail,
+                            resolved_id=character_id(resolution['entry']) if resolution is not None else None)
+                        if context['render_snapshot'] is None:
+                            self._panel(context,row,cap,projected,resolved=resolution['entry'] if resolution is not None else None)
+                return reply(card)
+            if command=='gacha' and context is not None:
+                context['render_snapshot']=shared_view.gacha_snapshot(game,snapshot,self.clock(),page)
+            self._panel(context,row,cap,snapshot)
+            return reply(view.snapshot_card(game,row['provider'],cap,snapshot,self.asset_cache))
         except (AccountNotFoundError,CredentialStoreError):
-            return reply(view.message(game,'授权状态','授权已失效或凭据不可用；请在网站重新授权。'))
+            if game in GAME_NAMES:return reply(tips.expired(game,self._broken(principal,game)))
+            return reply(self._no_grants({'':True},continuation))
         except (HTTPException,PermissionError,ValueError,shared_view.RenderingUnavailable):
-            return reply(view.message(game,'查询状态','查询或刷新暂不可用；请在网站检查授权和服务状态。'))
+            return reply(tips.unavailable(game,'现在刷新不了','提交刷新时出错') if command=='refresh' else tips.unavailable(game))
 
     async def query_reply(self,identity,command,game=None,*,image_requested=False,budget_seconds=0,role_name=None,page=1,retired=None,pool=None,pulls=None):
         started=time.monotonic()
@@ -691,7 +783,7 @@ class QqQueryService:
         except RenderingUnavailable:
             # Public projections run before private-account lookup. A rejected
             # full input must not become an HTTP 500 or a truncated image.
-            return {'text':'完整内容超出 QQ 图片处理限制或暂时无法生成图片，未截断；请到看板查看。'}
+            return {'text':'完整内容超出 QQ 图片处理限制或暂时无法生成图片，未截断；请到网站查看。'}
         if not context.get('card'):return response
         if self.render_queue is None or budget_seconds<=0:
             return self._text_fallback(context['card'])
@@ -756,7 +848,7 @@ class QqQueryService:
         if isinstance(png,RenderingUnavailable):
             if str(png) in ('qq_image_pixel_limit','qq_image_size_limit'):
                 content='完整日历图片' if command=='calendar' else '完整图片'
-                return {'text':content+'超出 QQ 图片尺寸或大小限制，未截断；请到看板查看。'}
+                return {'text':content+'超出 QQ 图片尺寸或大小限制，未截断；请到网站查看。'}
             return self._text_fallback(context['card'])
         if png is None:return self._text_fallback(context['card'])
         if getattr(png,'total_pages',1)>1 and command not in PAGED_COMMANDS:

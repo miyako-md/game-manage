@@ -44,9 +44,9 @@ def test_bound_default_role_projection_and_help(tmp_path, game, name, provider):
         assert parsed.command == 'draw_plan' and parsed.game == game
         QueryBody(identity=asdict(IDENTITY), command=parsed.command, game=game)
     assert parse_command(name+'规划 他人').command == 'help'
-    assert name+' 规划' in api.query(IDENTITY,'help',game)['text']
+    assert '[鸣潮] 抽卡规划' in api.query(IDENTITY,'help',game)['text']
     save(query.snapshots, other, game)
-    assert '尚未保存规划' in api.query(IDENTITY,'draw_plan',game)['text']
+    assert '还没有抽卡规划' in api.query(IDENTITY,'draw_plan',game)['text']
     save(query.snapshots, scope, game, goals=False)
     assert '暂无未截止目标' in api.query(IDENTITY,'draw_plan',game)['text']
     save(query.snapshots, scope, game)
@@ -81,7 +81,7 @@ def test_bound_decisions_are_read_only_and_private(game, name, provider):
     api = service(query)
     api.clock = lambda: datetime.fromtimestamp(NOW/1000, timezone.utc)
     save(query.snapshots, other, game)
-    assert '尚未保存规划' in api.query(IDENTITY,'draw_decision',game)['text']
+    assert '还没有抽卡规划' in api.query(IDENTITY,'draw_decision',game)['text']
     assert '未校准' in api.query(IDENTITY,'draw_pity',game)['text']
     assert '最高稀有' in api.query(IDENTITY,'draw_odds',game,pool='standard',pulls=90)['text']
     save(query.snapshots, scope, game)
@@ -99,7 +99,7 @@ def test_bound_decisions_are_read_only_and_private(game, name, provider):
         for forbidden in ('样例','其他目标','已截止','[CQ:','123456789','<@','test.com','600000','1600'):
             assert forbidden not in text and forbidden not in str(context['render_snapshot'])
     if game != 'wuthering_waves':
-        assert '整组' in api.query(IDENTITY,'draw_sim',game,pulls=9)['text']
+        assert '10 的倍数' in api.query(IDENTITY,'draw_sim',game,pulls=9)['text']
     assert query.snapshots._conn.total_changes == writes
     assert not query.reads and not query.refreshes
     query.snapshots._conn.close()

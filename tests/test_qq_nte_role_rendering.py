@@ -77,7 +77,7 @@ async def test_query_reply_explains_image_limits_without_showing_internal_codes(
     service=QqQueryService(None,None,SimpleNamespace(read=lambda game,cap:row),render_queue=Queue(),clock=lambda:NOW)
     reply=await service.query_reply(QqIdentity('fixture-app','group','fixture-group','fixture-sender'),
         'calendar','nte',image_requested=True,budget_seconds=10)
-    assert 'image' not in reply and '未截断' in reply['text'] and '看板' in reply['text']
+    assert 'image' not in reply and '未截断' in reply['text'] and '到网站查看' in reply['text'] and '看板' not in reply['text']
     assert code not in reply['text']
 
 

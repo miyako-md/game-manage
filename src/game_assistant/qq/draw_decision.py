@@ -2,7 +2,8 @@
 
 from game_assistant.draw_decisions import decide
 from .commands import DRAW_COMMANDS, GAME_NAMES
-from .presentation import document, field, message
+from . import tips
+from .presentation import document, field
 
 
 def _percent(value):
@@ -16,7 +17,9 @@ def _percent(value):
 def _targets(game, title, result):
     targets = result['targets']
     if not targets:
-        return message(game, title, '暂无未截止目标，请到网站抽卡页设置。')
+        name = GAME_NAMES[game]
+        return tips.tip(game, '没有抽卡目标', '没有填写目标，或者目标都已截止',
+                        steps=(tips.SITE, f'在{name}的抽卡页填写目标', f'回到这里发 `{name} 决策`'))
     notices = ['按优先级分配预计可用抽数，假设各目标分期抽取，成功后同池进度归零，结余不转用。']
     if any(t['uncertain'] for t in targets):
         notices.append('部分余额未知，按已知资源估算。')
@@ -51,7 +54,9 @@ def decision_card(game, command, plan, now_ms, pool, pulls):
     except ValueError as exc:
         if str(exc) != 'invalid pulls':
             raise
-        return message(game, title, '抽数应为 1 至 500，此池需按整组 10 抽计算。')
+        name, word = GAME_NAMES[game], '概率' if command == 'draw_odds' else '试抽'
+        return tips.tip(game, '抽数不对', '这个卡池每次抽 10 次，抽数要是 10 的倍数，最多 500',
+                        lines=((f'{name} {word} 武器 80', '80 抽的结果' if word == '试抽' else '80 抽的概率'),))
     if command == 'draw_decision':
         return _targets(game, title, result)
     rule = result['rules'][result['pool']]

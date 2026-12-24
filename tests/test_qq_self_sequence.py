@@ -36,7 +36,7 @@ async def test_help_then_own_overview_in_new_group_distinguishes_binding_from_he
         if expression=='window.__LONG_RENDER_STATE__':
             assert 0<value['width']<=1080 and 0<value['height']<=16000
             assert value['layout_issues']==0 and not value['overflow']
-            rendered_text.append('\n'.join(await page.locator('.lab-sheet').all_inner_texts()))
+            rendered_text.append('\n'.join(await page.locator('.lab-sheet, .qq-sheet').all_inner_texts()))
         return value
     monkeypatch.setattr(Page,'evaluate',evaluate)
     original_render=service.render_queue.renderer.render_summary_async
@@ -104,7 +104,7 @@ async def test_help_then_own_overview_in_new_group_distinguishes_binding_from_he
         assert all(body['msg_seq']==1 for path,body in sends)
         # This is the user-visible defect: the parser accepted overview, but the
         # binding branch returned a help card whose small notice hid the cause.
-        assert replies[3].text.startswith('当前群尚未绑定')
+        assert replies[3].text.startswith('还没有绑定')
         assert '网站' in displayed(replies[3]) and '绑定码' in displayed(replies[3]) and '填回' not in displayed(replies[3])
         assert uploads[2][1]!=uploads[3][1]
         assert '帮助 · 游戏管家' not in replies[3].text

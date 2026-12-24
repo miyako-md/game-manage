@@ -133,12 +133,13 @@ def test_reports_use_only_required_default_provider_snapshot():
     assert query.refreshes==[]
 
 
-def test_summary_keeps_two_provider_identities_without_repeated_account_reads():
+def test_summary_never_mixes_the_two_provider_identities_without_repeated_account_reads():
     query=CachedQuery();query.add('endfield','hypergryph','hg',{'account':{'nickname':'独立通行证'},'gacha':synthetic_gacha()})
     query.add('endfield','skland','sk',{'account':synthetic_account()})
     context={};result=service(query).query(IDENTITY,'summary','endfield',image_context=context)
-    card=context['card'];full=str(card)
-    assert '独立通行证' in full and '合成账号' in full and '独立授权' in full
+    full=str(context['card'])+str(context['render_snapshot'])
+    # The person shown is that of 森空岛; the other source only supplies the pulls.
+    assert '合成账号' in full and '独立通行证' not in full and [row['kind'] for row in (context['render_snapshot'],)]==['summary']
     assert len(context['grants'])==2
     assert [(scope.account_id,cap) for scope,cap in query.reads].count(('sk','account'))==1
 

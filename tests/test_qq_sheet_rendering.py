@@ -462,13 +462,18 @@ def browser():
 
 async def test_real_samples_of_every_kind_are_drawn(tmp_path):
     rows = {line['sample']: line for line in await samples.draw(tmp_path, **browser())}
-    assert set(rows) == set(samples.variants({game: {'payload': [{'name': 'x'}], 'fetched_at': None} for game in samples.GAMES}, NOW))
+    nothing = {game: {'payload': [{'name': 'x'}], 'fetched_at': None} for game in samples.GAMES}
+    assert set(rows) == {*samples.variants(nothing, NOW), *samples.later_variants(nothing, samples.fake_news(), NOW)}
     for name, line in rows.items():
         assert line['result'] == 'image', json.dumps(line, ensure_ascii=False)
         assert line['width'] == 1080 and line['height'] <= 16000 and line['bytes'] <= 1024 * 1024 and line['min_font'] >= 26, name
         assert not line['missing'], (name, line['missing'])
         assert len(list(tmp_path.glob(f'{name}.*'))) == 1
     assert rows['没有数据']['height'] < 1100 < rows['日历']['height']
+    # Nobody else's games are drawn, and 1 MiB leaves room for the longest overview.
+    assert rows['只有异环']['height'] < rows['我的']['height'] == 4490 and rows['帮助']['height'] == 4069
+    # As tall as the approved pictures wherever the invented data has as many lines.
+    assert {name: rows[name]['height'] for name in ('异环', '公告', '没绑定', '授权过期提示', '没有这个角色', '刷新')} == {'异环': 2754, '公告': 2879, '没绑定': 1445, '授权过期提示': 1017, '没有这个角色': 936, '刷新': 1113}
 
 
 async def test_real_page_reports_missing_pictures_and_loads_every_weight(tmp_path):

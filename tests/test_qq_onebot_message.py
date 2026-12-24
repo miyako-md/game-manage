@@ -47,7 +47,7 @@ def test_service_token_loopback_and_app_id_are_required(plain_app):
     assert client.post('/internal/qq/message', json={**body('帮助'),'user_id':'x'}, headers=AUTH).status_code == 422
     assert client.post('/internal/qq/message', json=body('帮'*513), headers=AUTH).status_code == 422
     ok = client.post('/internal/qq/message', json=body('帮助'), headers=AUTH)
-    assert ok.status_code == 200 and ok.json()['matched'] is True and '帮助' in ok.json()['text']
+    assert ok.status_code == 200 and ok.json()['matched'] is True and '[鸣潮] 角色' in ok.json()['text']
 
 
 @pytest.mark.parametrize('content,matched', [
@@ -62,7 +62,7 @@ def test_matched_only_for_recognized_commands(content, matched):
 def test_unrecognized_text_answers_help_with_matched_false(plain_app):
     client = peer_client(plain_app)
     response = client.post('/internal/qq/message', json=body('/订阅动态 12345'), headers=AUTH).json()
-    assert response['matched'] is False and '帮助' in response['text']
+    assert response['matched'] is False and '[鸣潮] 角色' in response['text']
 
 
 @pytest.fixture
@@ -119,7 +119,22 @@ def test_group_policy_refusals_become_fixed_texts_and_queries_are_forwarded(clou
     assert send('异环 活动')['matched'] is True
     assert send('异环 活动') == {'text':GROUP_POLICY_ERRORS['group_rate_limited'],'matched':True}
     # Help and unrecognized text never spend the group's query budget.
-    assert send('订阅动态 1')['matched'] is False
+    assert send('订阅动态 1')['matched'] is False and send('异环 你好')['matched'] is False
+
+
+def test_group_policy_covers_the_new_words_and_strangers_cannot_wake_the_bot(cloud):
+    app, client = cloud
+    write(client, '/api/admin/qq/groups/20000/settings', dict(allowed_games=['nte'], image_preference=False, requests_per_minute=3), 'put')
+    send = lambda content:client.post('/internal/qq/message', json=body(content), headers=AUTH).json()
+    # Nobody is bound here: a word that is no published character gets no answer and costs nothing.
+    for _ in range(5):
+        assert send('异环 你好')['matched'] is False and send('鸣潮 你好 攻略')['matched'] is False
+    for word in ('鸣潮 公告', '鸣潮 今汐', '鸣潮 今汐 攻略', '鸣潮 试抽 60', '鸣潮今汐'):
+        assert send(word) == {'text':GROUP_POLICY_ERRORS['group_game_disabled'],'matched':True}
+    for word in ('账号', '我的', '公告'):
+        assert send(word) == {'text':GROUP_POLICY_ERRORS['group_select_allowed_game'],'matched':True}
+    assert '还没有绑定' in send('异环 娜娜莉')['text'] and '还没有绑定' in send('异环 成就')['text'] and send('异环 日历')['matched']
+    assert send('异环 配队') == {'text':GROUP_POLICY_ERRORS['group_rate_limited'],'matched':True}
 
 
 def test_draw_plan_needs_current_group_binding_and_game_access(cloud):
@@ -128,15 +143,15 @@ def test_draw_plan_needs_current_group_binding_and_game_access(cloud):
         payload = {**body(content), 'identity': sender}
         return client.post('/internal/qq/message', json=payload, headers=AUTH).json()
 
-    assert '尚未绑定' in send('异环规划')['text']
+    assert '还没有绑定' in send('异环规划')['text']
     code = write(client, '/api/qq/link-codes').json()['code']
     assert send('绑定 '+code)['text'] == BINDING_SUCCESS
-    assert '尚未绑定' in send('异环规划', {**IDENTITY, 'sender_openid':'30001'})['text']
-    assert '尚未绑定' in send('异环规划', {**IDENTITY, 'group_openid':'20001'})['text']
+    assert '还没有绑定' in send('异环规划', {**IDENTITY, 'sender_openid':'30001'})['text']
+    assert '还没有绑定' in send('异环规划', {**IDENTITY, 'group_openid':'20001'})['text']
     write(client, '/api/admin/qq/groups/20000/settings',
           dict(allowed_games=['nte'], image_preference=False, requests_per_minute=10), 'put')
     assert send('鸣潮规划')['text'] == GROUP_POLICY_ERRORS['group_game_disabled']
-    assert '暂无有效授权账号' in send('异环规划')['text']
+    assert '还没有授权' in send('异环规划')['text']
 
 
 @pytest.mark.parametrize('provider,command', [('kuro','鸣潮规划'), ('tajiduo','异环规划'), ('hypergryph','终末地规划')])

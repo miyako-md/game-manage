@@ -82,6 +82,10 @@ class CachedQuery:
         self.reads.append((scope, capability))
         return self.data[(scope.account_id, capability)]
 
+    def status(self, scope, capability):
+        found = self.data[(scope.account_id, capability)]
+        return {'state': found.state, 'last_success_at': found.fetched_at}
+
     def request_refresh(self, scope, capability):
         self.refreshes.append((scope, capability))
         return SimpleNamespace(state='queued')
@@ -135,7 +139,7 @@ def test_legacy_role_page_now_returns_complete_longcard_and_duplicate_disambigua
     assert '角色6' in page and '角色0' in page and '长图' in page and '未知' in page
     assert '长图' in api.query(IDENTITY, 'roles', 'nte', page=4)['text']
     query.data[('nte', 'roles')] = QueryResult({'entries': [{'name': '同名'}, {'name': '同名'}]}, None, 'ok', False)
-    assert '同名角色' in api.query(IDENTITY, 'roles', 'nte', role_name='同名')['text']
+    assert '有同名的角色' in api.query(IDENTITY, 'roles', 'nte', role_name='同名')['text']
 
 
 def test_overview_uses_all_default_scopes_without_merging_endfield_identities():
@@ -145,9 +149,11 @@ def test_overview_uses_all_default_scopes_without_merging_endfield_identities():
         payload={'base':{'name':'name-'+account,'level':None}} if provider=='skland' else {'nickname':'name-'+account,'level':None}
         query.add(game, provider, account, {'account': payload})
     query.add('nte', 'tajiduo', 'other', {'account': {'nickname': 'NEVER'}}, default=False)
-    text = service(query).query(IDENTITY, 'overview')['text']
-    assert all('name-'+name in text for name in ['ww', 'nte', 'hg', 'sk'])
-    assert 'NEVER' not in text and '鹰角寻访' in text and '森空岛档案' in text
+    context = {}
+    text = service(query).query(IDENTITY, 'overview', image_context=context)['text']
+    # One card per game: the profile gives 终末地 its name, the passport only its pulls, and both are re-checked.
+    assert all('name-'+name in text for name in ['ww', 'nte', 'sk']) and 'name-hg' not in text
+    assert 'NEVER' not in text and len(context['grants']) == 4
     assert len(text) <= 1800
 
 
@@ -160,10 +166,10 @@ def test_cache_capability_projection_and_unsupported_are_explicit():
     query.add('endfield', 'skland', 'sk', {'account': {'base': {'name': 'S'}, 'stamina': {'current': 0, 'maximum': 240},
                   'regions': [{'name': '四号谷地', 'level': 2}], 'progress': [{'name': '每日活跃', 'cur': None, 'total': 100}]}})
     api = service(query)
-    assert '0/100' in api.query(IDENTITY, 'summary', 'nte')['text']
+    assert '0 / 100' in api.query(IDENTITY, 'summary', 'nte')['text']
     assert '未知/20' in api.query(IDENTITY, 'exploration', 'nte')['text']
     assert '四号谷地' in api.query(IDENTITY, 'exploration', 'endfield')['text']
-    assert '当前缓存不支持' in api.query(IDENTITY, 'realestate', 'nte')['text']
+    assert '还没有数据' in api.query(IDENTITY, 'realestate', 'nte')['text']
     text = api.query(IDENTITY, 'gacha', 'nte')['text']
     assert '5' in text and 'DO NOT SHOW' not in text and '99' not in text
     api.query(IDENTITY, 'refresh', 'nte')
@@ -187,7 +193,7 @@ async def test_multi_scope_overview_rechecks_every_authorization_after_async_ren
         renderer = SimpleNamespace(invalidate_account=lambda *args: None)
         async def render(self, scope, result, **kwargs):
             assert set(result.payload) <= {'card', 'grant_version', 'snapshot_times', 'scopes', 'snapshot_fingerprints','shared_required','render_snapshot'}
-            assert result.payload['shared_required'] is True and result.payload['render_snapshot']['kind']=='game_snapshot'
+            assert result.payload['shared_required'] is True and result.payload['render_snapshot']['kind']=='overview'
             assert len(result.payload['scopes']) == 2
             if change == 'secondary_revoke': query.versions['sk'] = None
             elif change == 'secondary_rotate': query.versions['sk'] += 1
@@ -337,7 +343,7 @@ def test_long_overview_keeps_every_section_in_one_bounded_document():
     first=api.query(IDENTITY,'overview',image_context=context)['text']
     card=context['card']
     combined=str(card)
-    assert all('昵称'+account in combined for account in ('ww','nte','hg','sk'))
+    assert all('昵称'+account in combined for account in ('ww','nte','sk'))
     assert len(first)<=1800 and 'page' not in card
 
 
@@ -367,7 +373,7 @@ async def test_unlink_and_relink_same_user_still_invalidates_inflight_private_ca
     ('wuthering_waves','resources',{'current':None,'periods':{}},'未知'),
     ('nte','realestate',{'entries':[]},'缓存'),
     ('nte','vehicles',{'entries':[]},'缓存'),
-    ('nte','teams',{'entries':[]},'缓存'),
+    ('nte','teams',{'entries':[]},'官方配队'),
 ])
 def test_extras_cache_capabilities_are_reachable_via_query_and_parser(game,command,payload,expected):
     query=CachedQuery()
@@ -380,7 +386,7 @@ def test_status_legacy_page_and_cold_role_cache_remain_actionable():
     query=CachedQuery()
     for index in range(9):query.add('nte','tajiduo',str(index),{'account':{'nickname':'n'}},default=index==0)
     text=service(query).query(IDENTITY,'status',page=2)['text']
-    assert '长图' in text and '已授权' in text
+    assert '9 个授权，都正常' in text and '（默认）' in text
     query.data[('0','roles')]=QueryResult(None,None,'never',None)
     assert '暂无' in service(query).query(IDENTITY,'roles','nte')['text']
 

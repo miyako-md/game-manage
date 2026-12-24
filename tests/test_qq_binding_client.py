@@ -17,7 +17,7 @@ async def test_single_binding_message_passes_trusted_message_id_and_never_return
         identity=QqIdentity('app','group','group','sender')
         message=InboundMessage(identity,'trusted-message','绑定 CODE',now.isoformat(),(now+timedelta(minutes=5)).isoformat())
         reply=await client.execute(message)
-        assert '绑定成功' in reply and '我的总览' in reply
+        assert '绑定成功' in reply and '「我的」' in reply
         assert all(value not in reply for value in ('CODE','private-link','回执','填回'))
         assert requests[0].url.path=='/internal/qq/link-redemptions'
         assert json.loads(requests[0].content)=={'identity':{'app_id':'app','scene':'group','group_openid':'group','sender_openid':'sender'},'code':'CODE','message_id':'trusted-message'}

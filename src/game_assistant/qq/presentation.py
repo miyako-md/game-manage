@@ -121,29 +121,14 @@ def document(kind, game, title, *, sections=None, notices=None, footer='', subti
                 sections=sections or [], notices=notices or [], footer=text(footer,170) if footer else '')
 
 
-def message(game, title, explanation, *, kind='status'):
-    return document(kind, game, title, notices=[text(explanation,170)], subtitle='')
-
-
-def help_document(game=None):
+def help_document():
     """Every line comes from the command registry, so help matches the parser."""
-    from .commands import ALL_GAMES, REGISTRY
-    prefix=GAME_NAMES.get(game,'游戏')
-    grouped={};owners={}
+    from .commands import REGISTRY
+    grouped={}
     for entry in REGISTRY:
-        if game is not None and entry.games and game not in entry.games:continue
-        name=prefix if game is not None or len(entry.games)!=1 else GAME_NAMES[entry.games[0]]
-        description=entry.description
-        if game is None and 1<len(entry.games)<len(ALL_GAMES):description+='（'+'、'.join(GAME_NAMES[g] for g in entry.games)+'）'
-        grouped.setdefault(entry.section,[]).append(field(description,entry.syntax.replace('游戏',name)))
-        owners.setdefault(entry.section,set()).add(entry.games[0] if len(entry.games)==1 else None)
-    # A group whose every line belongs to one game names it, so the image can tint that group.
-    sections=[{'title':title,'layout':'help','fields':fields,**({'game':next(iter(owners[title]))} if owners[title]!={None} and len(owners[title])==1 else {})}
-              for title,fields in grouped.items()]
-    card=document('help',game or 'all',prefix+' · 帮助' if game else '帮助 · 游戏管家',subtitle='游戏前缀：鸣潮、异环、终末地；公共单游戏活动无需绑定',sections=sections,
-        notices=['先登录网站生成绑定码，再在群里 @机器人 发送「绑定 绑定码」；收到成功回复即完成。','不写游戏名时，活动按已授权的游戏分别显示；近期活动列出即将开始或结束的活动。'])
-    card['version']=3
-    return card
+        if entry.section:grouped.setdefault(entry.section,[]).append(field(entry.syntax,entry.description))
+    return document('help','all','指令',subtitle='群里要先 @ 机器人',sections=[{'title':title,'layout':'help','fields':fields} for title,fields in grouped.items()],
+        notices=['[ ] 里的字可以换，发送时不带括号。游戏填鸣潮、异环、终末地，角色填全名。','每个群要单独绑定一次。群里查到的内容，群成员都能看到。'])
 
 
 def draw_plan_document(game, summary, now_ms):
@@ -206,49 +191,6 @@ def account_fields(game, provider, payload):
     if provider=='skland' and isinstance(data.get('stamina'),dict):
         stamina=data['stamina']; out.append(metric_field('体力',stamina.get('current'),stamina.get('maximum')))
     return out
-
-
-def overview_roles(game,provider,snapshot,asset_cache=None,*,details=None):
-    from ..role_order import overview_roles as ordered
-    entries=ordered(game,role_entries(game,snapshot.payload,provider))
-    output=[]
-    for entry in entries[:6]:
-        values=[];weapon=obj(entry.get('weapon'));equipment=[]
-        def add_equipment(name,level,kind,url=None):
-            if not name:return
-            item={'title':text(name),'subtitle':'等级 '+text(level)}
-            with_image(item,image_ref(asset_cache,game,kind,name,url));equipment.append(item)
-        if weapon:
-            values+=[field('已知武器',weapon.get('name')),field('武器等级',weapon.get('level'))]
-            add_equipment(weapon.get('name'),weapon.get('level'),'weapon',weapon.get('icon_url'))
-        for item in rows(entry.get('equipment'))[:5]:
-            values.append(field('已知装备 '+text(item.get('slot'),16),item.get('name')))
-            add_equipment(item.get('name'),item.get('level'),'equipment',item.get('icon_url'))
-        if game=='wuthering_waves':
-            detail=obj(obj(details).get(str(entry.get('role_id'))));observed_weapon=obj(detail.get('weapon_data'));info=obj(observed_weapon.get('weapon'))
-            if observed_weapon:
-                values+=[field('已知武器',info.get('weapon_name')),field('武器等级',observed_weapon.get('level'))]
-                add_equipment(info.get('weapon_name'),observed_weapon.get('level'),'weapon',info.get('weapon_icon'))
-            echoes=rows(obj(detail.get('phantom_data')).get('equip_phantom_list'))[:5]
-            if echoes:values.append(field('已采集声骸',len(echoes)))
-            for echo in echoes:
-                info=obj(echo.get('phantom_prop'));add_equipment(info.get('name'),echo.get('level'),'echo',info.get('icon_url'))
-        shown=equipment[:6]
-        if shown:
-            names={item['title'] for item in shown}
-            levels={item['subtitle'] for item in shown}
-            weapon_shown=any(item['label']=='已知武器' and item['value'] in names for item in values)
-            values=[item for item in values if not (
-                (item['label']=='已知武器' or item['label'].startswith('已知装备 ')) and item['value'] in names
-                or item['label']=='武器等级' and weapon_shown and '等级 '+item['value'] in levels)]
-        row={'title':text(entry.get('name')),'subtitle':'等级 '+text(entry.get('level')),
-             'fields':values if shown else values or [field('装备','未采集')]}
-        if shown:row['equipment']=shown
-        with_image(row,image_ref(asset_cache,game,'role',entry.get('id') or entry.get('role_id') or entry.get('name'),entry.get('icon_url') or entry.get('avatar_url')))
-        output.append(row)
-    if not output:return []
-    return [{'title':label(game,provider)+' · 角色装备速览（'+str(min(6,len(entries)))+'/'+str(len(entries))+'）','layout':'equipment','rows':output,
-             'fields':[field('范围','仅已采集配装；完整角色请发送「'+GAME_NAMES[game]+' 角色」')]}]
 
 
 def gacha_document(game,provider,snapshot,asset_cache=None,*,ledger=None):
@@ -365,24 +307,23 @@ def resolve_role(game, provider, snapshot, name):
     return resolve_character(game, name, role_entries(game, snapshot.payload, provider))
 
 
-def role_card(game, provider, snapshot, name=None, asset_cache=None, *, resolution=None):
+def role_card(game, provider, snapshot, name=None, asset_cache=None, *, resolution=None, now=None):
     entries=role_entries(game,snapshot.payload,provider)
     common=dict(footer='更新时间：'+format_time(snapshot.fetched_at)+' · 完整性：'+metadata(snapshot)[2]['value'])
     state=metadata(snapshot)[0]['value']
     if name is not None:
         resolution = resolution if resolution is not None else resolve_role(game,provider,snapshot,name)
-        if resolution['status']=='none':
-            card=message(game,label(game,provider)+' · 角色','本人角色缓存中未找到该角色；可按名称、别名、拼音或首字母搜索，或在网站采集。')
-            card['notices'].append(state)
-            card['footer']=common['footer']
-            return card
         if resolution['status']!='resolved':
+            from . import tips
             from ..character_search import character_label
-            candidates=resolution['candidates'][:12]
-            notice='缓存存在同名角色，无法确定唯一详情。' if resolution['status']=='ambiguous' else '未找到精确匹配，以下仅为候选。'
-            return document('list',game,label(game,provider)+' · 角色候选',sections=[{'title':'本人已授权角色候选','layout':'grid','rows':[
-                {'title':character_label(game,item['entry']), 'fields':[field('角色标识',item['character_id'] or '未提供')]} for item in candidates]}],
-                notices=[state,notice,'请发送完整角色名称与形态，或在网站点击确认。'],**common)
+            if resolution['status']=='none':
+                from .event_views import moment
+                from .overview import _when
+                read=moment(snapshot.fetched_at)
+                return tips.no_role(game,name,'' if read is None else _when(read,now or datetime.now(BEIJING)).replace('今天 ',''))
+            found=[item['entry'] for item in resolution['candidates']]
+            return tips.candidates(game,[(character_label(game,entry),'等级未知' if entry.get('level') is None else f"{entry['level']} 级") for entry in found[:tips.MAX_LINES]],
+                                   len(found),resolution['status']=='ambiguous')
         entry=resolution['entry']
         return with_image(document('detail',game,label(game,provider)+' · '+text(entry.get('name')),sections=role_sections(game,entry,asset_cache),
             notices=[state],**common),image_ref(asset_cache,game,'role',entry.get('id') or entry.get('role_id') or name,entry.get('icon_url') or entry.get('avatar_url')))

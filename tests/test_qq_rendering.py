@@ -91,7 +91,7 @@ def test_named_role_filters_only_owned_cached_list():
     identity = QqIdentity('app', 'group', 'g', 's')
     response = service.query(identity, 'roles', 'wuthering_waves', role_name='长离')
     assert '长离' in response['text'] and '今汐' not in response['text'] and '未知' in response['text']
-    assert '未找到' in service.query(identity, 'roles', 'wuthering_waves', role_name='他人')['text']
+    assert '没有他人' in service.query(identity, 'roles', 'wuthering_waves', role_name='他人')['text']
     assert all(s == scope and capability == 'roles' for s, capability in reads)
     with pytest.raises(ValueError):
         QueryBody(identity={'app_id':'app','scene':'group','group_openid':'g','sender_openid':'s'}, command='summary', game='nte', role_name='他人')

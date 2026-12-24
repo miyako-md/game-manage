@@ -147,7 +147,7 @@ def test_mismatched_detail_id_is_rejected_and_duplicate_names_do_not_read_cache(
     assert '已观测详情武器' not in text and len(context['snapshots'])==1
     query.data[('sk','account')].payload['operators'].append({'id':'c2','name':'佩丽卡'})
     bundle.cached_skland_operator=forbidden
-    assert '同名角色' in service(query).query(IDENTITY,'roles','endfield',role_name='佩丽卡')['text']
+    assert '有同名的角色' in service(query).query(IDENTITY,'roles','endfield',role_name='佩丽卡')['text']
 
 
 def test_changed_detail_and_failure_state_participate_in_image_cache_fingerprint(tmp_path):

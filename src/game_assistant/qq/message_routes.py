@@ -27,7 +27,7 @@ class MessageBody(BaseModel):
 async def handle_message(app, service, body, *, app_id):
     if body.identity.app_id!=app_id:raise HTTPException(400,'qq_app_mismatch')
     identity=body.identity.identity()
-    command=parse_command(body.content)
+    command=parse_command(body.content,lambda game,name:service.owns_role(identity,game,name))
     matched=command_matched(body.content,command)
     if command.command=='binding':
         try:

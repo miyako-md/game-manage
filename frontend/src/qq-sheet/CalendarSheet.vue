@@ -5,9 +5,11 @@ import EventCell from './EventCell.vue'
 import EventPicture from './EventPicture.vue'
 import EventTile from './EventTile.vue'
 import GameMark from './GameMark.vue'
+import SlabTop from './SlabTop.vue'
+import SourceNotes from './SourceNotes.vue'
 import { AXIS_POINTS, LIMIT_DAYS, calendarContent, endText, leftText, readEvents, slashDate, sourceNotes, startText, updatedText } from './calendar-sheet.js'
 import { GAMES } from './games.js'
-import { choosePictures, scene } from './pictures.js'
+import { CALENDAR_SCENES, choosePictures, firstPicture } from './pictures.js'
 
 const props = defineProps({ snapshot: { type: Object, required: true } })
 const pictures = inject('pictures')
@@ -23,30 +25,18 @@ const estimated = live.some(event => event.estimatedEnd) || soon.some(event => e
 const readable = games.some(({ game_id: id }) => Array.isArray(snapshots[id]?.events?.payload))
 const summary = !readable ? '没有活动数据' : single ? `${live.length} 个进行中，${soon.length} 个即将开始` : `${LIMIT_DAYS} 天内有 ${live.length} 个截止，${soon.length} 个开始`
 
-const HEAD = { wuthering_waves: ['wuwa-scene-anna', ''], nte: ['nte-card-nx', '50% 12%'], endfield: ['scene-endfield-steel', '50% 20%'] }
-// Left edge, width and outline of the slanted pictures, for three games and for two.
-const SLABS = {
-  3: [[0, 430, '0 0,100% 0,78% 100%,0 100%'], [324, 436, '24% 0,100% 0,76% 100%,0 100%'], [650, 430, '24% 0,100% 0,100% 100%,0 100%']],
-  2: [[0, 594, '0 0,100% 0,82.6% 100%,0 100%'], [486, 594, '17.4% 0,100% 0,100% 100%,0 100%']],
-  1: [[0, 1080, '0 0,100% 0,100% 100%,0 100%']],
-}
-const heads = computed(() => games.map(({ game_id: id }, index) => {
-  const [left, width, outline] = SLABS[games.length][index], [name, position] = HEAD[id]
-  return { id, src: single ? scene(pictures, GAMES[id].scene, name) : scene(pictures, name, GAMES[id].scene), place: { left: `${left}px`, width: `${width}px`, clipPath: `polygon(${outline})` }, position: single ? '50% 30%' : position }
-}))
-const chosen = computed(() => choosePictures(listed, pictures, heads.value.map(head => head.src.replace('/art/', '/art/event/'))))
+const art = games.map(({ game_id: id }) => single ? [[GAMES[id].scene, CALENDAR_SCENES[id][0]], '50% 30%'] : [[CALENDAR_SCENES[id][0], GAMES[id].scene], CALENDAR_SCENES[id][1]])
+const heads = computed(() => art.map(([names]) => firstPicture(pictures, ...names).replace('/art/', '/art/event/')))
+const chosen = computed(() => choosePictures(listed, pictures, heads.value))
 const withTime = event => [event.category, endText(event)].filter(Boolean).join('，')
 const leftOut = [later && `${later} 个|还有 ${LIMIT_DAYS} 天以上才截止`, far && `${far} 个|还有 ${LIMIT_DAYS} 天以上才开始`].filter(Boolean).map(text => [text.split('|')])
 const rest = [permanent.length && [`${permanent.length} 个`, '长期开放'], unknown.length && [`${unknown.length} 个`, '时间未公布']].filter(Boolean)
 if (rest.length) leftOut.push(rest)
 </script>
 <template>
-  <div class="cal">
-    <div v-for="head in heads" :key="head.id" class="sl" :class="GAMES[head.id].style" :style="head.place"><img v-if="head.src" :src="head.src" :alt="GAMES[head.id].name" :style="head.position ? { objectPosition: head.position } : null"></div>
-    <div class="tt"><h1>{{ single ? `${GAMES[single].name}日历` : '活动日历' }}</h1><p>{{ summary }}</p></div>
-  </div>
+  <SlabTop :title="single ? `${GAMES[single].name}日历` : '活动日历'" :text="summary" :games="games.map(game => game.game_id)" :art="art" plain />
   <section class="first">
-    <div v-if="notes.length" class="note"><p v-for="note in notes" :key="note.gameId" :class="GAMES[note.gameId].style"><GameMark :game="note.gameId" /><b>{{ GAMES[note.gameId].name }}</b><span>{{ note.text }}</span></p></div>
+    <SourceNotes :notes="notes" />
     <div v-if="groups.length" class="ax">
       <div class="a"><span class="num">{{ slashDate(now) }}</span><i></i>今天</div>
       <div v-for="group in groups.slice(0, AXIS_POINTS - 1)" :key="group.day"><span class="num">{{ group.date }}</span><i :style="{ transform: `scale(${1 + Math.min(group.count, 13) / 16})` }"></i>{{ group.count }} 个</div>
