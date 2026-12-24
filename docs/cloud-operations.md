@@ -77,6 +77,12 @@ CI 每次都在一次性机器上用真实服务演练：只核对、正常发�
 
 服务单元的 `TasksMax=128` 同时算上 QQ 出图的浏览器（常驻约 105 个线程）。网站自己的工作线程由 `cloud_app.py` 的 `WORKER_THREADS` 限制为 6 个。日志出现 `can't start new thread` 说明又到了上限，用 `systemctl show <服务名> -p TasksCurrent -p TasksMax` 查看。
 
+### 图片处理后的内存
+
+2026-12-24 新版 QQ 图上线后，发 6 张图，主服务从 319 MB 涨到 781 MB，最高 843 MB（限速线 896 MB）。主进程 344 MB 里有 207 MB 是多个线程解压大图后留下、没有还给系统的内存。
+
+当天给主服务加了三个环境变量：`MALLOC_ARENA_MAX=2`、`MALLOC_MMAP_THRESHOLD_=262144`、`MALLOC_TRIM_THRESHOLD_=262144`。用合成图片在服务器上测试，处理完后的占用从 108 MB 降到 16 MB，最高从 297 MB 降到 207 MB。真实出图的效果还没确认。线上写在服务的环境文件里，仓库模板写在 [game-manage.service](../deploy/cloud/game-manage.service)。
+
 ### P3-C5 提醒兼容性
 
 提醒沿用 reminders.db 的个人规则、投递和站内消息表，未新增表。启用卡池提醒后，规则 JSON 含 draw_deadline_hours。旧版本模型严格拒绝未知字段，人工回退前须检查规则兼容性，在隔离副本验证并保留升级后增量。不要直接用旧版改写新规则。未启用该提醒的规则不保存此字段。发布助手自动恢复与人工回退应分开处理。
