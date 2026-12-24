@@ -1,12 +1,26 @@
 # 游戏管家开发导航
 
+## 当前状态（2026-12-24）
+
+正在做大版本 0.2.0：云端网页重做和 QQ 出图重做。`pyproject.toml` 仍是 0.1.0，发布时再改。
+
+| 部分 | 状态 |
+| --- | --- |
+| 云端网页 | 已上线，首页 `/` 是新界面，原界面在 `/classic.html`。真实账号还没确认 |
+| QQ 出图 | 第二版样图等用户定稿，还没写产品代码 |
+| 版本 | 主分支 `e5b50b3`，线上 `a5ab628`（据交接文档记录），相差一个开发工具配置文件，不需要发布 |
+
+**下一步**：用户定稿样图 → 写实施计划交审核 → 逐类换版式 → 合并和发布分别请用户同意 → 清理旧版网页 → 之后再重做三款游戏的角色练度评分。
+
+[0.2.0 版本说明、进度和完成标准](release-0.2.0.md) · [QQ 出图的设计决定和新指令表](qq-image-redesign.md) · [更新记录](../CHANGELOG.md)
+
 ## 2026-12-20 应用基线
 
 [应用提交 a8c7299](https://github.com/miyako-md/game-manage/commit/a8c7299961422f43975671ccdc92e82d2db6ac39) · [主分支 CI](https://github.com/miyako-md/game-manage/actions/runs/50601442516) · [发布检查](https://github.com/miyako-md/game-manage/actions/runs/50602190782) · [线上线下核对方法](cloud-operations.md#版本核对)
 
-整理前，本机 main、GitHub main、codex/cloud-qq-public、生产前后端均指向此提交，生产受控文件无差异。Windows 本机版已重建为 local。文档提交可以领先生产，交接时用 `git diff --name-only origin/codex/cloud-qq-public..origin/main` 确认差异范围。上次攻略验收覆盖 128 条网页、128 条账号 QQ 回放和 128 条生产公开回图，详见[验收边界](guide-ocr-batch.md#网页和-qq-验收)。
+以下是 12-20 的记录，当前状态以上一节为准。当时本机 main、GitHub main、codex/cloud-qq-public、生产前后端均指向此提交，生产受控文件无差异。Windows 本机版已重建为 local。文档提交可以领先生产，交接时用 `git diff --name-only origin/codex/cloud-qq-public..origin/main` 确认差异范围。上次攻略验收覆盖 128 条网页、128 条账号 QQ 回放和 128 条生产公开回图，详见[验收边界](guide-ocr-batch.md#网页和-qq-验收)。
 
-新环境从[安装和启动](../README.md#第一次运行)开始。继续已有开发，先看下方基线，再按任务选择代码和测试。排查线上故障直接看[云端运维](cloud-operations.md)。
+新环境从[安装和启动](../README.md#第一次运行)开始。继续已有开发，先看上方当前状态，再按任务选择代码和测试。排查线上故障直接看[云端运维](cloud-operations.md)。
 
 ## P4-B 抽卡决策
 
@@ -63,7 +77,7 @@
 | 登录、授权、角色隔离 | [auth](../src/game_assistant/auth/) · [accounts](../src/game_assistant/accounts/) · [身份服务](../src/game_assistant/identity/) | [社区登录](community-login.md) · [云端 B 站授权](cloud-bilibili-authorization.md) |
 | 定时采集、缓存 | [scheduler.py](../src/game_assistant/scheduler.py) · [游戏适配器](../src/game_assistant/adapters/) · [snapshots.py](../src/game_assistant/snapshots.py) | 区分公共快照与私人快照。私人读取检查用户、账号、角色和授权版本 |
 | 公告、日历 | [分类](../src/game_assistant/sources/bilibili.py) → [解析](../src/game_assistant/sources/public_content.py) → [合并](../src/game_assistant/sources/public_snapshot.py) → [时间轴](../frontend/src/calendar.js) | [筛选和排查](bilibili-source.md) · [资讯正文](article-news.md) · [版本边界](../src/game_assistant/version_calendar.py) |
-| QQ 查询、渲染、推送 | [消息路由](../src/game_assistant/qq/message_routes.py) · [Vue 图片](../frontend/src/qq-image/) · [通知生成](../src/game_assistant/bot_notices.py) | [OneBot 与指令](cloud-qq-interaction.md) · [图片运行环境](qq-browser-rendering.md) · [公开素材](qq-public-assets.md) |
+| QQ 查询、渲染、推送 | [消息路由](../src/game_assistant/qq/message_routes.py) · [Vue 图片](../frontend/src/qq-image/) · [通知生成](../src/game_assistant/bot_notices.py) | [重做的设计决定](qq-image-redesign.md) · [OneBot 与指令](cloud-qq-interaction.md) · [图片运行环境](qq-browser-rendering.md) · [公开素材](qq-public-assets.md) |
 | 更新与备份 | [检查和排队](../src/game_assistant/system_update.py) · [更新助手](../src/game_assistant/system_update_worker.py) · [备份和恢复](../scripts/cloud/) | [发布和回退](cloud-operations.md#发布和回退) · [异机备份](cloud-local-backup.md) |
 
 ## 按游戏查资料
