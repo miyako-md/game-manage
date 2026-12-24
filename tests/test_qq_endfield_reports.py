@@ -10,11 +10,11 @@ import pytest
 from pydantic import ValidationError
 
 from game_assistant.accounts.models import QueryResult
+from game_assistant.qq import endfield_sheet
 from game_assistant.qq.cards import card_to_text, validate_card_document
 from game_assistant.qq.commands import parse_command
 from game_assistant.qq.endfield_presentation import (
     overview_document, training_document, operator_document,
-    regions_document, ship_document,
 )
 from game_assistant.qq.presentation import long_document
 from game_assistant.qq.pull_sheet import pull_content, pull_document
@@ -22,6 +22,15 @@ from game_assistant.qq.query_routes import QueryBody
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service, no_external_network
 
 NOW = '2026-10-15T02:30:00+00:00'
+
+
+def sheet(kind, result):
+    """One of the four report pictures from a snapshot: its content and the text beside it."""
+    make,tell={'regions':(endfield_sheet.region_content,endfield_sheet.region_document),
+               'ship':(endfield_sheet.ship_content,endfield_sheet.ship_document),
+               'medals':(endfield_sheet.medal_content,endfield_sheet.medal_document)}[kind]
+    content=make(result,datetime.fromisoformat(NOW))
+    return content,tell(content) if content else None
 
 
 def synthetic_account(count=12):
@@ -88,17 +97,18 @@ def test_all_six_reports_are_safe_non_mutating_and_preserve_zero_unknown():
     source=synthetic_account();source['token']='NEVER_EXPOSE';source['operators'][0]['password']='NEVER_EXPOSE'
     before=deepcopy(source);snap=snapshot(source)
     cards=[overview_document(snap),training_document(snap),operator_document(snap,'陈千语'),
-           regions_document(snap),ship_document(snap),pulls(snapshot(synthetic_gacha()))]
+           sheet('regions',snap)[1],sheet('ship',snap)[1],pulls(snapshot(synthetic_gacha()))]
     for card in cards:
         normalized=validate_card_document(card)
         assert normalized['game']=='endfield'
         assert 'NEVER_EXPOSE' not in str(normalized)
-        assert ('记录更新于' if card is cards[-1] else '更新时间') in card_to_text(normalized)
+        assert ('更新时间' if card in cards[:3] else '数据更新于' if card in cards[3:5] else '记录更新于') in card_to_text(normalized)
     assert source==before
     assert '0/240' in card_to_text(cards[0])
     assert '精炼：0' in card_to_text(cards[2])
-    assert '未知/6' in card_to_text(cards[3]) and '3/未知' in card_to_text(cards[3])
-    assert '心情原始值：0' in card_to_text(cards[4]) and '信赖原始值：未知' in card_to_text(cards[4])
+    # 0 stays a number, what the source leaves out is named.
+    assert '协议采录桩 未知' in card_to_text(cards[3]) and '醚质 0 / 8' in card_to_text(cards[3]) and '地区调度券 3,200，上限未知' in card_to_text(cards[3])
+    assert '陈千语：心情 0%' in card_to_text(cards[4]) and '佩丽卡：心情 85%，信赖未知' in card_to_text(cards[4])
 
 
 def test_unknown_and_known_empty_have_distinct_report_states():
@@ -107,17 +117,17 @@ def test_unknown_and_known_empty_have_distinct_report_states():
     assert '已采集干员：未知' in unknown and '尚未采集' in unknown
     assert '已采集干员：0' in empty and '列表为空' in empty
     stale=snapshot(synthetic_account(),state='error')
-    assert '旧快照' in card_to_text(ship_document(stale))
+    assert '最近一次读取失败，数据停在 10:30' in card_to_text(sheet('ship',stale)[1])
     for payload,words in (({'total':0,'pools':[]},'读到的记录是空的'),({},'还没有读到寻访记录')):
         query=CachedQuery();query.add('endfield','hypergryph','hg',{'gacha':payload})
         assert words in service(query).query(IDENTITY,'gacha','endfield')['text']
 
 
 def test_derived_metrics_keep_unknown_totals_and_gacha_record_boundaries():
-    regions=regions_document(snapshot())
-    values=[field for section in regions['sections'] for row in section['rows'] for field in row['fields']]
-    equipment=next(field for field in values if field['label']=='装备制造模板')
-    assert equipment['metric']['maximum'] is None and '缺' not in equipment['value']
+    region=sheet('regions',snapshot())[0]['rows'][0]
+    at=region['kinds'].index('装备制造模板')
+    # 3 found of an unknown number: neither a remainder nor a sum is made up.
+    assert region['areas'][0]['cells'][at]=='未知' and region['sums'][at]=={'value':'','total':''}
     payload=synthetic_gacha();payload['pools'][0].update(key='E_CharacterGachaPoolType_Special',label='特许寻访')
     gacha=card_to_text(pulls(snapshot(payload)))
     assert '至少 61 抽' in gacha and '至少已垫 12 抽' in gacha and '陈千语：抽数未知' in gacha

@@ -1,6 +1,7 @@
 import { firstPicture, scene } from './pictures.js'
 import { GAMES } from './games.js'
 import { artOf, splash } from './portrait.js'
+import { isReport, reportTop } from './report-sheet.js'
 import manifest from '../../../src/game_assistant/web_art.json' with { type: 'json' }
 
 /** Behind a character of 终末地, and where its figure stands: as approved for the pulls and for the plan. */
@@ -16,6 +17,7 @@ const PLACE = { wuthering_waves: '50% 30%', nte: '52% 0', endfield: '30% 40%' }
 
 /** The top of a picture about draws: the character it is about, else a scene of the game. */
 export function drawHero(pictures, kind, game, art = '') {
+  if (isReport(kind)) return reportTop(pictures, kind, game)
   if (kind === 'trial') { const [name, at] = TRIAL[game]; return { src: scene(pictures, name, GAMES[game].scene), at } }
   const name = artOf(game, art, { wuthering_waves: 'scene', nte: 'poster', endfield: 'full' }[game]), found = name && firstPicture(pictures, name)
   if (found && game === 'endfield') {

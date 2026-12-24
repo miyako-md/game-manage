@@ -74,11 +74,12 @@ def test_time_projection_only_changes_time_fields_and_keeps_unknown_metrics():
     query.add('nte','tajiduo','n',{'stamina':{'current':None,'maximum':100,'expected_full_at':'2026-10-14T01:23:45Z',
         'city_current':0,'city_maximum':20}})
     context={}
-    result=service(query).query(IDENTITY,'stamina','nte',image_context=context)
-    fields=context['card']['sections'][0]['fields']
-    stamina=next(item for item in fields if item['label']=='体力')
-    assert stamina['metric']=={'current':None,'maximum':100}
-    assert '未知/100' in result['text'] and '2026-10-14 09:23' in result['text'] and 'Z' not in result['text']
+    # The stamina has no command of its own any more; the summary of the game shows it.
+    result=service(query).query(IDENTITY,'summary','nte',image_context=context)
+    stamina=context['render_snapshot']['display_data']['cards'][0]['stamina']['payload']
+    assert (stamina['current'],stamina['maximum'],stamina['city_current'])==(None,100,0)
+    assert '还没有体力数据' in result['text'] and '0 / 20' in result['text'] and 'Z' not in result['text']
+    assert presentation.format_time('2026-10-14T01:23:45Z')=='2026-10-14 09:23'
     assert presentation.text('角色2026-10-14T01:23:45Z')=='角色2026-10-14T01:23:45Z'
 
 

@@ -9,7 +9,7 @@ const pictures = inject('pictures'), picture = computed(() => drawHero(pictures,
 </script>
 <template>
   <div class="hero ph" :class="GAMES[game].style">
-    <div class="sl"><img v-if="picture.src" class="bg" :src="picture.src" alt="" :style="{ objectPosition: picture.at, filter: picture.light ? `brightness(${picture.light})` : null }"><img v-if="picture.figure" class="fig" :src="picture.figure" :alt="art" :style="picture.style"></div>
+    <div class="sl" :class="{ lowtop: picture.low }"><img v-if="picture.src" class="bg" :src="picture.src" alt="" :style="{ objectPosition: picture.at, filter: picture.light ? `brightness(${picture.light})` : null }"><img v-if="picture.figure" class="fig" :src="picture.figure" :alt="art" :style="picture.style"></div>
     <div>
       <div class="who"><GameFace :game="game" />{{ GAMES[game].name }}</div>
       <div v-if="topic" class="say"><h1 v-if="topic.title">{{ topic.title }}</h1><div v-else class="bn"><b>{{ topic.label }}<template v-if="topic.prefix">{{ topic.prefix }}</template></b><span class="num">{{ topic.value }}</span><em>{{ topic.unit }}</em></div>{{ topic.text }}</div>

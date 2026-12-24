@@ -83,7 +83,9 @@ def test_cached_data_commands_emit_component_panel_without_detail_fetch(game,pro
     assert context['shared_required'] is True
     if cap=='roles':assert value['kind']=='roster' and value['display_data']['entries']
     elif cap=='gacha':assert value['kind']=='pulls' and [pool['name'] for pool in value['display_data']['pools']]==['基础寻访']
-    else:assert value['kind']=='game_snapshot' and value['display_data']['panels'][0]['capability']==cap
+    # Unknown stays unknown and 0 stays 0 on the redesigned pages too.
+    elif cap=='progress':assert value['kind']=='achievements' and value['display_data']['hero']['value']=='0'
+    else:assert value['kind']=='lands' and [(row['name'],row['word'],row['now']) for row in value['display_data']['small']]==[('区域','未知',None)] and '未知' in reply['text']
     assert 'private-account' not in json.dumps(value)
     assert 'text' in reply
     assert len(context['grants'])==1 and context['fingerprints']
@@ -175,11 +177,11 @@ async def test_shared_required_missing_snapshot_is_refused():
 
 
 async def test_new_component_images_still_recheck_authorization_after_render():
-    query=CachedQuery();query.add('nte','tajiduo','private-account',{'exploration':{'areas':[]}})
+    query=CachedQuery();query.add('nte','tajiduo','private-account',{'exploration':{'areas':[{'name':'海特洛','current':1,'total':20}]}})
     class Queue:
         renderer=SimpleNamespace(invalidate_account=lambda *args:None)
         async def render(self,scope,result,**kwargs):
-            assert result.payload['render_snapshot']['kind']=='game_snapshot'
+            assert result.payload['render_snapshot']['kind']=='areas'
             query.versions['private-account']+=1
             return b'png'
     reply=await service(query,queue=Queue()).query_reply(IDENTITY,'exploration','nte',image_requested=True,budget_seconds=5)
@@ -226,40 +228,34 @@ async def test_real_character_command_shows_everything_known_on_the_redesigned_p
 
 
 @pytest.mark.parametrize('case',['nte_empty_realestate'])
-async def test_real_basic_command_through_projection_queue_and_browser(case,tmp_path):
+async def test_real_basic_command_through_projection_queue_and_browser(case,tmp_path,monkeypatch):
     from PIL import Image
+    from playwright.async_api import Page
     from game_assistant.qq.browser_rendering import BrowserRenderer
     from game_assistant.qq.rendering import RenderQueue
     executable,font=os.environ.get('QQ_RENDER_TEST_EXECUTABLE'),os.environ.get('QQ_RENDER_TEST_FONT')
     if not executable or not font:pytest.skip('Explicit isolated Chromium/font required')
-    class Inspectable(BrowserRenderer):
-        text=''
-        async def _bounded_close(self,operation):
-            if self._browser and self._browser.contexts and self.last_state and self.last_state.get('state')=='ready':
-                self.text='\n'.join(await self._browser.contexts[0].pages[0].locator('.render-page').all_inner_texts())
-            return await super()._bounded_close(operation)
-    renderer=Inspectable(executable_path=executable,font_path=font)
-    queue=RenderQueue(renderer)
+    texts=[];original=Page.evaluate
+    async def evaluate(page,expression,*args,**kwargs):
+        value=await original(page,expression,*args,**kwargs)
+        if expression=='window.__LONG_RENDER_STATE__':texts.append('\n'.join(await page.locator('.qq-sheet').all_inner_texts()))
+        return value
+    monkeypatch.setattr(Page,'evaluate',evaluate)
+    renderer=BrowserRenderer(template='a',executable_path=executable,font_path=font)
     query=CachedQuery()
-    # Help, notices and characters have their own page now; an unread capability still answers on the former one.
+    # Every command has its own page now: an empty list answers with the picture that says so, not with 0 houses.
     query.add('nte','tajiduo','PRIVATE-ACCOUNT',{'realestate':{'schema_version':1,'entries':[]}})
-    command,game,role='realestate','nte',None
-    expected=('异环','房产')
-    api=service(query,queue=queue)
+    api=service(query,queue=RenderQueue(renderer))
     try:
-        reply=await api.query_reply(IDENTITY,command,game,role_name=role,image_requested=True,budget_seconds=10)
+        reply=await api.query_reply(IDENTITY,'realestate','nte',image_requested=True,budget_seconds=10)
         assert 'image' in reply,reply
         raw=base64.b64decode(reply['image'])
         image=Image.open(BytesIO(raw))
-        assert image.width==720 and 0<image.height<=1440 and len(raw)<=1048576
-        assert renderer.last_state['state']=='ready'
-        assert renderer.last_state['content_blocks']==renderer.last_state['displayed_blocks']
-        assert 1<=len(renderer.last_state['pages'])<=100 and not renderer._browser.contexts
-        assert reply['page']==1 and reply['total_pages']==len(renderer.last_state['pages'])
-        assert all(row['width']==720 and 0<row['height']<=1440 for row in renderer.last_state['pages'])
-        assert all(text in renderer.text for text in expected),renderer.text
-        assert not any(text in renderer.text for text in ('PRIVATE','未选干员','role_id','server_id','来源补充字段'))
+        assert image.width==1080 and 0<image.height<=16000 and len(raw)<=1048576
+        state=renderer.last_state
+        assert state['state']=='ready' and not state['overflow'] and state['layout_issues']==0
+        assert '异环' in texts[-1] and '还没有读到房产的数据' in texts[-1],texts
+        assert not any(text in texts[-1] for text in ('PRIVATE','role_id','server_id'))
         assert all(cap!='role_detail' for _,cap in query.reads)
         (tmp_path/f'{case}.png').write_bytes(raw)
-        (tmp_path/f'{case}.json').write_text(json.dumps({'dimensions':image.size,'bytes':len(raw),'state':renderer.last_state,'text':renderer.text},ensure_ascii=False),encoding='utf-8')
     finally:await api.aclose()

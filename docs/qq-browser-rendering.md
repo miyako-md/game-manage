@@ -26,8 +26,9 @@ account profiles and private database files must never be placed in `dist`.
 `dist/render-b.html` (`frontend/src/qq-sheet/`) draws the kinds in
 `render_snapshot.SHEET_KINDS`: `calendar`, `overview` (我的), `summary` (one game),
 `news`, `account`, `tip` (every notice), `help`, `role`, `roster`, `guide`, `pulls` (抽卡),
-`plan` (抽卡规划) and `trial` (试抽); `render-a.html` draws the rest. Taking `calendar`,
-`role`, `roster`, `guide` or `pulls` out of that set brings its former picture back; the others then become a plain notice with the same facts. One page is
+`plan` (抽卡规划), `trial` (试抽) and the twelve kinds below; no command uses
+`render-a.html` any more. Taking `calendar`, `role`, `roster`, `guide`, `pulls` or one of the
+twelve out of that set brings its former picture back; the others then become a plain notice with the same facts. One page is
 open at a time: a switch closes the other page's context first. Warm-up opens
 the redesigned page. Its styles share nothing with the website or `qq-image/`.
 
@@ -70,6 +71,23 @@ the pull log never reach the page. The count on top is `overview.draw_facts`, so
 the overview. Pictures list 3 large and 12 small records, whatever the history holds. The
 WuWa history is read with `ledger.summary`, which covers all pulls instead of the newest
 500. A trial carries its own results, so each one has its own cache entry.
+
+The other twelve kinds have one content function each, and the text reply is made from
+the same content. `qq/report_sheet.py` lists their fields (`SHAPES`):
+
+| Module | Kinds |
+| --- | --- |
+| `qq/wuwa_sheet.py` | `lands` (探索), `combat` (挑战), `income` (资源) |
+| `qq/nte_sheet.py` | `areas` (探索), `achievements` (成就), `houses` (房产), `cars` (车辆), `teams` (配队) |
+| `qq/endfield_sheet.py` | `regions` (探索), `challenges` (挑战), `ship` (帝江号), `medals` (奖章) |
+
+Numbers of characters, places and accounts stay in Python: a house names its residents, a
+team is chosen by the roster of its reader without carrying it. Pictures of houses, cars
+and teams use the cache mode `event`, faces and medals `icon`, the operators of the ship
+`portrait`. A picture that is missing leaves a ground with the first letter, or a hexagon
+for a medal. Scenes and figures on top are named in `qq-sheet/report-sheet.js`.
+Every list has a limit (constants at the top of each module) and says how many entries it
+leaves out, so that the largest samples stay below 16,000 pixels and 1 MiB.
 
 | Character picture | Source |
 | --- | --- |

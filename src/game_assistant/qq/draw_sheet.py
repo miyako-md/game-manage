@@ -133,7 +133,7 @@ def names_of(game):
 
 
 def figure_text(row):
-    return f"{row['prefix']}{' ' if row['prefix'] else ''}{row['value']}{'' if row['unit'] == '%' else ' '}{row['unit']}"
+    return f"{row['prefix']}{' ' if row['prefix'] else ''}{row['value']}{'' if row['unit'] == '%' else ' '}{row['unit']}".rstrip()
 
 
 def _lines(sentences, size=170, most=4):

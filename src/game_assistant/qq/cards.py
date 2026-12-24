@@ -228,25 +228,6 @@ def card_to_text(card):
     full = _serialize(card)
     if len(full)<=MAX_TEXT:
         return full
-    honor=next((section for section in card['sections'] if section.get('category')=='ef_honor_groups'),None)
-    if card['game']=='endfield' and honor is not None:
-        lines=[card['title'],'文字摘要 · 分类统计优先；勋章明细见图片或网站']
-        for section in card['sections']:
-            if section.get('category') in ('ef_honor','ef_honor_groups'):
-                lines.append(section['title'])
-                lines.extend(f"{item['label']}：{item['value']}" for item in section['fields'])
-        lines+=card['notices']+([card['footer']] if card['footer'] else [])
-        if len('\n'.join(lines))<=MAX_TEXT:return '\n'.join(lines)
-    challenge=[section for section in card['sections'] if section.get('category')=='ef_challenge']
-    if card['game']=='endfield' and card['kind']=='list' and challenge:
-        # Challenge timestamps describe separate observations. Keep all three
-        # statuses before choosing any detailed record for a transport fallback.
-        lines=[card['title'],'文字摘要 · 三类状态优先；关卡明细见图片或网站']
-        for section in challenge:
-            lines.append(section['title'])
-            lines.extend(f"{item['label']}：{item['value']}" for item in section['fields'])
-        lines+=card['notices']+([card['footer']] if card['footer'] else [])
-        if len('\n'.join(lines))<=MAX_TEXT:return '\n'.join(lines)
     # The long image is complete; fallback is explicitly a summary. Preserve
     # every source notice and timestamp, and shorten only whole display lines.
     head=[card['title'],card['subtitle'],'文字摘要 · 完整内容见图片或网站']

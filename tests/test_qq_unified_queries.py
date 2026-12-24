@@ -167,7 +167,7 @@ def test_cache_capability_projection_and_unsupported_are_explicit():
                   'regions': [{'name': '四号谷地', 'level': 2}], 'progress': [{'name': '每日活跃', 'cur': None, 'total': 100}]}})
     api = service(query)
     assert '0 / 100' in api.query(IDENTITY, 'summary', 'nte')['text']
-    assert '未知/20' in api.query(IDENTITY, 'exploration', 'nte')['text']
+    assert '未知 / 20' in api.query(IDENTITY, 'exploration', 'nte')['text']
     assert '四号谷地' in api.query(IDENTITY, 'exploration', 'endfield')['text']
     assert '还没有数据' in api.query(IDENTITY, 'realestate', 'nte')['text']
     text = api.query(IDENTITY, 'gacha', 'nte')['text']
@@ -370,9 +370,9 @@ async def test_unlink_and_relink_same_user_still_invalidates_inflight_private_ca
 
 
 @pytest.mark.parametrize('game,command,payload,expected',[
-    ('wuthering_waves','resources',{'current':None,'periods':{}},'未知'),
-    ('nte','realestate',{'entries':[]},'缓存'),
-    ('nte','vehicles',{'entries':[]},'缓存'),
+    ('wuthering_waves','resources',{'current':None,'periods':{}},'还没有读到资源的数据'),
+    ('nte','realestate',{'entries':[]},'还没有读到房产的数据'),
+    ('nte','vehicles',{'entries':[]},'还没有读到车辆的数据'),
     ('nte','teams',{'entries':[]},'官方配队'),
 ])
 def test_extras_cache_capabilities_are_reachable_via_query_and_parser(game,command,payload,expected):
@@ -405,19 +405,20 @@ def test_nte_team_image_carries_the_bound_roster_and_unbound_users_keep_the_publ
     from game_assistant.qq.bindings import QqBindingError
     query=CachedQuery()
     query.add('nte','tajiduo','n',{'roles':{'entries':[{'name':'娜娜莉'},{'name':'安魂曲'},{'name':''}]}})
-    teams=QueryResult({'entries':[{'id':1,'name':'娜娜莉队'}]},'2026-10-14T00:00:00Z','ok',None)
+    teams=QueryResult({'entries':[{'id':1,'name':'娜娜莉队'},{'id':2,'name':'早雾队'}]},'2026-10-14T00:00:00Z','ok',None)
     public=SimpleNamespace(read=lambda game,cap:teams)
     def payload(api):
         context={}
         api.query(IDENTITY,'teams','nte',image_context=context)
-        [panel]=context['render_snapshot']['display_data']['panels']
-        return panel['snapshot']['payload'],context
+        assert context['render_snapshot']['kind']=='teams'
+        return context['render_snapshot']['display_data'],context
     bound=QqQueryService(SimpleNamespace(resolve_qq_identity=lambda i:Principal('u',False)),query,public)
     data,context=payload(bound)
     # The roster is private: it is read through a captured scope, so the image is cached per user
     # and the binding is re-checked after rendering.
-    assert data['owned_role_names']==sorted(['娜娜莉','安魂曲'])
+    # The names themselves only choose the teams; they are not part of the picture.
+    assert [row['name'] for row in data['rows']]==['娜娜莉队'] and '安魂曲' not in str(data)
     assert context['user_id']=='u' and [scope.account_id for scope,_ in context['grants']]==['n']
     def unbound(identity):raise QqBindingError('qq_binding_required',403)
     data,context=payload(QqQueryService(SimpleNamespace(resolve_qq_identity=unbound),query,public))
-    assert 'owned_role_names' not in data and context['user_id'] is None and not context['grants']
+    assert [row['name'] for row in data['rows']]==['娜娜莉队','早雾队'] and context['user_id'] is None and not context['grants']

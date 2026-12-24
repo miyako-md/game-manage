@@ -5,7 +5,7 @@
                                                                {game: answer}; their official pictures are downloaded
   python scripts/qq_samples.py --out DIR 日历 异环日历          only these samples
   python scripts/qq_samples.py --out DIR overview help          all samples of a kind (calendar, overview, help, summary, news, account, tip,
-                                                               role, roster, guide, pulls, plan, trial)
+                                                               role, roster, guide, pulls, plan, trial, and the kinds of qq/report_sheet.py)
   --news news.json takes public articles as {game: [article, …]}, like --events.
 
 --art takes the server's web-art folder, or a folder of {name}.webp for names in web_art.json. With it the
@@ -590,6 +590,217 @@ DRAW_KINDS = {'trial': lambda text: '试抽' in text, 'plan': lambda text: '规�
 LATER_KINDS = {'news': lambda text: '公告' in text, 'account': lambda text: text == '账号', 'summary': lambda text: text in ('鸣潮', '异环', '终末地')}
 
 
+def fake_reports(now=NOW):
+    """The accounts of fake_accounts with everything the pictures of step 5 show, as in the approved ones. Names of
+    houses, cars, areas and medals are partly invented; every number is."""
+    from game_assistant.qq.guides import catalog
+    from game_assistant.qq.public_asset_catalog import CATALOG
+    person = fake_accounts(now)
+    wuwa = {row['name']: row['id'] for row in catalog()['guides']['wuthering_waves']}
+    nte = CATALOG['games']['nte']['role']
+    resident = lambda name: next(key for key, url in nte.items() if key.isdigit() and url == nte[name])
+    team = lambda *names: [{'role_id': int(wuwa[name])} for name in names]
+    at = lambda days, clock='04:00': f"{(now + timedelta(days=days)).date().isoformat()}T{clock}:00+08:00"
+    def region(name, progress, **areas):
+        return {'name': name, 'progress': progress, 'areas': [{'name': key, 'progress': value} for key, value in areas.items()]}
+    def same(names, value):
+        return dict.fromkeys(names.split(), value)
+    person['kuro']['exploration'] = {'detections': {'total': 205, 'by_level': {'轻波级': 96, '巨浪级': 67, '怒涛级': 30, '海啸级': 12}}, 'country_groups': [
+        region('瑝珑', 66.56, **same('今州 中曲台地 荒石高地 归墟港市 怨鸟泽', 100.0), 云陵谷=98.2, 虎口山脉=91.75, 乘霄山=88.0, 无光之森=74.3, 矿坑深处=62.0, 玄方城=41.6, 玄幽东岳=27.9, 方擎西峰=12.4, **same('落渊南丘 梦枢天罗', 0.0)),
+        region('罗伊冰原', 57.66, **same('冰原地表 星炬学院 研究院', 100.0), 浮光林=96.5, 黯原=89.1, 雪岭=81.0, 冻湖=72.8, 裂隙=66.0, 断崖=53.2, 前哨=44.0, 矿井=31.7, **same('冰层一 冰层二 冰层三 冰层四', 0.0)),
+        region('黎那汐塔', 49.86, **same('拉古那 黎乔利群岛 七丘 巨石原 分界山 三王峰', 100.0), 悲叹墓岛=85.0, 拂风水畔=77.7, 阿维纽林神学院=64.0, 护生半岛=58.1, 贝奥海域=40.4, 里奥利海域=None, **same('隐海试验场 巡游天国 卡庇托山麓', 0.0)),
+        region('黑海岸', 100.0, 黑海岸群岛=100.0), region('新联邦', 0.0, **same('区域一 区域二 区域三 区域四 区域五 区域六 区域七', 0.0))]}
+    one, two, three, four, five = team('长离', '布兰特', '露帕'), team('椿', '散华', '守岸人'), team('今汐', '折枝', '维里奈'), team('弗洛洛', '坎特蕾拉', '守岸人'), team('赞妮', '菲比', '守岸人')
+    def tower(name, star, *floors):
+        return {'area_name': name, 'star': star, 'max_star': 12, 'floor_list': [{'floor': index + 1, 'star': stars, 'max_star': 3, 'role_list': roles} for index, (stars, roles) in enumerate(floors)]}
+    zone = lambda number, name, star, most: {'difficulty': number, 'difficulty_name': name, 'tower_area_list': [{'area_name': name, 'star': star, 'max_star': most, 'floor_list': []}]}
+    half = lambda name, score, roles: {'half_name': name, 'score': score, 'role_list': roles}
+    read = person['kuro']['read']
+    live = lambda data: {'state': 'ok', 'fetched_at': read, 'data': data}
+    person['kuro']['combat'] = {
+        'tower': live({'is_unlock': True, 'season_end_at': at(19), 'difficulty_list': [zone(1, '稳定区', 12, 12), zone(2, '实验区', 20, 24), {'difficulty': 3, 'difficulty_name': '深境区', 'tower_area_list': [
+            tower('残响之塔', 12, (3, one), (3, two), (3, three), (3, one)), tower('深境之塔', 6, (3, four), (3, three), (0, []), (0, [])), tower('回音之塔', 12, (3, three), (3, five), (3, four), (3, two))]}]}),
+        'slash': live({'is_unlock': True, 'season_end_at': at(11), 'difficulty_list': [
+            {'difficulty': 2, 'difficulty_name': '再生海域·湍渊', 'all_score': 9200, 'max_score': 12000, 'challenge_list': [
+                {'challenge_name': '海隙第一关', 'score': 4800, 'rank': 'S', 'half_list': [half('上半场', 2600, three), half('下半场', 2200, one)]},
+                {'challenge_name': '海隙第二关', 'score': 4400, 'rank': 'SS', 'half_list': [half('上半场', 4400, four), half('下半场', None, None)]}]},
+            {'difficulty': 1, 'difficulty_name': '禁忌海域', 'all_score': None, 'max_score': 6000, 'challenge_list': []}]}),
+        'hologram': live({'is_unlock': True, 'challenge_info': {
+            '1': [{'boss_name': '角', 'difficulty': number, 'pass_time': seconds, 'roles': three if seconds else None} for number, seconds in ((5, 142), (6, 208))],
+            '2': [{'boss_name': '无归的谬误', 'difficulty': number, 'pass_time': 142 if number == 5 else 0, 'roles': two if number == 5 else None} for number in (4, 5, 6)],
+            '3': [{'boss_name': '鸣钟之龟', 'difficulty': 3, 'pass_time': None, 'roles': None}]}})}
+    counted = lambda **rows: [{'type': name, 'num': value} for name, value in rows.items()]
+    person['kuro']['resources'] = {'periods': {'week': [], 'month': [{'period': '202612', 'title': None}, {'period': '202611', 'title': None}], 'version': []}, 'error': None, 'current': {
+        'kind': 'month', 'period': '202612', 'state': 'ok', 'fetched_at': read, 'data': {'total_star': 5480, 'star_inc': '+12%', 'total_coin': 1843200, 'coin_inc': '-15%',
+            'star_list': counted(活动=2400, 逆境深塔=800, 每日活跃=1800, 版本补偿=None), 'coin_list': counted(日常任务=640000, 活动=520000, 讨伐=410000, 探索=98000, 商店=90000, 其他=85200)}}}
+
+    count = lambda name, current, total, **more: {'id': name, 'name': name, 'current': current, 'total': total, **more}
+    person['tajiduo']['exploration'] = {'schema_version': 1, 'areas': [
+        count('新赫兰', 1768, 1500, details=[count('支线', 14, 13), count('宝箱', 212, 240), count('壁画', None, 30)]), count('旧城区', 640, 1200, details=[count('支线', 6, 12), count('宝箱', 80, 160)]),
+        count('港湾', 0, 800, details=[count('宝箱', 0, 90)]), count('桥间地', 25, None, details=[])]}
+    person['tajiduo']['progress'] = {'schema_version': 1, 'completed': 286, 'total': 520, 'gold': 14, 'silver': 87, 'bronze': 185, 'categories': [
+        count('主线', 60, 60), count('战斗', 47, 128), count('引力', 61, 53), count('世界探索', 30, 69), count('收藏', None, 90), count('都市见闻', 88, 120)]}
+    def house(identity, name, owned, people=(), furniture=(), have=0):
+        return {'id': identity, 'name': name, 'owned': owned, 'resident_ids': [resident(who) for who in people],
+                'furniture': [{'id': f'have-{index}', 'name': f'家具 {index + 1}', 'owned': True} for index in range(have)] + [{'id': word, 'name': word, 'owned': False} for word in furniture]}
+    person['tajiduo']['realestate'] = {'schema_version': 1, 'owned_count': 3, 'total': 8, 'entries': [
+        house('bigword_ll_2', '海景公寓', True, ('早雾', '娜娜莉', '真红'), ('唱片机', '书架', '落地窗帘'), 9), house('bigword_ll_1', '水族工作室', False), house('bigword_l_1', '旧城阁楼', True, ('明音',), ('单人床',), 5),
+        house('bigword_l_2', '街角木屋', True), house('bigword_ll_3', '山间别墅', False)]}
+    def car(identity, name, owned, speed, stats=(), models=()):
+        return {'id': identity, 'name': name, 'owned': owned, 'base': [{'name': '极速', 'value': speed}], 'advanced': [{'name': word, 'value': str(value), 'maximum': '100'} for word, value in zip(('加速', '操控', '制动'), stats)],
+                'models': [{'id': 'PRIVATE', 'type': kind} for kind in models]}
+    person['tajiduo']['vehicles'] = {'schema_version': 1, 'owned_count': 5, 'total': 16, 'show_id': 'vehicle008', 'show_name': '街道之星', 'entries': [
+        car('vehicle018', '夜航', True, '212 km/h', (84, 66, 58)), car('vehicle016', '超跑', False, '267 km/h'), car('vehicle008', '街道之星', True, '146 km/h', (62, 71, 40), ('evmt_tyre', 'paint')), car('vehicle015', '小踏板', True, '72 km/h', (28, 80, 45)),
+        car('vehicle003', '荒野越野车', True, '118 km/h', (35, 48, 61)), car('vehicle024', '红色闪电', True, '198 km/h', (91, 74, 52), ('paint',)), car('vehicle013', '花篮自行车', False, '24 km/h'), car('vehicle007', '老红旗', False, '131 km/h'),
+        car('vehicle010', '街头机车', False, '198 km/h'), car('vehicle017', '银翼', False, '251 km/h'), car('vehicle020', '黑骑士', False, '203 km/h')]}
+
+    facts = {name: f'op-{index}' for index, name in enumerate('伊冯 洁尔佩塔 佩丽卡 弧光 秋栗 小刻 阿列什 安塔尔 陈千语'.split())}
+    account = person['skland']['account']
+    account['operators'] = [{'id': identity, 'name': name, 'level': 80, 'rarity': 6} for name, identity in facts.items()]
+    pair = lambda value: {'count': None if value is None else value[0], 'total': None if value is None else value[1]}
+    kinds = ('chests', 'puzzles', 'blackboxes', 'equipment_chests', 'pieces')
+    level = lambda name, *values: {'id': name, 'name': name, **dict(zip(kinds, map(pair, values)))}
+    base = lambda name, number, money, most, *who: {'id': name, 'name': name, 'level': number, 'money': money, 'money_max': most, 'officer_char_ids': [facts[person_] for person_ in who]}
+    account['regions'] = [
+        {'id': '1', 'name': '四号谷地', 'level': 12, 'money': {'count': 4200, 'total': 6000}, 'settlements': [base('难民暂居处', 5, 320, 400, '秋栗'), base('基建前站', 4, 180, 300, '弧光'), base('重建指挥部', 4, 240, 300)], 'levels': [
+            level('枢纽区', (5, 5), (6, 10), (1, 1), (1, 1), (2, 3)), level('谷地通道', (7, 10), (6, 14), (1, 2), (1, 1), (2, 4)), level('阿伯莉采石场', (5, 12), (6, 17), (1, 3), (0, 1), (2, 5)),
+            level('源石研究园', (6, 12), (7, 16), (1, 2), (0, 1), (2, 4)), level('矿脉源区', (5, 13), (6, 13), (0, 2), (1, 1), (1, 4)), level('供能高地', (5, 11), (6, 12), (1, 2), (0, 1), (1, 3))]},
+        {'id': '2', 'name': '武陵', 'level': 5, 'money': {'count': 900, 'total': None}, 'settlements': [base('天王坪援建点', 3, None, None, '陈千语')], 'levels': [
+            level('景玉谷', (1, 5), (2, 9), None, None, None), level('武陵城', (1, 7), (2, 7), (1, 3), (0, 1), (1, 3)), level('清波寨', (1, 4), (1, 6), (1, 2), (1, 1), (0, 3))]}]
+    staff = lambda name, mood, trust: {'charId': facts[name], 'physicalStrength': mood, 'favorability': trust}
+    account['ship'] = [{'id': '1', 'name': '总控中枢', 'level': 4, 'operators': [staff('伊冯', 8200, 1500), staff('洁尔佩塔', 4310, 760), staff('佩丽卡', None, None)]},
+                       {'id': '2', 'name': '制造舱', 'level': 3, 'operators': [staff('弧光', 0, 120), staff('秋栗', 6400, 300)]},
+                       {'id': '3', 'name': '制造舱二号', 'level': 3, 'operators': [staff('小刻', 1250, 640), staff('阿列什', 9980, 90), staff('安塔尔', 5600, 1100)]},
+                       {'id': '4', 'name': '培育舱', 'level': 2, 'operators_available': True, 'operators': []}, {'id': '5', 'name': '会客室', 'level': None, 'operators': []}]
+    named = [('远行者', 1, 12, 22, 3), ('四号谷地勘测', 0, 12, 15, 2), ('初次交锋', 0, 11, 24, 1), ('产线搭建者', 1, 11, 13, 2), ('采石场的回声', 0, 11, 9, 1), ('万里同风', 1, 11, 2, 3), ('整备就绪', 0, 10, 30, 2), ('深谷来信', 0, 10, 26, 1),
+             ('拾荒者', 1, 10, 21, 3), ('源石研究员', 0, 10, 18, 2), ('第一条产线', 0, 10, 12, 1), ('并肩作战', 1, 10, 8, 3), ('据点守护者', 0, 10, 3, 2), ('矿脉深处', 0, 9, 28, 1), ('满载而归', 0, 9, 21, 2), ('启程', 0, 9, 16, 1)]
+    named += [(f'早期奖章 {index + 1}', int(index < 12), 8, 28 - index % 27, index % 3 + 1) for index in range(38)]
+    kinds_of = [name for name, times in (('探索', 14), ('战斗', 13), ('建设', 10), ('收藏', 9), ('剧情', 7), (None, 1)) for _ in range(times)]
+    account['achievements'] = {'count': 54, 'medals': [{'level': stars, 'isPlated': bool(plated), 'obtainTs': int(datetime(2026, month, day, 12, tzinfo=BEIJING).timestamp()), 'achievementData': {'id': f'medal-{index}', 'name': name, 'cateName': kinds_of[index]}}
+                                                       for index, (name, plated, month, day, stars) in enumerate(named)]}
+    def group(name, stars, *passed):
+        return {'name': name, 'star': stars, **{key: {'name': '示例关', **({} if value is None else {'isPass': bool(value)})} for key, value in zip(('normalDungeon', 'hardDungeon', 'cruelDungeon'), passed)}}
+    season = lambda number, name, days, **more: {'id': str(number), 'name': name, 'stars': 21, 'start_at': at(days, '12:00'), **more}
+    seen = person['skland']['read'] = (now - timedelta(minutes=3)).isoformat()
+    person['skland']['combat'] = {'schema_version': 1, 'reports': [
+        build_challenge_report({'kind': 'war', 'fetched_at': seen, 'supported': True, 'records': [season(4, '第四赛季', -20, weeks=[
+            {'name': '第一周', 'stars': 12, 'groups': [group('前锋', 6, 1, 1, 0), group('侧翼', 6, 1, 1, None)]}, {'name': '第二周', 'stars': 9, 'groups': [group('防线', 3, 1, 0, 0), group('后卫', 6, 1, 1, 0)]}]),
+            *(season(number, f'第{word}赛季', -60 * (4 - number), end_at=at(-60 * (4 - number) + 42)) for number, word in ((3, '三'), (2, '二'), (1, '一')))]}),
+        build_challenge_report({'kind': 'monument', 'fetched_at': at(-3, '19:10'), 'supported': True, 'records': [{'id': '1', 'name': '石阶与塔心', 'start_at': at(-30), 'groups': [group('石阶', 3, 1, 1, 1), group('塔心', None, None, 1, 0)]}]}),
+        build_challenge_report({'kind': 'crisis', 'fetched_at': seen, 'supported': True, 'summary': {'highest': 900, 'challenge_count': 12}, 'records': [
+            {'id': '1', 'name': '第一轮', 'start_at': at(-60), 'score': 400}, {'id': '2', 'name': '第二轮', 'start_at': at(-40), 'score': 700, 'isPass': False}, {'id': '3', 'name': '第三轮', 'start_at': at(-20), 'score': 900, 'isPass': True}]})]}
+    return person
+
+
+def fake_teams(count=4):
+    """The official teams in the approved words. A single character counts between marks only, as on the website."""
+    words = [('早雾配队', '咒属性队伍。早雾提供增益，残虹主要输出，「浔」补充护盾。'), ('娜娜莉配队', '灵属性队伍，围绕娜娜莉的普通攻击，九原和灵可在后台补充伤害。'), ('真红配队', '光属性队伍，围绕变轨技能。白藏负责聚怪。'), ('主角·零配队', '光属性队伍，说明里没有写其他队员。')]
+    return {'schema_version': 1, 'entries': [{'id': str(index), 'name': words[index % 4][0] + (f' {index // 4 + 1}' if index > 3 else ''), 'description': words[index % 4][1], 'icon_url': None, 'image_urls': []} for index in range(count)]}
+
+
+REPORTS = {'鸣潮探索': '鸣潮 探索', '鸣潮挑战': '鸣潮 挑战', '鸣潮资源': '鸣潮 资源', '异环探索': '异环 探索', '异环成就': '异环 成就', '异环房产': '异环 房产', '异环车辆': '异环 车辆', '异环配队': '异环 配队',
+           '终末地探索': '终末地 探索', '终末地挑战': '终末地 挑战', '终末地帝江号': '终末地 帝江号', '终末地奖章': '终末地 奖章'}
+
+REPORT_KINDS = dict(zip(REPORTS.values(), ('lands', 'combat', 'income', 'areas', 'achievements', 'houses', 'cars', 'teams', 'regions', 'challenges', 'ship', 'medals')))
+
+
+def without_numbers(value, step):
+    """The same payload with every other number taken out: a source that leaves much open."""
+    if isinstance(value, dict):
+        return {key: without_numbers(child, step) for key, child in value.items()}
+    if isinstance(value, list):
+        return [without_numbers(child, step) for child in value]
+    if type(value) in (int, float) and not isinstance(value, bool):
+        step[0] += 1
+        return value if step[0] % 2 else None
+    return value
+
+
+def crowded_reports(now):
+    """Far more of everything than a player has, with long names."""
+    person, long = fake_reports(now), '名字特别长的示例'
+    kuro, nte, account = person['kuro'], person['tajiduo'], person['skland']['account']
+    kuro['exploration']['country_groups'] = [{'name': f'{long}地区{index}', 'progress': 33.33, 'areas': [{'name': f'{long}区域一二三四五{number}', 'progress': float(number * 7 % 101) if number % 9 else None} for number in range(60)]} for index in range(12)] \
+        + [{'name': f'没去过的地区{index}', 'progress': 0.0, 'areas': [{'name': '一', 'progress': 0.0}]} for index in range(12)]
+    kuro['exploration']['detections']['by_level'].update({f'等级{index}': index for index in range(6)})
+    combat = kuro['combat']
+    for row in combat['tower']['data']['difficulty_list'][2]['tower_area_list']:
+        row['area_name'] = f'{long}之塔一二三四五六七八九十'
+        row['floor_list'] = row['floor_list'] * 4
+    combat['tower']['data']['difficulty_list'][2]['tower_area_list'] *= 3
+    zone = combat['slash']['data']['difficulty_list'][0]
+    zone.update(difficulty_name=f'{long}海域一二三四五六七八九', challenge_list=[{**row, 'challenge_name': f'{long}关卡一二三四五六七八九'} for row in zone['challenge_list']] * 6)
+    combat['slash']['data']['difficulty_list'] = [zone] * 8
+    best = combat['hologram']['data']['challenge_info']['1']
+    combat['hologram']['data']['challenge_info'] = {str(index): [{**row, 'boss_name': f'{long}首领·梦魇形态第{index}号'} for row in best] for index in range(40)}
+    for key in ('star_list', 'coin_list'):
+        kuro['resources']['current']['data'][key] = [{'type': f'{long}来源一二三{index}', 'num': 98765432 * (index + 1)} for index in range(40)]
+    kuro['resources']['current']['data'].update(total_star=987654321, total_coin=98765432100)
+    nte['exploration']['areas'] = [{'id': str(index), 'name': f'{long}城区一二三四五六七八九十{index}', 'current': 12345 * (index % 3), 'total': 99999, 'details': [{'id': str(number), 'name': f'{long}收集{number}', 'current': number * 1234, 'total': 9999} for number in range(20)]} for index in range(40)]
+    nte['progress']['categories'] = [{'id': str(index), 'name': f'{long}分类一二三四五六{index}', 'current': index * 17, 'total': 300} for index in range(100)]
+    homes = nte['realestate']['entries']
+    nte['realestate'].update(owned_count=60, total=120, entries=[{**homes[0], 'name': f'{long}公寓一二三四五六七八九十甲乙{index}', 'owned': index < 60, 'resident_ids': [*homes[0]['resident_ids'] * 3, '9999'],
+                             'furniture': [{'id': str(number), 'name': f'{long}家具{number}', 'owned': bool(number % 2)} for number in range(60)]} for index in range(100)])
+    cars = nte['vehicles']['entries']
+    nte['vehicles'].update(owned_count=60, total=120, entries=[{**cars[2], 'id': f'vehicle{index % 24:03}' if index else 'vehicle008', 'name': f'{long}双门轿跑限定涂装纪念版一二三{index}', 'owned': index < 60,
+                            'advanced': [{'name': f'{long}属性', 'value': '88.8', 'maximum': '120'}] * 6} for index in range(100)])
+    region = account['regions'][0]
+    account['regions'] = [{**region, 'name': f'{long}谷地一二三四五{index}', 'levels': [{**region['levels'][number % 6], 'id': f'area-{number}', 'name': f'{long}矿区一二三四{number}'} for number in range(30)],
+                           'settlements': [{**region['settlements'][0], 'name': f'{long}据点一二三四五六{number}', 'officer_char_ids': [row['id'] for row in account['operators'][:8]]} for number in range(20)]} for index in range(8)]
+    account['ship'] = [{**account['ship'][0], 'name': f'{long}舱室一二三四五六{index}', 'operators': [{'charId': row['id'], 'physicalStrength': 1000 * number, 'favorability': 900} for number, row in enumerate(account['operators'])] * 2} for index in range(20)]
+    account['operators'] = [{**row, 'name': row['name'] if index % 2 else f'{long}干员'} for index, row in enumerate(account['operators'])]
+    medal = account['achievements']['medals'][0]
+    account['achievements'] = {'count': 900, 'medals': [{**medal, 'obtainTs': medal['obtainTs'] - index * 3600, 'achievementData': {'id': f'medal-{index}', 'name': f'{long}奖章一二三四五六{index}', 'cateName': f'{long}分类{index % 30}'}} for index in range(600)]}
+    group = {'name': f'{long}关卡组', 'star': 6, 'normalDungeon': {'name': '一', 'isPass': True}, 'hardDungeon': {'name': '二', 'isPass': False}, 'cruelDungeon': {'name': '三'}}
+    records = lambda **more: [{'id': str(index), 'name': f'{long}记录一二三四五六{index}', 'start_at': (now - timedelta(days=30 * index + 2)).isoformat(), 'stars': 99, 'score': 123456, **more} for index in range(30)]
+    build = lambda kind, **more: build_challenge_report({'kind': kind, 'fetched_at': now.isoformat(), 'supported': True, **more})
+    person['skland']['combat']['reports'] = [build('war', records=records(weeks=[{'name': f'{long}周次一二三{index}', 'stars': 12, 'groups': [group] * 12} for index in range(12)]),
+                                                   summary={'honors': [{'name': f'{long}荣誉{index}', 'star': 3, 'first_pass_at': now.isoformat()} for index in range(40)]}),
+                                             build('monument', records=records(groups=[group] * 12)), build('crisis', records=records(), summary={'highest': 987654, 'challenge_count': 123456})]
+    return person
+
+
+def report_variants(now):
+    """{sample name: (command, accounts, official teams)} of exploration, challenges, income, property and the like."""
+    full, many, old = fake_reports(now), crowded_reports(now), (now - timedelta(days=4)).isoformat()
+    bare = fake_reports(now)
+    for provider, keys in (('kuro', ('exploration', 'combat', 'resources')), ('tajiduo', ('exploration', 'progress', 'realestate', 'vehicles')), ('skland', ('account', 'combat'))):
+        for key in keys:
+            bare[provider][key] = without_numbers(bare[provider][key], [0])
+        bare[provider].update(read=old, state='error')
+    combat = bare['kuro']['combat']
+    combat['hologram'].update(state='error', data=None)
+    combat['slash'].update(state='stale', fetched_at=old)
+    for entry in bare['tajiduo']['realestate']['entries']:
+        entry['resident_ids'] = [*entry['resident_ids'], '9999']
+        entry['furniture'] = [{**item, 'owned': None if index % 3 == 0 else item['owned']} for index, item in enumerate(entry['furniture'])]
+        entry['owned'] = None if entry['name'] == '山间别墅' else entry['owned']
+    for entry in bare['tajiduo']['vehicles']['entries'][::3]:
+        entry.update(id='unlisted', base=[{'name': '极速', 'value': '-1'}])
+        entry['advanced'] = [{'name': '加速', 'value': None, 'maximum': None}]
+    for medal in bare['skland']['account']['achievements']['medals'][::4]:
+        medal.update(isPlated=None, obtainTs=None)
+        medal['achievementData']['name'] = None
+    teams, crowd = fake_teams(), fake_teams(60)
+    for entry in crowd['entries']:
+        entry.update(name='名字特别长的示例' + entry['name'] + '·限定演出形态', description=entry['description'] * 9)
+    nobody = {'schema_version': 1, 'entries': [{'id': '1', 'name': '示例配队', 'description': None, 'image_urls': ['https://webstatic.tajiduo.com/bbs/pic/peidui_01.png']}, *fake_teams()['entries'][:1]]}
+    rows = {}
+    for name, command in REPORTS.items():
+        rows[name] = (command, None if name == '异环配队' else full, teams)
+        rows[name + '缺数据'] = (command, None if name == '异环配队' else bare, nobody)
+        rows[name + '特别多'] = (command, None if name == '异环配队' else many, crowd)
+    owner = fake_reports(now)
+    owner['tajiduo']['roles'] = {'schema_version': 1, 'entries': [{'id': '1003', 'name': '早雾', 'level': 80}]}
+    rows['异环配队按已有角色'] = ('异环 配队', owner, teams)
+    good = fake_reports(now)
+    for row in good['skland']['account']['ship']:
+        for resident in row['operators']:
+            resident['physicalStrength'] = 9000
+    rows['终末地帝江号都正常'] = ('终末地 帝江号', good, teams)
+    return rows
+
+
 class SampleAccounts:
     """The cached reads of one invented person: snapshots, pull ledgers and saved plans."""
     GAMES = {'kuro': 'wuthering_waves', 'tajiduo': 'nte', 'skland': 'endfield', 'hypergryph': 'endfield'}
@@ -675,7 +886,7 @@ def prepare_art(directory, source=None):
                 pen.ellipse([330, 60, 570, 300], fill='#f2f5f7')
                 pen.polygon([(450, 260), (760, 900), (140, 900)], fill='#8a62c4')
                 figure.save(target, 'WEBP', quality=60)
-            elif name.startswith(('scene-', 'wuwa-smoke-', 'nte-poster-', 'wuwa-card-', 'nte-card-')) or name in SHOWN_ART or name == 'wuwa-scene-changli':
+            elif name.startswith(('scene-', 'wuwa-smoke-', 'nte-poster-', 'wuwa-card-', 'nte-card-')) or name in SHOWN_ART or name in ('wuwa-scene-changli', 'wuwa-scene-jiyan'):
                 color = GAMES['nte' if 'nte' in name else 'endfield' if 'endfield' in name else 'wuthering_waves'][2]
                 placeholder(index, (510, 700) if 'card' in name else (960, 540), color).save(target, 'WEBP', quality=70)
             continue
@@ -736,7 +947,7 @@ async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font=
         renderer = BrowserRenderer(template='a', font_path=font, executable_path=browser, dist_path=dist, asset_cache=cache,
                                    art_directory=prepare_art(Path(folder) / 'web-art', art))
         # The calendar and 我的 keep the answers they were approved with: no articles beside the events.
-        public = SimpleNamespace(rows={}, news={}, read=lambda game, capability: public.rows[game] if capability == 'events' else public.news.get(game) or QueryResult(None, None, 'never', None))
+        public = SimpleNamespace(rows={}, news={}, teams=None, read=lambda game, capability: public.rows[game] if capability == 'events' else public.teams if capability == 'teams' and public.teams else public.news.get(game) or QueryResult(None, None, 'never', None))
         accounts = SampleAccounts()
         service = QqQueryService(SimpleNamespace(resolve_qq_identity=accounts.principal), accounts, public,
                                  dashboard_url='https://example.invalid', urls_approved=True, render_queue=RenderQueue(renderer), asset_cache=cache, clock=lambda: now)
@@ -751,10 +962,15 @@ async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font=
             for name, (text, person, rolls) in draw_variants(now).items():
                 samples[name] = (next(kind for kind, fits in DRAW_KINDS.items() if fits(text)), text, quiet, person, {}, GROUP)
                 luck[name] = rolls
+            official = {}
+            for name, (text, person, teams) in report_variants(now).items():
+                samples[name] = (REPORT_KINDS[text], text, {**quiet, 'endfield': PublicRow([{'name': '战争回响：第四赛季', 'category': '玩法更新', 'end_at': (now + timedelta(days=14)).replace(hour=4, minute=0).isoformat(), 'end_estimated': True, 'end_basis': '示例'}], now.isoformat(), 'ok', None)}, person, {}, GROUP)
+                official[name] = PublicRow(teams, (now - timedelta(minutes=3)).isoformat(), 'ok', None)
             for name, (kind, text, data, person, articles, identity) in samples.items():
                 if only and name not in only and kind not in only:
                     continue
                 accounts.use(person)
+                public.teams = official.get(name)
                 draw_decisions.SystemRandom = luck.get(name, SystemRandom)
                 command, public.rows, public.news = parse_command(text, owned=lambda *_: True), data, articles
                 for attempt in range(1 if invented else attempts):

@@ -1,4 +1,6 @@
 """POST /internal/qq/message: the raw-text entry used by the OneBot bot plugin."""
+from datetime import datetime, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -103,8 +105,14 @@ def test_unknown_binding_error_stays_a_plain_http_error(cloud, monkeypatch):
     assert response.status_code == 400 and response.json() == {'detail':'qq_message_id_required'}
 
 
+def stop_the_minute(app):
+    """The group limit counts per clock minute: a test that crosses into the next one would start again at zero."""
+    app.state.qq_group_settings.clock = lambda: datetime(2026, 12, 24, 12, 30, tzinfo=timezone.utc)
+
+
 def test_group_policy_refusals_become_fixed_texts_and_queries_are_forwarded(cloud):
     app, client = cloud
+    stop_the_minute(app)
     write(client, '/api/admin/qq/groups/20000/settings', dict(allowed_games=['nte'], image_preference=False, requests_per_minute=2), 'put')
     calls = []
     async def reply(identity, command, game, **options):
@@ -124,6 +132,7 @@ def test_group_policy_refusals_become_fixed_texts_and_queries_are_forwarded(clou
 
 def test_group_policy_covers_the_new_words_and_strangers_cannot_wake_the_bot(cloud):
     app, client = cloud
+    stop_the_minute(app)
     write(client, '/api/admin/qq/groups/20000/settings', dict(allowed_games=['nte'], image_preference=False, requests_per_minute=3), 'put')
     send = lambda content:client.post('/internal/qq/message', json=body(content), headers=AUTH).json()
     # Nobody is bound here: a word that is no published character gets no answer and costs nothing.

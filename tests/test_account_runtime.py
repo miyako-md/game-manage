@@ -350,7 +350,8 @@ async def test_failed_rotation_and_late_result_keep_authorization_boundary(tmp_p
 
 async def test_skland_combat_crisis_without_a_current_contract_is_an_empty_observation(tmp_path, monkeypatch):
     from game_assistant.models import Capability
-    from game_assistant.qq.endfield_presentation import challenge_document
+    from datetime import datetime, timezone
+    from game_assistant.qq.endfield_sheet import challenge_content
     runtime, adapter = await combat_runtime(tmp_path, monkeypatch)
     monkeypatch.setitem(ChallengeClient.data, 'crisis', {})  # what the client returns for crisisContract: null
     fetched = await adapter.fetch(Capability.COMBAT)
@@ -358,7 +359,9 @@ async def test_skland_combat_crisis_without_a_current_contract_is_an_empty_obser
     crisis = fetched.payload['reports'][2]
     assert crisis['available'] and not crisis['stale'] and crisis['records'] == []
     assert crisis['summary'] == {'listed_count': 0, 'highest': None, 'challenge_count': None}
-    assert '当前快照没有挑战记录' in str(challenge_document(fetched.payload['reports']))
+    shown = challenge_content(fetched.payload['reports'], datetime.now(timezone.utc))['crisis']
+    # Read, and there is none: a 0 for the records, no word of a failure.
+    assert shown['missing'] == '' and [row['value'] for row in shown['figures']] == ['未知', '未知', '0'] and shown['rows'] == []
     await runtime.aclose()
 
 

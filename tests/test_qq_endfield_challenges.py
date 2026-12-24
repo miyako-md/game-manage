@@ -59,12 +59,12 @@ def test_qq_challenge_keeps_zero_unknown_separate_times_and_only_default_provide
         'war':{**synthetic_challenges()['war'],'records':[{'id':'x','name':'其他授权赛季'}]}})},default=False)
     context={};reply=service(query).query(IDENTITY,'combat','endfield',image_context=context)
     text=reply['text']
-    assert '合成赛季' in text and '合成丰碑' in text and '最高值：0' in text and '其他授权赛季' not in text
-    assert '挑战次数：未知' in text and '记录结果：0' in text and '通关状态：未知' in text
-    assert '普通 · 普通试炼：已通关' in text and '困难 · 困难试炼：未通关' in text
-    assert '险境 · 险境试炼：未知' in text and '赛季星数：0' in text
-    for moment in ('09:30','10:30','11:30'):assert '2026-10-14 '+moment in text
-    assert '显示旧观测' in text and 'RAW_ERROR_MUST_NOT_LEAK' not in text
+    assert '合成赛季' in text and '合成丰碑' in text and '历史最高：0' in text and '其他授权赛季' not in text
+    assert '挑战次数：未知' in text and '名称未知：0，未通关' in text and '名称未知：未知，状态未知' in text
+    assert '普通已通关 困难未通关 险境未知' in text and '战争回响 0 星' in text
+    # Three times of their own; only data that could not be renewed has the minute it is from.
+    for words in ('战争回响，10月14日 的数据','影拓丰碑，10月14日 10:30 的数据','危机合约，10月14日 的数据'):assert words in text
+    assert '影拓丰碑最近一次读取失败，显示的是旧数据' in text and 'RAW_ERROR_MUST_NOT_LEAK' not in text
     assert context['grants']==[(scope,1)] and len(context['snapshots'])==3
     assert [s.state for s in context['snapshots']]==['ok','error','ok']
     assert all(s.complete is None for s in context['snapshots'])
@@ -72,23 +72,24 @@ def test_qq_challenge_keeps_zero_unknown_separate_times_and_only_default_provide
     assert all(read[0]!=other for read in query.reads)
 
 
-def test_unpolled_snapshot_says_collection_is_scheduled_not_empty():
+def test_unpolled_snapshot_says_nothing_was_read_yet_not_empty():
     query,scope,grant=setup(payload=False,state='never')
     context={};text=service(query).query(IDENTITY,'combat','endfield',image_context=context)['text']
-    assert text.count('尚未采集；后台定时采集后显示')==3
-    assert '已采集记录：0' not in text and text.count('已采集记录：未知')==3
+    assert context['render_snapshot']['kind']=='tip' and '还没有读到挑战的数据' in text
+    assert '记录：0' not in text and '0 星' not in text
     assert all(s.fetched_at is None for s in context['snapshots']) and query.refreshes==[]
 
 
 def test_failed_latest_poll_keeps_old_observation_and_its_time():
     query,scope,grant=setup(state='error')
     context={};text=service(query).query(IDENTITY,'combat','endfield',image_context=context)['text']
-    assert text.count('最近读取失败，显示旧观测')==3 and '合成赛季' in text
+    assert '战争回响、影拓丰碑、危机合约最近一次读取失败，显示的是旧数据' in text and '合成赛季' in text
+    for moment in ('09:30','10:30','11:30'):assert '10月14日 '+moment+' 的数据' in text
     assert [s.fetched_at for s in context['snapshots']]==['2026-10-14T01:30:00Z','2026-10-14T02:30:00Z','2026-10-14T03:30:00Z']
     assert [s.state for s in context['snapshots']]==['error']*3
     query,scope,grant=setup(payload=False,state='error')
     text=service(query).query(IDENTITY,'combat','endfield')['text']
-    assert text.count('最近读取失败，尚无成功观测')==3 and '已采集记录：0' not in text
+    assert '挑战读取失败' in text and '以前也没有读到过' in text and '0 星' not in text
 
 
 def test_partially_failed_kind_without_success_is_not_reported_as_empty():
@@ -97,7 +98,8 @@ def test_partially_failed_kind_without_success_is_not_reported_as_empty():
     query,scope,grant=setup()
     query.data[('sk','combat')]=QueryResult(stored(values),'2026-10-14T04:00:00Z','ok',None)
     context={};text=service(query).query(IDENTITY,'combat','endfield',image_context=context)['text']
-    assert '最近读取失败，尚无成功观测' in text and '最高值：未知' in text and '最高值：0' not in text
+    # Nothing is known about it, so it has no figures at all, least of all a 0.
+    assert '状态：危机合约读取失败' in text and '历史最高' not in text
     assert [s.state for s in context['snapshots']]==['ok','error','error']
 
 
@@ -209,22 +211,22 @@ def test_image_keeps_latest_records_full_counts_and_says_so(shape):
     seasons,weeks,honors,monuments,groups,crises=shape
     query,scope,grant=setup(values=shaped_challenges(*shape))
     context={};text=service(query).query(IDENTITY,'combat','endfield',image_context=context)['text']
-    display=context['render_snapshot']['display_data']
-    war,monument,crisis=display['panels'][0]['snapshot']['payload']['reports']
-    # Newest by start time, in upstream order; every week of the kept season stays.
-    assert [r['name'] for r in war['records']]==[f'合成赛季{seasons-1}']
-    assert len(war['records'][0]['weeks'])==weeks
-    assert [h['name'] for h in war['honors']]==[f'合成荣誉{i}' for i in range(honors-6,honors)]
-    assert [r['name'] for r in monument['records']]==[f'合成丰碑{i}' for i in range(monuments-3,monuments)]
+    content=context['render_snapshot']['display_data'];war,monument,crisis=(content[kind] for kind in ('war','monument','crisis'))
+    # Newest by start time; every week of the kept season stays.
+    assert content['hero']['text']==f'合成赛季{seasons-1}'
+    assert len(war['weeks'])==weeks
+    # The three newest honours are named, the number is that of all.
+    assert [f'合成荣誉{i} ' in war['honors'] for i in range(honors)]==[False]*(honors-3)+[True]*3 and f'共 {honors} 项' in war['honors']
+    assert [r['name'] for r in monument['records']]==[f'合成丰碑{i}' for i in range(monuments-1,monuments-4,-1)]
     assert len(monument['records'][0]['groups'])==groups
-    assert [r['id'] for r in crisis['records']]==['r0','r1'][:crises]
-    assert [r['summary']['listed_count'] for r in (war,monument,crisis)]==[seasons,monuments,crises]
-    notice=next(n for n in display['notices'] if n.startswith('挑战图片最多展示'))
-    assert f'战争最近 1 个赛季（共 {seasons}）' in notice and f'战争荣誉最近 6 条（共 {honors}）' in notice
-    assert f'丰碑最近 3 条记录（共 {monuments}）' in notice and '完整列表请到网站查看' in notice
-    assert ('危机' in notice)==(crises>2)
-    # The text card and the per-kind snapshots keep every record.
-    assert f'已采集记录：{seasons}' in text
+    assert [r['value'] for r in crisis['rows']]==['0','1','2'][:crises]
+    assert crisis['figures'][2]['value']==str(crises)
+    notice=''.join(content['notes'])
+    assert f'只列战争回响最近一个赛季，更早的 {seasons-1} 个赛季' in notice and '在网站上看' in notice
+    assert f'只列影拓丰碑最近 3 期，更早的 {monuments-3} 期' in notice
+    assert ('危机合约' in notice)==(crises>3)
+    # The text says the same, and the per-kind snapshots keep every record.
+    assert notice[:60] in text
     assert [len(s.payload['records']) for s in context['snapshots']]==[seasons,monuments,crises]
 
 
@@ -232,13 +234,9 @@ def test_image_cap_keeps_unknown_and_short_lists_unchanged():
     from game_assistant.qq.endfield_presentation import challenge_image_reports
     query,scope,grant=setup()
     context={};service(query).query(IDENTITY,'combat','endfield',image_context=context)
-    display=context['render_snapshot']['display_data']
-    assert len(display['panels'][0]['snapshot']['payload']['reports'][2]['records'])==2
-    assert not any('最多展示' in n for n in display['notices'])
-    query,scope,grant=setup(payload=False,state='never')
-    context={};service(query).query(IDENTITY,'combat','endfield',image_context=context)
-    reports=context['render_snapshot']['display_data']['panels'][0]['snapshot']['payload']['reports']
-    assert [r['summary']['listed_count'] for r in reports]==[None]*3 and not any(r['records'] for r in reports)
+    content=context['render_snapshot']['display_data']
+    assert len(content['crisis']['rows'])==2 and content['crisis']['figures'][1]['value']=='未知'
+    assert not any('只列' in note or '没有列出' in note for note in content['notes'])
     assert challenge_image_reports(challenge_reports(None))==(challenge_reports(None),[])
     # Without a time for every record the upstream (newest-first) order decides.
     value={**shaped_challenges(*REALISTIC)['monument'],

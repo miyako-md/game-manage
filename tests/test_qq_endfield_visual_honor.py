@@ -8,10 +8,10 @@ from pydantic import ValidationError
 from game_assistant.qq.assets import PublicAssetCache
 from game_assistant.qq.cards import card_to_text
 from game_assistant.qq.commands import parse_command
-from game_assistant.qq.endfield_presentation import honor_document, operator_document
+from game_assistant.qq.endfield_presentation import operator_document
 from game_assistant.qq.presentation import long_document, asset_refs
 from game_assistant.qq.query_routes import QueryBody
-from tests.test_qq_endfield_reports import snapshot, synthetic_account
+from tests.test_qq_endfield_reports import sheet, snapshot, synthetic_account
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service, no_external_network
 
 
@@ -38,19 +38,20 @@ def test_honor_uses_default_skland_snapshot_and_keeps_all_observed_medals():
     context={};reply=service(query).query(IDENTITY,'honor','endfield',image_context=context)
     assert [(scope.account_id,cap) for scope,cap in query.reads]==[('sk','account')]
     assert query.refreshes==[] and len(context['grants'])==1
-    assert sum(len(section['rows']) for section in context['card']['sections'] if section.get('category')=='ef_medals')==12
-    assert '合成勋章11' in reply['text'] and '账号声明勋章数：14' in reply['text']
-    assert '镀层：是' in reply['text'] and '等级：0' in reply['text'] and '获得时间：未知' in reply['text']
+    assert context['render_snapshot']['kind']=='medals' and len(context['render_snapshot']['display_data']['rows'])==12
+    assert '合成勋章11' in reply['text'] and '档案写的是 14 枚，这里按读到的 12 枚列出' in reply['text']
+    assert '合成勋章00：0 级，已镀层，时间未知' in reply['text']
 
 
 def test_honor_unknown_empty_and_stale_states_remain_distinct():
-    unknown=card_to_text(honor_document(snapshot({'achievements':{'medals':[]}})))
-    empty=card_to_text(honor_document(snapshot({'availability':{'honor':True},'achievements':{'count':0,'medals':[]}})))
-    assert '已采集勋章：未知' in unknown and '尚未采集' in unknown
-    assert '已采集勋章：0' in empty and '列表为空' in empty
-    assert '旧快照' in card_to_text(honor_document(snapshot(synthetic_honor(),state='error')))
-    card=long_document(honor_document(snapshot(synthetic_honor(300))))
-    assert any('省略' in notice for notice in card['notices'])
+    # Never read: no picture that says 0, the command answers that there is nothing yet.
+    assert sheet('medals',snapshot({'achievements':{'medals':[]}}))==(None,None)
+    query=CachedQuery();query.add('endfield','skland','sk',{'account':{'achievements':{'medals':[]}}})
+    assert '还没有读到奖章' in service(query).query(IDENTITY,'honor','endfield')['text']
+    empty=card_to_text(sheet('medals',snapshot({'availability':{'honor':True},'achievements':{'count':0,'medals':[]}}))[1])
+    assert '奖章 0 枚，还没有奖章' in empty
+    assert '最近一次读取失败，数据停在' in card_to_text(sheet('medals',snapshot(synthetic_honor(),state='error'))[1])
+    assert '其余 284 枚没有列出' in card_to_text(sheet('medals',snapshot(synthetic_honor(300)))[1])
 
 
 def test_honor_icons_only_use_safe_refs_and_do_not_modify_source():
@@ -58,8 +59,9 @@ def test_honor_icons_only_use_safe_refs_and_do_not_modify_source():
     source['achievements']['medals'][0]['achievementData']['initIcon']='https://example.invalid/private.png'
     source['achievements']['medals'][1]['achievementData']['initIcon']='https://web.hycdn.cn/public/medal.png?token=private'
     before=deepcopy(source)
-    card=long_document(honor_document(snapshot(source),PublicAssetCache()))
-    assert not asset_refs(card) and source==before and 'private' not in str(card)
+    content,card=sheet('medals',snapshot(source))
+    assert not any(row.get('icon') for row in content['rows']) and not asset_refs(long_document(card))
+    assert source==before and 'private' not in str(content) and 'private' not in str(card)
 
 
 def test_portrait_catalog_precedes_avatar_url():

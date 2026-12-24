@@ -19,7 +19,8 @@ CALENDAR |= frozenset('image_urls image_url banner source article_id version_id 
 CALENDAR_SHEET = CALENDAR | {'own_images','aliases'}
 # Kinds drawn by the redesigned page (render-b.html); the others use render-a.html. Taking a kind out
 # of this set brings its former picture back.
-SHEET_KINDS = frozenset(('calendar','overview','help','summary','news','account','tip','role','roster','guide','pulls','plan','trial'))
+SHEET_KINDS = frozenset(('calendar','overview','help','summary','news','account','tip','role','roster','guide','pulls','plan','trial',
+    'lands','combat','income','areas','achievements','houses','cars','teams','regions','challenges','ship','medals'))
 # The page and the cache need a bounded number of pictures per event, like sources/event_pictures.py.
 MAX_OWN_IMAGES = 3
 VERSION = frozenset('image_urls image_url banner version_id source source_url source_post_id article_id id game server status start_at end_at start_date end_date start_precision end_precision start_text end_text fetched_at source_stale coverage diagnostics sources start_source end_source post_id title url source_name published_at'.split())
@@ -394,6 +395,12 @@ def draw_snapshot(kind,game,content,now,page=1,*,command):
     return snapshot(kind,game,content,now,page,GAME_NAMES[game]+' '+title,command)
 
 
+def report_snapshot(kind,game,content,now,page=1,*,command):
+    """A picture of report_sheet.SHAPES, made by wuwa_sheet, nte_sheet or endfield_sheet."""
+    from .report_sheet import WORDS
+    return snapshot(kind,game,content,now,page,GAME_NAMES[game]+' '+WORDS[kind],command)
+
+
 def account_snapshot(content,now,page=1):
     return snapshot('account','all',content,now,page,'账号','账号')
 
@@ -483,6 +490,10 @@ def asset_requests(node, *, sheets=True):
         if node['kind'] in ('pulls','plan','trial'):
             from . import draw_sheet
             yield from dict.fromkeys(draw_sheet.requests(node['game'],node['kind'],data))
+            return
+        from . import report_sheet
+        if node['kind'] in report_sheet.SHAPES:
+            yield from dict.fromkeys(report_sheet.requests(data))
             return
         if node['kind']=='guide':
             from .guides import picture_requests
