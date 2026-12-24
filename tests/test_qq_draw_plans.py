@@ -48,17 +48,19 @@ def test_bound_default_role_projection_and_help(tmp_path, game, name, provider):
     save(query.snapshots, other, game)
     assert '还没有抽卡规划' in api.query(IDENTITY,'draw_plan',game)['text']
     save(query.snapshots, scope, game, goals=False)
-    assert '暂无未截止目标' in api.query(IDENTITY,'draw_plan',game)['text']
+    empty = api.query(IDENTITY,'draw_plan',game)['text']
+    assert '还没有填目标' in empty and '现在' in empty and '到网站' not in empty.split('填目标')[0]
     save(query.snapshots, scope, game)
     context = {}
     reply = api.query(IDENTITY,'draw_plan',game,image_context=context)['text']
-    assert '样例' in reply and '1 小时' in reply and '至少' in reply
-    amount, gap = {'endfield': ('20 / 20', 0), 'nte': ('10 / 20', 10),
-                   'wuthering_waves': ('13 / 19', 6)}[game]
-    assert amount+' 抽' in reply and f'预计缺口：{gap} 抽' in reply
+    assert '样例' in reply and '今天 17:00 截止' in reply and '至少' in reply
+    planned, enough = {'endfield': (20, 20), 'nte': (20, 10), 'wuthering_waves': (19, 13)}[game]
+    assert f'计划抽：{planned} 次' in reply and f'到时够抽：{enough} 次' in reply
+    # The goals after the first are listed too; what is due counts no more.
+    assert '其他目标' in reply
     assert context['grants'] == [(scope,1)]
     assert not query.reads and not query.refreshes
-    for forbidden in ('其他目标','已截止','[CQ:','123456789','<@','test.com','600000'):
+    for forbidden in ('已截止','[CQ:','123456789','<@','test.com','600000','1600'):
         assert forbidden not in reply and forbidden not in str(context['render_snapshot'])
     query.versions['b'] = None
     assert '样例' not in api.query(IDENTITY,'draw_plan',game)['text']
@@ -82,22 +84,23 @@ def test_bound_decisions_are_read_only_and_private(game, name, provider):
     api.clock = lambda: datetime.fromtimestamp(NOW/1000, timezone.utc)
     save(query.snapshots, other, game)
     assert '还没有抽卡规划' in api.query(IDENTITY,'draw_decision',game)['text']
-    assert '未校准' in api.query(IDENTITY,'draw_pity',game)['text']
-    assert '最高稀有' in api.query(IDENTITY,'draw_odds',game,pool='standard',pulls=90)['text']
+    # Without a plan the odds of a number still have an answer, of that pool alone.
+    odds = api.query(IDENTITY,'draw_odds',game,pool='standard',pulls=90)['text']
+    assert '你还没有填已垫抽数' in odds and '抽不了指定的' in odds and '现在够抽' not in odds and '计划抽' not in odds
     save(query.snapshots, scope, game)
     writes = query.snapshots._conn.total_changes
-    for suffix, expected in [('保底 常驻','基础概率'), (' 概率 武器 80抽','100.00%'),
-                             ('模拟 80','随机模拟'), (' 决策','全部成功率')]:
+    for suffix, expected in [(' 概率 武器 80抽','80 抽：100%'), ('模拟 80','随机模拟'), (' 决策','两个都抽到的概率')]:
         parsed = parse_command(name+suffix)
         selectors = dict(game=parsed.game, pool=parsed.pool, pulls=parsed.pulls)
         QueryBody(identity=asdict(IDENTITY), command=parsed.command, **selectors)
         context = {}
         text = api.query(IDENTITY, parsed.command, image_context=context, **selectors)['text']
-        assert expected in text and expected in str(context['render_snapshot'])
+        shown = str(context['render_snapshot'])
+        assert expected in text and expected.replace('80 抽：100%', "'value': '100'") in shown
         assert context['grants'] == [(scope,1)]
         assert parse_command(context['next_command']) == parsed
-        for forbidden in ('样例','其他目标','已截止','[CQ:','123456789','<@','test.com','600000','1600'):
-            assert forbidden not in text and forbidden not in str(context['render_snapshot'])
+        for forbidden in ('已截止','[CQ:','123456789','<@','test.com','600000','1600'):
+            assert forbidden not in text and forbidden not in shown
     if game != 'wuthering_waves':
         assert '10 的倍数' in api.query(IDENTITY,'draw_sim',game,pulls=9)['text']
     assert query.snapshots._conn.total_changes == writes

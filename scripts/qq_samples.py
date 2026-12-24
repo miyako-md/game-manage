@@ -5,7 +5,7 @@
                                                                {game: answer}; their official pictures are downloaded
   python scripts/qq_samples.py --out DIR 日历 异环日历          only these samples
   python scripts/qq_samples.py --out DIR overview help          all samples of a kind (calendar, overview, help, summary, news, account, tip,
-                                                               role, roster, guide)
+                                                               role, roster, guide, pulls, plan, trial)
   --news news.json takes public articles as {game: [article, …]}, like --events.
 
 --art takes the server's web-art folder, or a folder of {name}.webp for names in web_art.json. With it the
@@ -23,6 +23,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+from random import SystemRandom
 import shutil
 import sys
 import tempfile
@@ -35,6 +36,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 
+from game_assistant import draw_decisions  # noqa: E402
 from game_assistant.accounts.models import AccountScope, QueryResult  # noqa: E402
 from game_assistant.endfield_challenges import build_challenge_report  # noqa: E402
 from game_assistant.identity.models import Principal  # noqa: E402
@@ -428,9 +430,163 @@ def character_variants(now):
     return group
 
 
+def wuwa_history(count, *, now=NOW):
+    """The ledger of an invented person with ``count`` pulls, through the real store."""
+    import random
+    import sqlite3
+    import threading
+    from game_assistant.wuwa_gacha import GachaStore
+    chance, stores = random.Random(count), GachaStore(sqlite3.connect(':memory:'), threading.Lock())
+    names, rows, pity = WUWA_FIVE + ['时和岁稔', '赫奕流明'], [], {'1': 0, '2': 0, '3': 0}
+    for index in range(count):
+        pool = chance.choice('1112' + '3' * (index < count - 600))
+        pity[pool] += 1
+        best = pity[pool] >= 80 or chance.random() < (.008 if pity[pool] < 66 else .2)
+        if best:
+            pity[pool] = 0
+        name = chance.choice(names[-2:] if pool == '2' else names[:-2]) if best else '示例四星' if index % 10 == 0 else '示例三星'
+        rows.append({'uid': 'PRIVATE', 'server_id': 'sample', 'time': (now - timedelta(hours=3 * (count - index))).strftime('%Y-%m-%d %H:%M:%S'), 'cardPoolType': pool, 'resourceType': '武器' if name in names[-2:] else '角色',
+                     'resourceId': str(index), 'name': name, 'qualityLevel': 5 if best else 4 if index % 10 == 0 else 3})
+    ticket = stores.preview(rows, 'PRIVATE', 'sample', latest_confirmed=True, continuity_confirmed=True)
+    stores.commit_preview(ticket['preview_id'], 'PRIVATE', 'sample')
+    return stores.summary('PRIVATE', 'sample')
+
+
+def fake_pulls(now=NOW):
+    """The accounts of fake_accounts with the pulls and plans of the approved pictures."""
+    person = fake_accounts(now)
+    def at(month, day, hour=0, minute=0, year=2026):
+        return datetime(year, month, day, hour, minute, tzinfo=BEIJING)
+    def milliseconds(*parts, **more):
+        return int(at(*parts, **more).timestamp() * 1000)
+    read = at(12, 23, 20, 34).isoformat()
+    def event(name, month, day, count=None, least=None):
+        return {'name': name, 'time': f'2026-{month:02}-{day:02} 12:00:00', 'interval': count, 'up': None, **({'least': least} if least else {})}
+    def pool(key, total, best, state, count):
+        return {'pool': key, 'name': '来源的叫法', 'total': total, 'rarity_distribution': {'5': best, '3': total - best}, 'pity': {'status': state, 'count': count, 'as_of': read}}
+    person['kuro']['ledger'] = {'schema_version': 2, 'state': 'available', 'total': 378, 'gold_total': 6, 'coverage': {'imported_at': read}, 'gold': [{'name': name, 'resource_type': '武器' if name == '时和岁稔' else '角色'} for name in ('守岸人', '时和岁稔', '长离', '维里奈', '折枝', '今汐')], 'items': [],
+        'pools': [pool('1', 236, 4, 'exact', 12), pool('2', 82, 1, 'lower_bound', 30), pool('3', 60, 1, 'exact', 22)],
+        'analytics': {'pools': [{'id': '1', 'events': [event('守岸人', 12, 13, 74), event('长离', 11, 8, 62), event('折枝', 10, 2, 48), event('今汐', 8, 29, least=40)]}, {'id': '2', 'events': [event('时和岁稔', 12, 7, 52)]}, {'id': '3', 'events': [event('维里奈', 10, 30, 38)]}]}}
+    imported = at(12, 24, 1, 34).isoformat()
+    person['tajiduo']['ledger'] = {'pools': [{'pool_id': 'Lottery_LimitedCharacter', 'total_pulls': 268, 'pity': {'status': 'exact', 'count': 12, 'imported_at': imported}}, {'pool_id': 'Arc_MiracleBox', 'total_pulls': 80, 'pity': {'status': 'lower_bound', 'count': 7, 'imported_at': imported}}]}
+    def detail(name, item, pity, month=0, day=0):
+        return {'name': name, 'item_id': item, 'pity': pity, 'obtained_at': at(month, day, 12).isoformat() if month else None, 'lucky_type': 0}
+    person['tajiduo']['gacha'] = {'schema_version': 1, 'role_id': 'PRIVATE', 'nickname': '示例鉴定师', 'total_draws': 412, 'total_s': 8, 'pools': [
+        {'name': '限定卡池', 'total_draws': 268, 's_count': 5, 'average': 53.6, 'guarantee': 90, 'details': [detail('真红', '1076', 62, 12, 15), detail('伊洛伊', '1054', 48, 11, 14), detail('明音', '1063', 88, 10, 14), detail('海月', '1023', 17, 9, 19), detail('浔', '1025', 53, 8, 26)]},
+        {'name': '弧盘池', 'total_draws': 80, 's_count': 2, 'average': None, 'guarantee': 60, 'details': [detail('穿过胭红蜃景', 'fork_lunarphase', 35, 12, 16), detail('错误的门', 'fork_door', None)]},
+        {'name': '常驻', 'total_draws': 64, 's_count': 1, 'average': 41, 'guarantee': 90, 'details': [detail('娜娜莉', '1010', 41, 7, 27)]}]}
+    synced = at(12, 24, 1, 31).isoformat()
+    def six(name, month, day, pulls, status='exact'):
+        return {'name': name, 'obtained_at': milliseconds(month, day, 12), 'pulls': pulls, 'status': status}
+    def group(key, label, kind, total, state, count, *history, **more):
+        return {'key': key, 'label': label, 'kind': kind, 'total': total, 'six_star': len(history), 'since_last_six': {'status': state, 'count': count}, 'history': list(history), 'history_total': len(history), 'newest_at': milliseconds(12, 21), 'gaps': 0, 'pending': False, 'gifts': 0, 'unverified_records': 0, 'last_sync_at': synced, **more}
+    person['hypergryph']['ledger'] = {'schema_version': 1, 'role_id': 'PRIVATE', 'total': 332, 'complete': None, 'errors': [{'key': 'weapon:2', 'label': '示例武库', 'message': 'PRIVATE'}], 'pools': [
+        group('E_CharacterGachaPoolType_Special', '特许寻访', 'character', 212, 'lower_bound', 34, six('伊冯', 12, 20, 62), six('洁尔佩塔', 11, 18, 18), six('莱万汀', 10, 25, 71, 'lower_bound')),
+        group('E_CharacterGachaPoolType_Standard', '基础寻访', 'character', 60, 'exact', 17, six('小刻', 11, 2, 43, 'lower_bound')),
+        group('weapon:1', '熔铸申领', 'weapon', 60, 'exact', 10, six('破碎君王', 12, 9, 30), unverified_records=3)]}
+    person['kuro']['plan'] = {'balances': {'currency': 160 * 60, 'limited': 14, 'standard': 32, 'weapon': 2}, 'pity': {'limited': {'pity': 12}}, 'calibratedAt': milliseconds(12, 23, 20, 34), 'useMoon': False,
+        'targets': [{'name': '长离', 'pool': 'limited', 'pulls': 120, 'deadline': milliseconds(1, 14, 11, 59, year=2027)}, {'name': '赫奕流明', 'pool': 'weapon', 'pulls': 40, 'deadline': milliseconds(1, 14, 11, 59, year=2027)}],
+        'income': [{'resource': 'currency', 'amount': 4800, 'at': milliseconds(1, 5, 12, year=2027)}]}
+    person['tajiduo']['plan'] = {'balances': {'currency': 160 * 40, 'limited': 20, 'standard': 0, 'weapon': 10}, 'pity': {'limited': {'pity': 12}}, 'calibratedAt': milliseconds(12, 24, 1, 34), 'useMoon': False, 'income': [],
+        'targets': [{'name': '真红', 'pool': 'limited', 'pulls': 90, 'deadline': milliseconds(1, 7, 5, 59, year=2027)}]}
+    person['hypergryph']['plan'] = {'balances': {'currency': 500 * 40, 'limited': 22, 'standard': 2, 'weapon': 3960}, 'calibratedAt': milliseconds(12, 22, 19, 10), 'useMoon': False, 'income': [],
+        'targets': [{'name': '洁尔佩塔', 'pool': 'limited', 'pulls': 120, 'deadline': milliseconds(1, 7, 12, year=2027)}]}
+    return person
+
+
+class Rolls:
+    """Chosen luck for a trial: these pulls hit, the others only when the rules make them."""
+    def __init__(self, *hits, seed=None):
+        import random
+        self.hits, self.source, self.drawn = hits, random.Random(seed) if seed is not None else None, 0
+
+    def __call__(self):
+        self.drawn = 0
+        return self
+
+    def random(self):
+        self.drawn += 1
+        return self.source.random() if self.source else 0.0 if self.drawn in self.hits else .9
+
+
+def draw_variants(now):
+    """{sample name: (command, accounts, luck)} of the pulls, the plan and the trial."""
+    full, none = fake_pulls(now), Rolls()
+    def changed(change):
+        person = fake_pulls(now)
+        change(person)
+        return person
+    def goals(*names, pool='limited', **more):
+        def change(person):
+            for provider in ('kuro', 'tajiduo', 'hypergryph'):
+                plan = person[provider]['plan']
+                plan['targets'] = [{**plan['targets'][0], 'name': name, 'pool': pool if index % 2 == 0 else 'weapon', 'pulls': 20 + 10 * index} for index, name in enumerate(names)]
+                plan.update(more)
+        return change
+    def manual(person):
+        for provider in ('kuro', 'tajiduo', 'hypergryph'):
+            person[provider]['ledger'] = None
+            person[provider]['plan']['pity'] = {'limited': {'pity': 33}, 'weapon': {'pity': 20, 'progress': 20} if provider != 'kuro' else {'pity': 20}}
+        person['tajiduo']['gacha'] = None
+    def least(person):
+        person['kuro']['ledger']['pools'][0]['pity'].update(status='lower_bound', count=41)
+        person['tajiduo']['ledger']['pools'][0]['pity'].update(status='lower_bound', count=41)
+        for provider in ('kuro', 'tajiduo'):
+            person[provider]['plan'] = None
+    def unknown(person):
+        for provider in ('kuro', 'tajiduo', 'hypergryph'):
+            person[provider]['plan'] = None
+        person['kuro']['ledger']['pools'][0]['pity'] = {'status': 'unknown', 'count': None}
+        person['kuro']['ledger']['pools'].append({'pool': '12', 'name': '未知卡池 12', 'total': 7, 'rarity_distribution': {'3': 7}, 'pity': {}})
+        person['tajiduo']['ledger'] = None
+        person['hypergryph']['ledger']['pools'][0]['since_last_six'] = {'status': 'unknown', 'count': None}
+        person['hypergryph']['ledger'].update(complete=False)
+        person['hypergryph']['ledger']['pools'][0].update(gaps=2, pending=True, gifts=4)
+        del person['hypergryph']['ledger']['pools'][1]
+        person['hypergryph']['state'] = 'error'
+    def many(person):
+        person['kuro']['ledger'] = wuwa_history(2000, now=now)
+        for pool in person['tajiduo']['gacha']['pools']:
+            pool['details'] = [{**pool['details'][index % len(pool['details'])], 'pity': 10 + index % 60, 'obtained_at': (now - timedelta(days=index * 3)).isoformat()} for index in range(20)]
+            pool.update(total_draws=700, s_count=20)
+        for pool in person['hypergryph']['ledger']['pools']:
+            pool['history'] = [{**pool['history'][0], 'obtained_at': pool['history'][0]['obtained_at'] - index * 7 * 864 * 10**5} for index in range(20)]
+            pool.update(total=1400, six_star=26)
+    def bare(person):
+        for provider in ('kuro', 'tajiduo', 'hypergryph'):
+            person[provider].update(ledger=None, plan=None, gacha=None)
+    def past(person):
+        for provider in ('kuro', 'tajiduo', 'hypergryph'):
+            for target in person[provider]['plan']['targets']:
+                target['deadline'] = int(now.timestamp() * 1000) - 1000
+    def used(person):
+        person['hypergryph']['plan']['pity'] = {'limited': {'pity': 30, 'used': True}}
+    def edges(person):
+        person['kuro']['plan'].update(balances={'currency': 0, 'limited': 1, 'standard': None, 'weapon': 0}, income=[])
+        person['kuro']['plan']['targets'] = [{'name': '名字特别长的示例目标', 'pool': 'limited', 'pulls': 1, 'deadline': person['kuro']['plan']['targets'][0]['deadline']}]
+        person['kuro']['plan']['pity'] = {'limited': {'pity': 0}}
+    def summary_only(person):
+        person['kuro']['ledger'] = {'state': 'aggregate_only', 'total': 0, 'pools': [], 'gold': [], 'coverage': {'imported_at': now.isoformat()}, 'aggregates': {'items': [
+            {'pool': '1', 'name': '今汐', 'resource_type': '角色', 'source_time': '2026-08-29 10:00:00', 'period_count': 61, 'kind': 'five_star_summary'}, {'pool': '4', 'name': '时和岁稔', 'resource_type': '武器', 'source_time': '1785000000', 'period_count': 20, 'kind': 'five_star_summary'}]}}
+        person['kuro']['plan'] = None
+    long = ('名字特别长的示例联动角色限定演出形态一二三四五六七八九十', '<b>[CQ:at,qq=1]</b>', '今汐', '示例武器', '赫奕流明', '第六个', '第七个')
+    names = {'wuthering_waves': '鸣潮', 'nte': '异环', 'endfield': '终末地'}
+    group = {'鸣潮抽卡': ('鸣潮 抽卡', full, none), '异环抽卡': ('异环 抽卡', full, none), '终末地抽卡': ('终末地 抽卡', full, none), '鸣潮抽卡规划': ('鸣潮 抽卡规划', full, none), '终末地抽卡规划': ('终末地 抽卡规划', full, none),
+             '鸣潮试抽': ('鸣潮 试抽 120', full, Rolls(107)), '异环试抽': ('异环 试抽 60', full, none), '异环抽卡规划': ('异环 抽卡规划', full, none), '终末地试抽': ('终末地 试抽 60', full, Rolls(20))}
+    for name in names.values():
+        for label, change in (('手动填写', manual), ('至少', least), ('已垫未知', unknown), ('两千条', many), ('没有记录', bare)):
+            group[f'{name}抽卡{label}'] = (f'{name} 抽卡', changed(change), none)
+        group.update({f'{name}武器保底': (f'{name} 保底 武器', full, none), f'{name}武器概率': (f'{name} 概率 武器 80', full, none), f'{name}没有规划': (f'{name} 概率 武器 80', changed(bare), none), f'{name}没有目标': (f'{name} 抽卡规划', changed(goals()), none),
+                      f'{name}目标很多': (f'{name} 抽卡规划', changed(goals(*long)), none), f'{name}试抽五百': (f'{name} 试抽 500', full, Rolls(seed=7)), f'{name}武器试抽': (f'{name} 试抽 武器 80', full, Rolls(seed=5))})
+    group.update({'目标都截止': ('鸣潮 抽卡规划', changed(past), none), '首保失效': ('终末地 抽卡规划', changed(used), none), '常驻目标': ('异环 抽卡规划', changed(goals('示例常驻', pool='standard')), none), '概率很小': ('鸣潮 抽卡规划', changed(edges), none), '概率很大': ('异环 概率 90', changed(edges), none),
+                  '五星汇总': ('鸣潮 抽卡', changed(summary_only), none), '常驻试抽': ('鸣潮 试抽 常驻 100', full, Rolls(30)), '没写次数的试抽': ('异环 试抽', full, none)})
+    return group
+
+
 KINDS = {'calendar': '日历', 'overview': '我的', 'help': '帮助'}
 KINDS_OF = {text: kind for kind, text in KINDS.items()}
 CHARACTER_KINDS = {'guide': lambda text: '攻略' in text, 'roster': lambda text: text.split()[-1] == '角色', 'role': lambda text: True}
+DRAW_KINDS = {'trial': lambda text: '试抽' in text, 'plan': lambda text: '规划' in text or '概率' in text, 'pulls': lambda text: True}
 LATER_KINDS = {'news': lambda text: '公告' in text, 'account': lambda text: text == '账号', 'summary': lambda text: text in ('鸣潮', '异环', '终末地')}
 
 
@@ -503,7 +659,7 @@ class SampleAccounts:
         return SimpleNamespace(state='queued')
 
 
-SHOWN_ART = frozenset(('nte-card-baicang', 'wuwa-scene-anna', 'nte-card-nx', 'wuwa-card-jinxi', 'nte-card-zaowu', 'wuwa-scene-jinxi', 'nte-card-zhenhong', 'wuwa-scene-shorekeeper', 'nte-card-nanally'))
+SHOWN_ART = frozenset(('nte-card-baicang', 'wuwa-scene-anna', 'nte-card-nx', 'wuwa-card-jinxi', 'nte-card-zaowu', 'wuwa-scene-jinxi', 'wuwa-scene-luokeke', 'nte-card-zhenhong', 'wuwa-scene-shorekeeper', 'nte-card-nanally'))
 
 
 def prepare_art(directory, source=None):
@@ -591,10 +747,15 @@ async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font=
             quiet = {game: PublicRow([], now.isoformat(), 'ok', None) for game in GAMES}
             for name, (text, person) in character_variants(now).items():
                 samples[name] = (next(kind for kind, fits in CHARACTER_KINDS.items() if fits(text)), text, quiet, person, {}, GROUP)
+            luck = {}
+            for name, (text, person, rolls) in draw_variants(now).items():
+                samples[name] = (next(kind for kind, fits in DRAW_KINDS.items() if fits(text)), text, quiet, person, {}, GROUP)
+                luck[name] = rolls
             for name, (kind, text, data, person, articles, identity) in samples.items():
                 if only and name not in only and kind not in only:
                     continue
                 accounts.use(person)
+                draw_decisions.SystemRandom = luck.get(name, SystemRandom)
                 command, public.rows, public.news = parse_command(text, owned=lambda *_: True), data, articles
                 for attempt in range(1 if invented else attempts):
                     renderer.cache.clear()
@@ -624,6 +785,7 @@ async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font=
                     row['problem'] = {key: state.get(key) for key in ('state', 'error', 'overflow', 'layout_issues', 'layout_details', 'bad_name_matches') if state.get(key)}
                 rows.append(row)
         finally:
+            draw_decisions.SystemRandom = SystemRandom
             await service.aclose()
     return rows
 

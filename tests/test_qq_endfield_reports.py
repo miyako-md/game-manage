@@ -1,6 +1,7 @@
 """Synthetic Endfield reports: provider isolation, uncertainty, and full documents."""
 from copy import deepcopy
 from dataclasses import asdict
+from datetime import datetime
 from io import BytesIO
 from types import SimpleNamespace
 
@@ -13,9 +14,10 @@ from game_assistant.qq.cards import card_to_text, validate_card_document
 from game_assistant.qq.commands import parse_command
 from game_assistant.qq.endfield_presentation import (
     overview_document, training_document, operator_document,
-    regions_document, ship_document, gacha_document,
+    regions_document, ship_document,
 )
 from game_assistant.qq.presentation import long_document
+from game_assistant.qq.pull_sheet import pull_content, pull_document
 from game_assistant.qq.query_routes import QueryBody
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service, no_external_network
 
@@ -59,6 +61,11 @@ def synthetic_gacha():
              since_last_six=dict(count=0,status='exact'),history=[dict(name='合成武器',pulls=20,status='exact',obtained_at=1792026000000)])])
 
 
+def pulls(row):
+    """The text of the pulls of 终末地, from the ledger's own answer."""
+    return pull_document('endfield',pull_content('endfield',datetime.fromisoformat(NOW),ledger=row))
+
+
 def snapshot(payload=None, **kwargs):
     return QueryResult(synthetic_account() if payload is None else payload,NOW,kwargs.get('state','ok'),kwargs.get('complete',None))
 
@@ -81,12 +88,12 @@ def test_all_six_reports_are_safe_non_mutating_and_preserve_zero_unknown():
     source=synthetic_account();source['token']='NEVER_EXPOSE';source['operators'][0]['password']='NEVER_EXPOSE'
     before=deepcopy(source);snap=snapshot(source)
     cards=[overview_document(snap),training_document(snap),operator_document(snap,'陈千语'),
-           regions_document(snap),ship_document(snap),gacha_document(snapshot(synthetic_gacha()))]
+           regions_document(snap),ship_document(snap),pulls(snapshot(synthetic_gacha()))]
     for card in cards:
         normalized=validate_card_document(card)
         assert normalized['game']=='endfield'
         assert 'NEVER_EXPOSE' not in str(normalized)
-        assert '更新时间' in card_to_text(normalized)
+        assert ('记录更新于' if card is cards[-1] else '更新时间') in card_to_text(normalized)
     assert source==before
     assert '0/240' in card_to_text(cards[0])
     assert '精炼：0' in card_to_text(cards[2])
@@ -101,8 +108,9 @@ def test_unknown_and_known_empty_have_distinct_report_states():
     assert '已采集干员：0' in empty and '列表为空' in empty
     stale=snapshot(synthetic_account(),state='error')
     assert '旧快照' in card_to_text(ship_document(stale))
-    assert '本次账本记录为空' in card_to_text(gacha_document(snapshot({'total':0,'pools':[]})))
-    assert '暂无已采集寻访记录' in card_to_text(gacha_document(snapshot({})))
+    for payload,words in (({'total':0,'pools':[]},'读到的记录是空的'),({},'还没有读到寻访记录')):
+        query=CachedQuery();query.add('endfield','hypergryph','hg',{'gacha':payload})
+        assert words in service(query).query(IDENTITY,'gacha','endfield')['text']
 
 
 def test_derived_metrics_keep_unknown_totals_and_gacha_record_boundaries():
@@ -110,10 +118,12 @@ def test_derived_metrics_keep_unknown_totals_and_gacha_record_boundaries():
     values=[field for section in regions['sections'] for row in section['rows'] for field in row['fields']]
     equipment=next(field for field in values if field['label']=='装备制造模板')
     assert equipment['metric']['maximum'] is None and '缺' not in equipment['value']
-    gacha=card_to_text(gacha_document(snapshot(synthetic_gacha())))
-    assert '至少 61' in gacha and '至少 12' in gacha and '边界未知' in gacha
-    assert '仅统计已同步的寻访记录' in gacha
-    assert '报告准确区间均抽：39.0' in gacha
+    payload=synthetic_gacha();payload['pools'][0].update(key='E_CharacterGachaPoolType_Special',label='特许寻访')
+    gacha=card_to_text(pulls(snapshot(payload)))
+    assert '至少 61 抽' in gacha and '至少已垫 12 抽' in gacha and '陈千语：抽数未知' in gacha
+    assert '还有记录没有同步完' in gacha and '1 处缺口' in gacha
+    # Only what is counted exactly makes the average, per pool.
+    assert '平均出一个：58 抽' in gacha
 
 
 def test_reports_use_only_required_default_provider_snapshot():

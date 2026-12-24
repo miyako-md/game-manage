@@ -171,7 +171,21 @@ class GachaStore(ArchiveMixin):
         return self.commit_preview(preview['preview_id'], account, server)
 
     def read(self, account, server, limit=100, offset=0):
-        limit, offset = min(max(int(limit), 1), 500), max(int(offset), 0)
+        return self._read(account, server, min(max(int(limit), 1), 500), max(int(offset), 0))
+
+    def summary(self, account, server):
+        """``read`` without its window, for a view that shows no single pulls: every five-star and total counts.
+
+        ``items`` keeps, per pool, only what a pity is counted from: the pulls back to the newest five-star.
+        An interval that is only known in part carries ``least``."""
+        result = self._read(account, server, 2**31, 0, bounds=True)
+        newest = {}
+        for item in result['gold']:
+            newest.setdefault(item['pool'], item['time'])
+        result['items'] = [item for item in result['items'] if item['time'] >= newest.get(item['pool'], '')]
+        return result
+
+    def _read(self, account, server, limit, offset, *, bounds=False):
         scope = (account, server)
         with self.lock:
             self._expire_previews()
@@ -204,4 +218,4 @@ class GachaStore(ArchiveMixin):
                     'imported_at': imported[0] if imported else None, 'source': imported[1] if imported else None,
                     'failed_pools': json.loads(imported[2]) if imported else [],
                     'message': '仅代表已导入记录；官方保留期及导出范围可能不完整，无保底推断'}}
-        return self.enhance_read(result, account, server, archive_data=archive_data, all_rows=all_rows)
+        return self.enhance_read(result, account, server, archive_data=archive_data, all_rows=all_rows, bounds=bounds)

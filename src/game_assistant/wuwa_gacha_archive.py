@@ -116,7 +116,7 @@ def normalize_aggregate(document, account, server, source, pool_names):
     return result
 
 
-def _pool_analytics(pool, rows, segments, rule):
+def _pool_analytics(pool, rows, segments, rule, bounds=False):
     # Rows are newest first. Track the oldest reachable index from each
     # position within ONE continuous segment, never joining separate imports.
     positions = {key: i for i, (key, _) in enumerate(rows)}
@@ -142,12 +142,14 @@ def _pool_analytics(pool, rows, segments, rule):
     timestamps = Counter(r['time'] for _, r in rows)
     mixed = len({datetime.fromisoformat(t).utcoffset() for t in timestamps}) > 1
     events = []
+    firm = []
     anchor = None
     for i, (_, row) in enumerate(rows):
         gold = row['rarity'] == '5'
         valid = (not mixed and row['rarity'] in ('3', '4', '5')
                  and row.get('count') in (None, 1, '1')
                  and (not gold or timestamps[row['time']] == 1))
+        firm.append(valid)
         if not valid:
             anchor = None
         if gold:
@@ -158,6 +160,14 @@ def _pool_analytics(pool, rows, segments, rule):
             events.append(dict(name=row.get('name') or row['resource_id'],
                                time=row['time'][:19].replace('T', ' '), interval=None, up=None))
             anchor = i if valid else None
+    if bounds:
+        # Without the five-star before it, a pull still took as many as the same segment proves.
+        places = [i for i, (_, row) in enumerate(rows) if row['rarity'] == '5']
+        for event, start, older in zip(events, places, places[1:] + [len(rows)]):
+            stop = min(ends.get(start, start) + 1, older)
+            known = next((i for i in range(start, stop) if not firm[i]), stop) - start
+            if event['interval'] is None and stop < older + (older == len(rows)) and known > 1:
+                event['least'] = known
 
     pity = pool['pity']
     note = '仅计已导入逐抽。间隔限同一已确认连续片段，排除截图、缺口和先后不明的五星。'
@@ -402,7 +412,7 @@ class ArchiveMixin:
             f'SELECT payload FROM wuwa_gacha_{kind} WHERE account=? AND server=? ORDER BY rowid',(account,server))]
                 for kind in ('batches','aggregates','rules')}
 
-    def enhance_read(self, result, account, server, *, archive_data, all_rows):
+    def enhance_read(self, result, account, server, *, archive_data, all_rows, bounds=False):
         # Both inputs are captured under the same lock as totals/paged records.
         data=archive_data
         segments=[s for b in data['batches'] for s in b['coverage']]
@@ -460,7 +470,7 @@ class ArchiveMixin:
                     else:pity.update(status='exact' if reset else 'lower_bound',count=count,
                         hard_pity_remaining=rule['hard_pity']-count if reset else None)
             pool['pity']=pity
-            result['analytics']['pools'].append(_pool_analytics(pool, rows, segments, rule))
+            result['analytics']['pools'].append(_pool_analytics(pool, rows, segments, rule, bounds))
         return result
 
     def export(self, account, server, *, offset=0, limit=20000):

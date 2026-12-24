@@ -19,7 +19,7 @@ CALENDAR |= frozenset('image_urls image_url banner source article_id version_id 
 CALENDAR_SHEET = CALENDAR | {'own_images','aliases'}
 # Kinds drawn by the redesigned page (render-b.html); the others use render-a.html. Taking a kind out
 # of this set brings its former picture back.
-SHEET_KINDS = frozenset(('calendar','overview','help','summary','news','account','tip','role','roster','guide'))
+SHEET_KINDS = frozenset(('calendar','overview','help','summary','news','account','tip','role','roster','guide','pulls','plan','trial'))
 # The page and the cache need a bounded number of pictures per event, like sources/event_pictures.py.
 MAX_OWN_IMAGES = 3
 VERSION = frozenset('image_urls image_url banner version_id source source_url source_post_id article_id id game server status start_at end_at start_date end_date start_precision end_precision start_text end_text fetched_at source_stale coverage diagnostics sources start_source end_source post_id title url source_name published_at'.split())
@@ -388,6 +388,12 @@ def roster_snapshot(game,content,now,page=1):
     return snapshot('roster',game,content,now,page,command,command)
 
 
+def draw_snapshot(kind,game,content,now,page=1,*,command):
+    """The picture of the pulls, the plan or a trial, made by pull_sheet and draw_decision."""
+    title={'pulls':'抽卡','plan':'抽卡规划','trial':'试抽'}[kind]
+    return snapshot(kind,game,content,now,page,GAME_NAMES[game]+' '+title,command)
+
+
 def account_snapshot(content,now,page=1):
     return snapshot('account','all',content,now,page,'账号','账号')
 
@@ -473,6 +479,10 @@ def asset_requests(node, *, sheets=True):
         if node['kind'] in ('role','roster'):
             from . import role_sheet
             yield from dict.fromkeys((role_sheet.role_requests if node['kind']=='role' else role_sheet.roster_requests)(node['game'],data))
+            return
+        if node['kind'] in ('pulls','plan','trial'):
+            from . import draw_sheet
+            yield from dict.fromkeys(draw_sheet.requests(node['game'],node['kind'],data))
             return
         if node['kind']=='guide':
             from .guides import picture_requests

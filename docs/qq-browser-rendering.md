@@ -25,8 +25,9 @@ account profiles and private database files must never be placed in `dist`.
 
 `dist/render-b.html` (`frontend/src/qq-sheet/`) draws the kinds in
 `render_snapshot.SHEET_KINDS`: `calendar`, `overview` (我的), `summary` (one game),
-`news`, `account`, `tip` (every notice), `help`, `role`, `roster` and `guide`; `render-a.html` draws the rest. Taking `calendar`,
-`role`, `roster` or `guide` out of that set brings its former picture back; the others then become a plain notice with the same facts. One page is
+`news`, `account`, `tip` (every notice), `help`, `role`, `roster`, `guide`, `pulls` (抽卡),
+`plan` (抽卡规划) and `trial` (试抽); `render-a.html` draws the rest. Taking `calendar`,
+`role`, `roster`, `guide` or `pulls` out of that set brings its former picture back; the others then become a plain notice with the same facts. One page is
 open at a time: a switch closes the other page's context first. Warm-up opens
 the redesigned page. Its styles share nothing with the website or `qq-image/`.
 
@@ -61,6 +62,14 @@ except the piece IDs of 异环, which carry the shape of a drive. The score has 
 files, `role-score.js` and `RoleScore.vue`: everything the picture says about a score
 comes from them. `guide` keeps its former content and adds `blocks`, the sections by
 subject (`guides.blocks`), with its credit and warnings; the text reply uses the same.
+
+`pulls`, `plan` and `trial` are built in `qq/pull_sheet.py` and `qq/draw_decision.py`.
+Python writes every sentence and number once, in fields listed in `qq/draw_sheet.py`
+(`SHAPES`), and the text reply is made from the same fields. Balances, account data and
+the pull log never reach the page. The count on top is `overview.draw_facts`, so it equals
+the overview. Pictures list 3 large and 12 small records, whatever the history holds. The
+WuWa history is read with `ledger.summary`, which covers all pulls instead of the newest
+500. A trial carries its own results, so each one has its own cache entry.
 
 | Character picture | Source |
 | --- | --- |
@@ -206,9 +215,7 @@ paginate; action replies such as refresh fall back to text if they would require
 multiple pages, so a next-page command never repeats an action. Each page retains the existing hard pixel/byte
 limits and PNG/JPEG encoding checks. Out-of-range requests report the available range.
 Calendar receives the complete authorized public activity snapshot before legacy
-text-card truncation. Wuwa gacha currently reads the existing ledger window of
-at most 500 items/gold rows; its full aggregate is preserved, with an explicit
-visible window notice when rows exceed that window. NTE imported ledger content
+text-card truncation. NTE imported ledger content
 is currently a summary, separately from community S-record details. Neither
 mode invents missing history or claims complete official calendar coverage.
 

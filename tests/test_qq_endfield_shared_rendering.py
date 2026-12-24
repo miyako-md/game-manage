@@ -78,11 +78,10 @@ def test_gacha_keeps_all_seventeen_returned_pools_and_history_rows():
     payload['pools']=[{**deepcopy(sample),'key':f'pool-{i}','label':f'合成池{i}'} for i in range(17)]
     query.add('endfield','hypergryph','scope-account',{'gacha':payload})
     context={};service(query).query(IDENTITY,'gacha','endfield',image_context=context)
-    panel=context['render_snapshot']['display_data']['panels'][0]
-    assert panel['capability']=='gacha'
-    report=panel['snapshot']['payload']['report']
-    assert not any('省略' in notice or '本图' in notice for notice in context['render_snapshot']['display_data']['notices'])
-    assert len(report['pools'])==17 and sum(len(pool['history']) for pool in report['pools'])==51
+    snapshot=context['render_snapshot'];content=snapshot['display_data']
+    assert snapshot['kind']=='pulls' and [pool['name'] for pool in content['pools']]==[f'合成池{i}' for i in range(17)]
+    # Fifteen of the 51 are listed, newest first; the others are counted instead of vanishing.
+    assert len(content['rows'])==15 and content['more']=='更早的 36 个没有列出' and {row['when'] for row in content['rows']}=={'10月14日'}
 
 
 def test_report_maps_keep_only_bounded_business_counts_and_validator_rejects_unknown_map_keys():
@@ -139,8 +138,8 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
     with svc.bindings.store.connect(write=True) as db:db.execute("INSERT INTO users(user_id,username,password_hash) VALUES('u','fixture','fixture')")
     svc.bindings.redeem_link_code(identity,svc.bindings.create_link_code(Principal('u',False))['code'],'fixture-binding')
     renderer=svc.render_queue.renderer
-    # The roster and one operator have the redesigned page, the others still the former one.
-    root='.qq-sheet' if command in ('roster','roles','roles_icon') else '.lab-sheet'
+    # The roster, one operator and the pulls have the redesigned page, the others still the former one.
+    root='.qq-sheet' if command in ('roster','roles','roles_icon','gacha') else '.lab-sheet'
     captured=[];original=Page.evaluate
     async def evaluate(page,expression,*args,**kwargs):
         value=await original(page,expression,*args,**kwargs)
@@ -164,13 +163,8 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
                             level_font:getComputedStyle(element.querySelector('.skill-level')).fontSize,
                             images:element.querySelectorAll('img').length,
                         })),
-                        rows:[...document.querySelectorAll('.endfield-gacha .pool-detail .pull-row')].map(element => ({
-                            row:box(element),track:box(element.querySelector('.pull-track')),
-                            value:element.querySelector('.pull-value').innerText.replace(/\\s+/g,' ').trim(),
-                            value_font:getComputedStyle(element.querySelector('.pull-value')).fontSize,
-                            fill_width:element.querySelector('.pull-fill').getBoundingClientRect().width,
-                        })),
-                        pools:[...document.querySelectorAll('.endfield-gacha .pool-detail .detail-head h3')].map(element => element.innerText),
+                        pulls:{pools:[...document.querySelectorAll('.qq-sheet .go.dr p b')].map(element => element.innerText),tiles:document.querySelectorAll('.qq-sheet .rc > .tile').length,
+                            rows:[...document.querySelectorAll('.qq-sheet .rl > div')].map(element => ({value:element.querySelector('.v').innerText.replace(/\\s+/g,''),unknown:element.querySelector('.bar').classList.contains('un'),width:element.querySelector('.bar').getBoundingClientRect().width}))},
                         ticks:[...document.querySelectorAll(':is(#render-content, .ov-ef-combat) :is(h2,h3)')].filter(element => getComputedStyle(element,'::before').content.includes('counter(ef-block')).map(element => element.innerText),
                         tick_titles:[...document.querySelectorAll(':is(#render-content, .ov-ef-combat) h3')].filter(element => getComputedStyle(element,'::before').content.includes('counter(ef-block')).map(element => element.innerText),
                         ov_sections:[...document.querySelectorAll('.ef-op-weapon-cap, .ov-section-title')].map(element => (element.querySelector('.ov-title-text') || element.querySelector('span:last-child'))?.innerText?.trim() || element.innerText.trim()),
@@ -217,19 +211,12 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
         # The image is an icon wall: every medal name, no per-medal category text.
         elif command=='honor':assert '奖章0' in text and '奖章33' in text and '类别16' not in text
         elif command=='gacha':
-            assert '合成池16' in text and all(f'合成池{i}' in text for i in range(17))
-            assert '本图卡池' not in text and '内容已省略' not in text
-            layout=captured[-1]['layout'];rows=layout['rows']
-            assert layout['pools']==[f'合成池{i}' for i in range(17)] and len(rows)==51
-            # Each pool prints 58 exact, ≥61 and an unknown interval on one 70-pull ruler.
-            assert [row['value'] for row in rows]==['58抽','≥61抽','抽数未知']*17
-            assert all(row['value_font']=='26px' for row in rows)
-            fills=[row['fill_width']/row['track']['width'] for row in rows]
-            assert all(abs(fill-58/70)<.01 for fill in fills[0::3]) and all(abs(fill-61/70)<.01 for fill in fills[1::3])
-            assert all(fill==0 for fill in fills[2::3])
-            # Images print 6★ history three cards to a row, each with a readable bar.
-            assert all(len({round(row['row']['y']) for row in rows[i:i+3]})==1 for i in range(0,len(rows),3))
-            assert min(row['track']['width'] for row in rows)>=200
+            assert all(f'合成池{i}' in text for i in range(17)) and '更早的 36 个没有列出' in text
+            pulls=captured[-1]['layout']['pulls']
+            assert pulls['pools']==[f'合成池{i}' for i in range(17)] and (pulls['tiles'],len(pulls['rows']))==(3,12)
+            # The newest is 58 exact in every pool; its bar has no limit to be measured against here.
+            assert all(row['value']=='58抽' and row['unknown'] and row['width']>=200 for row in pulls['rows'])
+            assert text.count('至少已垫')==17 and '10月14日' in text
         elif command=='combat':
             assert all(label+'观测时间' in text for label in ('战争','丰碑','危机'))
             assert layout['ticks'][:3]==['战争 · 挑战记录','合成赛季','已有荣誉'] and '已有荣誉' in layout['tick_titles']

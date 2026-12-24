@@ -4,6 +4,7 @@ import pytest
 
 from game_assistant.accounts.models import QueryResult
 from game_assistant.identity.models import Principal
+from game_assistant.qq.pull_sheet import pull_content
 from game_assistant.qq.commands import parse_command
 from game_assistant.qq.query_routes import QqQueryService
 from game_assistant.qq import presentation as view
@@ -88,16 +89,15 @@ def test_single_public_game_needs_no_binding_and_unbound_guide_has_no_roundtrip(
 
 def test_nte_all_pool_details_source_colors_and_missing_guarantee():
     data={'schema_version':1,'luck_type':1,'luck_title':'社区评价','total_draws':200,'pools':[
-        {'name':'角色池','total_draws':100,'s_count':2,'average':50,'guarantee':80,'details':[{'name':'A','pity':20,'lucky_type':1,'obtained_at':'2026-10-14 08:00'},{'name':'B','pity':80,'lucky_type':0}]},
-        {'name':'武器池','total_draws':100,'details':[{'name':'C','pity':30,'lucky_type':4}]}]}
-    card=view.gacha_document('nte','tajiduo',QueryResult(data,NOW.isoformat(),'ok',None))
-    pools=[s for s in card['sections'] if s.get('layout')=='gacha']
-    assert [s['title'] for s in pools]==['角色池','武器池']
-    assert [r['title'] for s in pools for r in s['rows']]==['A','B','C']
-    assert pools[0]['rows'][0]['gacha']['color']=='green'
-    assert pools[0]['rows'][1]['gacha']['lucky_text']==''
-    assert pools[1]['rows'][0]['gacha']['guarantee'] is None
-    assert '未导入' in str(card)
+        {'name':'限定卡池','total_draws':100,'s_count':2,'average':50,'guarantee':80,'details':[{'name':'A','pity':20,'lucky_type':1,'obtained_at':'2026-10-14 08:00'},{'name':'B','pity':80,'lucky_type':0}]},
+        {'name':'弧盘池','total_draws':100,'details':[{'name':'C','pity':30,'lucky_type':4}]}]}
+    content=pull_content('nte',NOW,community=QueryResult(data,NOW.isoformat(),'ok',None))
+    assert '限定角色棋盘' in content['head']['text'] and [p['name'] for p in content['pools']]==['弧盘研募']
+    # Newest first; the two without a time follow and say so.
+    assert [(r['name'],r['count'],r['when']) for r in content['rows']]==[('A',20,'10月14日'),('B',80,'时间未知'),('C',30,'时间未知')]
+    # Neither the source's rating nor a guarantee it does not state is shown.
+    words=str(content);assert not any(word in words for word in ('欧','非','社区评价'))
+    assert content['head']['state']=='unknown' and '没有导入抽卡记录' in words
 
 def test_help_one_command_each_and_overview_known_stamina():
     card=view.help_document()
@@ -114,16 +114,16 @@ def test_nte_imported_ledger_is_queryable_without_community_capability():
     query.private=SimpleNamespace(ledger=lambda *args:SimpleNamespace(summary=lambda scope:{'total_records':2,'pools':[{'pool_id':'known','total_records':2}]}))
     api=QqQueryService(SimpleNamespace(resolve_qq_identity=lambda i:Principal('u',False)),query,None)
     result=api.query(IDENTITY,'gacha','nte')
-    assert '本人逐抽账本' in result['text'] and '2' in result['text'] and '暂无成功快照' in result['text']
+    # A pool nobody can name is counted, not classified; nothing claims that the community was read.
+    assert '另有 2 抽的卡池没有认出来' in result['text'] and '塔吉多' not in result['text']
 
 def test_other_games_keep_their_own_record_boundary_and_types():
     ww=QueryResult({'total':20,'gold_total':1,'pools':[{'pool':'1','name':'角色精准调谐','total':20,'rarity_distribution':{'5':1}}],
         'gold':[{'pool':'1','name':'今汐','resource_type':'角色','time':'2026-10-14T08:00:00'}],'coverage':{'complete':False}},NOW.isoformat(),'ok',False)
-    card=view.gacha_document('wuthering_waves','kuro',ww)
-    row=next(s for s in card['sections'] if s['title']=='角色精准调谐')['rows'][0]
-    assert next(f for f in row['fields'] if f['label']=='类型')['value']=='角色'
-    ef=view.gacha_document('endfield','hypergryph',QueryResult({'total':70,'pools':[{'label':'寻访','total':70,'since_last_six':{'count':12,'status':'lower_bound'},'history':[{'name':'陈千语','pulls':58,'status':'lower_bound'}]}]},NOW.isoformat(),'ok',False))
-    assert '至少 12' in str(ef) and '至少 58' in str(ef) and not any('gacha' in r for s in ef['sections'] for r in s.get('rows',[]))
+    row=pull_content('wuthering_waves',NOW,ledger=ww)['rows'][0]
+    assert (row['name'],row['item'],row['count'],row['art'])==('今汐',False,None,'今汐')
+    ef=pull_content('endfield',NOW,ledger=QueryResult({'total':70,'pools':[{'label':'寻访','total':70,'since_last_six':{'count':12,'status':'lower_bound'},'history':[{'name':'陈千语','pulls':58,'status':'lower_bound'}]}]},NOW.isoformat(),'ok',False))
+    assert (ef['pools'][0]['state'],ef['pools'][0]['count'])==('lower_bound',12) and (ef['rows'][0]['count'],ef['rows'][0]['least'])==(58,True)
 
 async def test_aggregated_public_render_revalidates_private_grants_and_binding():
     query=CachedQuery();query.add('nte','tajiduo','n',{})
@@ -148,9 +148,8 @@ def test_current_success_snapshot_with_only_future_events_has_explicit_empty_sta
     card=event_document('events',{'nte':QueryResult([event('未来','2026-10-20T08:00:00+08:00','2026-10-23T08:00:00+08:00')],NOW.isoformat(),'ok',None)},now=NOW)
     assert '无已确认正在进行的活动' in str(card)
 
-def test_top_source_tone_uses_real_cached_fields():
-    card=view.gacha_document('nte','tajiduo',QueryResult({'schema_version':1,'luck_type':7,'luck_title':'社区评价','pools':[]},NOW.isoformat(),'ok',None))
-    assert card['sections'][0]['tone']=='yellow'
+def test_a_rating_without_any_pull_is_no_content():
+    assert pull_content('nte',NOW,community=QueryResult({'schema_version':1,'luck_type':7,'luck_title':'社区评价','pools':[]},NOW.isoformat(),'ok',None)) is None
 
 def test_current_unknown_start_does_not_include_confirmed_ended_events():
     from game_assistant.qq.event_views import event_document
@@ -202,12 +201,10 @@ def test_recent_render_snapshot_keeps_listed_and_pending_rows_only():
     assert [e['name'] for e in value['display_data']['panels'][0]['snapshot']['payload']]==['即将开始','日期项结束','时间未知']
 
 def test_nte_gacha_weapon_uses_audited_weapon_icon_lookup():
-    from game_assistant.qq.assets import PublicAssetCache
-    cache=PublicAssetCache()
+    from game_assistant.qq.public_asset_catalog import CATALOG
     snapshot=QueryResult({'schema_version':1,'pools':[{'name':'弧盘池','details':[{'item_id':'fork_whale','name':'鲸歌','pity':40}]}]},NOW.isoformat(),'ok',None)
-    card=view.gacha_document('nte','tajiduo',snapshot,cache)
-    row=next(s for s in card['sections'] if s.get('layout')=='gacha')['rows'][0]
-    assert row.get('image')==cache.ref_for('nte','weapon','fork_whale') and row.get('image') is not None
+    row=pull_content('nte',NOW,community=snapshot)['rows'][0]
+    assert row['item'] and row['icon']==row['big']==CATALOG['games']['nte']['weapon']['fork_whale']
 
 def test_partial_source_failure_does_not_mark_fresh_activity_source_stale():
     from game_assistant.qq.event_views import event_document

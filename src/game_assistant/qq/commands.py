@@ -56,7 +56,7 @@ REGISTRY = (
     Entry('guide',ONE_GAME,'[鸣潮] [今汐] 攻略','配队、加点、武器和装备推荐',ALL_GAMES,bare=True),
     Entry('exploration',ONE_GAME,'[鸣潮] 探索','各地区的探索度',ALL_GAMES),
     Entry('gacha',ONE_GAME,'[鸣潮] 抽卡','出货记录、平均抽数、已垫抽数',ALL_GAMES),
-    Entry('draw_plan',ONE_GAME,'[鸣潮] 抽卡规划','够抽多少次，离目标还差多少',ALL_GAMES),
+    Entry('draw_plan',ONE_GAME,'[鸣潮] 抽卡规划','够抽多少次，抽到目标的概率',ALL_GAMES),
     Entry('draw_sim',ONE_GAME,'[鸣潮] 试抽 [60]','按公布概率模拟，次数自己填',ALL_GAMES),
     Entry('calendar',ONE_GAME,'[鸣潮] 日历','只看这款游戏的活动',ALL_GAMES),
     Entry('news',ONE_GAME,'[鸣潮] 公告','只看这款游戏的公告',ALL_GAMES),

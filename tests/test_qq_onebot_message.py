@@ -175,10 +175,10 @@ def test_onebot_reads_saved_website_plan_without_collecting(cloud, provider, com
     assert client.post('/internal/qq/message', json=body('绑定 '+code), headers=AUTH).json()['text'] == BINDING_SUCCESS
     reply = client.post('/internal/qq/message', json=body(command,'m2'), headers=AUTH).json()
     assert reply['matched'] and '合成目标' in reply['text']
-    assert '预计缺口：5 抽' in reply['text'] and '倒计时' in reply['text']
+    assert '计划抽：20 次' in reply['text'] and '到时够抽：15 次' in reply['text'] and '截止' in reply['text']
     original = client.get(path).json()
-    actions = [(' 保底 常驻', '最高稀有硬保底'), (' 概率 武器 80', '100.00%'),
-               (' 模拟 30抽', '随机模拟 · 30 抽'), (' 决策', '全部成功率')]
+    actions = [(' 保底 常驻', '没有抽卡记录' if provider == 'hypergryph' else '还没有'), (' 概率 武器 80', '80 抽：100%'),
+               (' 模拟 30抽', '随机模拟'), (' 决策', '必定抽到要')]
     for num, (suffix, expected) in enumerate(actions, start=3):
         payload = body(command.removesuffix('规划')+suffix, f'm{num}')
         result = client.post('/internal/qq/message', json=payload, headers=AUTH).json()

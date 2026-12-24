@@ -463,7 +463,7 @@ def browser():
 async def test_real_samples_of_every_kind_are_drawn(tmp_path):
     rows = {line['sample']: line for line in await samples.draw(tmp_path, **browser())}
     nothing = {game: {'payload': [{'name': 'x'}], 'fetched_at': None} for game in samples.GAMES}
-    assert set(rows) == {*samples.variants(nothing, NOW), *samples.later_variants(nothing, samples.fake_news(), NOW), *samples.character_variants(NOW)}
+    assert set(rows) == {*samples.variants(nothing, NOW), *samples.later_variants(nothing, samples.fake_news(), NOW), *samples.character_variants(NOW), *samples.draw_variants(NOW)}
     for name, line in rows.items():
         assert line['result'] == 'image', json.dumps(line, ensure_ascii=False)
         assert line['width'] == 1080 and line['height'] <= 16000 and line['bytes'] <= 1024 * 1024 and line['min_font'] >= 26, name
@@ -475,6 +475,9 @@ async def test_real_samples_of_every_kind_are_drawn(tmp_path):
     # As tall as the approved pictures wherever the invented data has as many lines.
     assert {name: rows[name]['height'] for name in ('异环', '公告', '没绑定', '授权过期提示', '没有这个角色', '刷新')} == {'异环': 2754, '公告': 2879, '没绑定': 1445, '授权过期提示': 1017, '没有这个角色': 936, '刷新': 1113}
     approved = {'长离': 4124, '伊冯': 2887, '鸣潮角色': 2868, '终末地干员': 2460, '没有绑定的攻略': 3267, '伊冯攻略没绑定': 2817}
+    assert {name: rows[name]['height'] for name in approved} == approved
+    # The drawn card is a little flatter than the official one: with that one the plan is 3075 high, as approved.
+    approved = {'鸣潮抽卡': 2798, '异环抽卡': 3110, '终末地抽卡': 2749, '鸣潮抽卡规划': 3073, '终末地抽卡规划': 2598, '鸣潮试抽': 1963, '异环试抽': 1868}
     assert {name: rows[name]['height'] for name in approved} == approved
     # Sixty characters stay far below every limit.
     assert all(rows[f'{game}角色六十名']['height'] < 5000 and rows[f'{game}角色六十名']['bytes'] < 800 * 1024 for game in ('鸣潮', '异环', '终末地'))

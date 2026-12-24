@@ -171,7 +171,7 @@ def test_cache_capability_projection_and_unsupported_are_explicit():
     assert '四号谷地' in api.query(IDENTITY, 'exploration', 'endfield')['text']
     assert '还没有数据' in api.query(IDENTITY, 'realestate', 'nte')['text']
     text = api.query(IDENTITY, 'gacha', 'nte')['text']
-    assert '5' in text and 'DO NOT SHOW' not in text and '99' not in text
+    assert '常驻棋盘：已垫未知，共 5 抽' in text and 'DO NOT SHOW' not in text and '99' not in text
     api.query(IDENTITY, 'refresh', 'nte')
     assert query.refreshes and all(scope.account_id == 'nte' for scope, _ in query.refreshes)
 
@@ -249,12 +249,12 @@ def test_wuwa_gacha_reads_existing_owned_ledger_with_no_import_or_upstream(tmp_p
     scope = query.add('wuthering_waves', 'kuro', 'ww', {'account': {'nickname': 'W'}})
     root = tmp_path/'private'
     ledger = GachaStore.for_scope(scope, root, role_uid='123456789', server_id='server')
-    # Scoped physical file with a real record; QQ only calls read after setup.
+    # Scoped physical file with a real record; QQ only reads after setup.
     ledger.import_records(scope, [{'uid':'123456789','server_id':'server','time':'2026-10-14 01:00:00','cardPoolType':'1', 'resourceType':'角色',
                                   'resourceId':'1101','name':'今汐','qualityLevel':5}], source='json_import')
     query.private = SimpleNamespace(private_root=root, ledger=lambda s,k: ledger if s==scope and k=='wuwa_gacha' else None)
     text = service(query).query(IDENTITY, 'gacha', 'wuthering_waves')['text']
-    assert '记录数：1' in text and '不完整' in text and '123456789' not in text
+    assert '共抽：1 抽' in text and '已垫未知' in text and '之后抽的没有算进去' in text and '123456789' not in text
     ledger.close()
 
 
@@ -264,7 +264,7 @@ def test_wuwa_missing_ledger_does_not_create_file_or_claim_unsupported(tmp_path)
     root = tmp_path/'private'
     query.private = SimpleNamespace(private_root=root, ledger=lambda *args: pytest.fail('missing ledger must not be created'))
     text = service(query).query(IDENTITY, 'gacha', 'wuthering_waves')['text']
-    assert '未导入' in text and not root.exists()
+    assert '还没有抽卡记录' in text and not root.exists()
 
 
 def test_wuwa_detail_uses_owned_observed_archive_without_upstream(tmp_path):
