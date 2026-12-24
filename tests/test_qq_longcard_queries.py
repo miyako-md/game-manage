@@ -189,13 +189,13 @@ async def test_text_fallback_does_not_mutate_inflight_renderer_document():
 
 @pytest.mark.parametrize('has_queue,budget',[(False,5),(True,0)])
 async def test_disabled_renderer_or_exhausted_budget_explicitly_labels_text_fallback(has_queue,budget):
-    query=CachedQuery();query.add('nte','tajiduo','n',{'account':{'nickname':'玩家'}})
+    query=CachedQuery();query.add('nte','tajiduo','n',{'account':{'nickname':'玩家'},'stamina':{'current':0,'maximum':240}})
     class Queue:
         renderer=SimpleNamespace(invalidate_account=lambda *args:None)
         async def render(self,*args,**kwargs):pytest.fail('No image budget remains')
     api=service(query,queue=Queue() if has_queue else None)
     response=await api.query_reply(IDENTITY,'summary','nte',image_requested=True,budget_seconds=budget)
-    assert '图片暂不可用' in response['text'] and '2026-10-14 08:00' in response['text']
+    assert '图片暂不可用' in response['text'] and '数据更新于 10月14日 08:00' in response['text']
 
 
 async def test_jpeg_internal_reply_is_verified_then_accepted_without_other_format():
@@ -212,15 +212,6 @@ async def test_jpeg_internal_reply_is_verified_then_accepted_without_other_forma
     reply=await api.execute(InboundMessage(IDENTITY,'m','鸣潮',now.isoformat(),(now+timedelta(minutes=5)).isoformat()))
     assert isinstance(reply,QqReply) and reply.image==output.getvalue()
     await http.aclose()
-
-
-def test_summary_uses_existing_role_grid_without_inventing_private_fetches():
-    query=CachedQuery()
-    query.add('nte','tajiduo','n',{'account':{'nickname':'玩家'},'roles':{'entries':[{'name':f'角色{i}','level':None} for i in range(46)]}})
-    context={};service(query).query(IDENTITY,'summary','nte',image_context=context)
-    grid=next(section for section in context['card']['sections'] if section.get('layout')=='grid')
-    assert len(grid['rows'])==46
-    assert {cap for scope,cap in query.reads}=={'account','roles'}
 
 
 def test_long_document_hard_limits_mark_omissions_without_reintroducing_pages():

@@ -1,10 +1,10 @@
 <script setup>
 import { computed, inject } from 'vue'
 
-const props = defineProps({ src: { type: String, default: '' }, name: { type: String, required: true }, tile: Boolean })
+const props = defineProps({ src: { type: String, default: '' }, name: { type: String, required: true }, tile: Boolean, row: Boolean })
 const pictures = inject('pictures')
 // A flat or tiny banner would be cut to pieces or blown up: show it whole over a blurred copy.
-const whole = computed(() => { const size = pictures.sizes.get(props.src); return props.tile && size && (size.width / size.height > 2.7 || size.width < 320) })
+const whole = computed(() => { const size = pictures.sizes.get(props.src); return (props.tile || props.row) && size && (size.width / size.height > 2.7 || size.width < 320) })
 </script>
 <template>
   <div v-if="whole" class="fit" :class="{ pic: tile }"><img :src="src" alt=""><img :src="src" :alt="name"></div>

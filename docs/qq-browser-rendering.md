@@ -24,8 +24,9 @@ account profiles and private database files must never be placed in `dist`.
 ## Redesigned page
 
 `dist/render-b.html` (`frontend/src/qq-sheet/`) draws the kinds in
-`render_snapshot.SHEET_KINDS`, so far only `calendar`; `render-a.html` draws the
-rest. Taking a kind out of that set brings its former picture back. One page is
+`render_snapshot.SHEET_KINDS`: `calendar`, `overview` (我的), `summary` (one game),
+`news`, `account`, `tip` (every notice) and `help`; `render-a.html` draws the rest. Taking `calendar` out of that set brings its
+former picture back; the others then become a plain notice with the same facts. One page is
 open at a time: a switch closes the other page's context first. Warm-up opens
 the redesigned page. Its styles share nothing with the website or `qq-image/`.
 
@@ -39,6 +40,21 @@ font is used only for characters the packed files lack.
 | Scenes and characters | `web-art/` beside the data folder, read from disk by names in `web_art.json`. Links, other names and downloads are refused. Behind an event they are reduced to 640 pixels |
 | Event | `own_images`, else an `image_urls` entry no other event shares, else the website's stand-in scene. Two events use one scene only when the scenes run out |
 
+The overview is built in `qq/overview.py`, one card per game copied field by field;
+`validate_snapshot` rejects a card with anything else in it. The page judges
+stamina, daily tasks and the most urgent game with the website's own functions.
+Python marks the few activities that are shown, so only their pictures are
+requested, together with one official portrait (cache mode `portrait`). The other
+activities travel along because the choice of stand-in scenes depends on them:
+an activity has the same picture here and in the calendar. The help picture holds
+the lines of `commands.REGISTRY` and reads nothing.
+
+`summary` is the overview of one game with the same card and functions. `news`
+(`qq/news.py`), `account` (`qq/account_view.py`) and `tip` (`qq/tips.py`) are made
+from whitelisted fields only, and each module's `clean` is what `validate_snapshot`
+compares with. Covers of articles use the cache mode `event`; an article without a
+cover gets a scene of its game that no other article in the picture has.
+
 Event pictures are the cache mode `event`: at most 640 pixels, with references,
 fingerprints and files apart from the other modes. The shared host list is
 unchanged. Only this mode also accepts originals under `https://i0.hdslb.com/bfs/`,
@@ -51,7 +67,8 @@ Pictures are JPEG 4:2:0 at quality 82, 78 or 74, whichever first fits the byte
 limit; a capture below 400 KB stays lossless PNG.
 
 `python scripts/qq_samples.py --out DIR` draws samples from invented data through
-the real service and renderer (`--events`, `--now`, `--art`). Set
+the real service and renderer (`--events`, `--news`, `--now`, `--art`). The names
+of the kinds select all samples of a kind. Set
 `QQ_RENDER_TEST_EXECUTABLE` and `QQ_RENDER_TEST_FONT` first.
 
 When the browser has to start for one of these pictures, the page opens while the

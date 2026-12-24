@@ -26,7 +26,7 @@ from tests.test_qq_unified_queries import no_external_network
 
 
 @pytest.mark.parametrize('raw,command,title,snapshots', [
-    ('终末地 总览', 'summary', '今日总览', 2),
+    ('终末地 总览', 'summary', '', 7),
     ('终末地 干员 佩丽卡', 'roles', '佩丽卡', 2),
     ('终末地 角色', 'roles', '全员练度', 1),
     ('终末地 探索', 'exploration', '地区建设', 1),
@@ -154,7 +154,7 @@ async def test_endfield_commands_render_upload_and_passively_send_once(
         assert (body['command'], body['game'], body['image_requested']) == (command, 'endfield', True)
         assert body.get('role_name') == ('佩丽卡' if raw.endswith('佩丽卡') else None)
         payload = render_calls[0][1]
-        assert payload['card']['title'] == '终末地 · ' + title
+        assert payload['card']['title'] == ' · '.join(filter(None, ('终末地', title)))
         assert len(payload['snapshot_fingerprints']) == snapshots
         assert NOW in payload['snapshot_times'] or command in ('gacha', 'combat')
         if raw.endswith('佩丽卡'):

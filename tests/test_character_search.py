@@ -32,7 +32,7 @@ def test_qq_suggestions_only_expose_authorized_cache_and_do_not_select():
     snap = QueryResult({'entries':[{'id':'1010','name':'娜娜莉'}]}, None, 'ok', None)
     card = view.role_card('nte', 'tajiduo', snap, '娜娜利')
     assert card['kind'] != 'detail'
-    assert '娜娜莉' in str(card) and '候选' in str(card)
+    assert '娜娜莉' in str(card) and '相近的角色' in str(card)
     assert '哈尼娅' not in str(view.role_card('nte', 'tajiduo', snap, '哈妮娅'))
 
 def test_qq_alias_resolves_detail_once_by_stable_id_in_authorized_scope(monkeypatch):

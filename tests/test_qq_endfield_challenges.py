@@ -105,7 +105,7 @@ def test_hypergryph_only_cannot_supply_challenge_records():
     query,scope,grant=setup()
     query.rows[0]['provider']='hypergryph'
     query.read=forbidden
-    assert '挑战需要本人森空岛档案授权' in service(query).query(IDENTITY,'combat','endfield')['text']
+    assert '没有接入森空岛' in service(query).query(IDENTITY,'combat','endfield')['text']
 
 
 def test_projection_is_allowlisted_nonmutating_and_does_not_infer_empty_progress():

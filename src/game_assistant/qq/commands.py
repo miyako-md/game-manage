@@ -1,5 +1,6 @@
 """Small explicit self-query grammar and QQ reply text sanitizing."""
 from dataclasses import dataclass
+from functools import lru_cache
 import re
 
 GAMES = {'ww':'wuthering_waves','鸣潮':'wuthering_waves','wuthering_waves':'wuthering_waves',
@@ -22,8 +23,9 @@ VERBS.update({'规划':'draw_plan','抽卡规划':'draw_plan','寻访规划':'dr
 DRAW_COMMANDS = {'draw_pity':'保底', 'draw_odds':'概率', 'draw_sim':'模拟', 'draw_decision':'决策'}
 DRAW_POOLS = {'限定':'limited', '常驻':'standard', '武器':'weapon'}
 VERBS.update({label:key for key,label in DRAW_COMMANDS.items()})
+VERBS.update({'成就':'progress','配队':'teams','试抽':'draw_sim'})
 VERBS.update({'攻略':'guide','角色攻略':'guide','guide':'guide','guides':'guide'})
-PAGED_COMMANDS = frozenset(('help','overview','summary','status','roles','exploration','combat','progress','gacha','calendar','events','recent_events',
+PAGED_COMMANDS = frozenset(('help','overview','summary','status','roles','exploration','combat','progress','gacha','calendar','events','recent_events','news',
                             'resources','realestate','vehicles','teams','ship','honor'))
 MAX_PAGE = 100
 ALL_GAMES = tuple(GAME_NAMES)
@@ -32,58 +34,65 @@ WW, NTE, EF = ('wuthering_waves',), ('nte',), ('endfield',)
 
 @dataclass(frozen=True)
 class Entry:
-    """One help line and the (command, game) pairs it makes valid."""
+    """The (command, game) pairs a line makes valid, and how help writes it."""
     command: str
-    section: str
-    description: str
-    syntax: str  # 游戏 is the game-prefix placeholder
+    section: str = ''  # '' keeps a command working without listing it
+    syntax: str = ''  # words in [ ] can be replaced
+    description: str = ''
     games: tuple = ()
     bare: bool = False  # also valid without a game
 
 
-# The single source of valid commands: the parser rejects every pair missing
-# here, and help lists exactly these lines.
+TOGETHER, ONE_GAME, OWN, ACCOUNT = '三款游戏一起看', '看一款游戏', '各游戏专属', '绑定和账号'
+# The single source of valid commands: the parser rejects every pair missing here, and help lists
+# exactly the lines with a section, in this order.
 REGISTRY = (
-    Entry('binding','绑定与账号','绑定网站账号','绑定 实际绑定码',bare=True),
-    Entry('status','绑定与账号','授权状态','我的账号',bare=True),
-    Entry('dashboard','绑定与账号','网站入口','看板',bare=True),
-    Entry('help','绑定与账号','单游戏帮助','游戏 帮助',ALL_GAMES,bare=True),
-    Entry('overview','总览与角色','本人总览','我的总览',bare=True),
-    Entry('summary','总览与角色','单游戏总览','游戏 总览',ALL_GAMES),
-    Entry('roles','总览与角色','角色列表','游戏 角色',ALL_GAMES),
-    Entry('roles','总览与角色','角色详情','游戏 角色 精确名称',ALL_GAMES),
-    Entry('guide','总览与角色','角色攻略','游戏 攻略 精确名称',ALL_GAMES,bare=True),
-    Entry('exploration','资源与进度','探索进度','游戏 探索',ALL_GAMES),
-    Entry('progress','资源与进度','成长进度','游戏 进度',WW+NTE),
-    Entry('refresh','资源与进度','刷新缓存','刷新 游戏',ALL_GAMES),
-    Entry('gacha','抽卡','抽卡记录','游戏 抽卡',ALL_GAMES),
-    Entry('draw_plan','抽卡','可抽次数与首要目标','游戏 规划',ALL_GAMES),
-    Entry('draw_pity','抽卡','首选池保底，可加限定、常驻或武器','游戏 保底',ALL_GAMES),
-    Entry('draw_odds','抽卡','预算内命中率，可加池别和抽数','游戏 概率',ALL_GAMES),
-    Entry('draw_sim','抽卡','随机试抽，可加池别和抽数','游戏 模拟',ALL_GAMES),
-    Entry('draw_decision','抽卡','多目标预算与风险','游戏 决策',ALL_GAMES),
-    Entry('recent_events','活动与日历','即将开始或结束的活动','游戏 近期活动',ALL_GAMES,bare=True),
-    Entry('events','活动与日历','进行中的活动','游戏 活动',ALL_GAMES,bare=True),
-    Entry('calendar','活动与日历','版本日历','游戏 日历',ALL_GAMES,bare=True),
-    Entry('combat','鸣潮专项','挑战记录','游戏 挑战',WW),
-    Entry('resources','鸣潮专项','资源收入','游戏 资源',WW),
-    Entry('realestate','异环专项','房产','游戏 房产',NTE),
-    Entry('vehicles','异环专项','车辆','游戏 车辆',NTE),
-    Entry('teams','异环专项','官方配队','游戏 队伍',NTE),
-    Entry('ship','终末地专项','帝江号','游戏 帝江号',EF),
-    Entry('honor','终末地专项','光荣之路','游戏 光荣之路',EF),
-    Entry('combat','终末地专项','挑战记录','游戏 挑战',EF),
-    Entry('gacha','终末地专项','寻访战报','游戏 寻访战报',EF),
-    Entry('roles','终末地专项','干员配装','游戏 干员 精确名称',EF),
+    Entry('overview',TOGETHER,'我的','体力、待办、进度、活动、抽卡',bare=True),
+    Entry('calendar',TOGETHER,'日历','活动的开始和截止时间',bare=True),
+    Entry('news',TOGETHER,'公告','最近的官方公告',bare=True),
+    Entry('summary',ONE_GAME,'[鸣潮]','体力、待办、进度、活动、抽卡',ALL_GAMES),
+    Entry('roles',ONE_GAME,'[鸣潮] 角色','全部角色和等级',ALL_GAMES),
+    Entry('roles',ONE_GAME,'[鸣潮] [今汐]','属性、武器、技能、装备',ALL_GAMES),
+    Entry('guide',ONE_GAME,'[鸣潮] [今汐] 攻略','配队、加点、武器和装备推荐',ALL_GAMES,bare=True),
+    Entry('exploration',ONE_GAME,'[鸣潮] 探索','各地区的探索度',ALL_GAMES),
+    Entry('gacha',ONE_GAME,'[鸣潮] 抽卡','出货记录、平均抽数、已垫抽数',ALL_GAMES),
+    Entry('draw_plan',ONE_GAME,'[鸣潮] 抽卡规划','够抽多少次，离目标还差多少',ALL_GAMES),
+    Entry('draw_sim',ONE_GAME,'[鸣潮] 试抽 [60]','按公布概率模拟，次数自己填',ALL_GAMES),
+    Entry('calendar',ONE_GAME,'[鸣潮] 日历','只看这款游戏的活动',ALL_GAMES),
+    Entry('news',ONE_GAME,'[鸣潮] 公告','只看这款游戏的公告',ALL_GAMES),
+    Entry('combat',OWN,'鸣潮 挑战','深塔、海墟、全息',WW),
+    Entry('resources',OWN,'鸣潮 资源','星声和贝币收入',WW),
+    Entry('progress',OWN,'异环 成就','各分类完成数',NTE),
+    Entry('realestate',OWN,'异环 房产','住处和家具',NTE),
+    Entry('vehicles',OWN,'异环 车辆','性能和改装',NTE),
+    Entry('teams',OWN,'异环 配队','官方推荐的整队',NTE),
+    Entry('combat',OWN,'终末地 挑战','战争回响、丰碑、合约',EF),
+    Entry('ship',OWN,'终末地 帝江号','舱室和驻守干员',EF),
+    Entry('honor',OWN,'终末地 奖章','光荣之路',EF),
+    Entry('dashboard',ACCOUNT,'网站','登录网址，先在这里授权游戏',bare=True),
+    Entry('binding',ACCOUNT,'绑定 [绑定码]','绑定码在网站的账号页生成',bare=True),
+    Entry('status',ACCOUNT,'账号','授权了哪些游戏，是否过期',bare=True),
+    Entry('refresh',ACCOUNT,'刷新 [鸣潮]','重新读取这款游戏的数据',ALL_GAMES),
+    # Still answered, not listed: help itself, and what later pictures take over.
+    Entry('help',games=ALL_GAMES,bare=True),
+    Entry('progress',games=WW),
+    Entry('draw_pity',games=ALL_GAMES),
+    Entry('draw_odds',games=ALL_GAMES),
+    Entry('draw_decision',games=ALL_GAMES),
+    Entry('events',games=ALL_GAMES,bare=True),
+    Entry('recent_events',games=ALL_GAMES,bare=True),
 )
 ACCEPTED = frozenset((entry.command,game) for entry in REGISTRY for game in entry.games+((None,) if entry.bare else ()))
+# Words whose own picture is gone: they now ask for the one that took over their content.
+MERGED = {'events':'calendar','recent_events':'calendar'}
+# Words that only one game has, although others know the command under another word.
+WORD_GAMES = {'成就':NTE}
 
 # Retired for one release cycle: the old words still parse, but only to a
 # fixed notice that never reads account data or builds an old panel. Delete
 # together with the 'retired' branches in query_routes.py and group_settings.py.
 _TO_HELP = '该指令已下线，发送「帮助」查看现有指令。'
 RETIRED = {  # command: (games it is retired for, None = all games and the bare word; reply)
-    'news':(None,'该指令已下线，公告请到网站“公告资讯”页查看。'),
     'stamina':(None,_TO_HELP),'calabash':(None,_TO_HELP),'activities':(None,_TO_HELP),'record':(None,_TO_HELP),
     'training':(None,'该指令已下线，请改用「终末地 角色」。'),
     'regions':(None,'该指令已下线，请改用「终末地 探索」。'),
@@ -112,7 +121,32 @@ class Command:
     pulls: int | None = None
 
 
-def parse_command(content):
+@lru_cache(maxsize=None)
+def _catalog_names(game):
+    from ..character_search import catalog_entries, normalize_search
+    from .guides import catalog, endfield_catalog
+    from .public_asset_catalog import CATALOG
+    names={name for row in catalog_entries(game) for name in (row['canonical_name'],*row['aliases'])}
+    for row in endfield_catalog() if game=='endfield' else catalog()['guides'].get(game,()):
+        names.update((row['name'],*row.get('aliases',())))
+    # The picture catalogue also holds numbers and file names.
+    names.update(name for name in CATALOG['games'][game]['role'] if not name.isascii())
+    return frozenset(map(normalize_search,names))
+
+
+def catalog_role(game, name):
+    """Whether this is the whole name or an alias of a published character."""
+    from ..character_search import normalize_search
+    key=normalize_search(name)
+    return bool(key) and key in _catalog_names(game)
+
+
+def _verb(word, game):
+    return VERBS.get(word) if game in WORD_GAMES.get(word,(game,)) else None
+
+
+def parse_command(content, owned=None):
+    """``owned(game, name)`` tells whether the sender has a character that no catalogue lists."""
     if not isinstance(content, str) or len(content)>512:
         return Command('help')
     raw = re.sub(r'<@!?\d+>', '', content).strip().lstrip('/').strip()
@@ -123,38 +157,44 @@ def parse_command(content):
         return Command('binding',code=parts[1])
     if raw in ('帮助','help','?',''):
         return Command('help')
-    if raw in ('我的账号','状态','status'):
+    if raw in ('账号','我的账号','状态','status'):
         return Command('status')
     if raw in ('我的','总览','我的总览','overview','my'):
         return Command('overview')
-    if len(parts)==2 and parts[0] in ('我的','总览','我的总览','overview','my','我的账号','状态','status'):
+    if len(parts)==2 and parts[0] in ('我的','总览','我的总览','overview','my','账号','我的账号','状态','status'):
         if re.fullmatch(r'[0-9]+',parts[1]) and 1<=int(parts[1])<=MAX_PAGE:
-            return Command('status' if parts[0] in ('我的账号','状态','status') else 'overview',page=int(parts[1]))
-    if raw in ('看板','dashboard'):
+            return Command('status' if parts[0] in ('账号','我的账号','状态','status') else 'overview',page=int(parts[1]))
+    if raw in ('网站','看板','dashboard'):
         return Command('dashboard')
     if raw in GAMES:
         return Command('summary',GAMES[raw])
     if len(parts)==1 and parts[0] in VERBS and retired_reply(VERBS[parts[0]]):
         return Command('retired',retired=VERBS[parts[0]])
     if parts and parts[0] in VERBS and accepts(VERBS[parts[0]]):
-        verb=VERBS[parts[0]]
+        verb=MERGED.get(VERBS[parts[0]],VERBS[parts[0]])
         if len(parts)==1:return Command(verb)
         if len(parts)==2 and re.fullmatch(r'[0-9]+',parts[1]):
             if verb in PAGED_COMMANDS and 1<=int(parts[1])<=MAX_PAGE:
                 return Command(verb,page=int(parts[1]))
             return Command('help')
-    # Keep established compact Chinese aliases, including 鸣潮角色.
+    # Compact forms: 鸣潮日历 for every word, 鸣潮今汐 only for a whole catalogue name.
     if parts:
         for alias in ('鸣潮','异环','终末地'):
-            if parts[0].startswith(alias) and parts[0][len(alias):] in VERBS:
-                parts=[alias,parts[0][len(alias):],*parts[1:]]
+            word=parts[0].removeprefix(alias)
+            if word!=parts[0] and (_verb(word,GAMES[alias]) or catalog_role(GAMES[alias],word)):
+                parts=[alias,word,*parts[1:]]
                 break
     if len(parts)<2:return Command('help')
-    if parts[0] in GAMES and parts[1] in VERBS:
+    if parts[0] in GAMES and _verb(parts[1],GAMES[parts[0]]):
         game,verb=GAMES[parts[0]],VERBS[parts[1]]
-    elif parts[1] in GAMES and parts[0] in VERBS:
+    elif parts[1] in GAMES and _verb(parts[0],GAMES[parts[1]]):
         game,verb=GAMES[parts[1]],VERBS[parts[0]]
+    elif parts[0] in GAMES:
+        return _role_command(GAMES[parts[0]],parts[1],parts[2:],owned)
     else:return Command('help')
+    verb=MERGED.get(verb,verb)
+    # 鸣潮 进度 is part of the picture of the game now.
+    if verb=='progress' and game=='wuthering_waves':verb='summary'
     if retired_reply(verb,game):return Command('retired',game,retired=verb)
     if not accepts(verb,game):return Command('help')
     rest=parts[2:]
@@ -177,6 +217,16 @@ def parse_command(content):
     if verb in ('roles','guide') and len(rest)==1 and 1<=len(rest[0])<=64 and rest[0].isprintable():
         return Command(verb,game,role_name=rest[0],page=page)
     return Command('help')
+
+
+def _role_command(game, name, rest, owned):
+    """鸣潮 今汐 [攻略] [页码]. Any other word after a game is not ours to answer."""
+    verb='roles';page=1
+    if rest and VERBS.get(rest[0])=='guide':verb,rest='guide',rest[1:]
+    if rest and verb in PAGED_COMMANDS and re.fullmatch(r'[0-9]+',rest[0]) and 1<=int(rest[0])<=MAX_PAGE:page,rest=int(rest[0]),rest[1:]
+    if rest or len(name)>64 or not name.isprintable():return Command('help')
+    if not catalog_role(game,name) and not (owned is not None and owned(game,name)):return Command('help')
+    return Command(verb,game,role_name=name,page=page)
 
 
 HELP_WORDS = ('帮助','help','?')

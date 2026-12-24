@@ -11,15 +11,15 @@ from tests.test_qq_unified_queries import CachedQuery, IDENTITY, no_external_net
 
 NOW = datetime(2026, 10, 14, 12, tzinfo=timezone(timedelta(hours=8)))
 
-@pytest.mark.parametrize('raw,verb,game', [('活动','events',None),('近期活动','recent_events',None),('日历','calendar',None),('鸣潮 活动','events','wuthering_waves'),('异环近期活动','recent_events','nte')])
-def test_activity_commands_are_distinct(raw,verb,game):
+@pytest.mark.parametrize('raw,verb,game', [('活动','calendar',None),('近期活动','calendar',None),('日历','calendar',None),('鸣潮 活动','calendar','wuthering_waves'),('异环近期活动','calendar','nte')])
+def test_activity_words_all_lead_to_the_calendar(raw,verb,game):
     parsed=parse_command(raw)
     assert (parsed.command,parsed.game)==(verb,game)
 
 def test_cards_without_a_subtitle_add_no_subtitle_line():
     from game_assistant.qq.cards import card_to_text
     for card in (view.document('status','all','我的账号',notices=['暂无游戏账号；请在网站完成游戏授权。']),
-                 view.message('nte','授权状态','授权已失效或凭据不可用；请在网站重新授权。')):
+                 view.document('status','nte','授权状态',notices=['授权已失效或凭据不可用；请在网站重新授权。'])):
         assert card['subtitle']==''
         assert card_to_text(card).split('\n')[:2]==[card['title'],card['notices'][0]]
 
@@ -99,15 +99,15 @@ def test_nte_all_pool_details_source_colors_and_missing_guarantee():
     assert pools[1]['rows'][0]['gacha']['guarantee'] is None
     assert '未导入' in str(card)
 
-def test_help_one_command_each_and_overview_known_equipment():
-    card=view.help_document('nte')
+def test_help_one_command_each_and_overview_known_stamina():
+    card=view.help_document()
     assert all('/' not in f['value'] for s in card['sections'] for f in s.get('fields',[]))
     assert '填回' not in str(card)
     query=CachedQuery();query.add('nte','tajiduo','n',{'account':{'nickname':'玩家','achievement_count':0},'stamina':{'current':5,'maximum':100,'city_current':None,'city_maximum':20,'daily_activity':80},'roles':{'entries':[{'name':'娜娜莉','level':70,'weapon':{'name':'弧盘','level':60}}]}})
     api=QqQueryService(SimpleNamespace(resolve_qq_identity=lambda i:Principal('u',False)),query,None)
     context={};result=api.query(IDENTITY,'overview',image_context=context)
-    assert '弧盘' in result['text'] and '都市体力' in result['text'] and '每日活跃' in result['text']
-    assert '未知/20' in result['text'] and any(s.get('layout')=='equipment' for s in context['card']['sections'])
+    # The roster left the overview; an unknown count is left out instead of being shown as zero.
+    assert '体力：5 / 100' in result['text'] and '日常活跃' in result['text'] and '都市活力' not in result['text'] and '弧盘' not in result['text']
 
 def test_nte_imported_ledger_is_queryable_without_community_capability():
     query=CachedQuery();query.add('nte','tajiduo','n',{})
@@ -148,21 +148,9 @@ def test_current_success_snapshot_with_only_future_events_has_explicit_empty_sta
     card=event_document('events',{'nte':QueryResult([event('未来','2026-10-20T08:00:00+08:00','2026-10-23T08:00:00+08:00')],NOW.isoformat(),'ok',None)},now=NOW)
     assert '无已确认正在进行的活动' in str(card)
 
-def test_overview_equipment_refs_and_top_source_tone_use_real_cached_fields():
-    cache=SimpleNamespace(ref_for=lambda *args:'qqasset_'+'a'*64,register_url=lambda url:'qqasset_'+'b'*64)
-    sections=view.overview_roles('nte','tajiduo',QueryResult({'entries':[{'name':'娜娜莉','level':70,'weapon':{'name':'弧盘','level':60}}]},NOW.isoformat(),'ok',None),cache)
-    equipment=sections[0]['rows'][0]['equipment']
-    assert equipment[0]['title']=='弧盘' and equipment[0]['subtitle']=='等级 60' and equipment[0]['image'].startswith('qqasset_')
+def test_top_source_tone_uses_real_cached_fields():
     card=view.gacha_document('nte','tajiduo',QueryResult({'schema_version':1,'luck_type':7,'luck_title':'社区评价','pools':[]},NOW.isoformat(),'ok',None))
     assert card['sections'][0]['tone']=='yellow'
-
-def test_overview_wuwa_embeds_observed_weapon_echoes_not_basic_weapon_type():
-    snapshot=QueryResult([{'role_id':1101,'name':'今汐','weapon':'长刃','level':80}],NOW.isoformat(),'ok',None)
-    details={'1101':{'weapon_data':{'level':90,'weapon':{'weapon_name':'时和岁稔'}},'phantom_data':{'equip_phantom_list':[{'level':25,'phantom_prop':{'name':'角'}}]}}}
-    sections=view.overview_roles('wuthering_waves','kuro',snapshot,details=details)
-    equipment=sections[0]['rows'][0]['equipment']
-    assert [item['title'] for item in equipment]==['时和岁稔','角']
-    assert '长刃' not in str(equipment)
 
 def test_current_unknown_start_does_not_include_confirmed_ended_events():
     from game_assistant.qq.event_views import event_document

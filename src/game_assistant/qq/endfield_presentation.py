@@ -3,6 +3,7 @@
 This module never reads credentials, contacts upstream services or joins game
 identities. Only existing scoped snapshots and the public image cache enter it.
 """
+from datetime import datetime
 import re
 
 from game_assistant.endfield_reports import build_endfield_report, build_gacha_report
@@ -306,13 +307,17 @@ def training_document(snapshot, asset_cache=None):
         subtitle='森空岛档案 · 等级、精英阶段与潜能固定展示', footer=_footer(snapshot, report))
 
 
-def operator_document(snapshot, name, asset_cache=None, *, detail=None):
+def operator_document(snapshot, name, asset_cache=None, *, detail=None, now=None):
     report = build_endfield_report(view.obj(snapshot.payload), fetched_at=snapshot.fetched_at)
     matches = [item for item in report['training']['items'] if item.get('name') == name]
     if len(matches) != 1:
-        explanation = ('缓存存在同名角色，无法确定唯一详情；请在网站核对角色。' if matches else
-                       '本人角色缓存中未找到该角色；请核对精确名称或在网站采集。')
-        return view.message('endfield', '终末地 · 干员详情', explanation)
+        from . import tips
+        from .event_views import moment
+        from .overview import _when
+        read = moment(snapshot.fetched_at)
+        if not matches:
+            return tips.no_role('endfield', name, '' if read is None else _when(read, now or datetime.now(view.BEIJING)).replace('今天 ', ''))
+        return tips.candidates('endfield', [(name, '等级未知' if row.get('level') is None else f"{row['level']} 级") for row in matches[:tips.MAX_LINES]], len(matches), True)
     item = matches[0]
     equipment_source=item
     detail_fields=[]

@@ -69,18 +69,3 @@ def test_v3_equipment_images_are_validated_and_participate_in_cache():
     assert '真实采集武器' in card_to_text(normalized)
     value['sections'][0]['rows'][0]['equipment'][0]['image']='C:/private.png'
     with pytest.raises(ValueError):validate_card_document(value)
-
-
-def test_v3_overview_equipment_avoids_duplicate_names_and_keeps_counts_and_missing_states():
-    from game_assistant.qq.presentation import overview_roles
-    from game_assistant.accounts.models import QueryResult
-    nte=overview_roles('nte','tajiduo',QueryResult({'entries':[dict(name='合成角色',level=80,weapon=dict(name='已采集弧盘',level=60),
-        equipment=[dict(name='已采集装备',slot='槽位',level=25)]),dict(name='缺失角色',level=70)]},None,'ok',None))
-    row=nte[0]['rows'][0]
-    assert [item['title'] for item in row['equipment']]==['已采集弧盘','已采集装备']
-    assert row['fields']==[] and row['subtitle']=='等级 80'
-    assert nte[0]['rows'][1]['fields']==[dict(label='装备',value='未采集')]
-    ww=overview_roles('wuthering_waves','kuro',QueryResult([dict(role_id=1,name='合成共鸣者',level=90)],None,'ok',None),
-        details={'1':{'weapon_data':{'level':90,'weapon':{'weapon_name':'真实武器'}},'phantom_data':{'equip_phantom_list':[
-            dict(level=25,phantom_prop={'name':'真实声骸'})]}}})
-    assert [item['label'] for item in ww[0]['rows'][0]['fields']]==['已采集声骸']

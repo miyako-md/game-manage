@@ -19,7 +19,7 @@ CALENDAR |= frozenset('image_urls image_url banner source article_id version_id 
 CALENDAR_SHEET = CALENDAR | {'own_images','aliases'}
 # Kinds drawn by the redesigned page (render-b.html); the others use render-a.html. Taking a kind out
 # of this set brings its former picture back.
-SHEET_KINDS = frozenset(('calendar',))
+SHEET_KINDS = frozenset(('calendar','overview','help','summary','news','account','tip'))
 # The page and the cache need a bounded number of pictures per event, like sources/event_pictures.py.
 MAX_OWN_IMAGES = 3
 VERSION = frozenset('image_urls image_url banner version_id source source_url source_post_id article_id id game server status start_at end_at start_date end_date start_precision end_precision start_text end_text fetched_at source_stale coverage diagnostics sources start_source end_source post_id title url source_name published_at'.split())
@@ -148,42 +148,11 @@ def panel_payload(game,provider,capability,payload):
     return visit(payload)
 
 
-def game_panel(game,provider,capability,row,*,summary=False,resolved=None):
+def game_panel(game,provider,capability,row,*,resolved=None):
     raw=row.payload
     if resolved is not None and capability=='roles':
         raw={**raw,'operators':[resolved]} if game=='endfield' and isinstance(raw,dict) else [resolved] if isinstance(raw,list) else {**raw,'entries':[resolved]}
-    if summary and capability=='roles':
-        # Same order as the website before the cut: Wuwa catalogue, NTE id, Endfield level.
-        from ..role_order import overview_roles
-        if isinstance(raw,list):raw=overview_roles(game,raw)[:6]
-        elif isinstance(raw,dict):raw={**raw,**{key:overview_roles(game,raw[key])[:6] for key in ('entries','operators') if isinstance(raw.get(key),list)}}
-        fields=NTE_OVERVIEW|frozenset('schema_version entries operators role_id role_name role_icon_url weapon_type_name attribute weapon chain breach star_level extra total_skill_level chain_unlock_num rarity potential evolve_phase profession property'.split())
-        if game=='nte':fields=NTE_OVERVIEW|{'schema_version','entries'}
-        raw=project(raw,fields)
-    # The overview sheet reads only the data bank level; the echo list would only add icons to prefetch.
-    if summary and capability=='calabash' and isinstance(raw,dict):raw={key:raw[key] for key in ('level',) if key in raw}
-    if summary and capability=='gacha':raw=project(raw,PANEL_CAPS[game]['gacha']-{'details','records','items','gold','recent_six','history','aggregates'})
     return {'game':game,'provider':provider,'capability':capability,'snapshot':metadata(row,panel_payload(game,provider,capability,raw))}
-
-
-def role_totals(game,payload):
-    """Full roster counts before the overview truncates roles to six entries.
-
-    The gold count is omitted when any entry lacks its rarity: unknown is not zero.
-    """
-    if game=='wuthering_waves':
-        entries=payload if isinstance(payload,list) else payload.get('roles') if isinstance(payload,dict) else None
-        grade,gold=lambda entry:entry.get('star_level'),lambda value:type(value) is int and value>=5
-    elif game=='nte':
-        entries=payload.get('entries') if isinstance(payload,dict) else None
-        grade,gold=lambda entry:entry.get('quality'),lambda value:value=='S'
-    else:return {}
-    entries=[entry for entry in entries if isinstance(entry,dict)] if isinstance(entries,list) else []
-    if not entries:return {}
-    grades=[grade(entry) for entry in entries]
-    totals={'role_total':len(entries)}
-    if all(value is not None for value in grades):totals['gold_role_total']=sum(1 for value in grades if gold(value))
-    return totals
 
 
 def game_snapshot(panels,now,page=1,*,title='游戏数据',command='总览',notices=()):
@@ -363,7 +332,7 @@ def events_with_artwork(row,articles,game=None):
     return replace(row,payload=events)
 
 
-def calendar_snapshot(snapshots,now,page=1):
+def _event_data(snapshots):
     games=[];output={}
     for game,row in snapshots.items():
         games.append({'game_id':game,'display_name':GAME_NAMES[game]})
@@ -371,8 +340,62 @@ def calendar_snapshot(snapshots,now,page=1):
         version=getattr(row,'version_metadata',None)
         if version is not None:data['version_metadata']=project(version,VERSION)
         output[game]={'events':data}
+    return {'games':games,'snapshots':output}
+
+
+def calendar_snapshot(snapshots,now,page=1):
     command=(GAME_NAMES[next(iter(snapshots))]+' ' if len(snapshots)==1 else '')+'日历'
-    return snapshot('calendar',next(iter(snapshots)) if len(snapshots)==1 else 'all',{'games':games,'snapshots':output},now,page,'活动日历 · 版本汇总',command)
+    return snapshot('calendar',next(iter(snapshots)) if len(snapshots)==1 else 'all',_event_data(snapshots),now,page,'活动日历 · 版本汇总',command)
+
+
+def overview_snapshot(cards,missing,events,now,page=1,*,game=None):
+    """``cards`` from overview.py and every event of these games; the few that are shown carry ``shown``.
+
+    With ``game`` it is the picture of that game alone."""
+    from . import overview
+    from .event_views import normalized
+    rows={game:replace(row,payload=[{**{key:value for key,value in item.items() if key!='display_title'},'name':item['display_title']} for item in normalized(row.payload)])
+          if row.payload is not None else row for game,row in events.items()}
+    data=_event_data(rows)
+    payloads={game:value['events']['payload'] for game,value in data['snapshots'].items()}
+    picked=overview.first_ends(payloads,now) if game else overview.near_events(payloads,now)
+    def key(row):return tuple(overview.boundary(row,side) for side in ('start','end'))
+    for owner,_,_,chosen in picked:
+        # A source may list an event twice; the page keeps the better one, so both are marked.
+        for row in payloads[owner]:
+            if row is chosen or row.get('name')==chosen.get('name') and key(row)==key(chosen):row['shown']=True
+    name=GAME_NAMES.get(game,'我的')
+    value=snapshot('summary' if game else 'overview',game,{'cards':[overview.clean_card(card) for card in cards],'missing':overview.clean_missing(missing),**data},now,page,name,name)
+    return value,picked
+
+
+def news_snapshot(content,now,page=1):
+    games=[source['game_id'] for source in content['sources']]
+    command=(GAME_NAMES[games[0]]+' ' if len(games)==1 else '')+'公告'
+    return snapshot('news',games[0] if len(games)==1 else 'all',content,now,page,command.replace(' ',''),command)
+
+
+def account_snapshot(content,now,page=1):
+    return snapshot('account','all',content,now,page,'账号','账号')
+
+
+def tip_snapshot(card,now,page=1,*,command='帮助'):
+    """The picture of a notice made by tips.tip."""
+    return snapshot('tip',card['game'],card.content,now,page,card.content['title'],command)
+
+
+def help_snapshot(now,page=1):
+    """The lines of the command registry in its order; nothing about anyone's account."""
+    from .commands import REGISTRY
+    from .public_asset_catalog import CATALOG
+    sections={}
+    for entry in REGISTRY:
+        if not entry.section:continue
+        line={'syntax':entry.syntax,'text':entry.description}
+        if len(entry.games)==1:line['game']=entry.games[0]
+        sections.setdefault(entry.section,[]).append(line)
+    return snapshot('help','all',{'sections':[{'title':title,'lines':lines} for title,lines in sections.items()],
+        'portrait_url':CATALOG['games']['endfield']['portrait'].get('洁尔佩塔')},now,page,'指令','帮助')
 
 
 def role_snapshot(game,row,now,page=1,*,detail=None,resolved_id=None):
@@ -405,7 +428,7 @@ def gacha_snapshot(game,row,now,page=1,*,ledger=None):
     return None
 
 
-def _calendar_requests(node):
+def _event_requests(node):
     """One event's own pictures, else those of its notice. A picture that several events carry is the
     cover of a version: it says nothing about one of them, so the page shows a scene instead."""
     now=datetime.fromisoformat(node['as_of'])
@@ -419,6 +442,7 @@ def _calendar_requests(node):
             except (TypeError,ValueError):ended=False
             if ended:continue
             own=row.get('own_images') or []
+            if node['kind'] in ('overview','summary') and not row.get('shown'):continue
             for url in own or [url for url in row.get('image_urls') or [] if len(names[url])==1][:1]:
                 if (safe:=safe_event_url(url)):yield safe,'event'
 
@@ -432,7 +456,10 @@ def asset_requests(node, *, sheets=True):
     """
     if sheets and isinstance(node,dict) and node.get('kind') in SHEET_KINDS:
         # One request per address: the kinds of the redesigned page know what they show.
-        yield from dict.fromkeys(_calendar_requests(node))
+        data=node['display_data']
+        portraits=[data.get('portrait_url'),*(card.get('portrait_url') for card in data.get('cards',[]))]
+        covers=[row['cover_url'] for row in data.get('articles',[]) if row['cover_url']]
+        yield from dict.fromkeys((*((url,'event') for url in covers),*((url,'portrait') for item in portraits if (url:=safe_public_url(item))),*(_event_requests(node) if 'snapshots' in data else ())))
         return
     from .public_asset_catalog import CATALOG
     seen=set()
@@ -575,10 +602,6 @@ def asset_requests(node, *, sheets=True):
         elif isinstance(value,str):
             if game=='endfield' and mode=='icon' and safe_public_url(value) and urlsplit(value).hostname not in ('web.hycdn.cn','bbs.hycdn.cn'):return
             yield from emit(value,mode)
-    if isinstance(node,dict) and node.get('kind')=='notice' and node.get('game')=='endfield' and '攻略' in node.get('next_command',''):
-        from .guides import catalog
-        role=catalog().get('endfield_role')
-        if role:yield from emit(role.get('avatar_url'))
     # Small mounted icons come before optional full portraits in the bounded queue.
     yield from sorted(visit(node),key=lambda request:{'icon':0,'artwork':1,'portrait':2}[request[1]])
 

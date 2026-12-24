@@ -1,5 +1,11 @@
 import { createApp, nextTick } from 'vue'
+import AccountSheet from './AccountSheet.vue'
 import CalendarSheet from './CalendarSheet.vue'
+import HelpSheet from './HelpSheet.vue'
+import NewsSheet from './NewsSheet.vue'
+import NoticeSheet from './NoticeSheet.vue'
+import OverviewSheet from './OverviewSheet.vue'
+import SummarySheet from './SummarySheet.vue'
 import { GAMES } from './games.js'
 import { createPictures } from './pictures.js'
 import { auditLayout } from '../layout-audit.js'
@@ -8,7 +14,7 @@ import '@fontsource/noto-sans-sc/700.css'
 import '@fontsource/noto-sans-sc/900.css'
 import './sheet.css'
 
-const SHEETS = { calendar: CalendarSheet }
+const SHEETS = { account: AccountSheet, calendar: CalendarSheet, help: HelpSheet, news: NewsSheet, overview: OverviewSheet, summary: SummarySheet, tip: NoticeSheet }
 const INTERNAL_NAME = /角色[ \t]*\d{3,}|共鸣者[ \t]*\d{3,}|角色\/弧盘|fork_[a-z_]+|CHARACTER_[A-Z_]+|char_\d+_[a-z]+/g
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
 let app = null
@@ -61,6 +67,8 @@ window.mountLongRender = async request => {
     root.style.height = `${Math.ceil(root.getBoundingClientRect().height)}px`
     const box = root.getBoundingClientRect(), overflow = []
     for (const element of root.querySelectorAll('*')) {
+      // Its frame cuts an enlarged picture off, and the frame is checked itself.
+      if (element.parentElement.matches('.sl')) continue
       const area = element.getBoundingClientRect()
       if (area.width && area.height && (area.left < box.left - 2 || area.right > box.right + 2 || area.bottom > box.bottom + 2)) overflow.push('outside_image')
     }

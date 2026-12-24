@@ -15,6 +15,17 @@ export function scene(pictures, ...names) {
   return found
 }
 
+/** The first that can be shown: an official address from the cache, or a scene by its name. */
+export function firstPicture(pictures, ...choices) {
+  const [wanted] = choices.filter(Boolean), found = choices.map(choice => /^https:/.test(choice || '') ? (pictures.images.has(choice) && usable(pictures, choice) ? choice : '') : kept(pictures, choice)).find(Boolean) || ''
+  if (wanted && found !== (/^https:/.test(wanted) ? wanted : `/art/${wanted}.webp`)) pictures.missing.add(/^https:/.test(wanted) ? '人物图' : wanted)
+  return found
+}
+
+/** At the top of the calendar of all games; no event there shows the same one. */
+export const CALENDAR_SCENES = { wuthering_waves: ['wuwa-scene-anna', ''], nte: ['nte-card-nx', '50% 12%'], endfield: ['scene-endfield-steel', '50% 20%'] }
+export const CALENDAR_HEADS = Object.values(CALENDAR_SCENES).map(([name]) => `/art/event/${name}.webp`)
+
 const PLACES = { wuthering_waves: 'wuwa-place-', nte: 'nte-city-' }
 const places = gameId => gameId === 'endfield' ? ['endfield', 'endfield-duo', 'endfield-dam'].map(sceneArt)
   : Array.from({ length: 10 }, (_, index) => sceneArt(PLACES[gameId] + (index + 1)))
