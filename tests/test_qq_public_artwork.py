@@ -51,7 +51,8 @@ def test_event_cover_requires_explicit_noncontradictory_source(event,article,mat
     assert 'image_urls' not in original.payload[0]
     snapshot=shared.calendar_snapshot({'nte':enriched},NOW)
     assert validate_snapshot(snapshot)==snapshot
-    assert list(shared.asset_requests(snapshot))==([(COVER,'artwork')] if matched else [])
+    assert list(shared.asset_requests(snapshot))==([(COVER,'event')] if matched else [])
+    assert list(shared.asset_requests(snapshot,sheets=False))==([(COVER,'artwork')] if matched else [])
 
 
 @pytest.mark.parametrize('version,source,matched',[
@@ -236,7 +237,7 @@ def test_endfield_portraits_are_for_roster_cards_and_mounted_loadouts_and_follow
     assert requests.index((icon,'icon'))<requests.index((portrait,'portrait'))
 
 
-async def test_service_prefetches_actual_cover_url_in_artwork_mode_before_render(monkeypatch):
+async def test_service_prefetches_actual_cover_url_in_event_mode_before_render(monkeypatch):
     cache=assets.PublicAssetCache();downloads=[]
     async def download(url,**kwargs):downloads.append(url);return png((1600,900))
     monkeypatch.setattr(assets,'_download',download)
@@ -244,8 +245,8 @@ async def test_service_prefetches_actual_cover_url_in_artwork_mode_before_render
         return row([{'name':'缓存活动','source_post_id':'42'}]) if cap=='events' else row([{'id':'42','cover_url':COVER}])
     class Queue:
         async def render(self,scope,result,**kwargs):
-            assert cache.get_url_png(COVER,artwork=True) is not None
-            assert cache.get_url_png(COVER) is None
+            assert cache.get_url_png(COVER,event=True) is not None
+            assert cache.get_url_png(COVER,artwork=True) is None and cache.get_url_png(COVER) is None
             return RenderedImage(png((720,100)))
     api=QqQueryService(None,None,SimpleNamespace(read=read),render_queue=Queue(),asset_cache=cache,clock=lambda:NOW)
     reply=await api.query_reply(QqIdentity('app','group','g','s'),'calendar','nte',image_requested=True,budget_seconds=10)
@@ -330,7 +331,7 @@ def test_real_tajiduo_hash_post_route_matches_cached_cover_without_catalog_guess
     enriched=shared.events_with_artwork(row([event]),row([article]))
     assert enriched.payload[0]['image_urls']==[COVER]
     snapshot=shared.calendar_snapshot({'nte':enriched},NOW)
-    assert list(shared.asset_requests(snapshot))==[(COVER,'artwork')]
+    assert list(shared.asset_requests(snapshot))==[(COVER,'event')]
     assert shared.safe_article_url(url)==url
     assert not list(shared.asset_requests(shared.calendar_snapshot({'nte':row([{'name':'早雾'}])},NOW)))
 
@@ -478,7 +479,9 @@ def test_role_sheet_score_fields_survive_the_projection():
     assert projected['assessment']['item_results'][0]['contributions'][0]==contribution
 
 
-def test_the_sites_own_pictures_do_not_reach_the_qq_card():
+def test_the_sites_own_pictures_reach_the_calendar_but_not_the_former_event_panels():
     event={'name':'活动','start_at':NOW.isoformat(),'image_urls':[COVER],'own_images':['https://bbs-upload.tajiduo.com/own.jpg']}
     data=shared.calendar_snapshot({'nte':row([event])},NOW)['display_data']['snapshots']['nte']['events']['payload'][0]
-    assert data['image_urls']==[COVER] and 'own_images' not in data
+    assert data['image_urls']==[COVER] and data['own_images']==event['own_images']
+    panel=shared.game_panel('nte','public','events',row([event]))
+    assert 'own_images' not in panel['snapshot']['payload'][0]

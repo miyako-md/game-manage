@@ -12,6 +12,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import stat
 import time
 import uuid
 import warnings
@@ -28,6 +29,8 @@ HOSTS = frozenset(('wutheringwaves.kurogames.com', 'yh.wanmei.com', 'web.hycdn.c
 # Raise this when the drawing below changes, so that kept files are made again.
 DRAWING = 1
 RETRY_SECONDS = 600
+# Largest file the QQ pictures read; the drawn ones stay far below.
+MAX_FILE_BYTES = 4 * 1024 * 1024
 FILE = re.compile(r'[a-z0-9_-]+-[0-9a-f]{12}\.webp')
 
 
@@ -95,6 +98,29 @@ class WebArt:
         address, plan = self.names[name]
         digest = hashlib.sha256(json.dumps([DRAWING, address, plan], sort_keys=True).encode()).hexdigest()[:12]
         return self.directory / f'{name}-{digest}.webp'
+
+    def kept(self, name):
+        """The path of a picture from the list that is already on disk, else None. Never downloads."""
+        if not isinstance(name, str) or name not in self.names or self.directory.is_symlink():
+            return None
+        target = self.file(name)
+        try:
+            info = target.lstat()
+        except OSError:
+            return None
+        return target if stat.S_ISREG(info.st_mode) and 0 < info.st_size <= MAX_FILE_BYTES else None
+
+    def read(self, name):
+        """The bytes of a kept picture, else None. Links are refused."""
+        path = self.kept(name)
+        if path is None:
+            return None
+        try:
+            with os.fdopen(os.open(path, os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0)), 'rb') as stream:
+                data = stream.read(MAX_FILE_BYTES + 1)
+        except OSError:
+            return None
+        return data if len(data) <= MAX_FILE_BYTES and data[:4] == b'RIFF' and data[8:12] == b'WEBP' else None
 
     async def get(self, name):
         """The file, made on first use; None when it cannot be made now."""

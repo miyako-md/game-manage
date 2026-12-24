@@ -20,6 +20,19 @@ def encode(png,prefer_palette=False,max_bytes=MAX_BYTES,*,optimize_transfer=Fals
     return data,metadata
 
 
+def encode_sheet(png,max_bytes=MAX_BYTES):
+    """The redesigned pictures are mostly photographs: JPEG 4:2:0, or the lossless PNG when it is small."""
+    max_bytes=max(1,min(int(max_bytes),MAX_BYTES))
+    if len(png)<=min(LOSSLESS_BYTES,max_bytes):
+        return png,{'format':'png','quality':None,'palette':None,'method':'lossless'}
+    with Image.open(io.BytesIO(png)) as image:rgb=image.convert('RGB')
+    for quality in (82,78,74):
+        buffer=io.BytesIO();rgb.save(buffer,'JPEG',quality=quality,optimize=True,progressive=True,subsampling=2)
+        if buffer.tell()<=max_bytes:
+            return buffer.getvalue(),{'format':'jpeg','quality':quality,'palette':None,'method':'JPEG 4:2:0; original dimensions'}
+    raise ValueError('Image cannot meet current transport bytes without reducing dimensions')
+
+
 def _encode(png,prefer_palette=False,max_bytes=MAX_BYTES):
     max_bytes=max(1,min(int(max_bytes),MAX_BYTES))
     with Image.open(io.BytesIO(png)) as im:

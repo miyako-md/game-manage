@@ -1,0 +1,56 @@
+/* The approved QQ pictures: 1080 pixels wide, no text below 26 pixels. Noto Sans SC comes from mount.js.
+   No `font` shorthand: the build moves it behind font-variant-numeric, which it then resets. */
+@font-face{font-family:"Sheet Numbers";font-weight:600;src:url("@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2") format("woff2");unicode-range:U+0020-007E,U+2212}
+@font-face{font-family:"Sheet Numbers";font-weight:700;src:url("@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2") format("woff2");unicode-range:U+0020-007E,U+2212}
+/* The server's own font, asked for only when a character is in none of the packed files. */
+@font-face{font-family:"Sheet Fallback";font-weight:100 900;src:url("/render-font.ttf")}
+
+*{box-sizing:border-box;margin:0}
+.qq-sheet{position:relative;overflow:hidden;width:1080px;background:var(--bg);color:var(--fg);font-family:"Noto Sans SC","Sheet Fallback",sans-serif;font-size:32px;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+ --bg:#0b0e12;--fg:#f2f5f7;--card:#141a21;--mut:#a9b4bf;--line:#28313b;--now:#ff8a7c}
+.ww{--c:#38d4b7;--on:#03221c;--card:#0f1f23;--line:#1f3b40;--mut:#a6bbbb;--r:36px}
+.nte{--c:#ff4d8d;--on:#2b0414;--card:#1b1522;--line:#372b42;--mut:#b7adc1;--r:10px}
+.ef{--c:#ffd400;--on:#1a1600;--card:#1a1d1b;--line:#343a37;--mut:#adb5b1;--r:2px}
+.ww,.nte{--edge:color-mix(in srgb,var(--c) 42%,var(--card))}.ef{--edge:color-mix(in srgb,var(--c) 30%,var(--card))}
+.qq-sheet.ww{--bg:#081215}
+.num{font-family:"Sheet Numbers","Noto Sans SC","Sheet Fallback";font-weight:600;letter-spacing:0}
+b,h1,h2{font-weight:900}u{text-decoration:none}em{font-style:normal}img,svg{display:block}
+h1{font-size:96px;line-height:1.12;letter-spacing:-.02em}
+h2{font-size:50px;line-height:1.2;letter-spacing:-.01em;display:flex;align-items:center;gap:20px}
+section{padding:0 40px;margin-top:80px}section>h2{margin-bottom:28px}section.first{margin-top:0}
+.mk{flex:none;width:34px;height:34px;color:var(--c)}
+footer{margin:72px 40px 0;padding:30px 0 44px;border-top:2px solid var(--line);font-size:28px;color:var(--mut);line-height:1.6}footer b{color:var(--fg);font-weight:700;white-space:nowrap}
+
+/* An event's picture. Large in a tile, small in a row. */
+.fit{position:relative;overflow:hidden;flex:none}.fit img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(14px) brightness(.6);transform:scale(1.15)}.fit img+img{object-fit:contain;filter:none;transform:none}
+.none{display:grid;place-items:center;flex:none;background:linear-gradient(135deg,var(--edge),var(--card))}.none span{font-size:56px;line-height:1;font-weight:900;color:var(--c)}
+.g2,.g3{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.big{margin-bottom:14px}
+.tile{position:relative;overflow:hidden;border-radius:min(var(--r),22px);background:var(--card);border:2px solid var(--edge);min-width:0}
+.tile .pic{width:100%;object-fit:cover;aspect-ratio:16/8.4}.tile img.pic{background:var(--line)}
+.tile .tx{padding:16px 20px 20px}.tile b{display:block;font-size:32px;line-height:1.25;font-weight:700}.tile .tx span{display:block;font-size:28px;color:var(--mut);line-height:1.4;margin-top:4px}
+.tag{position:absolute;right:12px;top:12px;background:var(--c);color:var(--on);font-size:28px;font-weight:700;padding:3px 16px;border-radius:min(var(--r),99px)}
+.g3 .tile .tx{padding:14px 16px 16px}.g3 .tag{font-size:26px;right:8px;top:8px;padding:2px 12px}
+
+.lst,.c2{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.row{display:flex;align-items:center;gap:24px;background:var(--card);border:2px solid var(--edge);border-radius:min(var(--r),18px);overflow:hidden;padding-right:26px;min-height:132px}
+.row>div{min-width:0}.row>img,.row>.none{width:232px;height:132px;object-fit:cover;flex:none}
+.row b{font-size:32px;font-weight:700;display:block;line-height:1.3}.row span{font-size:28px;color:var(--mut)}.row em{margin-left:auto;text-align:right;font-size:28px;font-weight:700;white-space:nowrap}
+.row .none span{font-size:56px;color:var(--c)}
+.row.sm{gap:18px;padding-right:12px;min-height:124px}.row.sm b{line-height:1.25}.row.sm>div:last-child>span{line-height:1.35;display:block;margin-top:4px}.row.sm>div:last-child{padding:10px 0}
+/* The frame has the size and the picture only fills it: another picture must never change the height of a row. */
+.im{position:relative;flex:none;align-self:stretch;width:166px;min-height:124px}.im>img,.im>.none{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.im u{position:absolute;left:0;top:0;background:var(--c);color:var(--on);font-size:26px;font-weight:700;line-height:1.35;padding:1px 10px;border-bottom-right-radius:10px}
+.lst .im,.c2 .row:last-child:nth-child(odd) .im{width:260px}
+.lst .row.sm b{font-size:36px}.c2 .row:last-child:nth-child(odd){grid-column:1/-1}
+
+/* calendar */
+.cal{position:relative;height:430px}.cal .sl{position:absolute;top:0;height:100%;overflow:hidden;background:linear-gradient(135deg,var(--edge),var(--card))}.cal .sl img{width:100%;height:100%;object-fit:cover}
+.cal:after{content:"";position:absolute;inset:0;background:linear-gradient(#0b0e1200 20%,#0b0e1299 58%,var(--bg))}.cal .tt{position:absolute;z-index:1;left:40px;bottom:0;right:40px}.cal h1{margin-bottom:13px}
+.note{display:grid;gap:14px;margin-top:36px}.note p{display:flex;align-items:center;gap:14px;font-size:28px;padding:16px 22px;background:var(--card);border:2px solid var(--edge);border-radius:min(var(--r),18px)}.note b{font-weight:700;white-space:nowrap}.note span{color:var(--now)}
+.ax{position:relative;display:flex;justify-content:space-between;height:170px;margin-top:44px}.ax:before{content:"";position:absolute;left:14px;right:30px;top:78px;height:8px;background:linear-gradient(90deg,#f2f5f7,#5b6877)}
+.ax div{position:relative;min-width:80px;text-align:center;white-space:nowrap;font-size:28px;color:var(--mut)}.ax .num{display:block;font-size:46px;line-height:56px;color:#fff}
+.ax i{display:block;width:26px;height:26px;border-radius:50%;margin:13px auto 14px;background:#f2f5f7;border:6px solid var(--bg);outline:4px solid #f2f5f7}
+.ax .a{text-align:left}.ax .a i{margin-left:4px;background:#fff;outline-color:#fff}
+.leg{display:flex;gap:34px;margin-top:26px;font-size:28px}.leg span{display:flex;align-items:center;gap:12px}
+.dg{margin-top:64px}.dh{display:flex;align-items:baseline;gap:22px;margin-bottom:22px}.dh .num{font-size:92px;line-height:1}.dh b{font-size:36px}.dh span{margin-left:auto;font-size:28px;color:var(--mut)}
+.rest{display:grid;gap:8px;color:var(--mut)}.rest b{color:var(--fg);font-weight:700}.rest p b:first-child{margin-right:12px}

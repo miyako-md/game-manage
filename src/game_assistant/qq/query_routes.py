@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from game_assistant.accounts.store import AccountNotFoundError
 from game_assistant.auth.store import CredentialStoreError
 from game_assistant.accounts.models import AccountScope, QueryResult
+from .assets import mode_options
 from .bindings import QqBindingError
 from .commands import DRAW_COMMANDS, DRAW_POOLS, GAME_NAMES, PAGED_COMMANDS, MAX_PAGE, accepts, retired_reply, safe_text
 from .internal_routes import IdentityBody
@@ -56,6 +57,10 @@ class QueryBody(BaseModel):
         elif self.retired is not None or not accepts(self.command,self.game):
             raise ValueError('command_not_available')
         return self
+
+
+# How long a reply waits for pictures while the browser is still starting.
+COLD_PREFETCH_SECONDS=2.5
 
 
 class QqQueryService:
@@ -706,9 +711,13 @@ class QqQueryService:
             remaining=max(0,deadline-time.monotonic())
             prefetch_started=time.monotonic()
             try:
-                refs=[self.asset_cache.register_url(url,artwork=mode=='artwork',portrait=mode=='portrait') for url,mode in shared_view.asset_requests(context['render_snapshot'])] if context.get('render_snapshot') is not None else list(view.asset_refs(context['card']))
+                refs=[self.asset_cache.register_url(url,**mode_options(mode)) for url,mode in shared_view.asset_requests(context['render_snapshot'])] if context.get('render_snapshot') is not None else list(view.asset_refs(context['card']))
                 refs=list(dict.fromkeys(ref for ref in refs if ref))
-                counts=await self.asset_cache.prefetch(refs,budget_seconds=min(5,remaining*0.5))
+                # The redesigned pictures ask for many. When the browser has to start as well, both happen
+                # at once and the wait is shorter: what is still missing follows, and a scene stands in.
+                snapshot=context.get('render_snapshot')
+                opening=refs and snapshot is not None and snapshot['kind'] in shared_view.SHEET_KINDS and hasattr(self.render_queue,'open_page') and self.render_queue.open_page(snapshot)
+                counts=await self.asset_cache.prefetch(refs,budget_seconds=min(COLD_PREFETCH_SECONDS if opening else 5,remaining*0.5))
                 if isinstance(counts,dict):timing.update({'prefetch_'+key:value for key,value in counts.items()})
             except Exception:
                 # Assets may fail independently; resolved in-memory images remain usable.
@@ -779,10 +788,12 @@ def install_qq_query_routes(app, *, app_id, dashboard_url='', urls_approved=Fals
     from pathlib import Path
     cache_directory=Path(settings.cloud_data_root).parent/'qq-public-assets' if settings.cloud_data_root else None
     asset_cache=PublicAssetCache(dns_resolver=settings.qq_asset_dns_resolver,cache_entries=256,cache_bytes=32*1024*1024,prefetch_tasks=192,disk_directory=cache_directory) if settings.qq_images_enabled else None
+    # The official pictures the site keeps (cloud_app installs web_art there); read only.
+    art_directory=Path(settings.cloud_data_root).resolve().parent/'web-art' if settings.cloud_data_root else ''
     from .browser_rendering import BrowserRenderer
     render_queue=RenderQueue(BrowserRenderer(font_path=settings.qq_image_font_path,max_bytes=settings.qq_image_max_bytes,asset_cache=asset_cache,
         enabled=settings.qq_browser_render_enabled,dist_path=settings.qq_browser_render_dist_path,
-        executable_path=settings.qq_browser_render_executable_path,template='a')) if settings.qq_images_enabled else None
+        executable_path=settings.qq_browser_render_executable_path,template='a',art_directory=art_directory)) if settings.qq_images_enabled else None
     # The same guide service instances the website uses; absent when cloud accounts are disabled.
     from .guides import GuideSources
     wuwa,nte=getattr(app.state,'wuwa_guide_updates',None),getattr(app.state,'nte_guides',None)

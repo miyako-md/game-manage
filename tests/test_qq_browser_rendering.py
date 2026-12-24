@@ -20,8 +20,8 @@ SCOPE=AccountScope('fixture-user','fixture-account','fixture-role')
 
 
 @pytest.mark.parametrize('platform,expected',[
-    ('linux',{'headless':True,'executable_path':'fixture-chromium','chromium_sandbox':True}),
-    ('win32',{'headless':True,'executable_path':'fixture-chromium'}),
+    ('linux',{'headless':True,'args':['--disable-gpu'],'executable_path':'fixture-chromium','chromium_sandbox':True}),
+    ('win32',{'headless':True,'args':['--disable-gpu'],'executable_path':'fixture-chromium'}),
 ])
 async def test_launch_enables_linux_chromium_sandbox_and_preserves_windows_options(monkeypatch,platform,expected):
     from types import SimpleNamespace
@@ -57,7 +57,7 @@ async def test_linux_sandbox_launch_failure_does_not_retry_without_sandbox(monke
     try:
         with pytest.raises(RenderingUnavailable,match='^qq_browser_runtime_unavailable$'):
             await renderer._start()
-        launch.assert_awaited_once_with(headless=True,chromium_sandbox=True)
+        launch.assert_awaited_once_with(headless=True,args=['--disable-gpu'],chromium_sandbox=True)
         assert renderer._browser is None
     finally:await renderer.aclose()
     runtime.stop.assert_awaited_once()
