@@ -3,17 +3,25 @@
 Account scopes/authorization versions remain solely in the renderer envelope.
 No raw cached account payload, credentials, source HTML, or user paths reach DOM.
 """
-from .assets import safe_public_url
+from .assets import safe_event_url,safe_public_url
 from .commands import GAME_NAMES, mask_links
 from .browser_rendering import validate_snapshot
 from .rendering import RenderingUnavailable
 from dataclasses import replace
+from datetime import datetime
 import re
 import unicodedata
 from urllib.parse import urlsplit,unquote,parse_qs
 
 CALENDAR = frozenset('name category start_at end_at start_date end_date start_precision end_precision end_estimated end_basis start_text end_text time_text source_name source_title source_post_id source_url source_stale fetched_at version version_metadata phase phases cross_version'.split())
 CALENDAR |= frozenset('image_urls image_url banner source article_id version_id permanent start_estimated start_basis start_date_precision start_source date_source post_id title url published_at'.split())
+# Only the calendar itself carries these: the older event panels keep the fields they had.
+CALENDAR_SHEET = CALENDAR | {'own_images','aliases'}
+# Kinds drawn by the redesigned page (render-b.html); the others use render-a.html. Taking a kind out
+# of this set brings its former picture back.
+SHEET_KINDS = frozenset(('calendar',))
+# The page and the cache need a bounded number of pictures per event, like sources/event_pictures.py.
+MAX_OWN_IMAGES = 3
 VERSION = frozenset('image_urls image_url banner version_id source source_url source_post_id article_id id game server status start_at end_at start_date end_date start_precision end_precision start_text end_text fetched_at source_stale coverage diagnostics sources start_source end_source post_id title url source_name published_at'.split())
 ROLE = frozenset('schema_version entries id name role_id role_name role_icon_url level breach chain star_level attribute weapon_type_name is_main_role quality element awaken_level mix_level affinity_exp icon_url weapon properties skills city_skills value attributes equipment slot quality_name role role_skin skin_name skin_icon active_branch_id role_attribute_list attribute_name attribute_value weapon_data weapon_icon weapon_name weapon_star_level weapon_effect_name effect_description reson_level main_prop_list skill_list skill active_branch skill_branches type description chain_list unlocked order phantom_data cost equip_phantom_list phantom_prop skill_description quality main_props sub_props fetter_detail first_description second_description triple_description num equip_phantom_attribute_list equip_phantom_add_prop_list is_addition chain_unlock_num total_skill_level'.split())
 ROLE |= frozenset('group_type awaken_effects suit description_two description_four conditions activation_count core pie main_properties area substats_complete breakthrough_level buff_name buff_description lbd items title desc assessment score status reason model_version weight_version source formula contributions'.split())
@@ -217,6 +225,14 @@ def filtered_events_snapshot(snapshots,command,now,page=1):
     return game_snapshot(panels,now,page,title='进行中的活动' if command=='events' else f'近期活动 · 未来 {RECENT_HOURS} 小时',command='活动' if command=='events' else '近期活动')
 
 
+def own_image(value):
+    """An event's own picture: an official address, its publisher's cut, or a name from web_art.json."""
+    if isinstance(value,str) and (found:=re.fullmatch(r'/api/art/([a-z0-9_-]{1,80})\.webp',value)):
+        from game_assistant.web_art import NAMES
+        return value if found[1] in NAMES else None
+    return safe_event_url(value)
+
+
 def project(value, allowed, *, depth=0):
     if depth>14:return None
     if isinstance(value,dict):
@@ -225,6 +241,8 @@ def project(value, allowed, *, depth=0):
             if key not in allowed:continue
             if key in ('image_urls','images') and isinstance(child,list):
                 out[key]=[url for item in child if (url:=safe_public_url(item))]
+            elif key=='own_images' and isinstance(child,list):
+                out[key]=[url for item in child if (url:=own_image(item))][:MAX_OWN_IMAGES]
             elif key=='banner':out[key]=safe_public_url(child)
             elif key.endswith(('_url','_icon')) or key=='icon_url':
                 out[key]=safe_public_url(child)
@@ -349,7 +367,7 @@ def calendar_snapshot(snapshots,now,page=1):
     games=[];output={}
     for game,row in snapshots.items():
         games.append({'game_id':game,'display_name':GAME_NAMES[game]})
-        data=metadata(row,project(row.payload,CALENDAR))
+        data=metadata(row,project(row.payload,CALENDAR_SHEET))
         version=getattr(row,'version_metadata',None)
         if version is not None:data['version_metadata']=project(version,VERSION)
         output[game]={'events':data}
@@ -387,13 +405,35 @@ def gacha_snapshot(game,row,now,page=1,*,ledger=None):
     return None
 
 
-def asset_requests(node):
+def _calendar_requests(node):
+    """One event's own pictures, else those of its notice. A picture that several events carry is the
+    cover of a version: it says nothing about one of them, so the page shows a scene instead."""
+    now=datetime.fromisoformat(node['as_of'])
+    for games in node['display_data']['snapshots'].values():
+        rows=[row for row in games['events']['payload'] or [] if isinstance(row,dict)] if isinstance(games['events']['payload'],list) else []
+        names={}
+        for row in rows:
+            for url in row.get('image_urls') or []:names.setdefault(url,set()).add(row.get('name'))
+        for row in rows:
+            try:ended=bool(row.get('end_at')) and datetime.fromisoformat(row['end_at'])<=now
+            except (TypeError,ValueError):ended=False
+            if ended:continue
+            own=row.get('own_images') or []
+            for url in own or [url for url in row.get('image_urls') or [] if len(names[url])==1][:1]:
+                if (safe:=safe_event_url(url)):yield safe,'event'
+
+
+def asset_requests(node, *, sheets=True):
     """Safe URL/mode pairs for mounted image fields and reviewed catalog fallbacks.
 
     Only the whitelisted display projection is inspected. Catalog matches use
     public entity names/IDs and the NTE frontend's reviewed name normalization,
     never account IDs, fuzzy titles or URL guesses.
     """
+    if sheets and isinstance(node,dict) and node.get('kind') in SHEET_KINDS:
+        # One request per address: the kinds of the redesigned page know what they show.
+        yield from dict.fromkeys(_calendar_requests(node))
+        return
     from .public_asset_catalog import CATALOG
     seen=set()
     portraits=set(CATALOG['games'].get('endfield',{}).get('portrait',{}).values())
@@ -527,6 +567,7 @@ def asset_requests(node):
             ids=role_ids
             if current_mode!='artwork':yield from catalogs(value,current,ids,include_portrait)
             for key,child in value.items():
+                if key=='own_images':continue
                 yield from visit(child,current,'artwork' if key in ('cover_url','banner') else current_mode,ids,
                                  include_portrait=current=='endfield' and key=='operator_detail')
         elif isinstance(value,list):

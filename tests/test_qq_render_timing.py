@@ -31,7 +31,7 @@ class Page:
 def renderer_with(tmp_path, ready):
     dist = tmp_path / 'dist'
     dist.mkdir(exist_ok=True)
-    for name in ('render.html', 'render-a.html'):
+    for name in ('render.html', 'render-a.html', 'render-b.html'):
         (dist / name).write_text('<!doctype html>', encoding='utf-8')
     renderer = BrowserRenderer(template='a', dist_path=str(dist))
     recycled = []

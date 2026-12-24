@@ -4,6 +4,7 @@ The fixed numeric HTTPS endpoint avoids the system resolver's FakeIP answers.
 Its certificate is verified normally. This never falls back from unsafe system
 DNS and never accepts a caller-supplied resolver endpoint or account hostname.
 """
+from functools import lru_cache
 import ipaddress
 import json
 import re
@@ -76,6 +77,12 @@ def _addresses(raw, hostname):
             for address in dict.fromkeys(address for _, address in records)]
 
 
+@lru_cache(maxsize=1)
+def _tls():
+    """The context httpx would make for each client; loading the certificates takes longest."""
+    return httpx.create_ssl_context(trust_env=False)
+
+
 async def cloudflare_addresses(hostname, *, allowed_hosts):
     if hostname not in allowed_hosts:
         raise ValueError('qq_asset_dns_invalid')
@@ -83,7 +90,7 @@ async def cloudflare_addresses(hostname, *, allowed_hosts):
     # Numeric bootstrap has a normally verified IP certificate; proxies, cookies,
     # redirects, caller headers and compressed responses are never used.
     try:
-        async with httpx.AsyncClient(trust_env=False, follow_redirects=False, timeout=5) as client:
+        async with httpx.AsyncClient(verify=_tls(), trust_env=False, follow_redirects=False, timeout=5) as client:
             async with client.stream('GET', _ENDPOINT, params={'name': hostname, 'type': 'A'},
                     headers={'Accept': 'application/dns-json', 'Accept-Encoding': 'identity'}) as response:
                 if (response.status_code != 200

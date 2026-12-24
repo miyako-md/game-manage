@@ -221,6 +221,7 @@ jobs:
         run: >-
           .venv/bin/python -m pytest
           tests/test_qq_browser_rendering.py
+          tests/test_qq_sheet_rendering.py
           tests/test_qq_complete_parity.py
           tests/test_qq_nte_role_rendering.py
           tests/test_qq_endfield_shared_rendering.py

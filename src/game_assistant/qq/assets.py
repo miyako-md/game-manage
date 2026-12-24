@@ -12,6 +12,7 @@ import asyncio
 import base64
 from collections import OrderedDict
 from contextlib import contextmanager
+from functools import lru_cache
 import hashlib
 import ipaddress
 from itertools import islice
@@ -46,6 +47,9 @@ MAX_PORTRAIT_EDGE = 512
 MAX_PORTRAIT_BYTES = 512 * 512 * 4 + 4096
 MAX_ARTWORK_EDGE = 1080
 MAX_ARTWORK_BYTES = MAX_ARTWORK_EDGE * MAX_ARTWORK_EDGE * 4 + 4096
+# The redesigned pictures show an event at most 490 pixels wide.
+MAX_EVENT_EDGE = 640
+MAX_EVENT_BYTES = MAX_EVENT_EDGE * MAX_EVENT_EDGE * 4 + 4096
 # A reviewed calendar crop waits for one source image of up to 6 MiB; only the
 # deferred refetch (never a reply's own budget) can use this longer bound.
 CROP_SOURCE_TIMEOUT = 15
@@ -58,6 +62,16 @@ DETERMINISTIC_FAILURES = frozenset(('qq_asset_http_not_found', 'qq_asset_content
 
 # These decide what the body is, so a second one is refused. Caches repeat others, such as X-Cache-Lookup.
 SINGLE_HEADERS = frozenset(('content-type', 'content-length', 'content-encoding', 'transfer-encoding'))
+
+# The only two queries an event's own picture may carry: a part cut by the publisher's image service,
+# exactly as sources/event_pictures.py writes it. The hosts are already in ALLOWED_HOSTS.
+OSS_CUT = re.compile(r'x-oss-process=image/crop,x_\d{1,5},y_\d{1,5},w_\d{1,5},h_\d{1,5}(?:/resize,w_1280)?/format,webp')
+COS_CUT = re.compile(r'imageMogr2/cut/\d{1,5}x\d{1,5}x\d{1,5}x\d{1,5}/format/webp')
+EVENT_CUTS = {'prod-alicdn-community.kurobbs.com': OSS_CUT, 'web.hycdn.cn': OSS_CUT, 'bbs-upload.tajiduo.com': COS_CUT}
+# A whole picture is asked for at the size it is kept: the originals reach 3840x2160 and more than 6 MiB.
+# Many banners of 鸣潮 are only published here. Allowed for event pictures alone, never in ALLOWED_HOSTS.
+EVENT_ONLY_HOST = 'i0.hdslb.com'
+EVENT_SMALLER = {OSS_CUT: 'x-oss-process=image/resize,w_640/format,webp', COS_CUT: 'imageMogr2/thumbnail/640x/format/webp'}
 
 
 def safe_public_url(value, *, hosts=ALLOWED_HOSTS):
@@ -83,6 +97,62 @@ def safe_public_url(value, *, hosts=ALLOWED_HOSTS):
         return safe
     except (ValueError, UnicodeError):
         return None
+
+
+def safe_event_url(value):
+    """safe_public_url, plus the publisher's own cut of a picture (EVENT_CUTS) and originals on EVENT_ONLY_HOST."""
+    if not isinstance(value, str) or '?' not in value:
+        safe = safe_public_url(value)
+        if safe is None:
+            safe = safe_public_url(value, hosts=frozenset((EVENT_ONLY_HOST,)))
+            # An address that already asks for a size or format carries an @.
+            if safe and (not urlsplit(safe).path.startswith('/bfs/') or '@' in safe):
+                return None
+        return safe
+    address, _, query = value.partition('?')
+    safe = safe_public_url(address)
+    if safe is None or len(value) > 1024:
+        return None
+    allowed = EVENT_CUTS.get(urlsplit(safe).hostname)
+    return f'{safe}?{query}' if allowed and allowed.fullmatch(query) else None
+
+
+def mode_options(mode):
+    """Keyword arguments of the cache for a render_snapshot.asset_requests mode."""
+    return {'artwork': mode == 'artwork', 'portrait': mode == 'portrait', **({'event': True} if mode == 'event' else {})}
+
+
+def _prefix(artwork, portrait, event):
+    return 'event-v1:' if event else 'artwork-v1:' if artwork else 'portrait-v1:' if portrait else ''
+
+
+def sanitize_event_image(raw):
+    """An event picture as a static PNG of at most 640 pixels, with the same source limits as artwork."""
+    if not isinstance(raw, bytes) or not 1 <= len(raw) <= MAX_ARTWORK_DOWNLOAD_BYTES:
+        raise ValueError('qq_asset_size_limit')
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', Image.DecompressionBombWarning)
+            with Image.open(BytesIO(raw), formats=('JPEG', 'PNG', 'WEBP')) as source:
+                if (source.width <= 0 or source.height <= 0
+                        or source.width * source.height > MAX_ARTWORK_SOURCE_PIXELS
+                        or getattr(source, 'n_frames', 1) != 1):
+                    raise ValueError('qq_asset_pixels_or_animation')
+                # Before loading: a JPEG is then decoded near the final size, not at 3840x2160.
+                source.thumbnail((MAX_EVENT_EDGE, MAX_EVENT_EDGE), Image.Resampling.LANCZOS)
+                mode = 'RGBA' if 'A' in source.getbands() or 'transparency' in source.info else 'RGB'
+                # Fresh image drops EXIF, text chunks, ICC profiles and other metadata.
+                result = Image.new(mode, source.size)
+                result.paste(source.convert(mode))
+                output = BytesIO()
+                result.save(output, 'PNG')
+                png = output.getvalue()
+                if len(png) > MAX_EVENT_BYTES:
+                    raise ValueError('qq_asset_sanitized_size_limit')
+                return png
+    except (OSError, UnidentifiedImageError, Image.DecompressionBombWarning,
+            Image.DecompressionBombError, SyntaxError) as error:
+        raise ValueError('qq_asset_invalid_image') from error
 
 
 def sanitize_image(raw, *, portrait=False, artwork=False):
@@ -159,8 +229,14 @@ async def _read_body(reader, headers, *, artwork=False):
             raise ValueError('qq_asset_size_limit')
 
 
-async def _download(value, *, timeout_seconds=3, dns_resolver='system', artwork=False, timeout_cap=5, hosts=ALLOWED_HOSTS):
-    url = safe_public_url(value, hosts=hosts)
+@lru_cache(maxsize=1)
+def _tls():
+    """One verifying context for all pictures: loading the certificates again for each held up the reply."""
+    return ssl.create_default_context()
+
+
+async def _download(value, *, timeout_seconds=3, dns_resolver='system', artwork=False, timeout_cap=5, hosts=ALLOWED_HOSTS, event=False):
+    url = safe_event_url(value) if event else safe_public_url(value, hosts=hosts)
     if not url:
         raise ValueError('qq_asset_invalid_url')
     if urlsplit(url).hostname == CROP_HOST:
@@ -169,6 +245,12 @@ async def _download(value, *, timeout_seconds=3, dns_resolver='system', artwork=
     if dns_resolver not in ('system', 'cloudflare'):
         raise ValueError('qq_asset_dns_resolver_invalid')
     target = urlsplit(url)
+    query = target.query or (EVENT_SMALLER.get(EVENT_CUTS.get(target.hostname), '') if event else '')
+    path = target.path
+    if event:
+        hosts = hosts | {EVENT_ONLY_HOST}
+        if target.hostname == EVENT_ONLY_HOST:
+            path += '@640w.webp'
     writer = None
     # timeout spans DNS, TLS, headers and entire body, including slow streaming.
     async with asyncio.timeout(max(.001, min(timeout_seconds, timeout_cap, CROP_SOURCE_TIMEOUT))):
@@ -192,12 +274,12 @@ async def _download(value, *, timeout_seconds=3, dns_resolver='system', artwork=
                 raise ValueError('qq_asset_dns_private')
             if (family, str(ip)) not in pinned:
                 pinned.append((family, str(ip)))
-        context = ssl.create_default_context()
+        context = _tls()
         try:
             family, ip = pinned[0]
             reader, writer = await asyncio.open_connection(ip, 443, family=family,
                 ssl=context, server_hostname=target.hostname, limit=16384)
-            request = (f'GET {target.path} HTTP/1.1\r\nHost: {target.hostname}\r\n'
+            request = (f'GET {path}{"?" + query if query else ""} HTTP/1.1\r\nHost: {target.hostname}\r\n'
                        'User-Agent: game-manage-public-icons/1\r\n'
                        'Accept: image/png,image/jpeg,image/webp\r\n'
                        'Accept-Encoding: identity\r\nConnection: close\r\n\r\n')
@@ -226,7 +308,7 @@ async def _download(value, *, timeout_seconds=3, dns_resolver='system', artwork=
             if headers.get('content-type', '').split(';')[0].strip().lower() not in (
                     'image/png', 'image/jpeg', 'image/webp'):
                 raise ValueError('qq_asset_content_type')
-            return await _read_body(reader, headers, artwork=artwork)
+            return await _read_body(reader, headers, artwork=artwork or event)
         finally:
             if writer is not None:
                 writer.close()
@@ -264,17 +346,18 @@ class PublicAssetCache:
         self._portrait_sources = frozenset(CATALOG['games'].get('endfield', {}).get('portrait', {}).values())
         self._portrait_refs = set()
         self._artwork_refs = set()
+        self._event_refs = set()
         self._disk=None
         if disk_directory is not None:
             from .public_png_cache import PublicPngCache
             try:self._disk=PublicPngCache(disk_directory)
             except OSError:pass
 
-    def register_url(self, url, *, portrait=False, artwork=False):
-        safe = safe_public_url(url)
-        if not safe or portrait and artwork or (portrait and safe not in self._portrait_sources):
+    def register_url(self, url, *, portrait=False, artwork=False, event=False):
+        safe = safe_event_url(url) if event else safe_public_url(url)
+        if not safe or portrait + artwork + event > 1 or (portrait and safe not in self._portrait_sources):
             return None
-        ref = 'qqasset_' + hashlib.sha256((('artwork-v1:' if artwork else 'portrait-v1:' if portrait else '') + safe).encode('ascii')).hexdigest()
+        ref = 'qqasset_' + hashlib.sha256((_prefix(artwork, portrait, event) + safe).encode('ascii')).hexdigest()
         with self._lock:
             if ref in self._sources:
                 self._sources.move_to_end(ref)
@@ -286,11 +369,14 @@ class PublicAssetCache:
                 del self._sources[victim]
                 self._portrait_refs.discard(victim)
                 self._artwork_refs.discard(victim)
+                self._event_refs.discard(victim)
             self._sources[ref] = safe
             if portrait:
                 self._portrait_refs.add(ref)
             if artwork:
                 self._artwork_refs.add(ref)
+            if event:
+                self._event_refs.add(ref)
         return ref
 
     def ref_for(self, game, kind, id_or_name):
@@ -348,18 +434,16 @@ class PublicAssetCache:
             self._cache.move_to_end(ref)
             return item[1]
 
-    def get_url_png(self, url, *, artwork=False, portrait=False):
+    def get_url_png(self, url, *, artwork=False, portrait=False, event=False):
         """Read an already sanitized mode-specific image; never start a fetch."""
-        safe=safe_public_url(url)
-        if not safe or artwork and portrait:return None
-        prefix='artwork-v1:' if artwork else 'portrait-v1:' if portrait else ''
-        return self.get_png('qqasset_'+hashlib.sha256((prefix+safe).encode('ascii')).hexdigest())
+        safe=safe_event_url(url) if event else safe_public_url(url)
+        if not safe or artwork+portrait+event>1:return None
+        return self.get_png('qqasset_'+hashlib.sha256((_prefix(artwork,portrait,event)+safe).encode('ascii')).hexdigest())
 
-    def url_fingerprint(self, url, *, artwork=False, portrait=False):
-        safe=safe_public_url(url)
-        if not safe or artwork and portrait:return 'missing'
-        prefix='artwork-v1:' if artwork else 'portrait-v1:' if portrait else ''
-        return self.fingerprint('qqasset_'+hashlib.sha256((prefix+safe).encode('ascii')).hexdigest())
+    def url_fingerprint(self, url, *, artwork=False, portrait=False, event=False):
+        safe=safe_event_url(url) if event else safe_public_url(url)
+        if not safe or artwork+portrait+event>1:return 'missing'
+        return self.fingerprint('qqasset_'+hashlib.sha256((_prefix(artwork,portrait,event)+safe).encode('ascii')).hexdigest())
 
     def get_image(self, ref):
         png = self.get_png(ref)
@@ -397,13 +481,16 @@ class PublicAssetCache:
                 crop = CALENDAR_ART.lookup(self._sources[ref])
                 if crop is not None:
                     return await self._fetch_crop(ref, crop[0], remaining, options, deferred=deferred)
+                event = ref in self._event_refs
                 if ref in self._artwork_refs:options['artwork']=True
-                request_timeout=self.artwork_request_timeout if ref in self._artwork_refs else self.request_timeout
+                if event:options['event']=True
+                request_timeout=self.artwork_request_timeout if ref in self._artwork_refs or event else self.request_timeout
                 raw = await _download(self._sources[ref], timeout_seconds=min(remaining, request_timeout), **options)
                 if deferred:
                     await self._idle.wait()
                 # Decoding and resizing a large picture must not stall the event loop.
-                png = await asyncio.to_thread(sanitize_image, raw, portrait=ref in self._portrait_refs, artwork=ref in self._artwork_refs)
+                png = await (asyncio.to_thread(sanitize_event_image, raw) if event else
+                             asyncio.to_thread(sanitize_image, raw, portrait=ref in self._portrait_refs, artwork=ref in self._artwork_refs))
                 self._store(ref, png)
                 return 'ok'
         except (ValueError, OSError, TimeoutError, UnicodeError, asyncio.IncompleteReadError,
@@ -434,10 +521,12 @@ class PublicAssetCache:
                                   artwork=True, timeout_cap=CROP_SOURCE_TIMEOUT, **options)
             if deferred:
                 await self._idle.wait()
+            event = ref in self._event_refs
             def cut():
-                return {url: sanitize_image(png, artwork=True) for url, png in crop_tiles(raw, source).items()}
+                return {url: sanitize_event_image(png) if event else sanitize_image(png, artwork=True)
+                        for url, png in crop_tiles(raw, source).items()}
             for url, png in (await asyncio.to_thread(cut)).items():
-                key = 'qqasset_' + hashlib.sha256(('artwork-v1:' + url).encode('ascii')).hexdigest()
+                key = 'qqasset_' + hashlib.sha256((_prefix(not event, False, event) + url).encode('ascii')).hexdigest()
                 # Crops no current image asked for go to the disk tier only, so they
                 # cannot evict mounted icons from the memory LRU.
                 if key == ref or key in self._sources:

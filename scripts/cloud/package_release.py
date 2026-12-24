@@ -21,6 +21,10 @@ import uuid
 import zipfile
 
 
+# The pages the QQ pictures are drawn on. They hold no site and carry no cloud mark.
+RENDER_PAGES = ('render.html', 'render-a.html', 'render-b.html')
+
+
 class PackageError(ValueError):
     pass
 
@@ -185,9 +189,9 @@ def package(repo, commit, output_root, work_root, npm):
     run('npm-ci', [npm_path, 'ci'], cwd=source / 'frontend')
     run('cloud-frontend', [sys.executable, 'scripts/cloud/build_frontend.py', '--frontend', 'frontend'])
     dist = source / 'frontend/dist'
-    # Both QQ image pages, and every site page marked for cloud hosting (see build_frontend.py).
-    site_pages = [path for path in dist.glob('*.html') if path.name not in ('render.html', 'render-a.html')]
-    if (any(not (dist / name).is_file() for name in ('render.html', 'render-a.html', 'index.html', 'next.html'))
+    # The QQ image pages, and every site page marked for cloud hosting (see build_frontend.py).
+    site_pages = [path for path in dist.glob('*.html') if path.name not in RENDER_PAGES]
+    if (any(not (dist / name).is_file() for name in (*RENDER_PAGES, 'index.html', 'next.html'))
             or any('data-service-mode="cloud"' not in path.read_text(encoding='utf-8') for path in site_pages)):
         raise PackageError('cloud_render_entry_required')
     # Use the existing static validator with the caller's application environment.

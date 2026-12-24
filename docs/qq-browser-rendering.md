@@ -7,7 +7,8 @@ pixel limits specified by QQ.
 
 QQ images retain the website's authorized Vue display data, game colors and
 rounded surfaces. The selected A layout uses 960–1080-pixel single long images.
-Calendar images reuse the dashboard's illustrated timeline, showing exactly 14
+Calendar images now use the [redesigned page](#redesigned-page). The former
+calendar layout reuses the dashboard's illustrated timeline, showing exactly 14
 Beijing dates starting two days before today. Activities continuing beyond the
 window retain boundary arrows; dates before the window are omitted. Role, gacha and game reports adapt the shared
 content components. Body text uses 26–30 pixels and secondary text at least 22
@@ -19,6 +20,52 @@ build` in `frontend`. The selected screenshot entry is `dist/render-a.html`;
 public screenshot service and does not grant anonymous API access. Existing
 cloud static validation accepts its HTML/JS/CSS files. Source maps, credentials,
 account profiles and private database files must never be placed in `dist`.
+
+## Redesigned page
+
+`dist/render-b.html` (`frontend/src/qq-sheet/`) draws the kinds in
+`render_snapshot.SHEET_KINDS`, so far only `calendar`; `render-a.html` draws the
+rest. Taking a kind out of that set brings its former picture back. One page is
+open at a time: a switch closes the other page's context first. Warm-up opens
+the redesigned page. Its styles share nothing with the website or `qq-image/`.
+
+All readiness checks of the A page apply, and no text may be smaller than 26
+pixels. Noto Sans SC (400/700/900) and Barlow Condensed (600/700) are packed as
+woff2 files. A font that fails to load fails the render. The configured server
+font is used only for characters the packed files lack.
+
+| Picture | Source |
+| --- | --- |
+| Scenes and characters | `web-art/` beside the data folder, read from disk by names in `web_art.json`. Links, other names and downloads are refused. Behind an event they are reduced to 640 pixels |
+| Event | `own_images`, else an `image_urls` entry no other event shares, else the website's stand-in scene. Two events use one scene only when the scenes run out |
+
+Event pictures are the cache mode `event`: at most 640 pixels, with references,
+fingerprints and files apart from the other modes. The shared host list is
+unchanged. Only this mode also accepts originals under `https://i0.hdslb.com/bfs/`,
+where many banners are published, with the same address, TLS, redirect, byte and
+pixel checks. Only this mode accepts a query,
+and only the publisher cuts written by `sources/event_pictures.py`. Whole
+pictures are requested from the same image services at 640 pixels wide.
+
+Pictures are JPEG 4:2:0 at quality 82, 78 or 74, whichever first fits the byte
+limit; a capture below 400 KB stays lossless PNG.
+
+`python scripts/qq_samples.py --out DIR` draws samples from invented data through
+the real service and renderer (`--events`, `--now`, `--art`). Set
+`QQ_RENDER_TEST_EXECUTABLE` and `QQ_RENDER_TEST_FONT` first.
+
+When the browser has to start for one of these pictures, the page opens while the
+event pictures are fetched, and the reply waits at most 2.5 seconds for them
+instead of five. The renderer owns the opening: a reply that runs out of time
+leaves it running and the next one joins it. Chromium starts with
+`--disable-gpu` for both pages, because the first capture otherwise often waited
+over a second. This was measured with Edge on Windows, not on the server.
+
+The updater does not carry this page's files over from the previous release: only
+the service opens the page, from its own release, and its fonts alone are over
+300 files, above the updater's limit of 512 together with the site's.
+
+## Runtime
 
 Install the explicitly optional Python extra (`uv sync --extra qq-render`) during
 deployment preparation. The locked runtime is Playwright 1.58.0. Install its

@@ -85,7 +85,7 @@ async def test_real_a_calendar_one_image_cached_and_account_context_disposed():
         image=await renderer.render_summary_async(scope,value,budget_seconds=10)
         assert image.page==image.total_pages==1
         assert Image.open(BytesIO(image)).size[0]<=1080
-        assert renderer.last_state['layout_issues']==0 and not renderer.last_state['missing_assets']
+        assert renderer.last_state['layout_issues']==0 and renderer.last_state['missing_assets']==['scene-nte']  # this renderer has no web-art folder
         assert await renderer._a_page.locator('#app').inner_text()==''
         assert await renderer.render_summary_async(scope,value,budget_seconds=10) is image
         other=AccountScope('fixture-b','account-b','role-b')

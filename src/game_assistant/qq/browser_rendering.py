@@ -3,6 +3,7 @@
 Browser and font installation are deployment prerequisites, never runtime downloads.
 """
 import asyncio
+from collections import OrderedDict
 from io import BytesIO
 import hashlib
 import json
@@ -17,9 +18,9 @@ from urllib.parse import urlsplit, unquote
 
 from PIL import Image
 
-from .assets import safe_public_url
+from .assets import mode_options,safe_public_url
 from .rendering import SummaryRenderer, RenderingUnavailable, RenderingPageUnavailable, RenderedImage
-from .a_rendering import AImageRenderer
+from .a_rendering import AImageRenderer, SHEET_PAGE
 
 ORIGIN = 'https://render.invalid'
 KINDS = frozenset(('calendar', 'wuwa_role', 'nte_role', 'wuwa_gacha', 'nte_gacha','game_snapshot','notice','guide'))
@@ -77,7 +78,7 @@ def validate_snapshot(value):
     expected = {'calendar':{'games','snapshots'},'wuwa_role':{'detail','fetched_at'},'nte_role':{'snapshot'},'wuwa_gacha':{'archive'},'nte_gacha':{'snapshot','ledger','roles'},'game_snapshot':{'panels','notices'},'notice':{'title','sections','notices'},'guide':{'guide'}}
     if set(value['display_data']) != expected[value['kind']]: raise RenderingUnavailable('qq_browser_invalid_snapshot')
     count = 0
-    from .render_snapshot import CALENDAR, VERSION, ROLE, GACHA, DISPLAY_FIELDS, PANEL_CAPS, PROVIDERS, panel_payload
+    from .render_snapshot import CALENDAR_SHEET, VERSION, ROLE, GACHA, DISPLAY_FIELDS, PANEL_CAPS, PROVIDERS, panel_payload
     def strings(values):
         if not isinstance(values,list) or any(not isinstance(item,str) for item in values):raise RenderingUnavailable('qq_browser_invalid_snapshot')
     if value['kind'] in ('notice','game_snapshot'):strings(value['display_data']['notices'])
@@ -117,7 +118,7 @@ def validate_snapshot(value):
         if not isinstance(freshness,dict) or set(freshness)!={'mark','lines'} or freshness['mark'] is not None and (not isinstance(freshness['mark'],str) or len(freshness['mark'])>32):raise RenderingUnavailable('qq_browser_invalid_snapshot')
         strings(freshness['lines'])
         if len(freshness['lines'])>4 or any(len(line)>120 for line in freshness['lines']):raise RenderingUnavailable('qq_browser_data_limit')
-    display_keys=CALENDAR|VERSION|ROLE|GACHA|DISPLAY_FIELDS|guide_fields|frozenset('games snapshots game_id display_name events payload fetched_at state complete stale detail snapshot archive ledger roles wuthering_waves nte endfield all 0 1 2 3 4 5 6 S A B unknown panels game provider capability notices sections items 轻波级 巨浪级 怒涛级 海啸级'.split())
+    display_keys=CALENDAR_SHEET|VERSION|ROLE|GACHA|DISPLAY_FIELDS|guide_fields|frozenset('games snapshots game_id display_name events payload fetched_at state complete stale detail snapshot archive ledger roles wuthering_waves nte endfield all 0 1 2 3 4 5 6 S A B unknown panels game provider capability notices sections items 轻波级 巨浪级 怒涛级 海啸级'.split())
     def inspect(node, depth=0):
         nonlocal count
         count += 1
@@ -142,7 +143,7 @@ def validate_snapshot(value):
 
 
 class BrowserRenderer(AImageRenderer,SummaryRenderer):
-    def __init__(self, *, dist_path='', executable_path='', enabled=True, template='pages', **kwargs):
+    def __init__(self, *, dist_path='', executable_path='', enabled=True, template='pages', art_directory='', **kwargs):
         super().__init__(**kwargs)
         if template not in ('pages','a'):raise ValueError('qq_template_invalid')
         self.template=template
@@ -157,6 +158,18 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
         self._memo={}
         self._a_context=self._a_page=self._a_session=None
         self._a_build=None;self._a_images={};self._a_forbidden=[]
+        # The page a render needs, and the one that is loaded.
+        self._a_entry=self._a_loaded=None
+        self._opening=None
+        self._a_asset_misses=[]
+        # Scenes already reduced for an event, by file name: every calendar repeats most of them.
+        self._event_art=OrderedDict()
+        # How long a clean-up waits for a browser that is still starting before it stops it.
+        self.opening_seconds=10
+        self.art=None
+        if art_directory:
+            from game_assistant.web_art import WebArt
+            self.art=WebArt(art_directory)
         self._launched_at=None
 
     async def _bounded_close(self, operation):
@@ -172,6 +185,11 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
     async def _recycle(self):
         # Own Playwright driver process only. Killing its browser descendants is
         # a final bounded fault cleanup, never a user's installed browser/profile.
+        opening=self._opening
+        if opening is not None and not opening.done() and opening is not asyncio.current_task():
+            await asyncio.wait({opening},timeout=self.opening_seconds)
+            if not opening.done():
+                opening.cancel();await asyncio.wait({opening},timeout=self.cleanup_seconds)
         runtime,browser=self._playwright,self._browser
         self._playwright=self._browser=None;self._launched_at=None
         self._a_context=self._a_page=self._a_session=None
@@ -246,11 +264,12 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
 
     def _build(self):
         if not (self.dist/'render.html').is_file():raise RenderingUnavailable('qq_browser_build_unavailable')
-        files = [self.dist/'render.html',self.dist/'render-a.html', *sorted((self.dist/'assets').glob('*')),self.dist/'render-font.woff2',self.dist/'render-font.json']
+        files = [self.dist/'render.html',self.dist/'render-a.html',self.dist/'render-b.html', *sorted((self.dist/'assets').glob('*')),self.dist/'render-font.woff2',self.dist/'render-font.json']
         def digest_files():
             digest=hashlib.sha256()
             for path in files:
-                if path.is_file():digest.update(path.name.encode());digest.update(path.read_bytes())
+                # The build names a font after its contents, and there are hundreds of them.
+                if path.is_file():digest.update(path.name.encode());digest.update(str(path.stat().st_size).encode() if path.suffix=='.woff2' and path.parent.name=='assets' else path.read_bytes())
             return digest.hexdigest()
         return self._unchanged('build',files,digest_files)
 
@@ -297,7 +316,9 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
         try:
             from playwright.async_api import async_playwright
             self._playwright=await async_playwright().start()
-            options={'headless':True}
+            # The first capture of a new browser often waited over a second for the separate drawing process.
+            # Drawing in software has no such wait, and a server has no graphics card to lose.
+            options={'headless':True,'args':['--disable-gpu']}
             if sys.platform=='linux':options['chromium_sandbox']=True
             if self.executable_path:options['executable_path']=self.executable_path
             self._browser=await self._playwright.chromium.launch(**options)
@@ -309,8 +330,11 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
         font=Path(self.font_path)
         font_hash=self._unchanged('font_hash',[font],lambda:hashlib.sha256(font.read_bytes()).hexdigest() if font.is_file() else 'missing')
         from .render_snapshot import asset_requests
-        assets=[(url,mode,self.asset_cache.url_fingerprint(url,artwork=mode=='artwork',portrait=mode=='portrait'))
-                for url,mode in asset_requests(result.payload.get('render_snapshot'))] if self.asset_cache is not None else []
+        snapshot=result.payload.get('render_snapshot')
+        assets=[(url,mode,self.asset_cache.url_fingerprint(url,**mode_options(mode)))
+                for url,mode in asset_requests(snapshot,sheets=self.template=='a')] if self.asset_cache is not None else []
+        # A scene that has been downloaded since must replace the stand-in of an earlier picture.
+        if self.template=='a' and snapshot is not None and self._entry(snapshot)==SHEET_PAGE:assets.append(self._kept_art())
         return hashlib.sha256(json.dumps([base,self._build(),font_hash,assets,'shared-vue-v1',self.template]).encode()).hexdigest()
 
     async def render_summary_async(self, scope, result, *, budget_seconds):
@@ -340,7 +364,7 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
                 from .render_snapshot import asset_requests
                 image_modes={}
                 priority={'icon':0,'portrait':1,'artwork':2}
-                for url,mode in asset_requests(snapshot):
+                for url,mode in asset_requests(snapshot,sheets=False):
                     if priority[mode]>=priority.get(image_modes.get(url),-1):image_modes[url]=mode
                 forbidden=[]
                 async def route(request):

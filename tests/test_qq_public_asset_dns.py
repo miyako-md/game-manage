@@ -1,4 +1,5 @@
 """Bounded public-only DoH uses fixed verified HTTPS and has no fallback."""
+import ssl
 import asyncio
 import json
 import socket
@@ -55,6 +56,8 @@ async def test_doh_http_transport_is_fixed_proxyless_and_bounded(monkeypatch,mod
         return httpx.Response(200,headers=headers,stream=httpx.ByteStream(body))
     factory=httpx.AsyncClient
     def client(**kwargs):
+        verify=kwargs.pop('verify')
+        assert verify.verify_mode==ssl.CERT_REQUIRED and verify.check_hostname
         assert kwargs=={'trust_env':False,'follow_redirects':False,'timeout':5}
         return factory(**kwargs,transport=httpx.MockTransport(handler))
     monkeypatch.setattr(dns.httpx,'AsyncClient',client)

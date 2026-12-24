@@ -229,6 +229,26 @@ the HTTP request never starts a second render concurrently.
             fallback('qq_render_deadline')
             return None
 
+    def open_page(self, snapshot, *, timeout=8):
+        """Start opening the page a reply is about to need, while its pictures are still being fetched.
+
+        True when there was something to open. Never beside another render: a queue in use is left alone.
+        The render itself joins the opening, and reports its failure.
+        """
+        needs = getattr(self.renderer, 'needs_opening', None)
+        if needs is None or self.pending or self.lock.locked() or not needs(snapshot):
+            return False
+        async def work():
+            async with self.lock:
+                try:
+                    await asyncio.wait_for(self.renderer.open_for(snapshot), timeout)
+                except Exception:
+                    logger.warning('QQ render page not opened ahead')
+        task = asyncio.create_task(work())
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+        return True
+
     def prewarm(self, *, timeout=20):
         """Start the browser in the background so the first reply skips the cold start.
 

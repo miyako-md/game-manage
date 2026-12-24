@@ -1,7 +1,7 @@
 import {createApp,nextTick} from 'vue'
 import LabRoot from './LabRoot.vue'
 import {configure} from './models.js'
-import {auditLayout} from './layout-audit.js'
+import {auditLayout} from '../layout-audit.js'
 import {sheetSkin} from './sheet-skin.js'
 import '../style.css'
 import '../wuwa.css'

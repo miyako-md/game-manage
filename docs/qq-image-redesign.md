@@ -1,6 +1,6 @@
 # QQ 出图重做：设计决定
 
-状态：2026-12-24，样图已定稿，[实施计划](superpowers/plans/2026-12-24-qq-image-redesign.md)等用户审核。**产品代码一行都没改**，线上仍是[现有出图](qq-browser-rendering.md)。整体进度见 [0.2.0 版本说明](release-0.2.0.md)。
+状态：2026-12-24，样图已定稿，[实施计划](superpowers/plans/2026-12-24-qq-image-redesign.md)已通过审核，正在做第 1 步（日历）。线上还没有变化，仍是[现有出图](qq-browser-rendering.md)。整体进度见 [0.2.0 版本说明](release-0.2.0.md)。
 
 样图用虚构账号数据和真实公开活动数据，在本机浏览器生成，没有接入产品，也没有经 QQ 发送。样图含官方图片，不进仓库。
 
