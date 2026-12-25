@@ -12,16 +12,12 @@ test('source categories separate character and equipment pools and retain unfami
   assert.equal(calendarCategory({category:'实验类型'}).label,'实验类型')
   assert.equal(calendarCategory({name:'武器寻访',category:'实验类型'}).label,'实验类型')
 })
-test('screen grouping retains game identity and each event exactly once; bot images keep the original grouping and order', () => {
+test('screen grouping retains game identity and each event exactly once', () => {
   const events=[{gameId:'nte',gameName:'异环',category:'活动',id:'a'},{gameId:'nte',gameName:'异环',category:'特许寻访',id:'b'},{gameId:'nte',gameName:'异环',category:'武库申领',id:'c'},{gameId:'endfield',gameName:'终末地',category:'活动',id:'d'}]
   const screen=presentationGroups(events)
   assert.deepEqual(screen.map(group=>group.categoryLabel),['寻访与角色','武器与装备','活动与玩法','活动与玩法'])
   assert.deepEqual(screen.flatMap(group=>group.events.map(event=>event.id)).sort(),['a','b','c','d'])
   assert.ok(screen.slice(0,3).every(group=>group.gameId==='nte'&&group.gameName==='异环'))
-  const image=presentationGroups(events,'image')
-  assert.equal(image.length,2)
-  assert.deepEqual(image[0].events,events.slice(0,3))
-  assert.ok(image.every(group=>!group.categoryLabel))
 })
 test('axis emphasis uses only recorded valid boundaries and respects inclusive date-only deadlines', () => {
   const range={start:Date.parse('2026-10-01T00:00:00+08:00'),end:Date.parse('2026-11-01T00:00:00+08:00')}

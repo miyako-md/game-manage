@@ -1,10 +1,7 @@
 <script setup>
 import { value } from '../wuwa-display.js'
-import { gachaItemIcon } from '../wuwa-icons.js'
-import WuwaIcon from './WuwaIcon.vue'
 defineProps({
   rows: { type: Array, default: () => [] },
-  imageMode: { type: Boolean, default: false },
   // Pool id → pool name from the archive summary, so the column reads as a name.
   poolNames: { type: Object, default: () => ({}) },
 })
@@ -42,8 +39,7 @@ const fullTime = (v) =>
           <td :title="fullTime(row.time)">{{ shortTime(row.time) }}</td>
           <td>{{ poolNames[row.pool] || value(row.pool) }}</td>
           <td>
-            <span v-if="imageMode" class="draw-item-image"><WuwaIcon v-if="gachaItemIcon(row)" :src="gachaItemIcon(row)" :name="row.name" /><span>{{ row.name || '名称未知' }}<small v-if="row.resource_type">{{ row.resource_type }}</small></span></span>
-            <template v-else>{{ row.name || '名称未知' }}<small v-if="row.resource_type">{{ row.resource_type }}</small></template>
+            {{ row.name || '名称未知' }}<small v-if="row.resource_type">{{ row.resource_type }}</small>
           </td>
           <td class="num wuwa-rarity">{{ value(row.rarity) }}</td>
           <td class="num">{{ value(row.count) }}</td>
@@ -54,6 +50,4 @@ const fullTime = (v) =>
   </div>
 </template>
 <style scoped>
-.draw-item-image { display:flex; align-items:center; gap:10px; min-width:0; }
-.draw-item-image > span { min-width:0; overflow-wrap:anywhere; }
 </style>

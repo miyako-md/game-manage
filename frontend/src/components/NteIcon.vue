@@ -13,8 +13,6 @@ watch(url,()=>{failed.value=false})
    its ink, so a missing portrait still reads as a deliberate piece of the card. */
 .nte-icon{--size:40px;display:inline-grid;place-items:center;flex-shrink:0;width:var(--size);height:var(--size);overflow:hidden;border-radius:30%;background:var(--game-tone,var(--control-track));vertical-align:middle}
 .nte-icon img{width:100%;height:100%;object-fit:contain}
-/* In a bot image a picture that could not be fetched is swapped for its name, which keeps the ink on the tone. */
-.nte-icon :deep(.render-missing-image){color:var(--game-accent)}
 .icon-fallback{color:var(--game-accent,var(--text));font-size:max(11px,calc(var(--size) * .34));font-weight:600;line-height:1;letter-spacing:-.01em}
 .nte-icon[data-size=small]{--size:28px}
 .nte-icon[data-size=large]{--size:56px}

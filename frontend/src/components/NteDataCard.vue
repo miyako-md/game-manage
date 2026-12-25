@@ -12,7 +12,6 @@ import DonutChart from './DonutChart.vue'
 const props = defineProps({
   snap: { type: Object, default: null },
   capability: { type: String, required: true },
-  imageMode: Boolean,
 })
 
 const titles = { account: '账号概览', stamina: '体力与日常', progress: '成就进度', exploration: '探索进度', record: '社区名片' }
@@ -62,7 +61,7 @@ const medals = computed(() => [
     <div class="cap-title">
       {{ titles[capability] || '异环数据' }}
       <InfoHint v-if="capability === 'stamina' && payload !== null && !legacy" text="体力可能有更新延迟，可在游戏内确认。" />
-      <span v-if="snap?.stale && !imageMode" class="badge badge-stale">数据可能过期</span>
+      <span v-if="snap?.stale" class="badge badge-stale">数据可能过期</span>
       <span v-if="fetchedAt" class="cap-meta">{{ capability === 'stamina' ? '读取于' : '更新于' }} {{ fetchedAt }}</span>
     </div>
 
@@ -74,7 +73,7 @@ const medals = computed(() => [
         <span class="identity-avatar" aria-hidden="true">{{ initial(data.nickname) }}</span>
         <div class="identity-copy">
           <strong>{{ display(data.nickname) }}</strong>
-          <span class="chip-list"><span class="chip">{{ display(data.server_name) }}</span><span v-if="!imageMode" class="chip mono">UID {{ display(data.role_id) }}</span></span>
+          <span class="chip-list"><span class="chip">{{ display(data.server_name) }}</span><span class="chip mono">UID {{ display(data.role_id) }}</span></span>
         </div>
       </div>
       <dl class="kv-grid tiles account-grid">
@@ -157,7 +156,7 @@ const medals = computed(() => [
             </p>
             <p class="chip-list">
               <span class="chip">{{ display(entry.server_name) }}</span>
-              <span v-if="!imageMode" class="chip mono">UID {{ display(entry.role_id) }}</span>
+              <span class="chip mono">UID {{ display(entry.role_id) }}</span>
             </p>
           </div>
           <a v-if="safeUrl(entry.url)" class="ui-button small-button record-link" :href="safeUrl(entry.url)" target="_blank" rel="noopener noreferrer">查看社区名片 ↗</a>

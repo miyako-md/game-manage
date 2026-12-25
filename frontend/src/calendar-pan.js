@@ -22,10 +22,9 @@ export function createCalendarPan(root) {
     if (previous && root.hasPointerCapture?.(previous.id)) root.releasePointerCapture?.(previous.id)
   }
   const reset = () => { release(); clearSuppression() }
-  const available = () => !disposed && !root.closest('.image-mode, .render-image, [data-bot-render], [data-render-image]')
   const down = event => {
     reset()
-    if (!available() || event.pointerType !== 'mouse' || event.button !== 0 || event.isPrimary === false) return
+    if (disposed || event.pointerType !== 'mouse' || event.button !== 0 || event.isPrimary === false) return
     const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement
     if (!target?.closest('.timeline-scroll') || target.closest('input, textarea, select, a, [contenteditable="true"]')) return
     if (root.scrollWidth <= root.clientWidth) return
@@ -33,7 +32,7 @@ export function createCalendarPan(root) {
   }
   const move = event => {
     if (!gesture || event.pointerId !== gesture.id) return
-    if (!available() || event.buttons === 0) { reset(); return }
+    if (disposed || event.buttons === 0) { reset(); return }
     const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y
     if (!gesture.dragging) {
       if (Math.abs(dy) > 6 && Math.abs(dy) >= Math.abs(dx)) { reset(); return }
@@ -77,14 +76,14 @@ export function createCalendarPan(root) {
   return { reset, destroy() { disposed = true; reset(); listeners.forEach(remove => remove()) } }
 }
 
-export function useCalendarPan(rootRef, enabled) {
+export function useCalendarPan(rootRef) {
   let controller = null
   const mount = () => {
     controller?.destroy()
-    controller = enabled() && rootRef.value ? createCalendarPan(rootRef.value) : null
+    controller = rootRef.value ? createCalendarPan(rootRef.value) : null
   }
   onMounted(mount)
-  watch([rootRef, enabled], mount, { flush:'post' })
+  watch(rootRef, mount, { flush:'post' })
   onBeforeUnmount(() => { controller?.destroy(); controller = null })
   return { reset() { controller?.reset() } }
 }

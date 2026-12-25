@@ -106,7 +106,7 @@ onBeforeUnmount(() => { disposed = true; requestId++; sourceController?.abort();
             :reviewed="guide.status === 'reviewed' || !!guide.partial_reviewed_at"
             :checked="guide.reviewed_at || guide.partial_reviewed_at || (guide.status === 'reviewed' ? catalog.reviewed_at : '')"
             :updated="!!(guide.newer_source || source?.summary_changed)" />
-          <details data-render-collapsed><summary>资料详情</summary>
+          <details><summary>资料详情</summary>
           <a v-if="previous && safeGuideUrl(previous.url)" :href="safeGuideUrl(previous.url)" target="_blank" rel="noopener noreferrer">历史来源 · {{ previous.title }} ↗</a><p v-if="guide.reviewed_at">摘要核对于 {{ guide.reviewed_at }}</p>
           <p v-if="source?.summary_changed" class="notice warning" role="status">原帖有更新，文字摘要待复核；以下为此前核对内容，请优先查看最新原图。</p>
           <p v-if="sourceError || source?.error" class="notice warning" role="alert">{{ friendlyDataError(sourceError || source.error) }}</p>

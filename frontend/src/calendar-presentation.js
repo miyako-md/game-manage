@@ -9,10 +9,8 @@ export function calendarCategory(event) {
   return { key:`other:${category}`, label:category || '其他活动', order:3 }
 }
 
-export function presentationGroups(events, mode = 'screen') {
-  const games = groupCalendarEvents(events)
-  if (mode === 'image') return games
-  return games.flatMap(game => {
+export function presentationGroups(events) {
+  return groupCalendarEvents(events).flatMap(game => {
     const buckets = new Map()
     for (const event of game.events) {
       const category = calendarCategory(event)

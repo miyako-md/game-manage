@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { driveCells, driveQuality, driveShape } from './nte-drive-shapes.js'
+import { driveCells, driveShape } from './nte-drive-shapes.js'
 
 const draw = id => driveShape(id)?.map(row => row.map(cell => cell ? '#' : '.').join(''))
 
@@ -18,10 +18,9 @@ test('each of the twelve drive styles draws its own shape with its cell count', 
   assert.deepEqual(draw('cell2_style2_1_purple'), ['#', '#'])
 })
 
-test('a core piece or an unknown style has no shape; the cell count and colour still read from the ID', () => {
+test('a core piece or an unknown style has no shape; the cell count still reads from the ID', () => {
   assert.equal(driveShape('Street_orange'), null)
   assert.equal(driveShape('cell4_style3_1_orange'), null)
   assert.equal(driveCells('cell4_style3_1_orange'), 4)
   assert.equal(driveCells('Street_orange'), null)
-  assert.deepEqual(['cell2_style1_1_Orange', 'x_purple', 'cell3_style1_1_gold', null].map(driveQuality), ['orange', 'purple', null, null])
 })

@@ -100,7 +100,7 @@ export function createCardAvoidance(root) {
     records.forEach(restore)
     sizes?.disconnect()
     const nodes = [...root.querySelectorAll(CARD)].filter(el => !el.parentElement?.closest(CARD)
-      && !el.closest('dialog, .sheet-dialog, .render-image, [hidden]'))
+      && !el.closest('dialog, .sheet-dialog, [hidden]'))
     records = nodes.flatMap(el => {
       const rect = el.getBoundingClientRect()
       if (!rect.width || !rect.height) return []

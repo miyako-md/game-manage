@@ -105,12 +105,9 @@ test('removed controls and destroyed pending clicks release all animation owners
   assert.equal(second.calls.length, 0)
 })
 
-test('image rendering and non-browser renderers never start animations', async t => {
+test('non-browser documents never start animations', () => {
   assert.doesNotThrow(() => installIconMotion(undefined).destroy())
   assert.doesNotThrow(() => installIconMotion({}).destroy())
-  const { win, click, calls, flush } = setup(t)
-  win.__RENDER_STATE__ = { state: 'ready' }
-  click(); await flush(); assert.equal(calls.length, 0)
 })
 
 test('automatic theme feedback rotates only its arrows and keeps the central A upright', async t => {

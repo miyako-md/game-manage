@@ -9,17 +9,15 @@ import { gachaRating, gachaTone, luckTone, officialPullIcon, pullTime } from '..
 import InfoHint from './InfoHint.vue'
 import { nteRewardIcon } from '../nte-icons.js'
 
-const props = defineProps({ snap: { type: Object, default: null }, roles: { type: Array, default: () => [] }, imageMode:{type:Boolean,default:false} })
+const props = defineProps({ snap: { type: Object, default: null }, roles: { type: Array, default: () => [] } })
 const legacy = computed(() => props.snap?.payload && props.snap.payload.schema_version !== 1)
 const pools = computed(() => !legacy.value && Array.isArray(props.snap?.payload?.pools) ? props.snap.payload.pools : [])
 const selected = ref(0), failedImages = reactive(new Set())
 watch(pools, value => { if (!value[selected.value]) selected.value = 0 })
 const current = computed(() => pools.value[selected.value])
-// A pool without a details list (the overview projection drops them) has unknown S records, not zero:
-// images leave its history out and the website says 未提供.
-const historyGroups = computed(() => (props.imageMode ? pools.value : current.value ? [current.value] : [])
-  .map(pool => ({pool,entries:Array.isArray(pool.details) ? pool.details : null}))
-  .filter(group => !props.imageMode || group.entries))
+// A pool without a details list (the overview projection drops them) has unknown S records, not zero: it says 未提供.
+const historyGroups = computed(() => (current.value ? [current.value] : [])
+  .map(pool => ({pool,entries:Array.isArray(pool.details) ? pool.details : null})))
 const known = value => finiteValue(value) !== null && value >= 0
 const show = value => known(value) ? value : '未知'
 const average = value => known(value) ? Number(value.toFixed(1)) : '未知'
@@ -63,7 +61,7 @@ function obtained(value) {
     <template v-else>
       <p v-if="!pools.length" class="empty">暂无卡池统计。</p>
       <div v-else class="pool-overview">
-        <article v-for="(pool, index) in pools" :key="index" class="pool-stat t-item" :style="{ '--i': index }" :class="{ active: !imageMode && selected === index }">
+        <article v-for="(pool, index) in pools" :key="index" class="pool-stat t-item" :style="{ '--i': index }" :class="{ active: selected === index }">
           <h3>{{ pool.name || '未命名卡池' }}</h3>
           <p class="draw-total"><strong>{{ show(pool.total_draws) }}</strong><span>抽</span></p>
           <dl><div><dt>出 S 数量</dt><dd>{{ show(pool.s_count) }}</dd></div><div><dt>S 级平均</dt><dd>{{ average(pool.average) }}</dd></div></dl>
@@ -71,8 +69,8 @@ function obtained(value) {
       </div>
       <section v-for="(group, groupIndex) in historyGroups" :key="groupIndex" class="history-panel" :aria-label="`${group.pool.name || '未命名卡池'}已出 S 明细`">
         <div class="history-bar">
-          <nav v-if="!imageMode" v-glide class="pool-tabs segmented" aria-label="选择抽卡统计卡池"><button v-for="(pool, index) in pools" :key="index" type="button" :aria-pressed="selected === index" @click="selected = index">{{ pool.name || '未命名卡池' }}</button></nav>
-          <h3><template v-if="imageMode">{{ group.pool.name || '未命名卡池' }} · </template>已出 S 记录 <span>{{ group.entries ? `${group.entries.length} 条` : '未提供' }}</span></h3>
+          <nav v-glide class="pool-tabs segmented" aria-label="选择抽卡统计卡池"><button v-for="(pool, index) in pools" :key="index" type="button" :aria-pressed="selected === index" @click="selected = index">{{ pool.name || '未命名卡池' }}</button></nav>
+          <h3>已出 S 记录 <span>{{ group.entries ? `${group.entries.length} 条` : '未提供' }}</span></h3>
           <InfoHint align="end" text="仅展示已抽出的 S 级条目与本次出 S 抽数，不展示当前垫抽。" />
         </div>
         <p v-if="!group.entries" class="empty">该卡池的已出 S 明细未提供。</p>
@@ -132,7 +130,6 @@ function obtained(value) {
 .reward-icon img { width:100%; height:100%; object-fit:cover; }
 .reward-icon > span { color:var(--game-accent); font-size:12px; font-weight:600; }
 /* A picture the bot could not fetch is swapped for its name; keep that readable in the tile. */
-.reward-icon :deep(.render-missing-image) { display:-webkit-box; padding:0 3px; overflow:hidden; color:var(--game-accent); font-size:11px; line-height:1.2; text-align:center; overflow-wrap:anywhere; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .pull-name { min-width:0; overflow:hidden; color:var(--text); font-size:14px; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
 .pull-time { color:var(--text-muted); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .bar-track { position:relative; height:30px; min-width:0; border-radius:var(--radius-control); background:var(--track); }

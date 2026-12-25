@@ -44,7 +44,7 @@ function receiveGuide(value) {
         :published="summary.published ? '最近来源发布于 ' + summary.published : ''"
         :coverage="`${reviewedCount}/5 项已核对`" :updated="!!draft" :reviewed="reviewedCount > 0"
         :checked="guide.reviewedAt || (guide.fetchedAt ? '' : guideUpdatedAt)" />
-      <details class="guide-sources" data-render-collapsed><summary>资料详情</summary><p class="wuwa-meta">{{ guide.reviewedAt ? `资料核查于 ${guide.reviewedAt}` : guide.fetchedAt ? '原帖自动提炼，尚未人工核查' : `资料核查于 ${guideUpdatedAt}` }} · {{ reviewedCount }}/5 项已核对原帖</p><p v-if="guide.extractionNote" class="guide-note">{{ guide.extractionNote }}</p></details>
+      <details class="guide-sources"><summary>资料详情</summary><p class="wuwa-meta">{{ guide.reviewedAt ? `资料核查于 ${guide.reviewedAt}` : guide.fetchedAt ? '原帖自动提炼，尚未人工核查' : `资料核查于 ${guideUpdatedAt}` }} · {{ reviewedCount }}/5 项已核对原帖</p><p v-if="guide.extractionNote" class="guide-note">{{ guide.extractionNote }}</p></details>
       <div class="guide-grid">
         <article v-for="(section, index) in guide.sections" :key="section.key" class="guide-card" :class="{ 'guide-incomplete': section.status !== 'reviewed' }">
           <header>
@@ -53,7 +53,7 @@ function receiveGuide(value) {
           </header>
           <WuwaGuideVisual v-if="section.text" :text="section.text" :section-key="section.key" :character-id="characterId" />
           <p v-else class="guide-advice">暂无培养建议。</p>
-          <details data-render-collapsed><summary>资料详情</summary><p>{{ stateLabel(section.status) }}</p><p v-if="section.note" class="guide-note">{{ section.note }}</p><p v-if="section.locator" class="wuwa-meta guide-locator">出处：{{ section.locator }}</p></details>
+          <details><summary>资料详情</summary><p>{{ stateLabel(section.status) }}</p><p v-if="section.note" class="guide-note">{{ section.note }}</p><p v-if="section.locator" class="wuwa-meta guide-locator">出处：{{ section.locator }}</p></details>
           <footer v-if="sourceFor(section)">
             <span class="guide-version">{{ guideVersion(sourceFor(section)) }}</span>
             <span>{{ sourceFor(section).author }}</span><span v-if="section.locator">{{ section.locator }}</span>
