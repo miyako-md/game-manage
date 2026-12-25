@@ -37,8 +37,6 @@ test('Wuwa roster defaults to newest first, keeps the level sort as an option, a
   choose(root,'排序','newest');await nextTick()
   nodes(root,'input').find(n=>n.props['aria-label']==='搜索角色').props.onInput({target:{value:'今汐'}})
   await nextTick();assert.equal(names(root)[0],'今汐')
-  const image=mount(t,Wuwa,{snap:{payload:roles},imageMode:true})
-  assert.deepEqual(names(image),['心','卡提希娅','今汐','未收录角色'])
 })
 test('public guide search requires click and authorized personal links pass the exact form',async t=>{
   const roles=[{role_id:'1408',name:'漂泊者',attribute:'气动'},{role_id:'unknown',name:'漂泊者',attribute:'湮灭'}], selected=[]

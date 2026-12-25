@@ -16,13 +16,12 @@ import { roleArtwork } from '../game-visuals.js'
 import { skinOf } from '../game-themes.js'
 import { newestFirst } from '../role-order.js'
 import { lazyPage } from '../lazy-page.js'
-// Guides open only on request and never in imageMode, so they stay out of the roster chunk.
+// Guides open only on request, so they stay out of the roster chunk.
 const WuwaGuide = lazyPage(() => import('./WuwaGuide.vue'))
 const WuwaGuideBrowser = lazyPage(() => import('./WuwaGuideBrowser.vue'))
 const props = defineProps({
   snap: { default: null },
   accountKey: { type: String, default: '' },
-  imageMode: { type: Boolean, default: false },
 })
 const search = ref(''),
   attribute = ref(''),
@@ -49,7 +48,7 @@ const historyRequest = useWuwaRequest(() => props.accountKey, () => { observed.v
 watch([browseGuides, detailTab, () => props.accountKey, roles], async () => {
   observed.value = {}
   historyRequest.cancel()
-  if (props.imageMode || !props.accountKey || !(browseGuides.value || detailTab.value==='guide')) return
+  if (!props.accountKey || !(browseGuides.value || detailTab.value==='guide')) return
   try {
     const data = await historyRequest.run('history?kind=role_detail&weapons_only=true')
     if (data?.weapons) observed.value = data.weapons
@@ -93,10 +92,7 @@ const searchMatches = computed(() => new Map(searchCharacters('wuthering_waves',
 const summary = computed(() => rosterSummary(roles.value))
 const attributes = computed(() => attributeSplit(roles.value).map((part, i) => ({ ...part, color: `var(--chart-${i + 1})` })))
 const bands = computed(() => levelBands(roles.value))
-// Rarity as stars: on the website one tag on the picture (5★ filled with the game ink); bot images keep
-// 5★ in the game gold and 4★ in the purple series beside the name (same as the gacha split).
 async function open(role) {
-  if (props.imageMode) return
   selected.value = role
   detail.value = null
   error.value = ''
@@ -121,14 +117,14 @@ function close() {
 }
 </script>
 <template>
-  <section class="wuwa-board" :data-skin="imageMode ? undefined : skinOf('wuthering_waves')">
+  <section class="wuwa-board" :data-skin="skinOf('wuthering_waves')">
     <header class="wuwa-board-head">
       <h2>角色档案</h2>
       <WuwaStatus :snap="snap" />
-      <button v-if="!imageMode" type="button" class="ui-button small-button" :aria-expanded="browseGuides" @click="browseGuides=!browseGuides">公开角色攻略</button>
+      <button type="button" class="ui-button small-button" :aria-expanded="browseGuides" @click="browseGuides=!browseGuides">公开角色攻略</button>
     </header>
     <div v-if="browseGuides" class="wuwa-panel"><WuwaGuideBrowser :roles="guideRoles" @role="open" /></div>
-    <div v-if="!imageMode && roles.length" v-reveal class="wuwa-bento roster-summary">
+    <div v-if="roles.length" v-reveal class="wuwa-bento roster-summary">
       <section class="wuwa-panel span-3 is-hero roster-total">
         <header class="cap-title"><h3>已记录角色</h3></header>
         <p class="roster-count"><b>{{ summary.total }}</b><small>位</small></p>
@@ -156,7 +152,7 @@ function close() {
         <BarChart :items="bands" label="角色等级分布" unit=" 位" :height="112" />
       </section>
     </div>
-    <div v-if="!imageMode" class="toolbar">
+    <div class="toolbar">
       <input
         class="grow"
         type="search"
@@ -197,14 +193,13 @@ function close() {
       >
     </div>
     <div class="wuwa-role-grid">
-      <component :is="imageMode ? 'article' : 'button'"
+      <button
         v-for="(r, index) in filtered"
         :key="r.role_id"
-        :type="imageMode ? undefined : 'button'"
+        type="button"
         class="wuwa-role t-item"
-        :data-render-block="imageMode ? '' : undefined"
         :style="{ '--i': Math.min(index, 11) }"
-        :aria-pressed="imageMode ? undefined : selected?.role_id === r.role_id"
+        :aria-pressed="selected?.role_id === r.role_id"
         @click="open(r)"
       >
         <!-- Mockup .role-card: the picture on the tone with the level as a white tag, then name, rarity and one muted line. -->
@@ -221,7 +216,6 @@ function close() {
             (r.name || '?').slice(0, 1)
           }}</span
           ><span
-            v-if="!imageMode"
             class="role-rarity"
             :data-tier="starCount(r.star_level) >= 5 ? 'top' : undefined"
             role="img"
@@ -230,22 +224,13 @@ function close() {
           ><span class="wuwa-role-level">Lv.{{ value(r.level) }}</span></span
         ><span class="wuwa-role-body"
           ><strong>{{ r.name || r.role_id }}</strong
-          ><template v-if="imageMode"
-            ><span
-              v-if="starCount(r.star_level)"
-              class="stars"
-              :class="{ 'is-four': starCount(r.star_level) === 4 }"
-              role="img"
-              :aria-label="`${r.star_level} 星`"
-              >{{ '★'.repeat(starCount(r.star_level)) }}</span
-            ><span v-else class="wuwa-meta">{{ value(r.star_level) }} 星</span></template
           ><span class="wuwa-role-sub" title="属性 · 武器类型 · 共鸣链 · 技能总等级"
             ><template v-if="r.attribute"><span>{{ r.attribute }} ·</span>{{ ' ' }}</template
             ><span>{{ value(r.weapon) }} ·</span> <span>{{ value(r.chain) }} 链 ·</span> <span>技能
             {{ value(r.extra?.total_skill_level) }}</span></span
           ></span
         >
-      </component>
+      </button>
     </div>
     <p v-if="!filtered.length" class="wuwa-panel wuwa-empty">{{ roles.length ? '暂无符合条件的角色，请调整筛选。' : '暂无角色记录，请刷新数据。' }}</p>
     <WuwaRoleDialog

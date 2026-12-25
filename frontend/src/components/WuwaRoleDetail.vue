@@ -1,16 +1,14 @@
 <script setup>
-import { computed, provide, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { safeUrl } from '../calendar.js'
 import { list, starCount, value } from '../wuwa-display.js'
 import WuwaFields from './WuwaFields.vue'
 import WuwaIcon from './WuwaIcon.vue'
 import RoleAssessment from './RoleAssessment.vue'
-import WuwaRoleSheet from './WuwaRoleSheet.vue'
 import { echoBadges, echoStatFlags, isNoDefault, scoreLine, statTone } from '../assessment-display.js'
-// liveAssessment: the detail on screen is the account's current one, so the website reads its equipped score.
+// liveAssessment: the detail on screen is the account's current one, so the page reads its equipped score.
 // The score lives in the echo section (header total and source, a badge per echo), never as a block of its own.
-const props = defineProps({ data: { type: Object, default: () => ({}) }, imageMode:{type:Boolean,default:false}, liveAssessment:{type:Boolean,default:false} })
-provide('wuwaImageMode', computed(() => props.imageMode))
+const props = defineProps({ data: { type: Object, default: () => ({}) }, liveAssessment:{type:Boolean,default:false} })
 const attributes = computed(() => Array.isArray(props.data.role_attribute_list)
   ? list(props.data.role_attribute_list) : list(props.data.role?.role_attribute_list))
 const chains = computed(() => list(props.data.chain_list))
@@ -18,13 +16,12 @@ const unlockedChains = computed(
   () => chains.value.filter((c) => c.unlocked === true).length,
 )
 const echoes = computed(() => list(props.data.phantom_data?.equip_phantom_list))
-// Per-echo badges (R1 slot): images carry the projected assessment, the website the one RoleAssessment read.
+// Per-echo badges (R1 slot) come from the assessment RoleAssessment read.
 const liveScore = ref(null), editor = ref(null), editorState = ref({ loading: false, error: '', opened: false })
-const live = computed(() => props.liveAssessment && !props.imageMode)
-const score = computed(() => props.imageMode ? props.data.assessment : live.value ? liveScore.value : null)
+const score = computed(() => props.liveAssessment ? liveScore.value : null)
 const badges = computed(() => echoBadges(score.value, props.data.phantom_data?.equip_phantom_list))
 const line = computed(() => scoreLine(score.value))
-// Effective stats take the accent, as on the role image.
+// Effective stats take the accent.
 const flags = computed(() => echoStatFlags(score.value, props.data.phantom_data?.equip_phantom_list))
 const tone = (echo, group, j) => statTone(flags.value.get(echo)?.get(`${group}:${j}`))
 const toggleEditor = () => editorState.value.opened ? editor.value?.close() : editor.value?.open()
@@ -41,20 +38,18 @@ const isAttributeList = (v) =>
   )
 </script>
 <template>
-  <!-- Images draw the role sheet; the website keeps this detail. -->
-  <WuwaRoleSheet v-if="imageMode" :data="data" />
-  <div v-else class="wuwa-role-detail">
-    <!-- History entries keep the stand-alone editor block; the live detail and images embed the score below. -->
-    <RoleAssessment v-if="!imageMode && !liveAssessment" game="wuthering_waves" :character-id="String(data.role?.role_id || '')" />
+  <div class="wuwa-role-detail">
+    <!-- History entries keep the stand-alone editor block; the live detail embeds the score below. -->
+    <RoleAssessment v-if="!liveAssessment" game="wuthering_waves" :character-id="String(data.role?.role_id || '')" />
     <section class="wuwa-detail-section wuwa-detail-basics">
-      <h3 class="wuwa-subhead role-profile-heading"><WuwaIcon v-if="!imageMode" :src="data.role?.role_icon_url" :name="data.role?.role_name || '角色'" size="large" /><span>{{ data.role?.role_name }} · 角色基本信息</span></h3>
+      <h3 class="wuwa-subhead role-profile-heading"><WuwaIcon :src="data.role?.role_icon_url" :name="data.role?.role_name || '角色'" size="large" /><span>{{ data.role?.role_name }} · 角色基本信息</span></h3>
       <div class="wuwa-basics">
         <img
-          v-if="!imageMode && safeUrl(data.role_skin?.skin_icon)"
+          v-if="safeUrl(data.role_skin?.skin_icon)"
           class="wuwa-skin"
           :src="safeUrl(data.role_skin.skin_icon)"
           alt="当前外观"
-           :loading="imageMode ? 'eager' : 'lazy'"
+          loading="lazy"
         />
         <div class="wuwa-basics-body">
           <WuwaFields :data="data.role" :exclude="['role_attribute_list']" />
@@ -113,7 +108,7 @@ const isAttributeList = (v) =>
               }}</b></span
             >
           </p>
-          <details v-if="!imageMode" class="wuwa-supplement">
+          <details class="wuwa-supplement">
             <summary>武器补充资料</summary>
             <WuwaFields
               :data="data.weapon_data.weapon"
@@ -204,7 +199,7 @@ const isAttributeList = (v) =>
         ><b v-if="line.total" class="wuwa-echo-total">{{ line.total }}</b
         ><span v-if="(line.total || badges.size) && line.source" class="wuwa-meta wuwa-echo-source"
           >{{ line.source }}</span
-        ><template v-if="live"
+        ><template v-if="liveAssessment"
           ><span v-if="editorState.loading" class="wuwa-meta wuwa-echo-status" role="status">正在读取评分…</span
           ><span v-else-if="editorState.error" class="wuwa-meta wuwa-echo-status wuwa-warning" role="alert">评分读取失败：{{ editorState.error }}</span
           ><span v-else-if="isNoDefault(score)" class="wuwa-meta wuwa-echo-status">暂无默认权重</span
@@ -255,14 +250,14 @@ const isAttributeList = (v) =>
         </article>
       </div>
       <p v-else class="wuwa-muted">暂无装备声骸数据</p>
-      <RoleAssessment v-if="live" ref="editor" class="wuwa-echo-editor" embedded auto-load game="wuthering_waves" :character-id="String(data.role?.role_id || '')" @assessment="liveScore = $event" @state="editorState = $event" />
+      <RoleAssessment v-if="liveAssessment" ref="editor" class="wuwa-echo-editor" embedded auto-load game="wuthering_waves" :character-id="String(data.role?.role_id || '')" @assessment="liveScore = $event" @state="editorState = $event" />
       <WuwaFields
         :data="data.phantom_data"
         :exclude="['cost', 'equip_phantom_list']"
       />
     </section>
 
-    <details v-if="!imageMode" class="wuwa-supplement">
+    <details class="wuwa-supplement">
       <summary>声骸汇总属性</summary>
       <dl
         v-if="isAttributeList(data.equip_phantom_attribute_list)"
@@ -305,8 +300,6 @@ const isAttributeList = (v) =>
         'equip_phantom_attribute_list',
         'equip_phantom_add_prop_list',
         'role_skin',
-        // The image layout already prints the level on the portrait card.
-        ...(imageMode ? ['level'] : []),
       ]"
     />
   </div>

@@ -59,7 +59,7 @@ test('exploration rings every region and the phantom levels; area chips stay out
   assert.match(content(compact), /瑝珑/)
 })
 
-test('the roster strip counts every recorded role and stays out of the bot image', async t => {
+test('the roster strip counts every recorded role', async t => {
   const Roles = await component('WuwaRoles')
   const roles = [
     { role_id: '1', name: '甲', star_level: 5, level: 90, chain: 6, attribute: '衍射', weapon: '长刃' },
@@ -75,8 +75,6 @@ test('the roster strip counts every recorded role and stays out of the bot image
   assert.match(content(strip), /满链 1/)
   assert.match(content(strip), /衍射 2 位/)
   assert.equal(byClass(strip, 'bar-col').length, 3)
-  const image = mount(t, Roles, { snap: snap(roles), imageMode: true })
-  assert.equal(byClass(image, 'roster-summary').length, 0)
 })
 
 test('the combat cards chart the deep zone, list a boss once with its best record and show each slash challenge', async t => {
@@ -116,11 +114,6 @@ test('the combat cards chart the deep zone, list a boss once with its best recor
   assert.deepEqual(teams.map(team => [team.props['aria-label'], nodes(team, 'li').length]), [['上半场', 3]], 'a half without a team draws nothing')
   assert.match(content(teams[0]), /角色7/)
   assert.equal(byClass(root, 'is-hero').length, 1)
-  // The bot image embeds the whole record below each card: the card keeps its old summary.
-  const image = mount(t, Combat, { snap: combat, imageMode: true })
-  for (const name of ['tower-metrics', 'tower-team', 'tower-zones', 'slash-teams']) assert.equal(byClass(image, name).length, 0, name)
-  assert.doesNotMatch(content(image), /最高评级/)
-  assert.match(content(byClass(image, 'combat-tower')[0]), /天后结束/)
 })
 
 test('an unknown floor count stays unknown and a zone without floors or a team adds nothing', async t => {
@@ -161,7 +154,7 @@ test('resources chart every currency, largest source first, and keep the total b
   assert.match(content(root), /未提供明细/)
 })
 
-test('the gacha overview totals every pool and rings only an exact pity; the image has no rail', async t => {
+test('the gacha overview totals every pool and rings only an exact pity', async t => {
   const Gacha = await component('WuwaGacha')
   const archive = {
     total: 120, gold_total: 3, items: [], coverage: {},
@@ -171,15 +164,13 @@ test('the gacha overview totals every pool and rings only an exact pity; the ima
     ],
     gold: [{ draw_id: 'a', pool: '1', name: '旧五星', rarity: 5, time: '2026-09-01T10:00:00' }, { draw_id: 'b', pool: '2', name: '新五星', rarity: 5, time: '2026-10-01T10:00:00' }],
   }
-  const image = mount(t, Gacha, { imageMode: true, snapshot: archive })
-  assert.match(content(image), /已导入记录 120 抽/)
-  assert.match(content(image), /五星 3/)
-  assert.match(content(image), /5 星 3 3%/)
-  assert.deepEqual(meters(image).map(n => [n.props['aria-label'], n.props['aria-valuenow'], n.props['aria-valuemax']]), [['角色池 当前垫抽', 12, 80]])
-  assert.equal(byClass(image, 'gold-card').length, 0)
   t.mock.method(globalThis, 'fetch', async () => reply({ ...identity, ...archive }))
   const web = mount(t, Gacha, { accountKey: 'account:server' })
   await tick()
+  assert.match(content(web), /已导入记录 120 抽/)
+  assert.match(content(web), /五星 3/)
+  assert.match(content(web), /5 星 3 3%/)
+  assert.deepEqual(meters(web).map(n => [n.props['aria-label'], n.props['aria-valuenow'], n.props['aria-valuemax']]), [['角色池 当前垫抽', 12, 80]])
   const cards = byClass(web, 'gold-card')
   assert.deepEqual(cards.map(card => content(card).includes('新五星')), [true, false])
   assert.ok(String(cards[0].props.class).includes('is-latest'))

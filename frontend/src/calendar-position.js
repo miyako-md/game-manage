@@ -1,8 +1,8 @@
 /** Keep the initial view near today until the reader starts interacting. */
-export function createCalendarDefaultPosition(root, enabled = () => true) {
+export function createCalendarDefaultPosition(root) {
   let follow = true, disposed = false
   const reveal = () => {
-    if (disposed || !enabled() || !root?.clientWidth) return false
+    if (disposed || !root?.clientWidth) return false
     const selection = root.querySelector?.('.timeline-event.is-selected')
     if (!selection) return false
     const bar = selection.getBoundingClientRect(), bounds = root.getBoundingClientRect()
@@ -18,7 +18,7 @@ export function createCalendarDefaultPosition(root, enabled = () => true) {
     return true
   }
   const align = () => {
-    if (disposed || !follow || !enabled() || reveal()) return
+    if (disposed || !follow || reveal()) return
     const today = root?.querySelector?.('.date-cell.is-today')
     const width = root?.clientWidth
     if (!today || !width || !root.getBoundingClientRect) return
@@ -37,7 +37,7 @@ export function createCalendarDefaultPosition(root, enabled = () => true) {
   const observer = ResizeObserver ? new ResizeObserver(align) : null
   if (root) observer?.observe(root)
   const reset = () => {
-    if (disposed || !root || !enabled()) return
+    if (disposed || !root) return
     follow = true
     root.scrollLeft = 0
     root.scrollTop = 0

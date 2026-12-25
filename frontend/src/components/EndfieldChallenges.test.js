@@ -21,16 +21,7 @@ test('failure, no collection, success empty and unsupported have separate messag
  assert.match(content(mount(t,Component,{kind:'war',value:{kind:'war',fetched_at,stale:true,error:'失败',records:[]}})),/已有资料待更新.*上次成功资料/)
 })
 
-test('image reports expose each category observation and retained state without source controls or diagnostics',t=>{
- for(const [kind,label,date,stale] of [['war','战争','2026-10-15T01:02:00Z',false],['monument','丰碑','2026-10-15T02:03:00Z',true],['crisis','危机','2026-10-15T03:04:00Z',false]]) {
-  const root=mount(t,Component,{kind,imageMode:true,error:stale?'raw_transport_detail':'',value:{kind,fetched_at:date,stale,records:[],summary:{highest:0,challenge_count:0}}})
-  assert.match(content(root),new RegExp(`${label}观测时间 2026-10-15 ${kind==='war'?'09:02':kind==='monument'?'10:03':'11:04'}`))
-  assert.equal(content(root).includes('已有资料待更新'),stale)
-  assert.equal(nodes(root,'button').length,0)
-  assert.doesNotMatch(content(root),/raw_transport_detail|本次接口返回|没有来源上限|来源历史最高值|来源挑战次数/)
- }
- const unknown=mount(t,Component,{kind:'war',imageMode:true})
- assert.match(content(unknown),/观测时间 未知.*尚未采集战争记录/)
+test('a report folds its source and coverage note',t=>{
  const web=mount(t,Component,{kind:'war',value:{kind:'war',fetched_at,records:[]}})
  const disclosure=nodes(web,'details').find(node=>String(node.props.class).includes('challenge-status'))
  assert.ok(disclosure);assert.ok(!disclosure.props.open);assert.match(content(disclosure),/本次接口返回.*没有来源上限/)
@@ -57,11 +48,11 @@ test('crisis rounds are charted by result only when at least three rounds report
  const graded=mount(t,Component,{kind:'crisis',value:{kind:'crisis',fetched_at,records:[round('甲','A'),round('乙','B'),round('丙','C')],summary:{}}})
  assert.equal(chart(graded,'各轮挑战结果'),undefined)
 })
-test('image reports draw the same charts without any control and keep the stage pips readable for assistive tech',t=>{
+test('reports keep the stage pips readable for assistive tech',t=>{
  const groups=[{name:'组甲',star:2,normalDungeon:{name:'普',isPass:true},hardDungeon:{name:'难',isPass:false},cruelDungeon:{name:'险'}}]
  const value={kind:'war',fetched_at,records:[{name:'赛季',stars:6,weeks:[{name:'一',stars:2,groups},{name:'二',stars:4,groups}]}]}
- const root=mount(t,Component,{kind:'war',imageMode:true,value})
- assert.ok(chart(root,'每周星数'));assert.equal(nodes(root,'button').length,0)
+ const root=mount(t,Component,{kind:'war',value})
+ assert.ok(chart(root,'每周星数'))
  const pips=nodes(root,'div').filter(node=>has(node,'stage-pips'))
  assert.equal(pips.length,2)
  assert.equal(pips[0].props['aria-label'],'已通关 1，未通关 1，状态未知 1')

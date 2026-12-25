@@ -427,7 +427,7 @@ async function closeDetail() {
 .split-total { font-size:22px; font-weight:600; letter-spacing:-.02em; }
 .calendar-board { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius-card); box-shadow: var(--card-shadow); overflow: visible; min-width: 0; display:flex; flex-direction:column; min-height:max(760px,calc(100dvh - var(--calendar-top) - 24px)); }
 .calendar-board > .version-calendars { flex:none; }
-.calendar-board :deep(.calendar-content:not(.image-mode)) { flex:none; min-height:min(640px,80dvh); max-height:max(720px,calc(100dvh - 56px)); overflow:auto; }
+.calendar-board :deep(.calendar-content) { flex:none; min-height:min(640px,80dvh); max-height:max(720px,calc(100dvh - 56px)); overflow:auto; }
 .calendar-board > :not(.calendar-content):not(.version-calendars){flex-shrink:0}
 .calendar-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 18px 20px 12px; }
 .calendar-navigation, .calendar-filters { display: flex; align-items: center; gap: 12px; }
@@ -500,7 +500,7 @@ async function closeDetail() {
 @media (max-width: 1250px) { .calendar-layout { grid-template-columns:minmax(0, 1fr); } .calendar-aside { position:static; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); align-items:start; } .calendar-aside > .calendar-detail { grid-column:1 / -1; } }
 @media (max-width: 760px) {
   .calendar-board { min-height:700px; }
-  .calendar-board :deep(.calendar-content:not(.image-mode)) { min-height:min(560px,70dvh); max-height:max(620px,calc(100dvh - 80px)); }
+  .calendar-board :deep(.calendar-content) { min-height:min(560px,70dvh); max-height:max(620px,calc(100dvh - 80px)); }
   .calendar-aside { grid-template-columns:minmax(0, 1fr); }
   .calendar-stats { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
   .calendar-stat { padding:14px; }

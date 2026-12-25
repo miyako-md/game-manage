@@ -79,11 +79,9 @@ test('cancel, reset, blur, lost capture and disposal release state without retai
   controller.destroy();assert.equal(click().defaultPrevented,false)
   const left=root.scrollLeft;pointer('pointerdown');pointer('pointermove',window,{clientX:10});assert.equal(root.scrollLeft,left)
 })
-test('bot images and nonoverflowing calendars have no mouse interaction',t=>{
+test('nonoverflowing calendars have no mouse interaction',t=>{
   const {root,pointer}=setup(t)
-  root.classList.add('image-mode');pointer('pointerdown');pointer('pointermove',window,{clientX:10})
-  assert.equal(root.scrollLeft,100)
-  root.classList.remove('image-mode');Object.defineProperty(root,'scrollWidth',{value:300})
+  Object.defineProperty(root,'scrollWidth',{value:300})
   pointer('pointerdown');assert.equal(pointer('pointermove',window,{clientX:10}).defaultPrevented,false)
   assert.equal(root.scrollLeft,100)
 })

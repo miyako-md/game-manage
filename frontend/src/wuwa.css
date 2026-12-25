@@ -1,9 +1,7 @@
 /* 鸣潮: boards of white hairline cards on the paper canvas, flat tiles inside
    them. The shared kit (ui-button, segmented, chip, badge, kv-grid, bar-row,
    meter, stack-bar, data-table, toolbar, InfoHint) lives in style.css and the
-   chart primitives in components/; this file lays them out. The same
-   components render into the bot images (no .wuwa-dashboard around them), so
-   rules hang on .wuwa-panel, .wuwa-board and the component classes, never on
+   chart primitives in components/; this file lays them out. Rules hang on .wuwa-panel, .wuwa-board and the component classes, never on
    the dashboard root alone.
    Type: 16/600 card title, 14 body, 13 dense rows, 12 label and meta; big
    numerals are 550 with negative tracking and the unit at about 55%.
@@ -116,7 +114,7 @@
   border-radius: var(--radius-tile);
   box-shadow: inset 0 0 0 1px var(--overlay-2);
 }
-/* The bot image embeds a whole record page inside the card: no second frame. */
+/* A page embedded in a card: no second frame. */
 .wuwa-panel .wuwa-board > .wuwa-panel {
   margin-top: 16px;
   padding: 0;
@@ -789,7 +787,7 @@
 }
 
 /* ── 档案 ───────────────────────────────────────────────────────────── */
-/* The account page inside its dialog (and the bot image): a level card, six counts, the collections. */
+/* The account page inside its dialog: a level card, six counts, the collections. */
 .profile-level {
   display: flex;
   flex-direction: column;
@@ -906,7 +904,7 @@
    left, then the name with its rarity and one muted line. Role pictures are
    square avatars, so they fill the panel's height like the mockup's icon art. Grid, frame
    and panel read the shared role-card tokens (game-themes.css); rarity is the shared
-   .role-rarity tag on the panel (style.css), bot images keep the stars beside the name. */
+   .role-rarity tag on the panel (style.css). */
 .wuwa-role-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--role-card-min)), 1fr));
@@ -1001,13 +999,6 @@ button.wuwa-role:not(:disabled):active {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wuwa-role .stars {
-  color: var(--wuwa-ink);
-  font-size: 11px;
-}
-.wuwa-role .stars.is-four {
-  color: var(--chart-7);
-}
 .wuwa-role-sub {
   grid-column: 1 / -1;
   min-width: 0;
@@ -1032,8 +1023,7 @@ button.wuwa-role:not(:disabled):active {
   }
 }
 
-/* ── 角色详情: sections as tone-step wells on a 12-column grid ─────────────
-   The markup is shared with the bot image, so everything here is class level. */
+/* ── 角色详情: sections as tone-step wells on a 12-column grid ───────────── */
 .wuwa-role-detail {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1060,18 +1050,6 @@ button.wuwa-role:not(:disabled):active {
 .sheet-dialog .wuwa-role-detail > .wuwa-detail-section:has(> .wuwa-attrs),
 .sheet-dialog .wuwa-role-detail > .wuwa-detail-section:has(> .wuwa-equip) {
   grid-column: 1 / -1;
-}
-/* Bot image: the role page has no card around it, unlike the other pages, and
-   the grey page leaves nothing for the wells inside to step from. */
-.render-image .wuwa-role-detail {
-  padding: 16px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--card-shadow);
-}
-.render-image .wuwa-skills {
-  --tile-min: 300px;
 }
 .wuwa-detail-section {
   min-width: 0;
@@ -2138,7 +2116,7 @@ button.wuwa-role:not(:disabled):active {
   gap: 8px 20px;
 }
 
-/* ── Narrow screens and bot images ────────────────────────────────────── */
+/* ── Narrow screens ────────────────────────────────────── */
 /* Phones: one column, a little less padding and smaller headline numbers. */
 @media (max-width: 700px) {
   .wuwa-panel {
@@ -2197,43 +2175,6 @@ button.wuwa-role:not(:disabled):active {
     width: 120px;
     height: 120px;
   }
-}
-/* A bot image is one still frame: the heavy combat cards take a row each, and
-   the roster keeps a compact card with the picture on the left so the image
-   stays as short as it was. */
-.render-image .wuwa-combat .wuwa-bento > * {
-  --span: 12;
-}
-.render-image .wuwa-role-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr));
-  gap: 14px;
-}
-.render-image .wuwa-role {
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-}
-.render-image .wuwa-role-art {
-  flex: none;
-  width: 84px;
-  height: 84px;
-}
-.render-image .wuwa-avatar-placeholder {
-  font-size: 36px;
-}
-.render-image .wuwa-role-level {
-  left: 6px;
-  bottom: 6px;
-  padding: 1px 5px;
-  font-size: 11px;
-  line-height: 16px;
-}
-.render-image .wuwa-role-body {
-  flex: 1;
-  padding: 4px 8px 4px 0;
-}
-.render-image .wuwa-role-sub {
-  white-space: normal;
 }
 
 /* ── Dialog modules and public guides ─────────────────────────────────── */

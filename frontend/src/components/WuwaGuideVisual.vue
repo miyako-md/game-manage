@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { tokenizeGuide } from '../wuwa-icons.js'
 import WuwaIcon from './WuwaIcon.vue'
-import {guideAtoms} from '../guide-presentation.js'
 // Category marks when there is no verified character-specific skill artwork.
 const marks = {
   常态攻击:'M5 19 19 5l-2 7-7 6M6 13l5 5M5 19l-1 1',
@@ -12,8 +11,8 @@ const marks = {
   变奏技能:'M4 6l6 6-6 6M12 6l6 6-6 6',
   固有技能:'M12 2 4 7v6q0 5 8 9 8-4 8-9V7zM8 12h8M12 8v8',
 }
-const props = defineProps({ text: { type: String, default: '' }, sectionKey: { type: String, required: true }, characterId: { type: [String, Number], required: true },imageMode:Boolean })
-const tokens = computed(() => {const raw=tokenizeGuide(props.text, props.sectionKey, props.characterId);return props.imageMode?guideAtoms(raw):raw})
+const props = defineProps({ text: { type: String, default: '' }, sectionKey: { type: String, required: true }, characterId: { type: [String, Number], required: true } })
+const tokens = computed(() => tokenizeGuide(props.text, props.sectionKey, props.characterId))
 </script>
 <template>
   <div class="guide-visual-flow" :class="`visual-${sectionKey}`">
@@ -31,7 +30,7 @@ const tokens = computed(() => {const raw=tokenizeGuide(props.text, props.section
         </span>
         <WuwaIcon v-else :src="token.icon" :name="token.name" :size="sectionKey === 'echo_stats' ? 'small' : 'normal'" />
         <span>{{ token.text }}</span>
-      </span><span v-if="token.trailing" class="guide-punctuation">{{token.trailing}}</span></span>
+      </span></span>
       <span v-else class="guide-connector">{{ token.text }}</span>
     </template>
   </div>

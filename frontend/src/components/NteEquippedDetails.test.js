@@ -13,8 +13,8 @@ const completeRole = () => ({
 })
 const DETAILS = /完整觉醒描述末尾|觉醒效果描述末尾|弧盘故事末尾|弧盘效果|战技说明|城区技能说明|完整战技描述末尾|完整城区描述末尾|二件|四件|补充资料与原文|Effect1|待核验/
 
-for (const imageMode of [false, true]) test(`${imageMode ? 'image' : 'web'} equipped details keep names, levels and stats without effect text`, t => {
-  const root = mount(t, Equipped, { role: completeRole(), imageMode })
+test('equipped details keep names, levels and stats without effect text', t => {
+  const root = mount(t, Equipped, { role: completeRole() })
   assert.match(content(root), /觉醒 觉醒 1 · 觉醒名称 · 觉醒 3/)
   assert.match(content(root), /弧盘资料 合成弧盘 · 突破 2 攻击 570/)
   assert.match(content(root), /已装备套装 合 合成套装 激活数 4 卡带 1 件 合成驱动 · Lv20 主属性 攻击力 63 副属性 暴击率 3%/)
@@ -48,11 +48,9 @@ test('each scored piece shows value / maximum and grade; unscorable pieces show 
     // A different piece at that position (the list changed since scoring) gets no badge.
     { item_id: 'pie:1:cell3_style1_1_orange', status: 'scored', value: '20.00', max_value: '30', grade: 'SS' },
   ] }
-  for (const imageMode of [false, true]) {
-    const scores = byClass(mount(t, Equipped, { role, imageMode, assessment }), 'nte-drive-score')
-    assert.deepEqual(scores.map(content), ['116.05 / 150 SSS', '11.37 / 20 S'])
-    assert.equal(scores[0].props['aria-label'], '单件评分 116.05 / 150 等级 SSS')
-  }
+  const scores = byClass(mount(t, Equipped, { role, assessment }), 'nte-drive-score')
+  assert.deepEqual(scores.map(content), ['116.05 / 150 SSS', '11.37 / 20 S'])
+  assert.equal(scores[0].props['aria-label'], '单件评分 116.05 / 150 等级 SSS')
   assert.equal(byClass(mount(t, Equipped, { role }), 'nte-drive-score').length, 0)
   assert.doesNotMatch(content(mount(t, Equipped, { role })), /评分待接入/)
 })
@@ -68,8 +66,8 @@ const suitWith = (core, pie) => ({ ...completeRole(), suit: { name: '迪亚波�
 
 test('any real piece count gets one cell per piece and empty groups lose their heading', t => {
   const range = (kind, n) => Array.from({ length: n }, (_, i) => piece(kind, i + 1))
-  for (const imageMode of [false, true]) for (const [core, pie] of [[0, 1], [1, 0], [3, 0], [5, 1], [4, 3], [0, 5], [7, 2]]) {
-    const root = mount(t, Equipped, { role: suitWith(range('卡带', core), range('驱动', pie)), imageMode })
+  for (const [core, pie] of [[0, 1], [1, 0], [3, 0], [5, 1], [4, 3], [0, 5], [7, 2]]) {
+    const root = mount(t, Equipped, { role: suitWith(range('卡带', core), range('驱动', pie)) })
     assert.equal(byClass(root, 'nte-drive').length, core + pie)
     assert.deepEqual(byClass(root, 'nte-drive-group-title').map(content), [...(core ? [`卡带 ${core} 件`] : []), ...(pie ? [`驱动 ${pie} 件`] : [])])
     assert.doesNotMatch(content(root), /未提供/)
@@ -77,7 +75,7 @@ test('any real piece count gets one cell per piece and empty groups lose their h
 })
 
 test('a missing group or malformed pieces are skipped; no pieces at all stays 未提供, never 0 件', t => {
-  const root = mount(t, Equipped, { role: suitWith(undefined, [null, 'x', piece('驱动', 1), 7]), imageMode: true })
+  const root = mount(t, Equipped, { role: suitWith(undefined, [null, 'x', piece('驱动', 1), 7]) })
   assert.equal(byClass(root, 'nte-drive').length, 1)
   assert.deepEqual(byClass(root, 'nte-drive-group-title').map(content), ['驱动 1 件'])
   const none = mount(t, Equipped, { role: suitWith([null], {}) })
@@ -86,12 +84,10 @@ test('a missing group or malformed pieces are skipped; no pieces at all stays �
   assert.doesNotMatch(content(none), /0 件/)
 })
 
-test('the full role detail shows skill names and levels only, in both modes', t => {
-  for (const imageMode of [false, true]) {
-    const root = mount(t, RoleDetail, { role: completeRole(), imageMode })
-    assert.match(content(root), /战技名称.*Lv0.*城区技能名称.*未提供/)
-    assert.doesNotMatch(content(root), DETAILS)
-  }
+test('the full role detail shows skill names and levels only', t => {
+  const root = mount(t, RoleDetail, { role: completeRole() })
+  assert.match(content(root), /战技名称.*Lv0.*城区技能名称.*未提供/)
+  assert.doesNotMatch(content(root), DETAILS)
 })
 
 test('missing awakening data stays unknown rather than empty', t => {
