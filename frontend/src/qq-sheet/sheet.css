@@ -13,7 +13,7 @@
 .ef{--c:#ffd400;--t:#ffd400;--on:#1a1600;--card:#1a1d1b;--line:#343a37;--mut:#adb5b1;--r:2px}
 .ww,.nte{--edge:color-mix(in srgb,var(--c) 42%,var(--card))}.ef{--edge:color-mix(in srgb,var(--c) 30%,var(--card))}
 .qq-sheet.ww{--bg:#081215}
-.num{font-family:"Sheet Numbers","Noto Sans SC","Sheet Fallback";font-weight:600;letter-spacing:0}
+.num{font-family:"Sheet Numbers","Noto Sans SC","Sheet Fallback";font-weight:600;letter-spacing:0;white-space:nowrap}
 b,h1,h2{font-weight:900}u{text-decoration:none}em{font-style:normal}img,svg{display:block}
 h1{font-size:96px;line-height:1.12;letter-spacing:-.02em}
 h2{font-size:50px;line-height:1.2;letter-spacing:-.01em;display:flex;align-items:center;gap:20px}

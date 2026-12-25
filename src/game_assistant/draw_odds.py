@@ -15,8 +15,8 @@ def rules(game: str, pool: str) -> dict:
     if game == "wuthering_waves":
         hard, base = 80, 0.008
         up = 1.0 if weapon else 0.5
-        source = "https://wiki.bittopup.com/zh-CN/wuthering/news/4954"
-        note = "按基础概率与硬保底估算，未计未公开的软保底曲线。"
+        source = "https://wuwawiki.com/zh-hans/pity/"
+        note = "第 66 抽起每抽概率递增，按玩家统计的曲线估算，官方只公布基础概率、综合概率和 80 抽保底。"
         if pool == "limited":
             fields.append("guaranteed")
             note += "五星有 50% 为 UP，歪后下个五星必为 UP。"
@@ -96,6 +96,9 @@ def _inputs(game, pool, state, pulls):
 def _chances(game, rule, pity, guaranteed):
     base = rule["base"]
     if rule["step"] == 1:
+        if game == "wuthering_waves":
+            # Counted by players (docs/p4-b-rules.md): +4 points a pull from the 66th, +8 from the 71st, 92.8% at the 79th.
+            base += max(0, pity - 64) * 0.04 + max(0, pity - 69) * 0.04
         if game == "nte" and pity >= 70:
             base = 0.1959
         if game == "endfield":

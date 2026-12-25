@@ -506,7 +506,7 @@ class Rolls:
 
     def random(self):
         self.drawn += 1
-        return self.source.random() if self.source else 0.0 if self.drawn in self.hits else .9
+        return self.source.random() if self.source else 0.0 if self.drawn in self.hits else .95
 
 
 def draw_variants(now):

@@ -306,7 +306,7 @@ def test_words_come_from_real_capabilities_that_a_command_answers():
 def test_the_four_approved_notices():
     group, private = data(shown('没绑定')[1]), data(shown('私聊没绑定')[1])
     assert group['title'] == '还没有绑定' and group['steps'][2] == '回到这个群发 `绑定 绑定码`' and private['steps'][2] == '回到这里发 `绑定 绑定码`'
-    assert [row['syntax'] for row in group['also']] == ['日历', '公告', '鸣潮 今汐 攻略', '帮助']
+    assert [row['syntax'] for row in group['also']] == ['日历', '公告', '鸣潮 今汐 攻略', '鸣潮 试抽 60', '帮助']
     expired = data(shown('授权过期提示')[1])
     assert (expired['title'], expired['reason'], expired['steps'][1]) == ('授权过期', '数据停在 12月21日 08:12', '在账号页重新登录异环的塔吉多')
     role = data(shown('没有这个角色')[1])

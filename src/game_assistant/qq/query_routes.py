@@ -236,14 +236,16 @@ class QqQueryService:
         from game_assistant.draw_plans import PROVIDERS, read_scoped_plan
         from . import draw_decision
         scope = next((scope for row, scope in selected if row['provider'] == PROVIDERS[game]), None)
-        if scope is None:
-            return tips.needs_grant(game, ('hypergryph',), '终末地 抽卡规划', '抽卡规划要用鹰角通行证的授权')
-        self._capture_scope(context, scope)
-        plan = read_scoped_plan(self.query_service.snapshots, scope, game)
-        name = GAME_NAMES[game]
-        if plan is None and pulls is None:
-            return tips.tip(game, '还没有抽卡规划', '默认角色没有保存过资源和目标', steps=(tips.SITE, f'在{name}的抽卡页填写资源和目标', f'回到这里发 `{name} 抽卡规划`'))
         kind = 'trial' if command == 'draw_sim' else 'plan'
+        # A trial is only chance: it needs nobody's account, and starts from a saved plan where there is one.
+        if scope is None and kind == 'plan':
+            return tips.needs_grant(game, ('hypergryph',), '终末地 抽卡规划', '抽卡规划要用鹰角通行证的授权')
+        if scope is not None:
+            self._capture_scope(context, scope)
+        plan = read_scoped_plan(self.query_service.snapshots, scope, game) if scope is not None else None
+        name = GAME_NAMES[game]
+        if plan is None and pulls is None and kind == 'plan':
+            return tips.tip(game, '还没有抽卡规划', '默认角色没有保存过资源和目标', steps=(tips.SITE, f'在{name}的抽卡页填写资源和目标', f'回到这里发 `{name} 抽卡规划`'))
         make, tell = (draw_decision.trial_content, draw_decision.trial_document) if kind == 'trial' else (draw_decision.plan_content, draw_decision.plan_document)
         try:
             content = make(game, plan, self.clock(), pool=pool, pulls=pulls)
@@ -760,6 +762,7 @@ class QqQueryService:
         try:
             principal=self.bindings.resolve_qq_identity(identity)
         except QqBindingError:
+            if command=='draw_sim' and game in GAME_NAMES:return reply(self._draw_plan((),game,context,command,page,pool,pulls))
             return reply(tips.unbound(identity.scene))
         if context is not None:
             context.update(user_id=principal.user_id,binding_revision=self._binding_revision(identity))
@@ -781,7 +784,7 @@ class QqQueryService:
             challenge=game=='endfield' and command=='combat'
             planning=command in ('draw_plan','draw_odds','draw_sim','draw_decision')
             selected=self._accounts(principal,game,metadata_only=challenge or planning)
-            if not selected:return reply(self._no_grant(principal,game,GAME_NAMES[game] if command=='summary' else continuation))
+            if not selected and command!='draw_sim':return reply(self._no_grant(principal,game,GAME_NAMES[game] if command=='summary' else continuation))
             if command=='summary':return reply(self._summary(game,selected,context,page))
             if command=='refresh':return reply(self._refresh(game,selected,context))
             if planning:return reply(self._draw_plan(selected,game,context,command,page,pool,pulls))
