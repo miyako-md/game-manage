@@ -1,4 +1,4 @@
-"""登录: a QR code for 终末地 in the group, the account and link of who has none, and what to do for the rest.
+"""登录: a QR code for 终末地 in the group, a link for 鸣潮 and 异环 (web_login.py), and the account and link of who has none.
 
 The scan identity, the content of the code, the exchange code and the passport token stay in the memory of this
 process; they are never stored, logged or put into a text. Nothing is written before the passport and its
@@ -18,7 +18,8 @@ from game_assistant.identity.models import Principal
 from . import presentation as view
 from .bindings import QqBindingError
 from .commands import GAME_NAMES
-from .tips import SCAN, SITE, tip, unavailable
+from .tips import SITE, others, tip, unavailable, ways
+from .web_login import GameLinks, SiteCodes, disabled, link_text, site_base
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,14 @@ class _Done:
     task: asyncio.Task | None = None
 
 
+class NotKept(Exception):
+    """Nothing was saved of a verified sign-in. ``code``: disabled, full, private, account or grant (the last two may be
+    tried again). ``new``: an account was made all the same."""
+    def __init__(self, code, new=False):
+        super().__init__(code)
+        self.code, self.new = code, new
+
+
 class _Person:
     def __init__(self):
         self.lock, self.users, self.pending, self.done = asyncio.Lock(), 0, None, None
@@ -67,31 +76,44 @@ class QqLoginService:
         self.bindings, self.identity, self.replies = bindings, identity, replies
         self.limit, self.groups, self.clock = limit, groups, clock
         self._people, self._tasks = {}, set()
+        self.links, self.codes = GameLinks(self), SiteCodes(self)
 
     async def aclose(self):
         for task in self._tasks:
             task.cancel()
         await asyncio.gather(*tuple(self._tasks), return_exceptions=True)
         self._people.clear()
+        self.links.clear()
+        self.codes.clear()
 
     def offers(self, identity, new=False):
-        """Whether 登录 终末地 works in this conversation, for somebody without an account when ``new``."""
-        if identity.scene != 'group' or self.replies.query_service is None or self.replies.render_queue is None or new and not self.limit:
-            return False
-        if self.groups is None:
-            return True
-        settings = self.groups.read(identity.app_id, identity.group_openid)
-        return settings.image_preference and 'endfield' in settings.allowed_games
+        """The games whose 登录 works in this conversation, for somebody without an account when ``new``."""
+        group, replies = identity.scene == 'group', self.replies
+        if replies.query_service is None or new and not (group and self.limit):
+            return ()
+        settings = self.groups.read(identity.app_id, identity.group_openid) if group and self.groups is not None else None
+        scan = group and replies.render_queue is not None and (settings is None or settings.image_preference)
+        return tuple(game for game in GAME_NAMES if (settings is None or game in settings.allowed_games) and (scan if game == 'endfield' else replies._sends_address))
 
     async def answer(self, identity, command, message_id, *, image_requested=False, budget_seconds=0):
-        """The reply to 登录, 完成 or a phone number, in the shape of ``QqQueryService.query_reply``."""
+        """The reply to 登录, 完成, 登录网站, 退出网站 or a phone number, in the shape of ``QqQueryService.query_reply``."""
         deadline = asyncio.get_running_loop().time() + WORK_SECONDS
         options = dict(image_requested=image_requested, budget_seconds=budget_seconds)
         pending = None
         if command.command == 'phone':
-            card = phone(self.offers(identity), identity.scene)
+            card = phone(self.offers(identity, new=self.bindings.link_state(identity) == 'none'), identity.scene)
+        elif command.command == 'site_login':
+            card = self.codes.approve(identity, command.code)
+        elif command.command == 'site_logout':
+            card = self.codes.leave(identity)
+        elif command.command == 'login' and command.game is None:
+            state = self.bindings.link_state(identity)
+            card = disabled() if state == 'disabled' else choices(state, self.offers(identity, new=state == 'none'), self.replies._sends_address)
         elif command.command == 'login' and command.game != 'endfield':
-            card = self._elsewhere(identity, command.game)
+            card = self._link(identity, command.game, message_id)
+            if isinstance(card, str):
+                # Only text: the bot draws it itself and sends the link after it, where it can be tapped.
+                return {'text': card}
         elif self.replies.query_service is None:
             card = unavailable('endfield', '暂时不能登录', '网站的账号服务没有开启')
         else:
@@ -109,7 +131,7 @@ class QqLoginService:
                     if 'image' not in reply and person.pending is pending:
                         person.pending = None
                     return {**reply, 'text': text} if 'image' in reply else {'text': text}
-        return await self.replies.notice_reply(identity, card, '完成' if command.command == 'login_done' else '登录', **options)
+        return await self.replies.notice_reply(identity, card, {'login_done': '完成', 'site_login': '登录网站', 'site_logout': '退出网站'}.get(command.command, '登录'), **options)
 
     @contextmanager
     def _person(self, identity):
@@ -134,32 +156,75 @@ class QqLoginService:
     def _accounts(self):
         return self.replies.query_service.accounts
 
-    def _elsewhere(self, identity, game):
-        state = self.bindings.link_state(identity)
+    def _refusal(self, state, game):
+        """Why this person may not start a sign-in, or nothing."""
         if state == 'disabled':
             return disabled()
-        return choices(state, self.offers(identity, new=state == 'none'), self.replies._sends_address) if game is None else website(game, state == 'linked')
+        return full(self.limit, game) if state == 'none' and self.bindings.automatic_accounts() >= self.limit else None
+
+    def _charge(self, identity, game):
+        """Take one of the sign-ins this person may start; the refusal when there is none left."""
+        try:
+            self.bindings.charge_login(identity)
+        except QqBindingError as error:
+            if error.code != 'qq_rate_limited':
+                raise
+            return too_many(game)
+
+    def _link(self, identity, game, message_id):
+        """The text with a link to the page that signs in to this game, or a notice."""
+        state = self.bindings.link_state(identity)
+        if state != 'disabled' and (self.replies.query_service is None or not self.replies._sends_address):
+            return website(game, state == 'linked')
+        if state == 'none' and identity.scene != 'group':
+            return group_only(game)
+        if refusal := self._refusal(state, game):
+            return refusal
+        # The same message again gets the same link.
+        found = self.links.of(identity, game, message_id)
+        if found is None:
+            if refusal := self._charge(identity, game):
+                return refusal
+            found = self.links.issue(identity, game, message_id)
+        return link_text(game, f'{site_base(self.replies.dashboard_url)}/#/qq-login/{found.secret}', found.offered, state == 'none', identity.scene)
+
+    def keep(self, identity, provider, credentials, new=False):
+        """(principal, saved, whether the account was made by this sign-in) of a game sign-in that has just succeeded.
+
+        Nothing is awaited in here, so no other message comes in between. ``new``: an earlier try had made the account."""
+        try:
+            principal, made = self.bindings.linked_or_new(identity, self.identity.unusable_password(), limit=self.limit)
+        except QqBindingError as error:
+            code = {'qq_link_owner_unavailable': 'disabled', 'qq_register_full': 'full', 'qq_register_group_only': 'private'}.get(error.code)
+            if code is None:
+                raise
+            raise NotKept(code, new) from None
+        except sqlite3.Error as error:
+            logger.warning('QQ sign-in without an account (%s)', type(error).__name__)
+            raise NotKept('account', new) from None
+        new = made or new
+        try:
+            saved = self._accounts.login.keep(principal, provider, credentials)
+        except Exception as error:
+            logger.warning('QQ sign-in not saved (%s)', type(error).__name__)
+            raise NotKept('grant', new) from None
+        self._collect(principal, saved)
+        return principal, saved, new
 
     async def _start(self, identity, person, channel, message_id, draws, deadline):
         """(notice, the sign-in its code belongs to). Every refusal comes before a code is asked for."""
         if identity.scene != 'group':
             return group_only(), None
         state = self.bindings.link_state(identity)
-        if state == 'disabled':
-            return disabled(), None
-        if state == 'none' and self.bindings.automatic_accounts() >= self.limit:
-            return full(self.limit), None
+        if refusal := self._refusal(state, 'endfield'):
+            return refusal, None
         if not draws:
             return no_code(), None
         now, pending = self.clock(), person.pending
         # The same message again gets the same code.
         if pending is None or pending.message_id != message_id or now >= pending.expires:
-            try:
-                self.bindings.charge_login(identity)
-            except QqBindingError as error:
-                if error.code != 'qq_rate_limited':
-                    raise
-                return too_many(), None
+            if refusal := self._charge(identity, 'endfield'):
+                return refusal, None
             try:
                 async with asyncio.timeout_at(deadline):
                     scan_id, url = await self._accounts.login.providers['hypergryph'].scan_start()
@@ -197,28 +262,18 @@ class QqLoginService:
             return expired()
         except TimeoutError:
             return trouble('完成')
-        # From here to the saved passport nothing is awaited: no other message comes in between.
         try:
-            principal, new = self.bindings.linked_or_new(identity, self.identity.unusable_password(), limit=self.limit)
-        except QqBindingError as error:
+            principal, saved, new = self.keep(identity, 'hypergryph', credentials, pending.new)
+        except NotKept as error:
+            pending.new = error.new
+            if error.code == 'account':
+                return trouble('完成')
+            if error.code == 'grant':
+                return not_saved(error.new)
             person.pending = None
-            if error.code == 'qq_link_owner_unavailable':
-                return disabled()
-            if error.code == 'qq_register_full':
-                return full(self.limit)
-            raise
-        except sqlite3.Error as error:
-            logger.warning('QQ sign-in without an account (%s)', type(error).__name__)
-            return trouble('完成')
-        pending.new = new = new or pending.new
-        try:
-            saved = self._accounts.login.save_passport(principal, credentials)
-        except Exception as error:
-            logger.warning('QQ sign-in not saved (%s)', type(error).__name__)
-            return not_saved(new)
+            return {'disabled': disabled, 'full': lambda: full(self.limit), 'private': group_only}[error.code]()
         previous, person.pending = person.done, None
         done = person.done = _Done(principal, saved, credentials.get('nickname') or '没有名字的角色', credentials['channel'], new, self.clock())
-        self._collect(principal, saved)
         if previous is not None and previous.task is not None and not previous.task.done():
             # It would connect with the passport that has just been replaced.
             previous.task.cancel()
@@ -275,19 +330,20 @@ def matrix(text):
 NO_PHONE = '不要在群里发手机号和验证码。'
 
 
-def choices(state, scan, address):
+def choices(state, here, address):
     """登录 or 注册 without a game."""
-    reason = ('这个 QQ 已经绑定，登录后数据会加进你的账号' if state == 'linked' else '没有账号会自动建好，并绑定这个 QQ' if scan else '没有网站账号的，先向管理员要邀请')
-    others = '鸣潮和异环' if scan else '三款游戏都'
-    return tip(None, '登录游戏', reason, lines=(*((('登录 终末地', '用森空岛扫码，不用打开网站'),) if scan else ()), ('网站', f'{others}在网站的账号页登录'), ('账号', '看已经登录了哪些')),
-               footer=NO_PHONE if address else f'{others}要打开网站，在账号页登录。{NO_PHONE}')
+    rest = others(here)
+    reason = ('这个 QQ 已经绑定，登录后数据会加进你的账号' if state == 'linked' else '没有账号会自动建好，并绑定这个 QQ' if here else '没有网站账号的，先向管理员要邀请')
+    return tip(None, '登录游戏', reason, lines=(*((f'登录 {GAME_NAMES[game]}', '用森空岛扫码，不用打开网站' if game == 'endfield' else '打开机器人给的链接登录') for game in here),
+                                             ('网站', f"{rest if here else '三款游戏都'}在网站的账号页登录") if rest else ('登录网站', '在电脑或手机的浏览器里看'), ('账号', '看已经登录了哪些')),
+               footer=NO_PHONE if address or not rest else f"{rest if here else '三款游戏都'}要打开网站，在账号页登录。{NO_PHONE}")
 
 
 def website(game, bound):
     name = GAME_NAMES[game]
     steps = (SITE, f'在账号页登录{name}', f'回来发 `{name}`') if bound else \
         (f'{SITE}。没有账号先向管理员要邀请', f'在账号页登录{name}，再生成绑定码', '回来发 `绑定 绑定码`')
-    return tip(game, f'{name}要在网站登录', '还不能在群里登录', look='role', steps=steps, footer=NO_PHONE)
+    return tip(game, f'{name}要在网站登录', '现在发不出登录链接', look='role', steps=steps, footer=NO_PHONE)
 
 
 def code(pending, new):
@@ -339,17 +395,15 @@ def not_saved(new):
                steps=('过一会儿再发 `完成`，不用重新扫码', '提示过期的，发 `登录 终末地`，' + ('用的还是这个账号' if new else '重新扫码')))
 
 
-def full(limit):
-    return tip('endfield', '自动建的账号满了' if limit else '没有开放自动建账号', '新的 QQ 暂时不能自动建账号', look='expired',
+def full(limit, game='endfield'):
+    return tip(game, '自动建的账号满了' if limit else '没有开放自动建账号', '新的 QQ 暂时不能自动建账号', look='expired',
                steps=('请管理员增加名额' if limit else '向管理员要邀请，在网站注册', '已经有网站账号的，发 `网站` 登录，在账号页生成绑定码，再回来发 `绑定 绑定码`'))
 
 
-def disabled():
-    return tip(None, '这个账号被停用了', '这个 QQ 绑定的网站账号不能用，也不会另建新账号', look='expired', steps=('请管理员恢复账号', '恢复以后再发 `登录 终末地`'))
-
-
-def too_many():
-    return tip('endfield', '登录请求太多', '10 分钟内最多要 5 次二维码', look='expired', steps=('刚才的二维码没有过期的，扫码确认后发 `完成`', '等 10 分钟，再发 `登录 终末地`'))
+def too_many(game='endfield'):
+    name = GAME_NAMES[game]
+    return tip(game, '登录请求太多', '10 分钟内最多登录 5 次，几款游戏一起算', look='expired',
+               steps=('刚才的二维码没有过期的，扫码确认后发 `完成`' if game == 'endfield' else '刚才的链接没有过期的，还可以用', f'等 10 分钟，再发 `登录 {name}`'))
 
 
 def no_code():
@@ -357,11 +411,13 @@ def no_code():
                steps=('过一会儿再发 `登录 终末地`', '还是没有图片的，请管理员检查这个群的图片设置', f'有网站账号的，也可以{SITE}后在账号页登录终末地'))
 
 
-def group_only():
-    return tip('endfield', '要在群里登录', '私聊里不能扫码登录终末地', look='role', steps=('回到群里 @ 机器人，发 `登录 终末地`', f'也可以{SITE}后在账号页登录终末地'))
+def group_only(game='endfield'):
+    name = GAME_NAMES[game]
+    return tip(game, '要在群里登录', '私聊里不能扫码登录终末地' if game == 'endfield' else '这个 QQ 在私聊里还没有绑定，不能自动建账号', look='role',
+               steps=(f'回到群里 @ 机器人，发 `登录 {name}`', f'也可以{SITE}后在账号页登录{name}'))
 
 
-def phone(scan, scene):
-    group = scene == 'group'
-    ways = (f'终末地{SCAN}登录', '鸣潮和异环在网站的账号页登录') if scan else ('三款游戏都在网站的账号页登录',)
-    return tip(None, '不要在群里发手机号' if group else '不要发手机号', '群里的人都能看到，机器人也不会用它登录' if group else '机器人不收手机号和验证码', steps=('先撤回那条消息', *ways))
+def phone(here, scene):
+    group, rest = scene == 'group', others(here)
+    steps = (*ways(here), *((f"{rest if here else '三款游戏都'}在网站的账号页登录",) if rest else ()))
+    return tip(None, '不要在群里发手机号' if group else '不要发手机号', '群里的人都能看到，机器人也不会用它登录' if group else '机器人不收手机号和验证码', steps=('先撤回那条消息', *steps))

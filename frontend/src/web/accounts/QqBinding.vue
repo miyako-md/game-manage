@@ -25,7 +25,7 @@ async function load(current) { const data = await listQqLinks(); if (current()) 
 const generate = () => run(async current => { const data = await generateQqLinkCode(); if (!current()) return; code.value = data.code; expires.value = data.expires_at; await load(current) })
 async function copy() { try { await navigator.clipboard.writeText(`绑定 ${code.value}`); toast.success('绑定指令已复制') } catch { error.value = '无法自动复制，请手动复制上面的指令。' } }
 async function unlink(link, name) {
-  if (await confirm({ title: `解除${name}的绑定？`, text: '解除后，这个 QQ 不能再查询你的数据。已有数据和聊天记录不会删除。', action: '解除绑定' })) { await run(async current => { await unlinkQqLink(link.link_id); await load(current) }); refocus(() => panel.value?.$el) }
+  if (await confirm({ title: `解除${name}的绑定？`, text: '解除后，这个 QQ 不能再查询你的数据。已有数据和聊天记录不会删除。在 QQ 里建的账号没有密码，解除后要重新绑定才能再进来。', action: '解除绑定' })) { await run(async current => { await unlinkQqLink(link.link_id); await load(current) }); refocus(() => panel.value?.$el) }
 }
 const nameOf = (link, index) => `${link.identity.scene === 'group' ? '群聊' : '私聊'} ${index + 1}`
 onMounted(() => run(load)); onBeforeUnmount(() => { stop(); clear() })

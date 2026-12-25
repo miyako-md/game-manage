@@ -21,15 +21,16 @@ class RecoveryBody(BaseModel):
     password: str = Field(min_length=12, max_length=128)
 
 
+def set_session(request, response, session):
+    response.set_cookie('__Host-ga_session', session.token, max_age=request.app.state.settings.cloud_session_seconds,
+                        secure=True, httponly=True, samesite='lax', path='/')
+    request.app.state.identity.consume_preauth(request.cookies.get('__Host-ga_preauth'))
+    response.delete_cookie('__Host-ga_preauth', secure=True, httponly=True, samesite='lax', path='/')
+    return {'user_id': session.principal.user_id, 'is_admin': session.principal.is_admin}
+
+
 def install_identity_routes(app):
     router = APIRouter(prefix='/api/identity')
-
-    def set_session(request, response, session):
-        response.set_cookie('__Host-ga_session', session.token, max_age=request.app.state.settings.cloud_session_seconds,
-                            secure=True, httponly=True, samesite='lax', path='/')
-        request.app.state.identity.consume_preauth(request.cookies.get('__Host-ga_preauth'))
-        response.delete_cookie('__Host-ga_preauth', secure=True, httponly=True, samesite='lax', path='/')
-        return {'user_id': session.principal.user_id, 'is_admin': session.principal.is_admin}
 
     @router.get('/csrf')
     def csrf(request: Request, response: Response):

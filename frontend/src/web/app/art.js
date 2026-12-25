@@ -31,6 +31,8 @@ export const faceArt = game => sceneArt(`face-${game}`)
 export const heroArt = game => sceneArt({ wuthering_waves: 'wuwa', nte: 'nte', endfield: 'endfield' }[game])
 /** Before signing in the server shows nothing, so these come from the publishers directly. */
 export const signInArt = { wuthering_waves: manifest.scenes.wuwa.url, nte: manifest.scenes.nte.url, endfield: manifest.scenes['endfield-duo'].url }
+/** One character for a page that is about one game, from the publishers as well. */
+export const visitorArt = { wuthering_waves: wuwa[newest].scene || wuwa[newest].full, nte: nte['娜娜莉'].poster }
 /** The games' own colours for their elements. An unknown one stays grey. */
 const TINTS = { 衍射: '#c9ad62', 热熔: '#d0563c', 气动: '#35a58a', 湮灭: '#a8457a', 冷凝: '#4a8fc4', 导电: '#8a62c4', 灵: '#22ad9e', 咒: '#8a5fe0', 光: '#e0a21a', 暗: '#6a70b0', 相: '#3485dc', 魂: '#d6447f' }
 export const tintOf = element => TINTS[element] || '#7b8794'

@@ -173,8 +173,8 @@ export function createWorkspace() {
   // --- Reading the open page -------------------------------------------------------------------
   const readCharacter = async () => { if (state.user && state.selected?.state !== 'revoked') await dashboard.loadSelectedSnapshots() }
   function readPage(force = false) {
-    if (!state.user) return Promise.resolve()
     const { page, game } = route.value
+    if (!state.user || page === 'qq-login') return Promise.resolve()
     // The side bar shows every game's stamina on every page.
     const reads = [dashboard.loadOverview()]
     if (page === 'calendar') reads.push(loadCalendar(force))
@@ -199,7 +199,10 @@ export function createWorkspace() {
   watch(user, clearPublic, { flush: 'sync' })
   watch(dataKey, () => { if (ready.value && route.value.page === 'today') readPage(); else if (ready.value && route.value.page === 'game') readCharacter() })
   // The calendar's game is only a filter.
-  watch(() => route.value.page === 'game' ? 'game:' + route.value.game : route.value.page, () => {
+  watch(() => route.value.page === 'game' ? 'game:' + route.value.game : route.value.page, (page, before) => {
+    // The page of a one-time link reads nothing of the site. Whoever goes on from it arrives like a new visitor.
+    if (page === 'qq-login') return
+    if (before === 'qq-login') { enter(); return }
     if (!ready.value || !state.user) return
     if (route.value.page === 'game') enterGame(route.value.game)
     readPage()
@@ -242,7 +245,7 @@ export function createWorkspace() {
   let polling = false, lastPoll = Date.now(), timer
   async function poll() {
     // A hidden tab waits and catches up when shown again; a running sync settles first.
-    if (document.hidden || !state.user || syncing.value || polling) return
+    if (document.hidden || !state.user || route.value.page === 'qq-login' || syncing.value || polling) return
     polling = true; lastPoll = Date.now()
     try { await dashboard.initialize(); await readPage() } finally { polling = false }
   }
@@ -257,7 +260,7 @@ export function createWorkspace() {
   })
 
   return {
-    state, route, go: router.go, replaceQuery: router.replaceQuery, guard: router.guard, mayLeave: router.mayLeave, now, user, marks, planner, dashboard,
+    state, route, go: router.go, replaceQuery: router.replaceQuery, guard: router.guard, mayLeave: router.mayLeave, hideAddress: router.hideAddress, now, user, marks, planner, dashboard,
     isAdmin: computed(() => state.user?.is_admin === true), gameOf,
     publicSnapshots, publicErrors, calendarLoading, loadCalendar, allEvents, openedKey, openedEvent, openEvent, closeEvent,
     games, cards, characters, entries, selected, choose, endfieldCandidates,

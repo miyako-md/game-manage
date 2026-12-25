@@ -96,7 +96,7 @@ export function fakePublic(now) {
  */
 export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', is_admin: true }, games = [], ...given } = {}) {
   const cloud = {
-    now, user, requests: [], routes: {}, saves: 1, accounts: fakeAccounts(), snapshots: fakeSnapshots(now), feeds: fakePublic(now), overrides: {}, credentials: { username: 'demo', password: 'demo-password' },
+    now, user, requests: [], routes: {}, saves: 1, accounts: fakeAccounts(), snapshots: fakeSnapshots(now), feeds: fakePublic(now), overrides: {}, tickets: { 'ticket-wuwa': { game: 'wuthering_waves' }, 'ticket-nte': { game: 'nte' } }, qqMessage: false, credentials: { username: 'demo', password: 'demo-password' },
     sessions: [{ session_id: 's1', created_at: beijing(now - 3 * HOUR), expires_at: beijing(now + 27 * DAY) }, { session_id: 's2', created_at: beijing(now - 52 * HOUR), expires_at: beijing(now + 25 * DAY) }], ...given,
   }
   const answers = accountAnswers(cloud, beijing)
@@ -126,6 +126,17 @@ export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', 
       }
       if (parts[1] === 'logout') { cloud.user = null; return { status: 200, body: { ok: true } } }
     }
+    // The link from the group and the sign-in by a message. `qqMessage` is the message having arrived.
+    if (key === 'POST /api/identity/qq-login') { cloud.qqMessage = false; return { status: 200, body: { code: 'K7M2QX', expires_in: 300 } } }
+    if (key === 'POST /api/identity/qq-login/check') { if (!cloud.qqMessage) return { status: 200, body: { state: 'waiting', expires_in: 290 } }; cloud.user ||= user; return { status: 200, body: { state: 'signed_in', ...cloud.user } } }
+    if (parts[0] === 'qq' && parts[1] === 'login') {
+      const ticket = Object.hasOwn(cloud.tickets, body?.ticket) && cloud.tickets[body.ticket]
+      if (!ticket) return { status: 404, body: { detail: '链接无效', error_code: 'ticket_unknown' } }
+      if (parts[2] === 'open') return { status: 200, body: { game: ticket.game, expires_in: 580, done: ticket.done || null } }
+      if (parts[2] === 'sessions') return { status: 200, body: { session_id: 'link-1', expires_in: 300, captcha_id: ticket.game === 'nte' ? null : 'captcha-sample' } }
+      if (parts[2] === 'sms') return { status: 200, body: { ok: true, retry_after: 60 } }
+      if (parts[2] === 'login') { ticket.done = { name: '示例漂泊者', new: true }; return { status: 200, body: { ok: true, game: ticket.game, ...ticket.done } } }
+    }
     if (!cloud.user) return { status: 401, body: {} }
     if (key === 'GET /api/identity/me') return { status: 200, body: cloud.user }
     if (key === 'GET /api/identity/sessions') return { status: 200, body: { sessions: cloud.sessions } }
@@ -148,9 +159,9 @@ export function createFakeCloud({ now = Date.now(), user = { user_id: 'user-1', 
   /** Replaces fetch. Answers are real Response objects, so the HTTP client runs unchanged. */
   cloud.respond = async (path, init = {}) => {
     init.signal?.throwIfAborted()
-    const { status, body } = await cloud.handle((init.method || 'GET').toUpperCase(), String(path), init.body ? JSON.parse(init.body) : undefined)
+    const { status, body, headers } = await cloud.handle((init.method || 'GET').toUpperCase(), String(path), init.body ? JSON.parse(init.body) : undefined)
     init.signal?.throwIfAborted()
-    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } })
   }
   return cloud
 }

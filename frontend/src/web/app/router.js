@@ -3,6 +3,7 @@ import { confirm } from './confirm.js'
 import { gameOf } from './games.js'
 
 // The addresses, kept from the former interface so that bookmarks still open: #/, #/calendar?game=&event=, #/game/<id>?tab=, #/accounts, #/sessions.
+// #/qq-login/<ticket> is the link the bot sends: its own page, for anyone who has it.
 const HOME = { page: 'today', game: '', query: new URLSearchParams() }
 
 export function parseRoute(hash) {
@@ -12,6 +13,7 @@ export function parseRoute(hash) {
     if (page === 'game') return gameOf(id) ? { page, game: id, query } : HOME
     if (page === 'calendar') return { page, game: gameOf(query.get('game')) ? query.get('game') : '', query }
     if (page === 'accounts') return { page, game: '', query }
+    if (page === 'qq-login') return { page, game: '', ticket: /^[\w-]{1,256}$/.test(id || '') ? id : '', query }
     if (page === 'sessions') return { page: 'accounts', section: 'sessions', game: '', query }
   } catch { /* A malformed bookmark opens the first page. */ }
   return HOME
@@ -34,7 +36,8 @@ export function createRouter() {
   const mayLeave = async () => !hasUnsaved() || confirm({ title: '放弃未保存的修改？', text: '离开后，刚才填写的内容不会保留。', action: '放弃修改' })
   async function changed() {
     const wanted = location.hash
-    if (wanted === shown || !hasUnsaved()) { read(); return }
+    if (wanted === shown) return
+    if (!hasUnsaved()) { read(); return }
     // The browser has moved already: put the address back, and go again once the reader agrees.
     history.replaceState(history.state, '', shown || '#/')
     if (await mayLeave()) { unsaved.clear(); location.hash = wanted }
@@ -44,7 +47,9 @@ export function createRouter() {
   addEventListener('beforeunload', closing)
   return {
     route,
-    go(hash) { location.hash = hash },
+    go(hash) { if (hash === location.hash) read(); else location.hash = hash },
+    /** Takes the current address out of the address bar and the history; the page itself stays. */
+    hideAddress() { shown = '#/'; history.replaceState(history.state, '', shown) },
     /** Changes the query of the current address without a new history entry. */
     replaceQuery(changes) {
       const [path, query] = (location.hash || '#/').split('?'), params = new URLSearchParams(query)

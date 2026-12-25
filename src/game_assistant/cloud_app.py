@@ -369,8 +369,8 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
 
         @app.exception_handler(LoginError)
         async def account_login_error(request, error):
-            return JSONResponse({'error_code':error.error_kind or 'login_failed','detail':error.message},
-                                status_code=error.status)
+            return JSONResponse({'error_code':error.error_kind or 'login_failed','detail':error.message},status_code=error.status,
+                                headers={'Retry-After':str(error.retry_after)} if error.status==429 else None)
 
         @app.exception_handler(BilibiliLoginError)
         async def bilibili_login_error(request, error):

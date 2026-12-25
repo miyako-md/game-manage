@@ -1,14 +1,17 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { createAuthSession, loginAuth, sendAuthSms } from '../../auth-api.js'
 
+const ACCOUNT_LOGIN = { create: createAuthSession, sms: sendAuthSms, login: loginAuth }
 const CAPTCHA = 'https://static.geetest.com/v4/gt4.js', proven = proof => !!(proof?.lot_number && proof.captcha_output && proof.pass_token && proof.gen_time)
 
 /**
  * The SMS login of one game: phone → login session → (Wuwa: security check) → SMS → code.
  * Another game, channel or phone number ends the attempt, and answers to an ended attempt are dropped.
- * `holder` is the element the security check is drawn into. `onDone` runs after the server saved the grant.
+ * `holder` is the element the security check is drawn into. `onDone` runs after the server saved the grant, with the choice and the answer.
+ * `api` makes the three requests; without it the grant goes to the account that is signed in.
  */
-export function useGameLogin({ holder, onDone }) {
+export function useGameLogin({ onDone, api = ACCOUNT_LOGIN }) {
+  const holder = ref(null)
   const game = ref('wuthering_waves'), channel = ref('official'), mobile = ref(''), code = ref(''), session = ref(null)
   const busy = ref(''), error = ref(''), notice = ref(''), now = ref(Date.now()), retryUntil = ref(0), captchaState = ref('')
   let attempt = 0, widget = 0, captcha = null, loadTimer = null, cancelScript = null, disposed = false
@@ -19,6 +22,7 @@ export function useGameLogin({ holder, onDone }) {
   const canStart = computed(() => !busy.value && validMobile.value && !cooldown.value)
   const canSend = computed(() => !busy.value && validMobile.value && !!session.value && !expired.value && !cooldown.value && (!needsCaptcha.value || captchaState.value === 'passed'))
   const canLogin = computed(() => !busy.value && validMobile.value && validCode.value && !!session.value && !expired.value)
+  const active = computed(() => !!session.value && !expired.value)
   const current = mine => !disposed && mine === attempt
 
   function destroyCaptcha() {
@@ -82,7 +86,7 @@ export function useGameLogin({ holder, onDone }) {
     if (!canStart.value) return
     reset()
     await step('session', async mine => {
-      const data = await createAuthSession(game.value, game.value === 'endfield' ? { channel: channel.value } : undefined)
+      const data = await api.create(game.value, game.value === 'endfield' ? { channel: channel.value } : undefined)
       if (!current(mine)) return
       if (!data.session_id || !(Number(data.expires_in) > 0) || (needsCaptcha.value && !data.captcha_id)) throw new Error('登录服务响应异常，请重新开始。')
       now.value = Date.now()
@@ -100,7 +104,7 @@ export function useGameLogin({ holder, onDone }) {
     }
     const mine = attempt
     await step('sms', async () => {
-      const data = await sendAuthSms(game.value, body)
+      const data = await api.sms(game.value, body)
       if (!current(mine)) return
       if (data.ok !== true) throw new Error('短信没有发送成功，请重试。')
       const wait = Number(data.retry_after)
@@ -114,14 +118,16 @@ export function useGameLogin({ holder, onDone }) {
     if (!canLogin.value) return
     await step('login', async mine => {
       const chosen = { game: game.value, channel: channel.value }
-      const data = await loginAuth(chosen.game, { session_id: session.value.session_id, mobile: mobile.value, code: code.value })
+      const data = await api.login(chosen.game, { session_id: session.value.session_id, mobile: mobile.value, code: code.value })
       if (!current(mine)) return
       if (data.ok !== true) throw new Error('登录没有成功，请重试。')
       mobile.value = ''
-      onDone(chosen)
+      onDone(chosen, data)
     })
   }
+  /** The main button: the login once there is a session, the start before that. */
+  const submit = () => active.value ? login() : start()
   const clock = setInterval(() => { now.value = Date.now() }, 1000)
   onScopeDispose(() => { disposed = true; attempt++; clearInterval(clock); destroyCaptcha(); mobile.value = code.value = ''; session.value = null })
-  return { game, channel, mobile, code, session, busy, error, notice, captchaState, needsCaptcha, validMobile, remaining, expired, cooldown, canStart, canSend, canLogin, choose, chooseChannel, start, send, login, reset }
+  return { holder, game, channel, mobile, code, session, busy, error, notice, captchaState, needsCaptcha, validMobile, remaining, expired, cooldown, active, canStart, canSend, canLogin, choose, chooseChannel, start, send, login, submit, reset }
 }

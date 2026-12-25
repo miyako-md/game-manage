@@ -46,7 +46,7 @@ def test_every_way_to_write_a_sign_in(content, game, channel):
 
 def test_done_belongs_to_endfield_and_other_words_stay_unknown():
     assert parse_command('完成') == parse_command('扫好了') == parse_command('终末地 完成') == Command('login_done', 'endfield')
-    for content in ('登录 原神', '登录 终末地 日服', '异环 完成', '完成 了', '登录网站 1234', '我要登录'):
+    for content in ('登录 原神', '登录 终末地 日服', '异环 完成', '完成 了', '登录网站 怎么弄', '退出网站 吧', '退出', '我要登录'):
         assert parse_command(content).command == 'help' and not command_matched(content, parse_command(content)), content
 
 
@@ -161,7 +161,7 @@ def world(tmp_path, monkeypatch, request):
 
 def test_a_new_person_gets_an_account_only_after_the_sign_in(world, caplog, tmp_path):
     caplog.set_level(logging.DEBUG)
-    assert world.send('我的')['steps'][0] == '发 `登录 终末地`，用森空岛扫码'
+    assert world.send('我的')['steps'][0] == '终末地：发 `登录 终末地`，用森空岛扫码'
     asked = world.send('登录 终末地')
     assert (asked['title'], asked['reason']) == ('用森空岛扫码', '只给发起人用，16:03 前有效。不要扫别人的码，扫了会把你的资料登录到对方名下') and '自动建好账号' in asked['footer'] and '先别扫' in asked['footer']
     assert asked['qr'] == sign_in.matrix(json.loads(world.start.calls[0].response.content)['data']['scanUrl'])
@@ -294,7 +294,7 @@ def test_zero_turns_automatic_accounts_off_and_keeps_the_sign_in(world):
     assert world.send('登录 终末地')['title'] == '没有开放自动建账号' and world.start.call_count == 0
     assert '登录 终末地' not in str(world.send('我的')['steps']) and [row['syntax'] for row in world.send('登录')['lines']] == ['网站', '账号']
     world.link_admin()
-    assert [row['syntax'] for row in world.send('登录')['lines']] == ['登录 终末地', '网站', '账号'] and world.send('登录 终末地')['title'] == '用森空岛扫码'
+    assert [row['syntax'] for row in world.send('登录')['lines']] == ['登录 鸣潮', '登录 异环', '登录 终末地', '登录网站', '账号'] and world.send('登录 终末地')['title'] == '用森空岛扫码'
 
 
 def test_a_disabled_account_is_never_replaced_by_another(world):
@@ -343,7 +343,7 @@ def test_the_group_policy_covers_signing_in(world):
     assert world.raw('登录 鸣潮') == {'text': GROUP_POLICY_ERRORS['group_game_disabled'], 'matched': True}
     write(world.client, '/api/admin/qq/groups/20000/settings', dict(allowed_games=['nte'], image_preference=True, requests_per_minute=60), 'put')
     assert world.raw('登录 终末地') == world.raw('完成') == {'text': GROUP_POLICY_ERRORS['group_game_disabled'], 'matched': True}
-    assert [row['syntax'] for row in world.send('登录')['lines']] == ['网站', '账号'] and '登录 终末地' not in str(world.send('异环', OTHER))
+    assert [row['syntax'] for row in world.send('登录')['lines']] == ['登录 异环', '网站', '账号'] and '登录 终末地' not in str(world.send('异环', OTHER))
 
 
 def test_a_private_chat_makes_no_account(world):
@@ -355,12 +355,14 @@ def test_a_private_chat_makes_no_account(world):
         world.app.state.qq_bindings.linked_or_new(QqIdentity(**alone), 'hash', limit=30)
 
 
-def test_the_other_games_go_to_the_website(world):
+def test_the_other_games_go_to_the_website_when_no_address_may_be_sent(world):
+    assert world.send('注册')['reason'] == '没有账号会自动建好，并绑定这个 QQ'
+    world.app.state.qq_query.urls_approved = False
     new = world.send('登录 鸣潮')
     assert new['title'] == '鸣潮要在网站登录' and '管理员' in new['steps'][0] and '`绑定 绑定码`' in new['steps'][2]
-    assert world.send('注册')['reason'] == '没有账号会自动建好，并绑定这个 QQ'
+    assert [row['syntax'] for row in world.send('注册')['lines']] == ['登录 终末地', '账号'] and '登录 鸣潮' not in str(world.send('我的'))
     world.link_admin()
-    assert world.send('登录 异环')['steps'] == ['发 `网站` 拿到网址，登录', '在账号页登录异环', '回来发 `异环`'] and world.send('登录')['reason'] == '这个 QQ 已经绑定，登录后数据会加进你的账号'
+    assert world.send('登录 异环')['steps'] == ['打开网站，登录', '在账号页登录异环', '回来发 `异环`'] and world.send('登录')['reason'] == '这个 QQ 已经绑定，登录后数据会加进你的账号'
     assert world.start.call_count == 0
 
 
@@ -461,7 +463,7 @@ def test_binding_answers_as_a_picture(world):
 def test_who_was_given_an_account_is_told_why_another_code_does_not_work(world):
     world.confirm(); world.send('登录 终末地'); world.send('完成')
     refused = world.send('绑定 ' + write(world.client, '/api/qq/link-codes').json()['code'])
-    assert refused['title'] == '这个 QQ 绑定过了' and '联系管理员' in refused['footer']
+    assert refused['title'] == '这个 QQ 绑定过了' and '发 `登录网站`' in refused['footer']
 
 
 def test_the_people_in_memory_are_bounded(world):
