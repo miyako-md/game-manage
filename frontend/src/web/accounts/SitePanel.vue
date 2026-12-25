@@ -15,7 +15,7 @@ import SettingsPanel from './SettingsPanel.vue'
 /** What concerns the site itself: its appearance, its updates and who is signed in. */
 const SystemUpdateDialog = lazyPage(() => import('@/shell/SystemUpdateDialog.vue'))
 const { state, route, now, isAdmin, endSession } = useWorkspace()
-// #/sessions is an address of its own in the current site; here it opens this part of the page.
+// #/sessions was a page of its own in the former interface; here it opens this part of the page.
 const wanted = route.value.section === 'sessions', open = ref(wanted), busy = ref(''), error = ref(''), updating = ref(false), panel = ref(null)
 async function revoke(session, name) {
   if (busy.value || !await confirm({ title: `撤销${name}？`, text: '使用它的设备需要重新登录。如果是当前设备，会立即退出。', action: '撤销会话' })) return

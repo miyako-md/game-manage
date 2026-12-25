@@ -18,7 +18,7 @@ const PAGES = {
   },
 }
 const COMPONENTS = Object.fromEntries(Object.entries(PAGES).map(([game, pages]) => [game, Object.fromEntries(Object.entries(pages).map(([tab, load]) => [tab, lazyPage(load)]))]))
-// Shorter names than the current site's, and the characters first. The rest keep the order they had.
+// Shorter names than the shared ones (workspace search), and the characters first. The rest keep the order they had.
 const LABELS = {
   wuthering_waves: { gacha: '抽卡', exploration: '探索', resources: '资源', history: '成长', news: '公告' },
   nte: { gacha: '抽卡', assets: '收藏', teams: '配队', news: '公告' },

@@ -4,7 +4,7 @@ import './motion.css'
 import './style.css'
 import './floating-navigation.css'
 import './archive.css'
-import App from './App.vue'
+import App from './LocalApp.vue'
 import { installIconMotion } from './icon-motion.js'
 
 createApp(App).mount('#app')

@@ -10,7 +10,7 @@ const h1 = () => text(document.querySelector('main h1, #main h1') || document.bo
 const asked = (cloud, pattern) => cloud.requests.filter(request => pattern.test(request))
 const later = () => new Promise(resolve => setTimeout(resolve, 40))
 
-test('every address of the current site opens; a damaged one opens the first page', () => {
+test('every address of the site opens; a damaged one opens the first page', () => {
   const page = hash => { const { page, game, section } = parseRoute(hash); return [page, game, section].filter(Boolean).join(':') }
   assert.deepEqual(['', '#/', '#/calendar?game=nte&event=x', '#/calendar?game=lol', '#/accounts', '#/sessions', '#/game/endfield?tab=ship', '#/game/lol', '#/nothing', '#/game/%E0%A4%A'].map(page),
     ['today', 'today', 'calendar:nte', 'calendar', 'accounts', 'accounts:sessions', 'game:endfield', 'today', 'today', 'today'])
@@ -128,18 +128,6 @@ test('leaving a changed draw plan asks first and keeps the input when declined',
   await until(() => /时刻表/.test(text()))
   assert.deepEqual(asked(cloud, /^PUT/), [])
 })
-
-for (const [stage, moved, address] of [['before', '', '/'], ['after', '/classic.html', '/classic.html']]) {
-  test(`the menu leads to the former interface ${stage} it has moved`, async t => {
-    if (moved) document.documentElement.dataset.formerPage = moved
-    t.after(() => { delete document.documentElement.dataset.formerPage })
-    await openApp(t)
-    const menu = await until(() => document.querySelector('[data-slot=side-bar] [aria-label=我的]'))
-    menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); menu.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    const item = await until(() => [...document.querySelectorAll('[role=menuitem]')].find(element => text(element) === '回到原界面'))
-    assert.equal(item.getAttribute('href'), address)
-  })
-}
 
 test('signing out with a changed draw plan asks as well', async t => {
   const { cloud } = await openApp(t, { hash: '#/game/wuthering_waves?tab=gacha' })

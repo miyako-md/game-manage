@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CalendarDaysIcon, CircleUserRoundIcon, Clock3Icon, DownloadIcon, EllipsisIcon, LogOutIcon, MonitorIcon, MonitorSmartphoneIcon, MoonIcon, RefreshCwIcon, SearchIcon, SunIcon, Undo2Icon } from '@lucide/vue'
+import { CalendarDaysIcon, CircleUserRoundIcon, Clock3Icon, DownloadIcon, EllipsisIcon, LogOutIcon, MonitorIcon, MonitorSmartphoneIcon, MoonIcon, RefreshCwIcon, SearchIcon, SunIcon } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { nextThemeMode, setThemeMode, themeMode } from '../../theme.js'
 import { subscribeSessionInvalidation } from '../../http-client.js'
@@ -22,8 +22,6 @@ const PAGES = [{ page: 'today', href: '#/', label: '今日', icon: Clock3Icon },
 const MODES = { light: ['浅色', SunIcon], dark: ['深色', MoonIcon], auto: ['跟随系统', MonitorIcon] }
 const searching = ref(false), updating = ref(false), main = ref(null)
 const current = page => route.value.page === page ? 'page' : undefined
-// The build names the former interface's page once this one has taken its place at / (build_frontend.py).
-const formerPage = document.documentElement.dataset.formerPage || '/'
 const macKeys = /Mac|iPhone|iPad/.test(navigator.platform || '')
 // The ring is only as good as the last reading: an old one is drawn faint, an unknown one is empty.
 const games = computed(() => GAMES.map(game => {
@@ -80,7 +78,6 @@ const LINK = 'group/link text-muted-foreground hover:text-foreground aria-[curre
                 <DropdownMenuGroup>
                   <DropdownMenuItem @select="go('#/sessions')"><MonitorSmartphoneIcon />登录会话</DropdownMenuItem>
                   <DropdownMenuItem v-if="isAdmin" @select="updating = true"><DownloadIcon />系统更新</DropdownMenuItem>
-                  <DropdownMenuItem as-child><a :href="formerPage"><Undo2Icon />回到原界面</a></DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup><DropdownMenuItem :disabled="signingOut" @select="signOut"><LogOutIcon />退出登录</DropdownMenuItem></DropdownMenuGroup>
@@ -101,7 +98,6 @@ const LINK = 'group/link text-muted-foreground hover:text-foreground aria-[curre
               <DropdownMenuItem @select="setThemeMode(nextThemeMode())"><component :is="MODES[themeMode][1]" />外观：{{ MODES[themeMode][0] }}</DropdownMenuItem>
               <DropdownMenuItem @select="go('#/sessions')"><MonitorSmartphoneIcon />登录会话</DropdownMenuItem>
               <DropdownMenuItem v-if="isAdmin" @select="updating = true"><DownloadIcon />系统更新</DropdownMenuItem>
-              <DropdownMenuItem as-child><a :href="formerPage"><Undo2Icon />回到原界面</a></DropdownMenuItem>
               <DropdownMenuSeparator /><DropdownMenuItem :disabled="signingOut" @select="signOut"><LogOutIcon />退出登录</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

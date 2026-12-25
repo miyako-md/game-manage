@@ -2,7 +2,7 @@ import { shallowRef } from 'vue'
 import { confirm } from './confirm.js'
 import { gameOf } from './games.js'
 
-// The addresses are those of the current site: #/, #/calendar?game=&event=, #/game/<id>?tab=, #/accounts, #/sessions.
+// The addresses, kept from the former interface so that bookmarks still open: #/, #/calendar?game=&event=, #/game/<id>?tab=, #/accounts, #/sessions.
 const HOME = { page: 'today', game: '', query: new URLSearchParams() }
 
 export function parseRoute(hash) {

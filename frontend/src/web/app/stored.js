@@ -3,7 +3,7 @@ import { onOtherTab, storedObject } from '../../preference-sync.js'
 import { calendarEventKey, calendarStorageKey } from '../../calendar-tools.js'
 import { cycle, loadPreferences, modules, latestPreferences, overviewStorageKey, reorder, savePreferences } from '../../overview-planner.js'
 
-// Both entries are shared with the current site and with every open tab. A change is therefore applied
+// Both entries are shared with every open tab. A change is therefore applied
 // to what is stored now. After a failed save the copy in memory is the newer one, so it stays the base.
 const TASK_LIMIT = 30
 

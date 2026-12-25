@@ -159,7 +159,7 @@ test('the source panel defaults to more information and retains every mobile gam
   assert.doesNotMatch(text, /endfield · UID/)
 })
 
-// App.vue keeps one panel across the overview and the game pages, so a host with a changeable gameId stands in for its route.
+// LocalApp.vue keeps one panel across the overview and the game pages, so a host with a changeable gameId stands in for its route.
 const twoGames = () => ({ login: { configured: false }, sources: ['wuthering_waves', 'nte'].map((game_id, index) => (
   { game_id, uid: String(index + 1), status: 'ok', message: '', history_complete: true, total: 1, accepted: 1, running: false })) })
 const auditPage = (id, title) => ({ rows: [{ id, title, decision: 'accepted', reason_text: '游戏内通知', body: '', url: `https://t.bilibili.com/${id}`, published_at: '2026-10-01T00:00:00Z' }] })
