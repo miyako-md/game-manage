@@ -361,7 +361,7 @@ def test_the_code_is_the_first_way_in_the_group_and_unknown_in_private(command, 
 def test_the_overview_and_the_accounts_offer_the_code_for_the_missing_game():
     person = {'kuro': samples.fake_accounts()['kuro']}
     _, context, text = ask('我的', person=person)
-    assert data(context)['missing'] == [{'game_id': 'nte', 'reason': 'none'}, {'game_id': 'endfield', 'reason': 'scan'}] and '发「登录 终末地」' in text
+    assert data(context)['missing'] == [{'game_id': 'nte', 'reason': 'here'}, {'game_id': 'endfield', 'reason': 'here'}] and '发「登录 异环」' in text and '发「登录 终末地」' in text
     assert [row['reason'] for row in data(ask('我的', person=person, identity=samples.IDENTITY)[1])['missing']] == ['none', 'none']
     whens = {row['game_id']: row['when'] for row in data(ask('账号', person=person)[1])['grants']}
     assert whens['nte'] == '发 登录 异环' and whens['endfield'] == '发 登录 终末地'

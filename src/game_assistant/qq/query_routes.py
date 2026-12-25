@@ -575,12 +575,12 @@ class QqQueryService:
         if owner is not None:self._capture_snapshot(context,owner[1],'overview_draw',QueryResult(draws,None,'ok',None))
         return overview.clean_card(card)
 
-    def _overview(self,principal,context,page,scan=False):
+    def _overview(self,principal,context,page,here=()):
         from . import overview
         states={}
         for row in self.query_service.accounts.list_accounts(principal):states.setdefault(row['game'],[]).append(row['state'])
         selected={game:self._accounts(principal,game) for game in GAME_NAMES}
-        reasons=lambda game:('scan_again','scan') if scan and game=='endfield' else ('inactive','none')
+        reasons=lambda game:('here_again','here') if game in here else ('inactive','none')
         missing=[{'game_id':game,'reason':reasons(game)[0 if states.get(game) else 1]} for game in GAME_NAMES if not selected[game]]
         games=[game for game in GAME_NAMES if selected[game]]
         if not games:return tips.no_grants('我的',lost=any(states.values()))
@@ -734,7 +734,7 @@ class QqQueryService:
                 return reply(self._public_events(games,command,context,page))
             if command=='status':
                 return reply(self._account(principal,identity,context,page))
-            if command=='overview':return reply(self._overview(principal,context,page,'endfield' in self.offers(identity)))
+            if command=='overview':return reply(self._overview(principal,context,page,self.offers(identity)))
             if game is None or game not in GAME_NAMES:return reply(view.help_document())
             challenge=game=='endfield' and command=='combat'
             planning=command in ('draw_plan','draw_odds','draw_sim','draw_decision')
