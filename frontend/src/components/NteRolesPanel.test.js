@@ -8,55 +8,14 @@ const snap = (items = entries) => ({ payload: { schema_version: 1, entries: item
 const button = (root, label) => nodes(root, 'button').find(n => n.props['aria-label'] === label)
 const cards = root => nodes(root, 'li').filter(n => n.props.class?.includes('role-card'))
 
-test('website cards show quality as the shared rarity tag on the picture; images keep the inline rank', t => {
+test('cards show quality as the shared rarity tag on the picture', t => {
   const tags = root => nodes(root, 'span').filter(n => n.props.class === 'role-rarity')
-  const ranks = root => nodes(root, 'span').filter(n => String(n.props.class).split(' ').includes('rank'))
   const web = mount(t, Panel, { snap: snap([...entries, { ...entries[1], id: '9', name: '未定品质', quality: null }]), accountId: 'a' })
   assert.equal(tags(web).length, 6)
   assert.ok(tags(web).every(n => n.parent.props.class === 'role-art'))
   assert.deepEqual(tags(web).filter(n => n.props['data-tier'] === 'top').map(content), ['S'])
   assert.ok(tags(web).some(n => content(n) === '未提供' && n.props['aria-label'] === '品质 未提供'))
-  assert.equal(ranks(web).length, 0)
   assert.equal(nodes(web, 'section')[0].props['data-skin'], 'nte')
-  const image = mount(t, Panel, { snap: snap(), imageMode: true })
-  assert.equal(tags(image).length, 0)
-  assert.equal(ranks(image).length, entries.length)
-  assert.equal(nodes(image, 'section')[0].props['data-skin'], undefined)
-})
-
-test('wide single-role detail requires explicit mode and never follows a one-result search', async t => {
-  const root=mount(t,Panel,{snap:snap(),accountId:'a'})
-  nodes(root,'input').find(n=>n.props['aria-label']==='搜索角色').props.onInput({target:{value:'角色1'}})
-  await nextTick()
-  assert.equal(cards(root).length,1)
-  assert.doesNotMatch(nodes(root,'section')[0].props.class,/role-detail-view/)
-  const selected=mount(t,Panel,{snap:snap([entries[0]]),detailMode:true})
-  assert.match(nodes(selected,'section')[0].props.class,/role-detail-view/)
-  assert.equal(nodes(selected,'details')[0].props.open,true)
-  assert.match(content(selected),/攻击.*320.*战技一.*Lv5/)
-  // The image of a selected role is the role sheet: no disclosure, the same facts.
-  const image=mount(t,Panel,{snap:snap([entries[0]]),detailMode:true,imageMode:true})
-  assert.match(nodes(image,'section')[0].props.class,/role-detail-view/)
-  assert.equal(nodes(image,'details').length,0)
-  assert.match(content(image),/攻击.*320.*Lv5 战技一/)
-})
-
-test('image overview keeps the complete roster without mounting every detailed skill and equipment section', t => {
-  const root = mount(t, Panel, { snap: snap(), imageMode: true, detailMode: false })
-  assert.equal(cards(root).length, entries.length)
-  assert.equal(nodes(root, 'details').length, 0)
-  assert.match(content(root), /异环 角色/)
-  assert.doesNotMatch(content(root), /战技一|城区一/)
-})
-
-test('selected image role draws the role sheet and preserves unknown versus zero', t => {
-  const root = mount(t, Panel, { snap: snap([{ ...entries[0], awaken_level: null }]), imageMode: true, detailMode: true })
-  assert.equal(nodes(root, 'div').filter(n => String(n.props.class).includes('nte-role-sheet')).length, 1)
-  assert.equal(cards(root).length, 0)
-  assert.match(content(root), /Lv5 战技一/)
-  assert.match(content(root), /觉醒 未提供 混频 1/)
-  assert.match(content(root), /角色1 Lv0/)
-  assert.doesNotMatch(content(root), /城区一|角色总数/, 'city skills and roster counts stay out of a single role sheet')
 })
 
 test('catalog icons accompany remote role filters and full collapsible equipment details', async t => {
@@ -111,10 +70,10 @@ test('element, sort direction and favorites filter control the card list', async
   assert.equal(cards(root).length, 1); assert.match(content(cards(root)[0]), /角色1/)
   button(root, '取消收藏角色1').props.onClick(); await nextTick(); assert.equal(cards(root).length, 0)
 })
-test('roles default to newest first (role id) on the website and in images; other sorts stay available', async t => {
+test('roles default to newest first (role id); other sorts stay available', async t => {
   const list = [{ id: '1003', name: '早雾', level: 90 }, { id: null, name: '无编号', level: 99 }, { id: '1076', name: '真红', level: 10 }, { id: '1057', name: '明音', level: 50 }]
   const names = root => cards(root).map(card => content(card).match(/早雾|无编号|真红|明音/)[0])
-  for (const imageMode of [false, true]) assert.deepEqual(names(mount(t, Panel, { snap: snap(list), accountId: 'a', imageMode })), ['真红', '明音', '早雾', '无编号'])
+  assert.deepEqual(names(mount(t, Panel, { snap: snap(list), accountId: 'a' })), ['真红', '明音', '早雾', '无编号'])
   const root = mount(t, Panel, { snap: snap(list), accountId: 'a' })
   choose(root, '角色排序', 'level'); await nextTick()
   assert.deepEqual(names(root), ['无编号', '早雾', '明音', '真红'])

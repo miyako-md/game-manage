@@ -32,17 +32,14 @@ test('NTE module failure is a useful retry message without exposing raw collecto
   assert.doesNotMatch(content(root), /source_error_412|来源：|不准确|同步延迟/)
 })
 
-test('assessment keeps the score visible and folds model details; images omit technical evidence', async t => {
-  const initialAssessment={status:'scored',value:'0.00',model_version:'technical-model',weight_version:'technical-weights',source:'equipped_snapshot',formula:'technical-formula',contributions:[]}
-  const web=mount(t,Assessment,{game:'nte',characterId:'c1',initialAssessment})
+test('assessment keeps the score visible and folds model details', async t => {
+  const assessment={status:'scored',value:'0.00',model_version:'technical-model',weight_version:'technical-weights',source:'equipped_snapshot',formula:'technical-formula',contributions:[]}
+  const web=mount(t,Assessment,{game:'nte',characterId:'c1'})
   const previous=globalThis.fetch;t.after(()=>{globalThis.fetch=previous})
-  globalThis.fetch=async path=>({ok:true,status:200,json:async()=>path.endsWith('/score')?initialAssessment:{model:null,configurations:[]}})
+  globalThis.fetch=async path=>({ok:true,status:200,json:async()=>path.endsWith('/score')?assessment:{model:null,configurations:[]}})
   await nodes(web,'button').find(node=>content(node)==='配置权重与 A/B 对比').props.onClick();await nextTick()
   await nodes(web,'button').find(node=>content(node)==='评价当前输入').props.onClick();await nextTick()
   assert.match(visible(web), /已评分.*0.00/)
   assert.doesNotMatch(visible(web), /technical-model|technical-formula|equipped_snapshot/)
   assert.ok(nodes(web,'details').some(node => content(node).includes('technical-model')))
-  const image=mount(t,Assessment,{game:'nte',characterId:'c1',initialAssessment,imageMode:true})
-  assert.match(content(image), /已评分.*0.00/)
-  assert.doesNotMatch(content(image), /technical-model|technical-formula|equipped_snapshot/)
 })

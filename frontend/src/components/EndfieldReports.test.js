@@ -26,7 +26,7 @@ test('roster filters without losing source totals and exposes an on-demand detai
   nodes(root,'button').find(node=>content(node)==='查看配装').props.onClick();assert.deepEqual(seen,['a'])
 })
 
-test('operators are portrait role cards with the shared rarity tag on the website and in images',t=>{
+test('operators are portrait role cards with the shared rarity tag',t=>{
   const cards=root=>nodes(root,'article').filter(node=>String(node.props.class).includes('ef-operator'))
   const art=card=>nodes(card,'span').find(node=>String(node.props.class).split(' ').includes('endfield-artwork'))
   const web=mount(t,Reports,{payload,view:'operators'})
@@ -34,17 +34,13 @@ test('operators are portrait role cards with the shared rarity tag on the websit
   assert.ok(cards(web).every(card=>art(card).props.class.split(' ').includes('is-portrait')))
   assert.deepEqual(cards(web).map(card=>nodes(card,'small').map(node=>[node.props.class,content(node),node.props['data-tier']])[0]),[['role-rarity','6★','top'],['role-rarity','5★',undefined]])
   assert.equal(nodes(web,'div')[0].props['data-skin'],'endfield')
-  const image=mount(t,Reports,{payload,view:'operators',imageMode:true})
-  assert.ok(cards(image).every(card=>art(card).props.class.split(' ').includes('is-portrait')))
-  assert.deepEqual(cards(image).map(card=>nodes(card,'small').map(node=>[node.props.class,content(node),node.props['data-tier']])[0]),[['role-rarity','6★','top'],['role-rarity','5★',undefined]])
-  assert.equal(nodes(image,'div')[0].props['data-skin'],undefined)
 })
 
-test('operators default to newest first on the website and in images, and the other sorts stay available',async t=>{
+test('operators default to newest first, and the other sorts stay available',async t=>{
   const order=[{id:'h1',char_id:'chr_0002_old',name:'旧干员',level:90,rarity:6},{id:'h2',name:'无模板',level:99,rarity:6},{id:'h3',char_id:'chr_0024_new',name:'新干员',level:1,rarity:5}]
   const list={report:{...payload.report,training:{...payload.report.training,items:order}}}
   const names=root=>nodes(root,'h3').map(content).filter(name=>order.some(item=>item.name===name))
-  for(const imageMode of [false,true]) assert.deepEqual(names(mount(t,Reports,{payload:list,view:'operators',imageMode})),['新干员','旧干员','无模板'])
+  assert.deepEqual(names(mount(t,Reports,{payload:list,view:'operators'})),['新干员','旧干员','无模板'])
   const web=mount(t,Reports,{payload:list,view:'operators'})
   const menu=nodes(web,'ul').find(node=>node.props.role==='listbox'&&node.props['aria-label']==='排序')
   assert.deepEqual(nodes(menu,'li').map(node=>node.props['data-value']),['newest','level','rarity','potential','name'])
@@ -56,21 +52,9 @@ test('hash-only rosters (as Skland card rosters are observed) keep the level ord
   const order=[{id:'5f0b',name:'低级',level:20,rarity:6},{id:'9c1d',name:'高级',level:90,rarity:5},{id:'a2e3',name:'中级',level:60,rarity:4}]
   const list={report:{...payload.report,training:{...payload.report.training,items:order}}}
   const names=root=>nodes(root,'h3').map(content).filter(name=>order.some(item=>item.name===name))
-  for(const imageMode of [false,true]) assert.deepEqual(names(mount(t,Reports,{payload:list,view:'operators',imageMode})),['高级','中级','低级'])
+  assert.deepEqual(names(mount(t,Reports,{payload:list,view:'operators'})),['高级','中级','低级'])
   const menu=nodes(mount(t,Reports,{payload:list,view:'operators'}),'ul').find(node=>node.props.role==='listbox'&&node.props['aria-label']==='排序')
   assert.deepEqual(nodes(menu,'li').map(node=>node.props['data-value']),['level','rarity','potential','name'])
-})
-
-test('the exploration image keeps region progress and collection totals but drops settlements and per-area lists',t=>{
-  const area=(name,current)=>({name,collections:[{key:'chests',label:'储藏箱',current,total:5},{key:'pieces',label:'灵感点',current:null,total:3}]})
-  const regions={items:[{id:'r',name:'四号谷地',level:2,money:{current:0,total:null},settlements:[{id:'s',name:'矿区据点',coupon:{current:0,total:100},officers:[{id:'a',name:'干员甲'}]}],areas:[area('矿区',1),area('谷地',4)]}]}
-  const root=mount(t,Reports,{payload:{report:{...payload.report,regions}},view:'regions',imageMode:true})
-  assert.match(content(root),/地区调度券 0 \/ 未知/);assert.match(content(root),/据点 1/);assert.match(content(root),/区域 2/)
-  assert.match(content(root),/储藏箱 5 \/ 10/);assert.match(content(root),/灵感点 未知 \/ 未知/)
-  assert.doesNotMatch(content(root),/矿区据点|派驻干员|矿区|剩余/)
-  assert.equal(nodes(root,'progress').length,0)
-  const web=mount(t,Reports,{payload:{report:{...payload.report,regions}},view:'regions'})
-  assert.match(content(web),/矿区据点/);assert.match(content(web),/派驻干员：干员甲/);assert.match(content(web),/矿区 储藏箱 1 \/ 5/)
 })
 
 test('regions distinguish unknown limits and show settlements, assignment and remaining collections',t=>{
@@ -235,14 +219,6 @@ test('overview draws stamina and progress as rings and the counts as shortcut ti
   assert.deepEqual(seen, ['operators', 'regions', 'ship'])
 })
 
-test('in a bot image the count tiles are plain blocks without actions', t => {
-  const root = mount(t, Reports, { payload: rich, view: 'overview', imageMode: true })
-  assert.equal(nodes(root, 'button').length, 0)
-  const tiles = nodes(root, 'div').filter(node => cls(node, 'ef-count'))
-  assert.deepEqual(tiles.map(node => content(node)), ['已记录干员 3 6★ 2 · 5★ 1', '建设地区 3', '帝江号房间 4'])
-  assert.doesNotMatch(content(root), /查看全员练度|UID/)
-})
-
 test('the 6★ rail follows the roster filters, has no headings of its own and opens the loadout', async t => {
   const seen = []
   const root = mount(t, Reports, { payload: rich, view: 'operators', onInspect: id => seen.push(id) })
@@ -258,12 +234,10 @@ test('the 6★ rail follows the roster filters, has no headings of its own and o
   assert.doesNotMatch(content(root), /6★ 干员/)
 })
 
-test('elite phases step from the track on the website but from the skin neutral grey in images, the top phase in the game colour', t => {
+test('elite phases step from the track up to the game colour', t => {
   const four = { report: { ...rich.report, training: { ...rich.report.training, summary: { listed_count: 4, phase_counts: { 0: 1, 1: 1, 2: 1, 3: 1 } } } } }
   const colours = root => nodes(nodes(root, 'div').find(node => node.props.role === 'img' && cls(node, 'stack-bar')), 'i').map(node => node.props.style['--series'])
   assert.ok(colours(mount(t, Reports, { payload: four, view: 'operators' })).every(colour => colour.includes('var(--track)')))
-  const image = colours(mount(t, Reports, { payload: four, view: 'operators', imageMode: true }))
-  assert.deepEqual(image, ['color-mix(in srgb, var(--text) 0%, var(--ef-neutral))', 'color-mix(in srgb, var(--text) 23%, var(--ef-neutral))', 'color-mix(in srgb, var(--text) 45%, var(--ef-neutral))', 'var(--ef-vivid)'])
 })
 
 test('rarity and phase distributions come from the source counts, and a lone tier stays a plain tag', t => {
@@ -320,9 +294,6 @@ test('honor adds a category ring for two or more categories and a recent rail fo
   const one = mount(t, Reports, { view: 'honor', payload: { report: { schema_version: 1, honor: { available: true, items: items.slice(0, 2).map(item => ({ ...item, category: '探索' })), summary: { listed_count: 2 } } } } })
   assert.equal(nodes(one, 'figure').length, 0)
   assert.equal(nodes(one, 'div').filter(node => cls(node, 'ef-recent-medal')).length, 0)
-  const image = mount(t, Reports, { view: 'honor', imageMode: true, payload: { report: { schema_version: 1, honor: { available: true, items, summary: { listed_count: 3 } } } } })
-  assert.equal(nodes(image, 'div').filter(node => cls(node, 'ef-recent-medal')).length, 0)
-  assert.equal(nodes(image, 'button').length, 0)
 })
 
 test('plated medals are counted only when plating is reported for every listed medal', t => {
@@ -334,14 +305,6 @@ test('plated medals are counted only when plating is reported for every listed m
   assert.doesNotMatch(content(view([])), /已镀层 [0-9]/)
 })
 
-
-test('operator and honor image modes expose no web menus or native selects', t => {
-  for (const view of ['operators','honor']) {
-    const root = mount(t, Reports, { payload, view, imageMode: true })
-    assert.equal(nodes(root,'select').length, 0)
-    assert.equal(nodes(root,'button').filter(n=>n.props.role==='combobox').length, 0)
-  }
-})
 
 
 test('empty todos distinguish unknown, partially known and fully completed task progress', t => {
@@ -365,46 +328,21 @@ test('empty todos distinguish unknown, partially known and fully completed task 
   }
 })
 
-test('the trust ring fills within its stage and the image lists residents as compact rows', t => {
+test('the trust ring fills within its stage', t => {
   const operators = [['友好', 99], ['亲近', 100], ['亲近', 163], ['信任', 200]].map(([trust_level_name, trust_percent], i) => ({ id: String(i), name: `干员${i}`, mood_percent: 50, trust_percent, trust_level_name }))
   const payload = { report: { schema_version: 1, ship: { rooms: [{ id: 'r', name: '舱', operators }] } } }
   const ringValues = root => nodes(root, 'div').filter(node => cls(node, 'ring-gauge')).map(node => node.props['aria-valuenow'])
   const web = mount(t, Reports, { view: 'ship', payload })
   assert.deepEqual(ringValues(web), [50, 99, 50, 0, 50, 63, 50, 100])
   assert.match(content(web), /信赖 亲近 163%/); assert.match(content(web), /信赖 信任 200%/)
-  assert.equal(nodes(web, 'article').filter(node => cls(node, 'compact')).length, 0)
-  const image = mount(t, Reports, { view: 'ship', imageMode: true, payload })
-  assert.equal(nodes(image, 'article').filter(node => cls(node, 'ef-resident') && cls(node, 'compact')).length, 4)
-  assert.deepEqual(ringValues(image), ringValues(web))
-  assert.doesNotMatch(content(image), /查看原始观测值/)
 })
 
-test('honor image is an icon wall of names without per-medal category, level or time text', t => {
-  const items = [
-    { id: '1', name: '甲章', category: '探索', level: 3, is_plated: true, obtained_at: '2026-10-03T00:00:00Z', icon_url: 'https://web.hycdn.cn/a.png' },
-    { id: '2', name: '乙章', category: '战斗', level: 1, is_plated: false, obtained_at: '2026-10-02T00:00:00Z' },
-  ]
-  const payload = { report: { schema_version: 1, honor: { available: true, items, summary: { declared_count: 9, listed_count: 2 } } } }
-  const image = mount(t, Reports, { view: 'honor', imageMode: true, payload })
-  const icons = nodes(image, 'figure').filter(node => cls(node, 'ef-medal-icon'))
-  assert.deepEqual(icons.map(node => content(nodes(node, 'figcaption')[0])), ['甲章', '乙章'])
-  assert.ok(cls(icons[0], 'plated')); assert.ok(!cls(icons[1], 'plated'))
-  assert.equal(nodes(image, 'article').filter(node => cls(node, 'ef-medal')).length, 0)
-  assert.doesNotMatch(content(image), /获得于|等级 3|未镀层/)
-  assert.ok(nodes(image, 'figure').some(node => node.props['aria-label'] === '已记录奖章的分类占比'))
-  const web = mount(t, Reports, { view: 'honor', payload })
-  assert.equal(nodes(web, 'article').filter(node => cls(node, 'ef-medal')).length, 2)
-  assert.match(content(web), /获得于/)
-})
-
-test('the operator page links the two external guides with the copyright note, never in images',t=>{
+test('the operator page links the two external guides with the copyright note',t=>{
   const root=mount(t,Reports,{payload,view:'operators'})
   const links=nodes(root,'a').filter(node=>/bilibili\.com/.test(node.props.href))
   assert.deepEqual(links.map(node=>node.props.href),['https://space.bilibili.com/91489061','https://www.bilibili.com/video/BV1bszwBHEWK/'])
   assert.deepEqual(links.map(node=>content(node)),['猫冬MT · 终末地攻略合集（B 站） ↗','靡弦 · 全角色一图流（B 站） ↗'])
   assert.ok(links.every(node=>node.props.rel==='noopener noreferrer'&&node.props.target==='_blank'&&node.props.referrerpolicy==='no-referrer'))
   assert.match(content(root),/外部攻略/);assert.match(content(root),/外部链接，内容版权归作者/)
-  const image=mount(t,Reports,{payload,view:'operators',imageMode:true})
-  assert.doesNotMatch(content(image),/外部攻略|bilibili/)
   assert.doesNotMatch(content(mount(t,Reports,{payload,view:'overview'})),/外部攻略/)
 })

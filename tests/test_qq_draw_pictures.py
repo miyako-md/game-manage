@@ -297,6 +297,27 @@ def test_a_trial_shows_every_pull_and_what_came_out(monkeypatch):
     assert all(mark['hit'] for mark in standing['marks']) and standing['hero']['unit'] == '抽，出了五星'
 
 
+def test_a_plan_says_that_coming_resources_count_but_not_how_much_when_or_how_many():
+    person = samples.fake_pulls()
+    plan = person['kuro']['plan']
+    deadline, first = plan['targets'][0]['deadline'], plan['income'][0]
+    def shown():
+        _, context, text = ask('鸣潮 抽卡规划', person)
+        content = context['render_snapshot']['display_data']
+        return content, text + json.dumps(content, ensure_ascii=False)
+    one, words = shown()
+    assert '在网站上填的，算上了截止前会到账的资源。' in words
+    assert '4800' not in words and '1月5日' not in words
+    plan['income'] = [first, {**first, 'at': first['at'] + 86400000}, {'resource': 'limited', 'amount': 7, 'at': first['at']}]
+    several, words = shown()
+    assert several['notes'] == one['notes'] and not any(word in words for word in ('笔资源', '7 张', '1月6日'))
+    # The plan still counts them.
+    assert several['targets'][0]['figures'][1] != one['targets'][0]['figures'][1]
+    for income in ([], [{**first, 'at': deadline + 1}], [{**first, 'resource': 'moon'}]):
+        plan['income'] = income
+        assert '到账' not in shown()[1]
+
+
 def test_a_long_trial_lists_eight_and_counts_the_rest(monkeypatch):
     shown = ask(*SAMPLES['鸣潮试抽五百'], monkeypatch)[1]['render_snapshot']['display_data']
     assert shown['cells'] == 500 and len(shown['events']) == 8 and shown['more'] == f"还有 {len(shown['marks']) - 8} 个没有列出" and not shown['tens']

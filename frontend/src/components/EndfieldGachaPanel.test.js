@@ -194,30 +194,22 @@ test('the detail paces exact intervals only and tags the fastest and slowest 6�
   assert.equal(by(one, 'span', 'pull-tag').length, 0)
 })
 
-test('6★ bars share one ruler per kind, so a weapon bar is never measured against operator pulls', t => {
+test('6★ bars share one ruler per kind, so a weapon bar is never measured against operator pulls', async t => {
   api(t, () => [200, {}])
   const weapon = { ...second, key: 'weapon:w1', label: '熔铸申领', kind: 'weapon', history: [{ name: '遥望', pulls: 15, status: 'exact' }, { name: '玉中身', pulls: 30, status: 'exact' }] }
-  const root = mount(t, Panel, { imageMode: true, snap: { payload: { ...summary, pools: [wide, weapon] } } })
-  const widths = by(root, 'i', 'pull-fill').map(node => node.props.style.width)
-  assert.deepEqual(widths, ['94.29%', '74.29%', '50%', '100%']) // 66 and 52 of 70; 15 and 30 of 30
-  const unknown = mount(t, Panel, { imageMode: true, snap: { payload: { ...summary, pools: [{ ...wide, history: [{ name: '?', pulls: null, status: 'unknown' }] }] } } })
+  const root = mount(t, Panel, { accountId: 'r1', snap: { payload: { ...summary, pools: [wide, weapon] } } })
+  const widths = () => by(root, 'i', 'pull-fill').map(node => node.props.style.width)
+  assert.deepEqual(widths(), ['94.29%', '74.29%']) // 66 and 52 of 70
+  tiles(root)[1].props.onClick(); await nextTick()
+  assert.deepEqual(widths(), ['50%', '100%']) // 15 and 30 of 30
+  const unknown = mount(t, Panel, { accountId: 'r1', snap: { payload: { ...summary, pools: [{ ...wide, history: [{ name: '?', pulls: null, status: 'unknown' }] }] } } })
   assert.deepEqual(by(unknown, 'i', 'pull-fill').map(node => node.props.style.width), ['0%'])
 })
 
-test('a bot image prints every pool and 6★ row with no tiles and no controls', t => {
+test('6★ rows keep exact operator artwork and unknown names', t => {
   api(t, () => [200, {}])
-  const root = mount(t, Panel, { imageMode: true, accountId: '', snap: { payload: { ...summary, pools: [wide, second] }, fetched_at: '2026-09-24T12:00:00+08:00' } })
-  assert.deepEqual(details(root).map(node => content(nodes(node, 'h3')[0])), ['特许寻访', '基础寻访'])
-  assert.equal(by(root, 'li', 'pull-row').length, 3)
-  for (const name of ['提弗洛斯', '余烬', '别礼']) assert.ok(content(root).includes(name), name)
-  for (const type of ['button', 'input', 'select', 'details', 'nav']) assert.equal(nodes(root, type).length, 0, type)
-  assert.match(content(root), /寻访分析 部分待同步/)
-})
-
-test('QQ six-star rows keep exact operator artwork and unknown names', t => {
-  api(t, () => { throw Error('image must not fetch') })
   const history = [{ name: '秋栗', pulls: 30, status: 'exact' }, { name: '未收录干员', pulls: null, status: 'unknown' }]
-  const root = mount(t, Panel, { imageMode: true, snap: { payload: { ...summary, pools: [{ ...summary.pools[0], history }] } } })
+  const root = mount(t, Panel, { accountId: 'r1', snap: { payload: { ...summary, pools: [{ ...summary.pools[0], history }] } } })
   assert.deepEqual(nodes(root, 'img').map(n => n.props.src), ['https://web.hycdn.cn/endfield/official-v4/_next/static/media/akekuri.3df4a3dc.png'])
   assert.match(content(root), /秋栗 .*30 抽.*未收录干员 .*抽数未知/)
   assert.equal(by(root, 'li', 'pull-row').length, 2)
@@ -229,16 +221,18 @@ test('6★ rows show weapons by pool kind and keep the name when artwork fails',
       { name: '玉中身', pulls: 0, status: 'lower_bound', obtained_at: 1791900000000 }] }
   const characterPool = { ...summary.pools[0], history: [{ name: '祀', pulls: 18, status: 'lower_bound', obtained_at: 1791800000000 }] }
   const props = { accountId: 'r1', snap: { payload: { ...summary, pools: [weaponPool, characterPool] } } }
-  const shared = mount(t, Panel, { ...props, imageMode: true })
-  const rows = by(shared, 'li', 'pull-row')
-  assert.deepEqual(rows.map(row => nodes(row, 'img')[0]?.props.alt), ['祀', '破碎君王', '玉中身'])
-  assert.ok(nodes(rows[1], 'img')[0].props.src.startsWith('https://bbs.hycdn.cn/image/'))
-  assert.match(content(rows[2]), /玉中身 .*抽数未知/); assert.doesNotMatch(content(shared), /≥0/)
-  assert.match(content(shared), /≥ 表示含未计入的免费抽或记录断档/)
-  nodes(rows[1], 'img')[0].props.onError()
+  const root = mount(t, Panel, props), alts = rows => rows.map(row => nodes(row, 'img')[0]?.props.alt)
+  assert.deepEqual(alts(by(root, 'li', 'pull-row')), ['祀'])
+  tiles(root)[1].props.onClick(); await nextTick()
+  const rows = by(root, 'li', 'pull-row')
+  assert.deepEqual(alts(rows), ['破碎君王', '玉中身'])
+  assert.ok(nodes(rows[0], 'img')[0].props.src.startsWith('https://bbs.hycdn.cn/image/'))
+  assert.match(content(rows[1]), /玉中身 .*抽数未知/); assert.doesNotMatch(content(root), /≥0/)
+  assert.match(content(root), /≥ 表示含未计入的免费抽或记录断档/)
+  nodes(rows[0], 'img')[0].props.onError()
   await nextTick()
-  assert.equal(nodes(rows[1], 'img').length, 0)
-  assert.match(content(rows[1]), /破碎君王/)
+  assert.equal(nodes(rows[0], 'img').length, 0)
+  assert.match(content(rows[0]), /破碎君王/)
 })
 
 test('a chosen pool that disappears after a sync falls back to the first pool and the whole ledger', async t => {
@@ -286,9 +280,10 @@ test('pools the last sync could not read are named with their reason, without hi
   assert.doesNotMatch(content(mount(t, Panel, { accountId: 'r1', snap })), /本次未能读取/)
 })
 
-test('a zero lower-bound pity reads as unknown in the image instead of ≥0', t => {
+test('a zero lower-bound pity reads as unknown instead of ≥0', t => {
   const pool = { ...summary.pools[0], since_last_six: { count: 0, status: 'lower_bound' } }
-  const root = mount(t, Panel, { imageMode: true, snap: { payload: { ...summary, pools: [pool] } } })
-  assert.match(content(root), /已垫 未知 距上次 6★/)
-  assert.doesNotMatch(content(root), /≥0/)
+  const root = mount(t, Panel, { accountId: 'r1', snap: { payload: { ...summary, pools: [pool] } } })
+  assert.match(content(by(root, 'div', 'pity-block')[0]), /未知 距上次 6★$/)
+  assert.match(content(tiles(root)[0]), /已垫 \?/)
+  assert.doesNotMatch(content(root), /≥\s*0/)
 })

@@ -16,23 +16,8 @@ const pools = [
   ] },
 ]
 
-test('image groups every current pool using the shared history rows, including unknown and zero', t => {
-  const root=mount(t,Panel,{snap:snapshot(pools),imageMode:true})
-  const histories=nodes(root,'section').filter(n=>String(n.props.class).includes('history-panel'))
-  assert.equal(histories.length,3)
-  assert.match(content(histories[0]),/限定卡池.*角色甲.*80 抽.*角色乙.*20 抽/)
-  assert.match(content(histories[1]),/常驻卡池.*暂无已出 S 明细/)
-  assert.match(content(histories[2]),/弧盘池.*未匹配弧盘.*本次抽数未提供/)
-  assert.match(content(root),/0 抽/)
-  assert.equal(nodes(root,'li').length,3)
-  assert.equal(nodes(root,'nav').length,0)
-})
 test('pools without a details list (the overview projection) never claim 0 S records', t => {
   const summary = pools.map(({ details, ...pool }) => pool)
-  const image = mount(t, Panel, { snap: snapshot(summary), imageMode: true })
-  assert.equal(nodes(image, 'section').filter(n => String(n.props.class).includes('history-panel')).length, 0)
-  assert.match(content(image), /限定卡池.*100.*抽.*出 S 数量 2/)
-  assert.doesNotMatch(content(image), /0 条|暂无已出 S 明细/)
   const web = mount(t, Panel, { snap: snapshot(summary) })
   assert.match(content(web), /已出 S 记录 未提供.*明细未提供/)
   assert.doesNotMatch(content(web), /0 条/)

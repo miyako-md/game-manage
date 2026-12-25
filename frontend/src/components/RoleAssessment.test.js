@@ -14,13 +14,6 @@ test('rich equipped text is escaped, unknowns stay visible and no raw source dum
  assert.doesNotMatch(content(root),/core|i1|命途来源值|未得到来源验证/)
 })
 
-test('image mode shows shared assessment content without input actions or requests',t=>{
- const root=mount(t,Assessment,{game:'nte',characterId:'c1',imageMode:true,initialAssessment:{status:'scored',value:'0.00',source:'user_configured',model_version:'v1',weight_version:'w1',formula:'nte-custom-weighting-v1',contributions:[{item_id:'i1',contribution_id:'sub:attack',weight:'0',value:'0'}]}})
- assert.match(content(root),/已评分.*0.00/)
- assert.doesNotMatch(content(root),/用户配置|sub:attack|nte-custom-weighting-v1/)
- assert.equal(nodes(root,'button').length,0);assert.equal(nodes(root,'textarea').length,0)
-})
-
 test('website configuration UI saves weights/config and compares scoped pairs',async t=>{
  const previous=globalThis.fetch;const calls=[]
  t.after(()=>{globalThis.fetch=previous})
@@ -253,14 +246,12 @@ test('NTE web menus retain unknown source stats, disabled quality and explicit u
   assert.equal(items[0].nte.substats[0].unit, 'ratio')
 })
 
-test('bot images omit an unconfigured or unscorable assessment until a score exists',async t=>{
- const Assessment=await loadVue(new URL('./RoleAssessment.vue',import.meta.url))
- for(const status of ['unconfigured','unscorable'])assert.doesNotMatch(content(mount(t,Assessment,{game:'nte',characterId:'c1',imageMode:true,initialAssessment:{status,reason:'NO_MODEL'}})),/个人权重评分/)
- assert.match(content(mount(t,Assessment,{game:'nte',characterId:'c1',imageMode:false})),/个人权重评分/)
- // A partial NTE default still names its unofficial source and the known subtotal in images.
- const partial=content(mount(t,Assessment,{game:'nte',characterId:'c1',imageMode:true,initialAssessment:{status:'unscorable',reason:'UNKNOWN_MAIN_REFERENCE',value:null,origin:'builtin_default',attribution:'nte_workshop',partial:true,partial_known_total:'150.00',item_results:[{item_id:'pie:0:x',status:'scored',value:'20.00',max_value:'30',grade:'SS'}]}}))
- assert.match(partial,/默认评分 · 非官方.*该主词条的满级参考值尚未收录.*权重配置来自：异环工坊.*已知小计 150\.00/)
- assert.doesNotMatch(partial,/装备 1：/)
+test('a partial default names its unofficial source and the known subtotal',async t=>{
+ const assessment={status:'unscorable',reason:'UNKNOWN_MAIN_REFERENCE',value:null,origin:'builtin_default',attribution:'nte_workshop',partial:true,partial_known_total:'150.00',item_results:[{item_id:'pie:0:x',status:'scored',value:'20.00',max_value:'30',grade:'SS'}]}
+ t.mock.method(globalThis,'fetch',async()=>reply({configuration:{items:[],observed_at:null},assessment}))
+ const root=mount(t,Assessment,{game:'nte',characterId:'c1',autoLoad:true})
+ await new Promise(setImmediate);await nextTick()
+ assert.match(content(root),/默认评分 · 非官方.*该主词条的满级参考值尚未收录.*权重配置来自：异环工坊.*装备 1：已评分 · 20\.00 \/ 30 · SS.*已知小计 150\.00/)
 })
 
 test('malformed advanced JSON shows a fixed Chinese error message instead of a raw V8 SyntaxError',async t=>{
@@ -284,16 +275,6 @@ const defaultScore = (attribution = 'xwuid_snapshot') => ({ status: 'scored', va
   item_results: [defaultItem(0, '38.52', 'ss'), { item_id: 'echo:1:unknown', status: 'unscorable', reason: 'NO_STAT_VALUES', value: null, grade: null, max_value: null, cost: null }] })
 const noDefault = { status: 'unconfigured', value: null, reason: 'NO_WEIGHTS', model_version: 'unconfigured', source: 'user_configured', item_results: [], partial: null }
 
-test('a scored default shows on the image as an unofficial score with its total, grade and weight source', async t => {
-  const fetch = t.mock.method(globalThis, 'fetch', async () => reply({}))
-  const root = mount(t, Assessment, { game: 'wuthering_waves', characterId: '1205', imageMode: true, autoLoad: true, initialAssessment: defaultScore() })
-  assert.match(content(root), /默认评分 · 非官方.*总分 182.50 \/ 250 · 等级 S.*权重来自 XWUID（XutheringWavesUID）.*装备 1：已评分 · 38.52 \/ 50 · SS.*装备 2：不可评分/)
-  for (const status of ['unconfigured', 'unscorable']) assert.doesNotMatch(content(mount(t, Assessment, { game: 'wuthering_waves', characterId: '1205', imageMode: true, initialAssessment: { ...defaultScore(), status, value: null } })), /非官方|评分/)
-  const own = content(mount(t, Assessment, { game: 'wuthering_waves', characterId: '1205', imageMode: true, initialAssessment: scored('3.00') }))
-  assert.match(own, /个人权重评分.*已评分：3.00/); assert.doesNotMatch(own, /非官方|\/ 250|XutheringWavesUID/)
-  await nextTick(); assert.equal(fetch.mock.callCount(), 0, 'image data arrives via props')
-})
-
 function autoLoaded(t, { equipped = () => reply({ configuration: { items: [], observed_at: null }, assessment: defaultScore() }), model = { game: 'wuthering_waves', character_id: '1205', version: 'mine', source: 'user_configured', wuwa_weights: { attack_flat: '1' } } } = {}) {
   const calls = []
   t.mock.method(globalThis, 'fetch', async (path, options = {}) => {
@@ -315,7 +296,7 @@ test('the website reads the equipped default score on mount, without a click', a
   const { root, calls, emitted, settle } = autoLoaded(t)
   await settle()
   assert.deepEqual(calls, ['GET /equipped'])
-  assert.match(content(root), /默认评分 · 非官方.*总分 182.50 \/ 250 · 等级 S.*权重来自 XWUID（XutheringWavesUID）/)
+  assert.match(content(root), /默认评分 · 非官方.*总分 182.50 \/ 250 · 等级 S.*权重来自 XWUID（XutheringWavesUID）.*装备 1：已评分 · 38.52 \/ 50 · SS.*装备 2：不可评分/)
   assert.ok(nodes(root, 'details').some(node => /来源 内置默认（非官方）/.test(content(node))))
   assert.equal(emitted.at(-1).origin, 'builtin_default')
 })

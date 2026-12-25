@@ -265,3 +265,36 @@ test('cloud admin guide status and check use only their exact routes and methods
   for (const [path, method] of [['/api/admin/guides', 'POST'], ['/api/admin/guides/check', 'GET'], ['/api/admin/guides?x=1', 'GET'], ['/api/admin/guides/other', 'POST']])
     await assert.rejects(requestJson(path, { method }), /尚未提供云端接口/)
 })
+
+test('owned mutations allow only exact local tools routes with CSRF',async t=>{
+ configureHttpClient({mode:'cloud'});t.after(()=>configureHttpClient({mode:'local'}))
+ const calls=[];t.mock.method(globalThis,'fetch',async(path,options)=>{calls.push([path,options]);return new Response(JSON.stringify(path.endsWith('/csrf')?{csrf_token:'fixture'}:{}))})
+ for(const [provider,path,method] of [['kuro','/api/wuwa/gacha/import','POST'],['tajiduo','/api/nte/gacha/preview','POST'],['tajiduo','/api/nte/gacha/import','POST'],['tajiduo','/api/nte/gacha/rules','POST'],['skland','/api/endfield/blueprints','POST'],['skland','/api/endfield/blueprints/1','PUT'],['skland','/api/endfield/blueprints/1','DELETE']]){
+  setAccountScope({user_id:'u',account_id:'a',role_id:'r',provider});await requestJson(path,{method,body:{}})
+  const [actual,options]=calls.at(-1);assert.equal(actual,`/api/accounts/a/roles/r${path.slice(4)}`);assert.equal(options.headers['X-CSRF-Token'],'fixture')
+ }
+ for(const [provider,path,method] of [['kuro','/api/wuwa/gacha/remove','POST'],['tajiduo','/api/nte/gacha/admin','POST'],['skland','/api/endfield/skland/attendance','POST'],['skland','/api/endfield/blueprints/export','DELETE']]){
+  setAccountScope({user_id:'u',account_id:'a',role_id:'r',provider});const before=calls.length;await assert.rejects(requestJson(path,{method,body:{}}),/云端/);assert.equal(calls.length,before)
+ }
+})
+test('public tools read routes are independent of selected private provider and management is explicit',async t=>{
+ configureHttpClient({mode:'cloud'});t.after(()=>configureHttpClient({mode:'local'}));setAccountScope({user_id:'u',account_id:'a',role_id:'r',provider:'hypergryph'})
+ const calls=[];t.mock.method(globalThis,'fetch',async(path,options)=>{calls.push([path,options]);return new Response(JSON.stringify(path.endsWith('/csrf')?{csrf_token:'fixture'}:{}))})
+ for(const path of ['/api/nte/guides','/api/nte/guides/sources/fixture','/api/wuwa/guides/updates?name=fixture','/api/wuwa/guides/tower','/api/endfield/map?map_id=fixture','/api/endfield/map/marks/fixture?map_id=fixture']){await requestJson(path);assert.equal(calls.at(-1)[0],'/api/public/'+path.slice(5))}
+ await requestJson('/api/nte/guides/sources/fixture/refresh',{method:'POST'});assert.equal(calls.at(-1)[0],'/api/admin/nte/guides/sources/fixture/refresh');assert.equal(calls.at(-1)[1].headers['X-CSRF-Token'],'fixture')
+ await requestJson('/api/wuwa/guides/tower/check',{method:'POST'});assert.equal(calls.at(-1)[0],'/api/admin/wuwa/guides/tower/check')
+ for(const path of ['/api/nte/guides/admin','/api/wuwa/guides/tower','/api/endfield/map/write','/api/wuwa/guides/updates/remove'])await assert.rejects(requestJson(path,{method:'POST'}),/云端/)
+})
+test('the Bilibili administrator routes are exact: no exports, passwords, queries or other tools reach the network', async t => {
+  configureHttpClient({ mode: 'cloud' }); t.after(() => configureHttpClient({ mode: 'local' }))
+  const calls = [], root = '/api/admin/bilibili-source'
+  t.mock.method(globalThis, 'fetch', async path => { calls.push(path); return json(path.endsWith('/csrf') ? { csrf_token: 'fixture' } : { ok: true }) })
+  await requestJson(`${root}/login/sessions/sid/cookie`, { method: 'POST', body: { sessdata: 'SYNTHETIC' } })
+  await requestJson(`${root}/wuthering_waves/refresh`, { method: 'POST', body: { backfill: true } })
+  await requestJson(`${root}/status`)
+  assert.deepEqual(calls.filter(path => !path.endsWith('/csrf')), [`${root}/login/sessions/sid/cookie`, `${root}/wuthering_waves/refresh`, `${root}/status`])
+  const accepted = calls.length
+  for (const suffix of ['password', 'captcha', 'sms/send', 'cookie/export', 'collect']) await assert.rejects(requestJson(`${root}/login/sessions/sid/${suffix}`, { method: 'POST' }), /尚未提供云端接口/)
+  for (const path of [`${root}/status?raw=true`, `${root}/wuthering_waves/audit`, `${root}/wuthering_waves/refresh?backfill=true`, '/api/sources/bilibili']) await assert.rejects(requestJson(path), /尚未提供云端接口/)
+  assert.equal(calls.length, accepted)
+})

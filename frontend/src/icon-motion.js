@@ -26,7 +26,7 @@ function motions(icon) {
   return move(['scale(1)', 'scale(.88)', 'scale(1)'], 340)
 }
 
-/** Install once in the interactive entry point, never in the image renderer. */
+/** Install once in the interactive entry point. */
 export function installIconMotion(document) {
   const win = document?.defaultView
   if (!win || typeof document.addEventListener !== 'function' || !document.documentElement) return { destroy() {} }
@@ -35,10 +35,9 @@ export function installIconMotion(document) {
   let destroyed = false, observing = false, lastClickUntil = -Infinity
   let recentClicks = new WeakMap()
   const CLICK_WINDOW = 1200
-  const imageMode = () => Boolean(win.__RENDER_STATE__ || document.querySelector('.render-root, [data-image-mode="true"]'))
   const eligibleDom = (icon, control) => (
     icon.isConnected && control.isConnected && !icon.closest(BLOCKED) && icon.closest(CONTROL) === control &&
-    icon.getAttribute('data-active') !== 'false' && !icon.closest('.render-root, [data-image-mode="true"]')
+    icon.getAttribute('data-active') !== 'false'
   )
   const eligible = (icon, control, checkStyle = true) => {
     if (!eligibleDom(icon, control)) return false
@@ -55,7 +54,7 @@ export function installIconMotion(document) {
     }
     for (const [icon, record] of active) {
       const styleTouched = records.some(m => m.type === 'attributes' && m.attributeName === 'class' && m.target?.contains?.(icon))
-      if (imageMode() || !eligible(icon, record.control, styleTouched) || icon.getAttribute('data-app-icon') !== record.name) cancel(icon)
+      if (!eligible(icon, record.control, styleTouched) || icon.getAttribute('data-app-icon') !== record.name) cancel(icon)
     }
     if (now > lastClickUntil) {
       if (!active.size) unobserve()
@@ -116,7 +115,7 @@ export function installIconMotion(document) {
     if (!record.animations.length) active.delete(icon)
   }
   function playForClick(icon, control, click) {
-    if (destroyed || media?.matches || imageMode() || !click || recentClicks.get(control) !== click ||
+    if (destroyed || media?.matches || !click || recentClicks.get(control) !== click ||
       win.performance.now() > click.until || !eligible(icon, control)) return
     const name = icon.getAttribute('data-app-icon')
     let played = click.played.get(icon)
@@ -126,7 +125,7 @@ export function installIconMotion(document) {
     play(icon, control)
   }
   function clicked(event) {
-    if (destroyed || media?.matches || imageMode() || (event.button != null && event.button !== 0)) return
+    if (destroyed || media?.matches || (event.button != null && event.button !== 0)) return
     const element = event.target?.nodeType === 1 ? event.target : event.target?.parentElement
     const control = element?.closest?.(CONTROL)
     if (!control || control.closest(BLOCKED)) return
@@ -138,7 +137,7 @@ export function installIconMotion(document) {
     // Vue normally updates busy flags and active icons before this microtask.
     // Neither the action nor navigation waits for the animation.
     win.queueMicrotask(() => {
-      if (destroyed || media?.matches || imageMode()) return
+      if (destroyed || media?.matches) return
       for (const icon of control.querySelectorAll('svg[data-app-icon]')) {
         playForClick(icon, control, click)
       }

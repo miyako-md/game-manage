@@ -8,7 +8,7 @@ import BarChart from './BarChart.vue'
 import HRail from './HRail.vue'
 import SummaryMetrics from './SummaryMetrics.vue'
 import EndfieldChallengeGroups from './EndfieldChallengeGroups.vue'
-const props = defineProps({ value: Object, imageMode:Boolean, kind: { type: String, default: 'war' }, busy: Boolean, error: String })
+const props = defineProps({ value: Object, kind: { type: String, default: 'war' }, busy: Boolean, error: String })
 const emit = defineEmits(['select-kind', 'reload'])
 const report = computed(() => challengeReport(props.value, props.kind))
 const label = computed(() => CHALLENGE_KINDS.find(([id]) => id === props.kind)?.[1] || '挑战')
@@ -29,29 +29,28 @@ const weekBars = record => {
 }
 </script>
 <template>
-  <div class="endfield-challenges" :class="{ 'is-image': imageMode }">
-    <section v-reveal class="challenge-report ch-top"><header class="report-heading"><div><h2>{{ imageMode ? label + ' · 挑战记录' : '挑战记录' }}</h2></div><button v-if="!imageMode" type="button" class="ui-button" :disabled="busy" @click="emit('reload')">{{ busy ? '读取中…' : `重新读取${label}` }}</button></header>
+  <div class="endfield-challenges">
+    <section v-reveal class="challenge-report ch-top"><header class="report-heading"><div><h2>挑战记录</h2></div><button type="button" class="ui-button" :disabled="busy" @click="emit('reload')">{{ busy ? '读取中…' : `重新读取${label}` }}</button></header>
       <div class="ch-top-body">
         <div class="ch-top-left">
-          <nav v-if="!imageMode" class="challenge-tabs segmented" aria-label="挑战类型"><button v-for="[id,name] in CHALLENGE_KINDS" :key="id" type="button" :aria-pressed="kind===id" :class="{ active: kind===id }" @click="emit('select-kind',id)">{{ name }}</button></nav>
-          <details v-if="!imageMode" class="challenge-status"><summary>来源与更新时间</summary><span>{{ label }}抓取于 {{ time(report.fetched_at) }}（北京时间）</span><span v-if="report.stale && report.available" class="badge badge-stale">已有资料待更新</span><p v-if="report.available" class="challenge-note coverage">仅展示本次接口返回的赛季与记录，不代表完整历史；没有来源上限时不计算完成率。</p></details>
-          <p v-else class="challenge-status" role="status"><span>{{ label }}观测时间 {{ time(report.fetched_at) }}（北京时间）</span><span v-if="report.available && (report.stale || errorText)" class="badge badge-stale">已有资料待更新</span></p>
+          <nav class="challenge-tabs segmented" aria-label="挑战类型"><button v-for="[id,name] in CHALLENGE_KINDS" :key="id" type="button" :aria-pressed="kind===id" :class="{ active: kind===id }" @click="emit('select-kind',id)">{{ name }}</button></nav>
+          <details class="challenge-status"><summary>来源与更新时间</summary><span>{{ label }}抓取于 {{ time(report.fetched_at) }}（北京时间）</span><span v-if="report.stale && report.available" class="badge badge-stale">已有资料待更新</span><p v-if="report.available" class="challenge-note coverage">仅展示本次接口返回的赛季与记录，不代表完整历史；没有来源上限时不计算完成率。</p></details>
         </div>
         <div class="ch-top-right">
           <p v-if="report.supported === false" class="challenge-empty">当前账号暂不支持{{ label }}挑战。</p>
           <template v-else>
             <p v-if="busy" class="challenge-note" role="status">正在读取{{ label }}记录<template v-if="report.available">，保留当前资料</template>…</p>
-            <p v-if="errorText && !imageMode" class="challenge-error" role="alert">{{ errorText }}<span>{{ report.available ? '正在显示上次成功资料，抓取时间保持不变。' : '尚无可显示的已采集资料。' }}</span></p>
+            <p v-if="errorText" class="challenge-error" role="alert">{{ errorText }}<span>{{ report.available ? '正在显示上次成功资料，抓取时间保持不变。' : '尚无可显示的已采集资料。' }}</span></p>
             <SummaryMetrics v-if="report.available" compact :metrics="metrics" />
-            <p v-else-if="!busy && (!errorText || imageMode)" class="challenge-empty">尚未采集{{ label }}记录<template v-if="!imageMode">，请重新读取</template>。</p>
+            <p v-else-if="!busy && !errorText" class="challenge-empty">尚未采集{{ label }}记录，请重新读取。</p>
             <figure v-if="seasonBars" class="ch-chart"><figcaption>{{ kind === 'war' ? '各期星数' : '各轮结果' }}</figcaption><BarChart :items="seasonBars" :label="kind === 'war' ? '各期赛季星数' : '各轮挑战结果'" :unit="kind === 'war' ? ' 星' : ''" :highlight="0" :height="96" color="var(--ch-vivid)" /></figure>
           </template>
         </div>
       </div>
     </section>
     <template v-if="report.available && report.supported !== false">
-      <p v-if="!report.records.length" class="challenge-report challenge-empty"><template v-if="imageMode">尚无已记录的{{ label }}挑战。</template><template v-else>本次返回没有{{ label }}记录。</template></p>
-      <details v-for="(record,index) in report.records" :key="record.id ?? index" v-reveal class="challenge-report challenge-record" :open="imageMode || index===0"><summary><div><h3>{{ record.name || (record.id != null ? `记录 ${record.id}` : `挑战记录 ${index+1}`) }}</h3></div><span v-if="kind==='war'" class="record-result" :class="{ latest: index===0 }">{{ display(record.stars) }} 星</span><span v-else-if="kind==='crisis'" class="record-result" :class="{ latest: index===0 }">{{ display(record.result) }}</span><span class="record-toggle" aria-hidden="true">⌄</span></summary><div class="record-body">
+      <p v-if="!report.records.length" class="challenge-report challenge-empty">本次返回没有{{ label }}记录。</p>
+      <details v-for="(record,index) in report.records" :key="record.id ?? index" v-reveal class="challenge-report challenge-record" :open="index===0"><summary><div><h3>{{ record.name || (record.id != null ? `记录 ${record.id}` : `挑战记录 ${index+1}`) }}</h3></div><span v-if="kind==='war'" class="record-result" :class="{ latest: index===0 }">{{ display(record.stars) }} 星</span><span v-else-if="kind==='crisis'" class="record-result" :class="{ latest: index===0 }">{{ display(record.result) }}</span><span class="record-toggle" aria-hidden="true">⌄</span></summary><div class="record-body">
         <p v-if="record.start_at || record.end_at" class="challenge-note period">{{ time(record.start_at) }} — {{ time(record.end_at) }}</p>
         <template v-if="kind==='war'"><p v-if="!rows(record.weeks).length" class="challenge-note">尚无轮换明细。</p>
           <div class="challenge-weeks"><figure v-if="weekBars(record)" class="ch-chart week-chart"><figcaption>每周星数</figcaption><BarChart :items="weekBars(record)" label="每周星数" unit=" 星" :height="88" color="var(--ch-vivid)" /></figure><article v-for="(week,weekIndex) in rows(record.weeks)" :key="week.id ?? weekIndex" class="challenge-week"><header><div><h4>{{ week.name || `轮换 ${weekIndex+1}` }}</h4></div><span>{{ display(week.stars) }} 星</span></header><EndfieldChallengeGroups :groups="week.groups" /></article></div></template>
@@ -113,8 +112,6 @@ details[open]>.record-toggle,details[open]>summary>.record-toggle{transform:none
 .challenge-honors li>span{justify-self:start;padding:0 12px;border-radius:var(--radius-chip);background:var(--ch-tone);color:var(--ch-ink);font-size:14px;font-weight:550;line-height:26px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .crisis-result{display:flex;justify-content:space-between;padding-top:4px;font-size:13px;color:var(--text-muted)}
 .crisis-result strong{font-weight:500;color:var(--text)}
-/* A bot image is one still frame: no shadows (they inflate the PNG). */
-.is-image .challenge-report{box-shadow:none;border-color:var(--border)}
 @media(max-width:900px){.ch-top-body{grid-template-columns:1fr}}
 @media(max-width:600px){.challenge-report{padding:16px;border-radius:22px}.challenge-record{padding:0}.challenge-record>summary{padding:14px 16px}.record-body{padding:0 16px 16px}.challenge-honors li{width:176px}}
 </style>

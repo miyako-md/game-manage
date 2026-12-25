@@ -18,7 +18,7 @@ test('the page keeps the order of the design, and repeats of the first screen ar
   assert.equal(choice.dataset.state, 'unchecked')
   choice.click(); await until(() => block('体力明细'))
   assert.match(text(block('体力明细')), /示例漂泊者，80 级/)
-  assert.equal(localStorage.getItem(overviewStorageKey('user-1')), null, 'the choices shared with the current site stay as they are')
+  assert.equal(localStorage.getItem(overviewStorageKey('user-1')), null, 'the stored choices stay as they are')
 })
 
 test('what was hidden before stays hidden, and the list of stamina opens again in this browser', async t => {

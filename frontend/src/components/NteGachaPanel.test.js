@@ -1,33 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reactive, nextTick } from 'vue'
 import { loadVue, mount, nodes, content, flushAsyncComponents } from '../test-utils/vue.js'
 
 const Card = await loadVue(new URL('./GameCard.vue', import.meta.url))
-const CloudCard = await loadVue(new URL('./CloudGameCard.vue', import.meta.url))
 const button = (root, label) => nodes(root, 'button').find(node => content(node).includes(label))
-
-test('cloud gacha shortcut refreshes only community statistics, preserving whole-game refresh', async t => {
-  const calls = []
-  const props = reactive({
-    account: { provider:'tajiduo', state:'active', account_id:'test', capabilities:['gacha'] },
-    section:'gacha', role:'example', refreshing:false, onRefresh:cap => calls.push(cap),
-  })
-  const root = mount(t, CloudCard, props)
-  await flushAsyncComponents()
-  assert.doesNotMatch(content(root), /本机同步/)
-  button(root, '同步社区统计').props.onClick()
-  button(root, '立即同步').props.onClick()
-  assert.deepEqual(calls, ['gacha', undefined])
-  props.refreshing = true
-  await nextTick()
-  assert.ok(button(root, '正在同步').props.disabled)
-  props.refreshing = false
-  props.account.state = 'expired'
-  await nextTick()
-  assert.ok(button(root, '同步社区统计').props.disabled)
-  assert.match(content(root), /请先登录塔吉多社区/)
-})
 
 test('local gacha describes full refresh scope and opens import without a second disclosure', async t => {
   const calls = []

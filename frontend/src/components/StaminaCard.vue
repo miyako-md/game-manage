@@ -5,7 +5,6 @@ import RingGauge from './RingGauge.vue'
 
 const props = defineProps({
   snap: { type: Object, default: null },
-  imageMode: Boolean,
   label: { type: String, default: '体力' },
 })
 
@@ -26,7 +25,7 @@ const isFull = computed(() => Number.isFinite(payload.value?.current) && Number.
   <div class="cap-card">
     <div class="cap-title">
       体力
-      <span v-if="snap?.stale && !imageMode" class="badge badge-stale">
+      <span v-if="snap?.stale" class="badge badge-stale">
         数据可能过期
       </span>
     </div>

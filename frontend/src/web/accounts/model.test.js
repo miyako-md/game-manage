@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import '../test-utils/dom.js'
-import { gameCards } from './model.js'
+import { gameCards, originOf } from './model.js'
 
 const now = Date.parse('2026-12-23T12:00:00+08:00')
 const grant = (provider, state = 'active', more = {}) => ({ account_id: provider + state, provider, state, roles: [], ...more })
@@ -36,4 +36,14 @@ test('a second grant that failed does not condemn the game; a failed reading and
   assert.deepEqual([expired.state, expired.repair, expired.sources[0].state], ['expired', 'kuro', 'broken'])
   const refused = cardOf('endfield', [grant('hypergryph'), grant('skland')], [row('endfield', { expired: true, snapshots: { skland_account: { state: 'auth_expired' } } })])
   assert.deepEqual([refused.repair, refused.sources.map(source => source.state)], ['skland', ['ok', 'broken']])
+})
+
+test('a grant names its origin only as far as the server tells it', () => {
+  const parent = grant('hypergryph', 'active', { account_id: 'parent', channel: 'official', roles: [{ role_id: 'r1', display_name: '示例管理员' }] })
+  const derived = { authorization_source: 'passport', parent_account_id: 'parent', parent_role_id: 'r1' }
+  const origin = (more, accounts = [parent]) => originOf(grant('skland', 'active', more), accounts)
+  assert.deepEqual([origin(derived), origin({ authorization_source: 'manual' }), origin({}), origin(derived, []), origin(derived, [{ ...parent, state: 'revoked' }])],
+    ['来自鹰角授权“示例管理员”', '手动连接', '来源未提供', '来自鹰角授权', '来自鹰角授权“示例管理员”（已撤销）'])
+  assert.deepEqual(['official', 'bilibili', 'unknown'].map(channel => originOf({ ...parent, channel }, [])), ['官服', 'B 服', '渠道未提供'])
+  assert.equal(originOf(grant('kuro'), []), '')
 })

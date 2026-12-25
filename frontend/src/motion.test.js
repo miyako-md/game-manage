@@ -270,16 +270,11 @@ test('scroll reveal hides only below-the-fold cards of a live page, then hands t
   const onScreen = box(document.createElement('section'), { top: 120 })
   const below = box(document.createElement('section'), { top: 1300 })
   const hidden = box(document.createElement('section'), { top: 0, height: 0 })
-  const image = document.createElement('div')
-  image.className = 'render-image'
-  const inImage = box(document.createElement('section'), { top: 1300 })
-  image.append(inImage)
-  document.body.append(onScreen, below, hidden, image)
-  t.after(() => { onScreen.remove(); below.remove(); hidden.remove(); image.remove() })
-  for (const el of [onScreen, below, hidden, inImage]) vReveal.mounted(el)
+  document.body.append(onScreen, below, hidden)
+  t.after(() => { onScreen.remove(); below.remove(); hidden.remove() })
+  for (const el of [onScreen, below, hidden]) vReveal.mounted(el)
   assert.equal(onScreen.dataset.reveal, undefined, 'already visible content is never hidden')
   assert.equal(hidden.dataset.reveal, undefined, 'content without a box (v-show, closed tab) stays visible')
-  assert.equal(inImage.dataset.reveal, undefined, 'bot images render off-screen and must not wait for an observer')
   assert.equal(below.dataset.reveal, 'pending')
   assert.deepEqual([...observed], [below])
   notify([{ target: below, isIntersecting: true }])
@@ -330,25 +325,16 @@ test('parallax writes the viewport offset once per frame and stops listening wit
   assert.equal(frames.size, 0)
 })
 
-test('parallax is off under reduced motion and inside bot images', t => {
-  let reduced = true
-  t.mock.method(globalThis, 'matchMedia', query => ({ matches: reduced && query.includes('reduce') }))
+test('parallax is off under reduced motion', t => {
+  t.mock.method(globalThis, 'matchMedia', query => ({ matches: query.includes('reduce') }))
   const hero = box(document.createElement('div'), { top: 400 })
-  const image = document.createElement('div')
-  image.className = 'render-image'
-  const inImage = box(document.createElement('div'), { top: 400 })
-  image.append(inImage)
-  document.body.append(hero, image)
-  t.after(() => { hero.remove(); image.remove() })
+  document.body.append(hero)
+  t.after(() => { hero.remove() })
   vParallax.mounted(hero)
-  reduced = false
-  vParallax.mounted(inImage)
   window.dispatchEvent(new window.Event('scroll'))
   assert.equal(frames.size, 0)
   assert.equal(hero.style.getPropertyValue('--plx'), '')
-  assert.equal(inImage.style.getPropertyValue('--plx'), '')
   vParallax.unmounted(hero)
-  vParallax.unmounted(inImage)
 })
 
 test('a rail shows arrows once it overflows, pages by most of its width and stops at the end', async t => {

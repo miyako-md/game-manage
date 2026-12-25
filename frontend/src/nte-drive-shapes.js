@@ -28,9 +28,3 @@ export function driveCells(id) {
   const match = /^cell([1-9])_/.exec(String(id ?? ''))
   return match ? Number(match[1]) : null
 }
-
-/** The piece's quality colour from its ID suffix, as the score adapter reads it. */
-export function driveQuality(id) {
-  const match = /_(orange|purple|blue)$/i.exec(String(id ?? ''))
-  return match ? match[1].toLowerCase() : null
-}

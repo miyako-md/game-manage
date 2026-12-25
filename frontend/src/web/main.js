@@ -3,7 +3,7 @@ import './style.css'
 import { configureHttpClient } from '../http-client.js'
 import App from './App.vue'
 
-// This page exists in cloud deployments only; the Windows version keeps the current site.
+// This page exists in cloud deployments only; the Windows version has its own (src/LocalApp.vue).
 configureHttpClient({ mode: 'cloud' })
 createApp(App).mount('#app')
 // After the page: titles show in the system font until it has arrived.

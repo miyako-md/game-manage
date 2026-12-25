@@ -11,13 +11,10 @@ import AppIcon from './AppIcon.vue'
 import InfoHint from './InfoHint.vue'
 import MenuSelect from './MenuSelect.vue'
 import RingGauge from './RingGauge.vue'
-import NteIcon from './NteIcon.vue'
-import { nteRewardIcon } from '../nte-icons.js'
 
-const props = defineProps({ importOpen: Boolean, accountId: { type: String, default: '' }, snapshot:{type:Object,default:null}, imageMode:{type:Boolean,default:false} })
+const props = defineProps({ importOpen: Boolean, accountId: { type: String, default: '' } })
 const screenshotMode = ref(false)
 const summary = ref(null), records = ref([]), recordTotal = ref(0), rules = ref([])
-const rewardIcon = row => nteRewardIcon({ id: row.reward_id, name: row.reward_name, type: row.reward_type })
 const pool = ref(''), offset = ref(0), busy = ref(false), error = ref(''), message = ref('')
 const documentData = ref(null), fileName = ref(''), preview = ref(null)
 const latest = ref(false), continuous = ref(false), identity = ref(false)
@@ -38,7 +35,7 @@ async function loadRecords() {
 }
 async function load() {
   const id = generation
-  if (!props.accountId || props.imageMode) return
+  if (!props.accountId) return
   busy.value = true; error.value = ''
   try {
     const [data, ruleData] = await Promise.all([getLedgerSummary(), getLedgerRules()])
@@ -54,10 +51,9 @@ watch(() => props.accountId, () => {
   documentData.value = null; fileName.value = ''; preview.value = null; latest.value = continuous.value = identity.value = false
   rulePool.value = ''; ruleLimit.value = ''; ruleNote.value = ''; ruleConfirmed.value = false; error.value = ''; message.value = ''; busy.value = false
   segmented.value = false; exportStart.value = 1; exportNext.value = null
-  if (props.imageMode) { summary.value = props.snapshot; records.value = props.snapshot?.records || []; recordTotal.value = props.snapshot?.total_records || 0 }
-  else load()
+  load()
 }, { immediate: true })
-watch([pool, offset], () => { if (props.accountId && !props.imageMode) loadRecords() })
+watch([pool, offset], () => { if (props.accountId) loadRecords() })
 watch(pool, () => { exportStart.value = 1; exportNext.value = null })
 watch([latest, continuous, identity], () => { preview.value = null })
 onBeforeUnmount(() => { generation++; fileRequest++ })
@@ -174,13 +170,13 @@ function pityGauge(item) {
       <h2>逐抽账本</h2>
       <InfoHint text="导入的逐条抽卡记录与社区统计分别计算。" />
       <span v-if="accountId" class="saved-count"><b>{{ summary?.total_records ?? 0 }}</b>条已保存记录</span>
-      <span v-if="!imageMode" class="head-actions">
+      <span class="head-actions">
         <label v-if="accountId" class="check"><input type="checkbox" v-model="segmented" :disabled="busy" />分段导出大账本</label>
         <button v-if="accountId" type="button" class="ui-button small-button" :disabled="busy" @click="load">刷新账本</button>
         <button type="button" class="ui-button small-button" :disabled="busy || !accountId" @click="download">导出记录</button>
       </span>
     </header>
-    <p v-if="!accountId && !imageMode" class="notice">请先在社区账号登录异环并刷新账号资料，账本按游戏角色独立保存。</p>
+    <p v-if="!accountId" class="notice">请先在社区账号登录异环并刷新账号资料，账本按游戏角色独立保存。</p>
     <template v-else>
       <div v-if="segmented" class="toolbar export-controls">
         <label>从第 <input type="number" v-model="exportStart" min="1" :disabled="busy" /> 条开始</label>
@@ -189,7 +185,7 @@ function pityGauge(item) {
         <p class="export-warning">请按提示下载全部分段，期间不要导入新记录。</p>
       </div>
       <p v-if="error" role="alert" class="notice error">{{ error }}</p><p v-if="message" role="status" class="notice">{{ message }}</p>
-      <details v-if="!imageMode" :open="importOpen" class="panel import-panel"><summary>导入逐抽记录<AppIcon name="chevron" :size="14" class="t-disclosure" /></summary>
+      <details :open="importOpen" class="panel import-panel"><summary>导入逐抽记录<AppIcon name="chevron" :size="14" class="t-disclosure" /></summary>
         <div class="panel-body">
           <button type="button" class="ui-button small-button" :disabled="busy" @click="switchImport">{{ screenshotMode ? '返回 JSON 导入' : '导入截图或录屏' }}</button>
           <NteScreenshotImport v-if="screenshotMode" :key="accountId" :busy="busy" @clear="clearFile" @preview="previewScreenshots" />
@@ -214,17 +210,17 @@ function pityGauge(item) {
           <details v-if="!screenshotMode" class="source-help"><summary>导入文件说明</summary><p>使用逐抽历史导出文件，或本账本导出的备份。社区出 S 汇总无法导入。</p><p><a href="https://github.com/Golumpa/nte-exporter" target="_blank" rel="noopener noreferrer">nte-exporter 文件格式说明 ↗</a></p></details>
         </div>
       </details>
-      <GachaAnalytics v-if="!imageMode && summary?.analytics" :key="accountId" :data="summary.analytics" rarity="S 级" hint="可在上方「导入逐抽记录」补全。" />
+      <GachaAnalytics v-if="summary?.analytics" :key="accountId" :data="summary.analytics" rarity="S 级" hint="可在上方「导入逐抽记录」补全。" />
       <div v-if="summary?.pools?.length" class="pool-grid">
         <article v-for="item in summary.pools" :key="item.pool_id" class="pool-card">
-          <header class="pool-card-head"><h3>{{ poolLabel(item.pool_id) }}</h3><span v-if="item.pity?.rule_basis === 'user_configured'" class="chip">按用户规则</span><button type="button" v-if="!imageMode && ruleable(item.pool_id)" class="ui-button ghost small-button" @click="selectRule(item.pool_id)">设置此池规则</button></header>
-          <span v-if="!imageMode && pityGauge(item)" class="pity-ring" aria-hidden="true"><RingGauge :value="pityGauge(item).current" :max="pityGauge(item).total" label="垫抽进度" :size="84" :stroke="9" color="var(--game-vivid)"><b class="ring-pct">{{ Math.round(pityGauge(item).pct) }}%</b></RingGauge></span>
+          <header class="pool-card-head"><h3>{{ poolLabel(item.pool_id) }}</h3><span v-if="item.pity?.rule_basis === 'user_configured'" class="chip">按用户规则</span><button type="button" v-if="ruleable(item.pool_id)" class="ui-button ghost small-button" @click="selectRule(item.pool_id)">设置此池规则</button></header>
+          <span v-if="pityGauge(item)" class="pity-ring" aria-hidden="true"><RingGauge :value="pityGauge(item).current" :max="pityGauge(item).total" label="垫抽进度" :size="84" :stroke="9" color="var(--game-vivid)"><b class="ring-pct">{{ Math.round(pityGauge(item).pct) }}%</b></RingGauge></span>
           <dl class="kv-grid pity-kv"><div><dt>当前垫抽</dt><dd>{{ pityLabel(item.pity) }}</dd></div><div><dt>距所设 S 保底</dt><dd>{{ item.pity?.hard_pity_remaining == null ? '未知' : `${item.pity.hard_pity_remaining} 抽` }}</dd></div></dl>
           <p class="muted">已导入 {{ item.total_pulls }} 次计数抽取<template v-if="item.pity?.as_of"><span class="sep" aria-hidden="true" />记录范围：{{ ledgerDate(item.pity.latest_record_at || item.pity.as_of) }}</template></p>
-          <details v-if="!imageMode && (item.pity?.basis || item.pity?.missing_requirements?.length)" data-render-collapsed><summary>计算详情</summary><p v-if="item.pity?.basis" class="muted">{{ requirementLabel(item.pity.basis) }}</p><ul v-if="item.pity?.missing_requirements?.length" class="requirements"><li v-for="(note, index) in item.pity.missing_requirements" :key="index">{{ requirementLabel(note) }}</li></ul></details>
+          <details v-if="(item.pity?.basis || item.pity?.missing_requirements?.length)"><summary>计算详情</summary><p v-if="item.pity?.basis" class="muted">{{ requirementLabel(item.pity.basis) }}</p><ul v-if="item.pity?.missing_requirements?.length" class="requirements"><li v-for="(note, index) in item.pity.missing_requirements" :key="index">{{ requirementLabel(note) }}</li></ul></details>
         </article>
       </div>
-      <details v-if="!imageMode" class="panel rule-editor" :open="!!rulePool"><summary>卡池规则<AppIcon name="chevron" :size="14" class="t-disclosure" /></summary>
+      <details class="panel rule-editor" :open="!!rulePool"><summary>卡池规则<AppIcon name="chevron" :size="14" class="t-disclosure" /></summary>
         <form class="panel-body rule-form" @submit.prevent="saveRule">
           <div class="field">卡池<MenuSelect :model-value="rulePool" label="卡池" :options="[{ value: '', label: '选择卡池' }, ...(summary?.pools || []).filter(item => ruleable(item.pool_id)).map(item => ({ value: item.pool_id, label: poolLabel(item.pool_id) }))]" @change="selectRule" /></div>
           <label>S 硬保底抽数<input v-model="ruleLimit" type="number" min="1" max="1000" required /></label>
@@ -236,20 +232,17 @@ function pityGauge(item) {
       </details>
       <div class="toolbar records-toolbar">
         <h3>逐抽记录</h3>
-        <MenuSelect v-if="!imageMode" v-model="pool" label="卡池" :options="[{ value: '', label: '全部卡池' }, ...(summary?.pools || []).map(item => ({ value: item.pool_id, label: poolLabel(item.pool_id) }))]" @change="offset = 0" />
+        <MenuSelect v-model="pool" label="卡池" :options="[{ value: '', label: '全部卡池' }, ...(summary?.pools || []).map(item => ({ value: item.pool_id, label: poolLabel(item.pool_id) }))]" @change="offset = 0" />
         <span class="count">{{ recordTotal }} 条</span>
       </div>
-      <p v-if="imageMode && !records.length && summary?.total_records > 0" class="empty">逐条记录未加载；已导入 {{ summary.total_records }} 条，可在网页查看。</p>
-      <p v-else-if="!records.length" class="empty">暂无逐抽记录</p>
-      <div v-else class="records-table"><table class="data-table"><thead><tr><th>时间</th><th>卡池</th><th>物品</th><th>品质</th><th class="num">数量</th><th>计数信息</th></tr></thead><tbody><tr v-for="row in records" :key="row.uid"><td>{{ ledgerDate(row.timestamp) }}</td><td>{{ poolLabel(row.pool_group_id) }}</td><td><span v-if="imageMode" class="ledger-reward-image"><NteIcon v-if="rewardIcon(row)" :src="rewardIcon(row)" :name="row.reward_name || row.reward_id" size="large" /><span>{{ row.reward_name || row.reward_id }}</span></span><template v-else>{{ row.reward_name || row.reward_id }}</template></td><td>{{ row.reward_rank || '未知' }}</td><td class="num">{{ row.quantity ?? '未知' }}</td><td>{{ resultLabel(row.result_type) }}</td></tr></tbody></table></div>
-      <nav v-if="!imageMode && recordTotal > 100" class="pagination" aria-label="抽卡记录分页"><button type="button" class="ui-button small-button" :disabled="offset === 0 || busy" @click="offset = Math.max(0, offset - 100)">上一页</button><span>{{ Math.floor(offset / 100) + 1 }} / {{ Math.ceil(recordTotal / 100) }}</span><button type="button" class="ui-button small-button" :disabled="offset + 100 >= recordTotal || busy" @click="offset += 100">下一页</button></nav>
+      <p v-if="!records.length" class="empty">暂无逐抽记录</p>
+      <div v-else class="records-table"><table class="data-table"><thead><tr><th>时间</th><th>卡池</th><th>物品</th><th>品质</th><th class="num">数量</th><th>计数信息</th></tr></thead><tbody><tr v-for="row in records" :key="row.uid"><td>{{ ledgerDate(row.timestamp) }}</td><td>{{ poolLabel(row.pool_group_id) }}</td><td>{{ row.reward_name || row.reward_id }}</td><td>{{ row.reward_rank || '未知' }}</td><td class="num">{{ row.quantity ?? '未知' }}</td><td>{{ resultLabel(row.result_type) }}</td></tr></tbody></table></div>
+      <nav v-if="recordTotal > 100" class="pagination" aria-label="抽卡记录分页"><button type="button" class="ui-button small-button" :disabled="offset === 0 || busy" @click="offset = Math.max(0, offset - 100)">上一页</button><span>{{ Math.floor(offset / 100) + 1 }} / {{ Math.ceil(recordTotal / 100) }}</span><button type="button" class="ui-button small-button" :disabled="offset + 100 >= recordTotal || busy" @click="offset += 100">下一页</button></nav>
     </template>
   </section>
 </template>
 
 <style scoped>
-.ledger-reward-image { display:flex; align-items:center; gap:10px; min-width:0; }
-.ledger-reward-image > span { overflow-wrap:anywhere; }
 .ledger { display:grid; gap:12px; min-width:0; }
 .ledger > * { min-width:0; }
 .ledger h2 { font-size:16px; line-height:24px; font-weight:600; letter-spacing:-.01em; }

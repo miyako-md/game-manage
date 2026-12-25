@@ -44,3 +44,6 @@ export async function settle() {
   for (let i = 0; i < 5; i++) { await nextTick(); await new Promise(resolve => setTimeout(resolve)) }
 }
 export const byText = (node, selector, text) => [...node.querySelectorAll(selector)].find(element => element.textContent.trim() === text)
+/** Visible text of the page, without the parts kept for dialogs. */
+export const text = (node = document.body) => node.textContent.replace(/\s+/g, ' ').trim()
+export const button = (name, node = document.body) => [...node.querySelectorAll('button, a')].find(element => (element.getAttribute('aria-label') || element.textContent.replace(/\s+/g, ' ').trim()) === name)

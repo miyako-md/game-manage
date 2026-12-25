@@ -455,3 +455,13 @@ test('a fallback is dropped when it becomes ambiguous or paired, and never takes
   rows = unpairedAccounts(); rows[0].state = 'revoked'; await dashboard.loadAccounts()
   assert.equal(dashboard.state.selected, null); assert.deepEqual(dashboard.state.sources, {})
 })
+test('overview reads every owner default role and discards delayed results after user changes', async t => {
+  const finishes = []
+  const account = (provider, id) => ({ account_id: id, provider, state: 'active', capabilities: ['account', 'stamina'], roles: [{ role_id: `${id}-default`, is_default: true }, { role_id: `${id}-other` }] })
+  const d = createCloudDashboard({ getAccountSnapshot: (id, role, cap) => id === 'b' ? new Promise(resolve => { finishes.push(resolve) }) : Promise.resolve({ payload: { nickname: `${id}/${role}/${cap}` }, state:'ok' }) }); t.after(d.dispose)
+  d.state.user = { user_id:'A' }; d.state.accounts = [account('kuro','a'), account('tajiduo','b')]; d.selectAccount(d.state.accounts[0], 'a-other')
+  const pending = d.loadOverview(); await flush()
+  assert.match(JSON.stringify(d.state.overview), /a-default/); assert.doesNotMatch(JSON.stringify(d.state.overview.a.snapshots), /a-other/)
+  d.clear(); d.state.user = { user_id:'B' }; finishes.forEach(resolve=>resolve({ payload:{nickname:'迟到A'}, state:'ok' })); await pending
+  assert.deepEqual(d.state.overview, {})
+})

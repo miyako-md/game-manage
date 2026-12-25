@@ -17,7 +17,7 @@ test('the second build adds only its page and its own files to the folder the fi
   assert.deepEqual(names.filter(name => !/^assets\/web-[^/]+\.(js|css|woff2)$/.test(name)), ['next.html'])
 })
 
-test('the redesigned site shares logic with the current one, never its components or styles', () => {
+test('the cloud site shares logic with the Windows version, never its components or styles', () => {
   const own = [...seen].filter(id => id.includes('/frontend/src/') && !id.includes('/frontend/src/web/')).map(id => id.split('/frontend/src/')[1])
   assert.deepEqual(own.filter(id => !/^[\w-]+\.(js|json)$/.test(id)), [])
   assert.doesNotMatch(css, /Geist|--game-wuwa/)

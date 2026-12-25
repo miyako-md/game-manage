@@ -4,8 +4,8 @@ import { nteBadges } from '../assessment-display.js'
 import { displayNteText } from '../nte-display.js'
 import { nteNamedIcon } from '../nte-icons.js'
 import NteIcon from './NteIcon.vue'
-// assessment: the score of these pieces (images carry the projected one, the website the one RoleAssessment read).
-const props = defineProps({ role:{type:Object,required:true}, imageMode:{type:Boolean,default:false}, assessment:{type:Object,default:null} })
+// assessment: the score of these pieces (the one RoleAssessment read).
+const props = defineProps({ role:{type:Object,required:true}, assessment:{type:Object,default:null} })
 const badges = computed(() => nteBadges(props.assessment, props.role?.suit))
 const show = value => value == null || value === '' ? '未提供' : typeof value === 'object' ? JSON.stringify(value) : String(value)
 const rows = value => Array.isArray(value) ? value : []
@@ -20,7 +20,7 @@ const parts = (suit, key) => rows(suit?.[key]).filter(item => item && typeof ite
 const pieces = suit => GROUPS.reduce((n, g) => n + parts(suit, g.key).length, 0)
 </script>
 <template>
-  <div class="nte-equipped-details" :class="{ 'is-image': imageMode }">
+  <div class="nte-equipped-details">
     <section><h4>觉醒</h4><p v-if="rows(role.awaken_effects).length">{{ rows(role.awaken_effects).map(awakenName).join(' · ') }}</p><p v-else>未提供</p></section>
     <section v-if="role.weapon"><h4>弧盘资料</h4><p>{{ show(role.weapon.name) }} · 突破 {{ show(role.weapon.breakthrough_level) }}</p><dl><div v-for="(p,i) in rows(role.weapon.properties)" :key="i"><dt>{{ show(p.name) }}</dt><dd>{{ show(p.value) }}</dd></div></dl></section>
     <section class="equipped-suit"><h4>已装备套装</h4>

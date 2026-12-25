@@ -14,9 +14,6 @@ SHOWN = 5
 TRIAL_PULLS = 60  # without a plan and a number; every pool can be drawn this often
 # After a Latin letter.
 SPACE = {'wuthering_waves': '', 'nte': ' ', 'endfield': ''}
-CURRENCY = {'wuthering_waves': '星声', 'nte': '环石', 'endfield': '嵌晶玉'}
-TICKETS = {'wuthering_waves': {'limited': '张浮金波纹', 'standard': '张唤声涡纹', 'weapon': '张铸潮波纹', 'moon': '月相'},
-           'nte': {'limited': '个质实骰子', 'standard': '个捏造骰子', 'weapon': '个三重钥匙'}, 'endfield': {'limited': '张特许寻访凭证', 'standard': '张常驻寻访凭证', 'weapon': '武库配额'}}
 SHARED = {'wuthering_waves': '星声三个卡池共用，在一个池里抽了，其他池就会变少。', 'nte': '环石三个卡池共用，在一个池里抽了，其他池就会变少。',
           'endfield': '特许寻访和基础寻访共用嵌晶玉，武器申领用武库配额，单独算。'}
 # What the rules of a pool mean for the chart; the full ones are in docs/p4-b-rules.md.
@@ -109,16 +106,11 @@ def _advice(game, row, *, noted):
     return text
 
 
-def _income(game, plan, targets, now_ms):
-    """What the plan expects before the last deadline, as far as it counts."""
+def _income(plan, targets, now_ms):
+    """That the plan counts resources before the last deadline; how much and when is for its owner, not for a group."""
     last = max((row['deadline'] for row in targets), default=0)
-    rows = [row for row in plan['income'] if now_ms < row['at'] <= last and (row['resource'] != 'moon' or plan['useMoon'])]
-    if not rows:
-        return ''
-    if len(rows) > 1:
-        return f'，算上了截止前会到账的 {len(rows)} 笔资源'
-    row, stamp = rows[0], _when(rows[0]['at'])
-    return f"，算上了 {stamp.month}月{stamp.day}日 的 {row['amount']} {CURRENCY[game] if row['resource'] == 'currency' else TICKETS[game][row['resource']]}"
+    counted = any(now_ms < row['at'] <= last and (row['resource'] != 'moon' or plan['useMoon']) for row in plan['income'])
+    return '，算上了截止前会到账的资源' if counted else ''
 
 
 def plan_content(game, plan, now, *, pool=None, pulls=None):
@@ -165,7 +157,7 @@ def plan_content(game, plan, now, *, pool=None, pulls=None):
     content['more'] = ''.join(more)
     stamp = _when(plan['calibratedAt']) if plan['calibratedAt'] is not None else None
     filled = '资源和已垫抽数' if states else '资源'
-    content['notes'] = [(f"{filled}是 {_date(stamp, now)} {stamp:%H:%M} 在网站上填的" if stamp else f'{filled}是在网站上填的，没有记下时间') + _income(game, plan, targets, now_ms) + '。', BASIS[game]]
+    content['notes'] = [(f"{filled}是 {_date(stamp, now)} {stamp:%H:%M} 在网站上填的" if stamp else f'{filled}是在网站上填的，没有记下时间') + _income(plan, targets, now_ms) + '。', BASIS[game]]
     if first is None:
         content['notes'].append(f'填目标：发 `网站` 拿到网址，在{GAME_NAMES[game]}的抽卡页填写。')
     content['notes'].append(f'随机抽一次试试，发 `{GAME_NAMES[game]} 试抽 60`')

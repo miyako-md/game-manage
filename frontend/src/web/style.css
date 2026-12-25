@@ -1,5 +1,5 @@
-/* The redesigned cloud site. Only src/web is scanned, and nothing here is loaded by the current site,
-   the Windows version or the QQ image pages. */
+/* The cloud site. Only src/web is scanned, and nothing here is loaded by the Windows version or the QQ
+   image pages. */
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "./shadcn-variants.css";

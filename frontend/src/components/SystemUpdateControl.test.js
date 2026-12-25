@@ -15,8 +15,6 @@ test('an ordinary cloud user has no update entry, request or background polling'
   assert.equal(nodes(root, 'button').length, 0)
   assert.equal(nodes(root, 'dialog').length, 0)
   assert.equal(requests.mock.callCount(), 0)
-  const cloudSource = readFileSync(new URL('../CloudApp.vue', import.meta.url), 'utf8')
-  assert.match(cloudSource, /<SystemUpdateControl :allowed="state\.user\.is_admin === true"/)
 })
 
 test('local and admin entries stay idle until opened, then only request status', async t => {

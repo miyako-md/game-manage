@@ -41,13 +41,17 @@ const offlineOCR = {
     The older .woff copies would only double the release. */
 const sheetFont = { name: 'sheet-font', enforce: 'pre', transform: (code, id) => /noto-sans-sc\/(?:400|700|900)\.css/.test(id) ? { code: code.replace(/, url\([^)]*\.woff\) format\('woff'\)/g, ''), map: null } : null }
 
+// This build serves the Windows version and, for the cloud, the QQ picture page only: the cloud site is built
+// from vite.web.config.js, and scripts/cloud/build_frontend.py writes its index.html.
+const cloud = process.env.VITE_SERVICE_MODE === 'cloud'
+
 export default defineConfig({
   plugins: [sheetFont, vue(), offlineOCR, { name: 'build-provenance', generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify(version) + '\n' })
   } }],
   // The picture page takes fonts from its own address only, so none may be written into its styles.
   build: { assetsInlineLimit: file => /@fontsource[\\/](?:noto-sans-sc|barlow-condensed)[\\/]/.test(file) ? false : undefined, rolldownOptions: {
-    input: { main: fileURLToPath(new URL('./index.html', import.meta.url)), renderB: fileURLToPath(new URL('./render-b.html', import.meta.url)) },
+    input: { ...(!cloud && { main: fileURLToPath(new URL('./index.html', import.meta.url)) }), renderB: fileURLToPath(new URL('./render-b.html', import.meta.url)) },
     // Vue changes only with a dependency bump, so it gets its own long-lived chunk instead of riding in
     // whichever app chunk Rolldown shares first. Game pages keep the automatic split.
     output: { codeSplitting: { groups: [{ name: 'vendor-vue', test: /node_modules[\\/](@vue|vue)[\\/]/ }] } },

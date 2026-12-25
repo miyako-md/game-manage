@@ -21,8 +21,7 @@ const { dialog, closing, requestClose, backdropDown, backdropClick, animationEnd
 .nte-dialog-head h2{font-size:21px;line-height:28px;font-weight:600;letter-spacing:-.03em}
 .nte-dialog-body{padding:22px 28px 28px}
 .nte-dialog-body :deep(.cap-card){padding:0;border:0;border-radius:0;background:none;box-shadow:none}
-/* The header above already names the panel, so a panel's own title steps aside (bot images, which have no
-   sheet, keep it); its chips, notes and update time stay. */
+/* The header above already names the panel, so a panel's own title steps aside; its chips, notes and update time stay. */
 .nte-dialog-body :deep(.cap-title){font-size:0}
 .nte-dialog-body :deep(.cap-title > h3){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .nte-dialog-body :deep(.guides-layout){grid-template-columns:minmax(0,1fr)}

@@ -6,7 +6,7 @@ import WuwaStatus from './WuwaStatus.vue'
 import WuwaFields from './WuwaFields.vue'
 import DonutChart from './DonutChart.vue'
 import RingGauge from './RingGauge.vue'
-const props = defineProps({ snap: { default: null }, imageMode:Boolean })
+const props = defineProps({ snap: { default: null } })
 const profile = computed(() => props.snap?.payload?.extra?.profile || {})
 const server = computed(() => props.snap?.payload?.extra?.server_id)
 const metrics = Object.fromEntries(['world_level', 'active_days', 'achievement_count', 'achievement_star', 'big_count', 'small_count'].map((key) => [key, fieldLabels[key]]))
@@ -55,19 +55,18 @@ const tierTotal = computed(() => tiers.value.reduce((sum, row) => sum + (typeof 
     <div class="wuwa-bento">
       <section class="wuwa-panel span-5 is-hero profile-level">
         <div class="account-hero">
-          <p v-if="imageMode" class="wuwa-level-label">{{ profile.level_name || '联觉等级' }}</p>
           <RingGauge :value="exp?.cur" :max="exp?.max" :label="`${profile.level_name || '联觉等级'}经验`" :size="104" :stroke="10" color="var(--wuwa-vivid)">
-            <small v-if="!imageMode" class="ring-cap">{{ profile.level_name || '联觉等级' }}</small>
+            <small class="ring-cap">{{ profile.level_name || '联觉等级' }}</small>
             <b class="ring-value">{{ value(snap?.payload?.level) }}</b>
           </RingGauge>
           <p v-if="exp" class="wuwa-exp" :title="`下一级经验 ${value(exp.cur)} / 经验上限 ${value(exp.max)}`">经验 {{ count(exp.cur) }} / {{ count(exp.max) }}</p>
         </div>
         <dl class="kv-grid wuwa-idgrid">
-          <div v-if="!imageMode">
+          <div>
             <dt>UID</dt>
             <dd class="mono">{{ value(snap?.payload?.extra?.role_id) }}</dd>
           </div>
-          <div v-if="!imageMode">
+          <div>
             <dt>区服</dt>
             <dd class="mono" :title="server == null ? undefined : String(server)">
               {{ value(server) }}
