@@ -2,14 +2,14 @@
 
 | 目录 | 用途 | 构建 |
 | --- | --- | --- |
-| `src/` | 原云端网页（线上为 `/classic.html`）、Windows 本机版、QQ 图片（`src/qq-sheet/`） | `npm run build`，配置在 `vite.config.js` |
-| `src/web/` | 新云端网页，构建出 `next.html`，线上同时作为首页 `/` | `npm run build:web`，配置在 `vite.web.config.js` |
+| `src/` | Windows 本机版（`LocalApp.vue`）、QQ 图片（`src/qq-sheet/`）、和云端网页共用的逻辑 | `npm run build`，配置在 `vite.config.js` |
+| `src/web/` | 云端网页，构建出 `next.html`，云端脚本把它写到 `/`、`/next.html` 和 `/classic.html` | `npm run build:web`，配置在 `vite.web.config.js` |
 
-第一次构建清空 `dist`，第二次只往里添加 `next.html` 和 `assets/web-*`。云端用 `scripts/cloud/build_frontend.py` 依次执行两次。
+第一次构建清空 `dist`，第二次只往里添加 `next.html` 和 `assets/web-*`。云端用 `scripts/cloud/build_frontend.py` 依次执行两次，此时第一次只构建 QQ 图片页面，不含 Windows 本机版。
 
 ## src/web 的规则
 
-- 可以使用 `src/` 下的 `.js` 逻辑模块，不能导入现有的组件和样式，它们属于原网页。`build.test.js` 会检查。
+- 可以使用 `src/` 下的 `.js` 逻辑模块，不能导入那里的组件和样式，它们属于 Windows 本机版。`build.test.js` 会检查。
 - 别名 `@/` 指向 `src/web/`。基础组件在 `components/ui/`，来自 shadcn-vue，用 `npx shadcn-vue@2.9.0 add <名称>` 添加。添加后把读屏用的英文改成中文，并确认 `style.css` 没有被改动。
 - 颜色和字体在 `style.css`。三款游戏用 `line-<游戏 ID>` 类取得自己的颜色，不直接写色值。游戏页的底色和圆角由 `<html data-page>` 决定。
 - 压在图片上的文字放在 `on-art` 里，浅色主题下也保持浅色。
@@ -76,9 +76,9 @@
 ## 开发
 
 ```powershell
-npm run dev          # 原界面，http://127.0.0.1:5173/
-npm run dev:web      # 新界面，http://127.0.0.1:5173/next.html
-npm run dev:web -- --mode demo   # 新界面加合成数据，不需要后端
+npm run dev          # Windows 本机版，http://127.0.0.1:5173/
+npm run dev:web      # 云端网页，http://127.0.0.1:5173/next.html
+npm run dev:web -- --mode demo   # 云端网页加合成数据，不需要后端
 npm test
 ```
 
