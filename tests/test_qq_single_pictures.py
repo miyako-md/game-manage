@@ -257,15 +257,18 @@ def test_the_accounts_name_source_person_abilities_state_and_time():
     assert (grants['库街区']['who'], grants['库街区']['text'], grants['库街区']['status'], grants['库街区']['when']) == ('示例漂泊者 80 级', '体力、角色、抽卡、探索、挑战、资源', '正常', '更新于 20:27')
     assert (grants['塔吉多']['status'], grants['塔吉多']['when'], grants['塔吉多']['warn']) == ('授权过期', '停在 12月21日 08:12', True)
     assert grants['森空岛']['text'].startswith('理智、干员') and grants['鹰角通行证']['text'] == '寻访记录'
-    assert data(context)['steps'][1:] == ['在账号页重新登录异环的塔吉多', '回到这里发 `刷新 异环`'] and '在本群已经绑定' in text and '默认' not in text
+    assert data(context)['steps'] == ['发 `登录 异环`，打开机器人给的链接登录', '也可以发 `网站` 拿到网址，登录后在账号页重新登录异环的塔吉多'] and '在本群已经绑定' in text and '默认' not in text
 
 
 def test_steps_appear_only_when_something_must_be_renewed():
     _, context, text = shown('账号全部正常')
     assert data(context)['steps'] == [] and '4 个授权，都正常' in text and '在私聊里已经绑定' in text and '重新授权' not in text
     _, context, text = shown('账号全部过期')
-    # One scan renews both sources of 终末地; the others are renewed on the website.
-    assert data(context)['steps'] == ['终末地：发 `登录 终末地`，用森空岛扫码', '发 `网站` 拿到网址，登录后在账号页重新登录鸣潮的库街区、异环的塔吉多', '回到这里发 `刷新 鸣潮`、`刷新 异环`']
+    # One scan renews both sources of 终末地.
+    assert data(context)['steps'] == ['终末地：发 `登录 终末地`，用森空岛扫码', '鸣潮、异环：发 `登录 鸣潮` 或 `登录 异环`，打开机器人给的链接登录']
+    # What cannot be signed in to in this conversation is renewed on the website.
+    pairs = [('wuthering_waves', 'kuro'), ('nte', 'tajiduo'), ('endfield', 'skland')]
+    assert tips.renewal_steps(pairs, ('endfield',)) == ('终末地：发 `登录 终末地`，用森空岛扫码', '发 `网站` 拿到网址，登录后在账号页重新登录鸣潮的库街区、异环的塔吉多', '回到这里发 `刷新 鸣潮`、`刷新 异环`')
     _, context, text = shown('账号混合')
     rows = data(context)['grants']
     assert [(row['source'], row['is_default'], row['status']) for row in rows] == [('库街区', True, '正常'), ('库街区', False, '正常'), ('塔吉多', False, '没有授权'), ('森空岛', False, '凭据不可用'), ('鹰角通行证', False, '正常')]
@@ -306,10 +309,10 @@ def test_words_come_from_real_capabilities_that_a_command_answers():
 
 def test_the_four_approved_notices():
     group, private = data(shown('没绑定')[1]), data(shown('私聊没绑定')[1])
-    assert group['title'] == '还没有绑定' and group['steps'][0] == '发 `登录 终末地`，用森空岛扫码' and '`绑定 绑定码`' in group['steps'][1] and len(group['steps']) == 2 and private['steps'][2] == '回到这里发 `绑定 绑定码`'
+    assert group['title'] == '还没有绑定' and group['steps'][:2] == ['终末地：发 `登录 终末地`，用森空岛扫码', '鸣潮、异环：发 `登录 鸣潮` 或 `登录 异环`，打开机器人给的链接登录'] and '`绑定 绑定码`' in group['steps'][2] and private['steps'][2] == '回到这里发 `绑定 绑定码`'
     assert [row['syntax'] for row in group['also']] == ['日历', '公告', '鸣潮 今汐 攻略', '鸣潮 试抽 60', '帮助']
     expired = data(shown('授权过期提示')[1])
-    assert (expired['title'], expired['reason'], expired['steps'][1]) == ('授权过期', '数据停在 12月21日 08:12', '在账号页重新登录异环的塔吉多')
+    assert (expired['title'], expired['reason'], expired['steps'][1]) == ('授权过期', '数据停在 12月21日 08:12', '也可以发 `网站` 拿到网址，登录后在账号页重新登录异环的塔吉多')
     role = data(shown('没有这个角色')[1])
     assert (role['title'], role['reason']) == ('没有今汐', '20:27 读到的角色里没有今汐') and [row['syntax'] for row in role['lines']] == ['鸣潮 角色', '刷新 鸣潮', '鸣潮 今汐 攻略']
     refresh = data(shown('刷新')[1])
@@ -326,11 +329,15 @@ def test_nothing_sends_the_reader_to_an_address_that_is_not_given(site):
         assert validate_snapshot(context['render_snapshot']) == context['render_snapshot']
         before, after = data(open_), data(context)
         assert '`网站`' not in str(after) and '「网站」' not in text and '网站：' not in text and all(line['syntax'] != '网站' for line in after.get('lines', [])), name
+        # A link to the site cannot be sent either, so 登录 鸣潮 and 登录 异环 are no way in.
+        assert '登录 鸣潮' not in str(after) and '登录 异环' not in str(after), name
+        if '机器人给的链接' in str(before['steps']):
+            continue
         assert [step.replace('发 `网站` 拿到网址', '打开网站').replace('发 `网站` 登录', '打开网站登录') for step in before['steps']] == after['steps'], name
         if before['steps']:
             closed += 1
             assert any('发 `网站` ' in step for step in before['steps']) and '发「网站」' in ask(*sample)[2] and '打开网站' in text
-    assert closed >= 7
+    assert closed >= 3
     assert data(ask(*SAMPLES['私聊没绑定'], site=site)[1])['steps'][0] == '打开网站，登录后授权游戏'
     assert data(ask(*SAMPLES['没绑定'], site=site)[1])['steps'][1].startswith('已经有网站账号的，打开网站登录，在账号页')
 
@@ -346,7 +353,7 @@ def test_the_code_is_the_first_way_in_the_group_and_unknown_in_private(command, 
     person = samples.fake_accounts()
     change(person)
     group = data(ask(command, person=person)[1])['steps']
-    assert group[0] in (first + '发 `登录 终末地`，用森空岛扫码', '发 `登录 终末地`，用森空岛扫码') and any('`网站`' in step for step in group)
+    assert group[0] in (first + '发 `登录 终末地`，用森空岛扫码', '发 `登录 终末地`，用森空岛扫码') and any('`网站`' in step or '机器人给的链接' in step for step in group)
     alone = data(ask(command, person=person, identity=samples.IDENTITY)[1])['steps']
     assert alone[0] == '发 `网站` 拿到网址，登录' and alone[1].startswith(private) and '登录 终末地' not in str(alone)
 
@@ -357,9 +364,9 @@ def test_the_overview_and_the_accounts_offer_the_code_for_the_missing_game():
     assert data(context)['missing'] == [{'game_id': 'nte', 'reason': 'none'}, {'game_id': 'endfield', 'reason': 'scan'}] and '发「登录 终末地」' in text
     assert [row['reason'] for row in data(ask('我的', person=person, identity=samples.IDENTITY)[1])['missing']] == ['none', 'none']
     whens = {row['game_id']: row['when'] for row in data(ask('账号', person=person)[1])['grants']}
-    assert whens['nte'] == '到网站的账号页授权' and whens['endfield'] == '发 登录 终末地'
-    # 鸣潮 and 异环 are signed in to on the website, in the group as well.
-    assert '登录 终末地' not in str(data(ask('异环', person=person)[1])['steps'])
+    assert whens['nte'] == '发 登录 异环' and whens['endfield'] == '发 登录 终末地'
+    assert data(ask('异环', person=person)[1])['steps'][0] == '发 `登录 异环`，打开机器人给的链接登录'
+    assert '登录 异环' not in str(data(ask('异环', person=person, identity=samples.IDENTITY)[1])['steps'])
 
 
 def test_a_refresh_says_what_really_happened():

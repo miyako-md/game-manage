@@ -42,8 +42,8 @@ class GroupSettingsService:
         if command not in ('help', 'dashboard', 'retired', 'binding', 'phone') and (command, game) != ('login', None):
             if game is not None and game not in settings.allowed_games:
                 raise HTTPException(403, 'group_game_disabled')
-            # Global/private overview must not reveal a game disabled for this group.
-            if game is None and set(settings.allowed_games) != set(GAMES):
+            # Global/private overview must not reveal a game disabled for this group. 登录网站 and 退出网站 show no game.
+            if game is None and command not in ('site_login', 'site_logout') and set(settings.allowed_games) != set(GAMES):
                 raise HTTPException(403, 'group_select_allowed_game')
             window = int(now.timestamp()) // 60
             with self.store.transaction() as db:

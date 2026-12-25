@@ -165,6 +165,25 @@ class IdentityService:
                 db.execute('UPDATE users SET password_hash=? WHERE user_id=?', (self.hasher.hash(password), user['user_id']))
             return self._new_session(db, Principal(user['user_id'], bool(user['is_admin'])), old_token)
 
+    def limit_qq_login(self, source):
+        """One more website sign-in through QQ asked for from this address."""
+        self._limit('qq-login', source, source, maximum=20)
+
+    def start_session(self, user_id, old_token=None):
+        """A session for a person who was confirmed without a password. Never for an administrator."""
+        with self.store.connect(write=True) as db:
+            user = db.execute('SELECT is_admin FROM users WHERE user_id=? AND disabled_at IS NULL', (user_id,)).fetchone()
+            if user is None or user['is_admin']:
+                raise IdentityError('password_required', 403)
+            return self._new_session(db, Principal(user_id, False), old_token)
+
+    def end_sessions(self, principal):
+        """Sign this person out everywhere; how many sessions that ended."""
+        now = timestamp()
+        with self.store.connect(write=True) as db:
+            return db.execute('UPDATE sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL AND expires_at>?',
+                              (now, principal.user_id, now)).rowcount
+
     def authenticate(self, token):
         if not token:
             return None

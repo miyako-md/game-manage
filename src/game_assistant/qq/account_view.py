@@ -41,17 +41,17 @@ def grant(game, provider, *, status, capabilities=(), account=None, read=None, d
             'warn': status != FINE}
 
 
-def content(rows, providers, scene, scan=False):
+def content(rows, providers, scene, here=()):
     """``rows`` are the grants there are, ``providers`` their (game, provider) in the same order.
-    ``scan``: 终末地 can be signed in to here with a QR code."""
+    ``here``: the games that can be signed in to in this conversation."""
     due = list(dict.fromkeys(pair for pair, row in zip(providers, rows) if row['status'] in RENEW))
     count = sum(row['status'] in RENEW for row in rows)
     present = {row['game_id'] for row in rows}
-    missing = [{'game_id': game, 'source': '、'.join(SOURCES[name] for name in names), 'is_default': False, 'who': '', 'text': '', 'status': NONE, 'when': '发 登录 终末地' if scan and game == 'endfield' else '到网站的账号页授权', 'warn': False}
+    missing = [{'game_id': game, 'source': '、'.join(SOURCES[name] for name in names), 'is_default': False, 'who': '', 'text': '', 'status': NONE, 'when': f'发 登录 {GAME_NAMES[game]}' if game in here else '到网站的账号页授权', 'warn': False}
                for game, names in GAME_SOURCES.items() if game not in present]
     order = list(GAME_SOURCES)
     reason = '还没有授权' if not rows else f'{len(rows)} 个授权，' + (f'{count} 个要重新授权' if count else '有的读取失败' if any(row['status'] == FAILED for row in rows) else '都正常')
-    return {'grants': sorted((*rows, *missing), key=lambda row: order.index(row['game_id'])), 'reason': reason, 'steps': list(renewal_steps(due, scan)) if due else [],
+    return {'grants': sorted((*rows, *missing), key=lambda row: order.index(row['game_id'])), 'reason': reason, 'steps': list(renewal_steps(due, here)) if due else [],
             'footer': f"这个 QQ 在{'本群' if scene == 'group' else '私聊里'}已经绑定网站账号。" + ('旧数据还在，重新授权后继续更新。' if due else '')}
 
 

@@ -148,11 +148,11 @@ class QqBindingService:
         """How many enabled accounts were made by a sign-in in a group."""
         with self.store.connect() as db:return self._automatic(db)
 
-    def charge_login(self,identity):
-        """One of the five sign-ins a sender may start in ten minutes."""
+    def charge_login(self,identity,kind='login'):
+        """One of the five sign-ins a sender may start in ten minutes; ``site-login``: one of five codes of the website."""
         self._identity(identity)
         subject=json.dumps([identity.app_id,identity.sender_openid],separators=(',',':'))
-        with self.store.connect(write=True) as db:allowed=self._charge(db,'login',subject,self.clock())
+        with self.store.connect(write=True) as db:allowed=self._charge(db,kind,subject,self.clock())
         if not allowed:raise QqBindingError('qq_rate_limited',429)
 
     def linked_or_new(self,identity,password_hash,*,limit):

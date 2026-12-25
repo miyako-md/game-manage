@@ -30,7 +30,7 @@ PAGED_COMMANDS = frozenset(('help','overview','summary','status','roles','explor
                             'resources','realestate','vehicles','teams','ship','honor'))
 MAX_PAGE = 100
 # Answered by login.py with the message itself, not by a query.
-SIGN_IN = frozenset(('login','login_done','phone'))
+SIGN_IN = frozenset(('login','login_done','phone','site_login','site_logout'))
 ALL_GAMES = tuple(GAME_NAMES)
 WW, NTE, EF = ('wuthering_waves',), ('nte',), ('endfield',)
 
@@ -72,9 +72,11 @@ REGISTRY = (
     Entry('combat',OWN,'终末地 挑战','战争回响、丰碑、合约',EF),
     Entry('ship',OWN,'终末地 帝江号','舱室和驻守干员',EF),
     Entry('honor',OWN,'终末地 奖章','光荣之路',EF),
-    Entry('login',ACCOUNT,'登录 [终末地]','没有账号会自动建好',ALL_GAMES,bare=True),
-    Entry('login_done',ACCOUNT,'完成','扫码以后发',EF),
-    Entry('dashboard',ACCOUNT,'网站','网址，鸣潮和异环在网站登录',bare=True),
+    Entry('login',ACCOUNT,'登录 [鸣潮]','没有账号会自动建好',ALL_GAMES,bare=True),
+    Entry('login_done',ACCOUNT,'完成','终末地扫码以后发',EF),
+    Entry('dashboard',ACCOUNT,'网站','网站的网址',bare=True),
+    Entry('site_login',ACCOUNT,'登录网站 [短码]','用 QQ 登录网站，不用密码',bare=True),
+    Entry('site_logout',ACCOUNT,'退出网站','退出所有浏览器',bare=True),
     Entry('binding',ACCOUNT,'绑定 [绑定码]','已经有网站账号的用',bare=True),
     Entry('status',ACCOUNT,'账号','授权了哪些游戏，是否过期',bare=True),
     Entry('refresh',ACCOUNT,'刷新 [鸣潮]','重新读取这款游戏的数据',ALL_GAMES),
@@ -158,6 +160,9 @@ def _verb(word, game):
 _GAME_WORD = '|'.join(sorted(map(re.escape,GAMES),key=len,reverse=True))
 _CHANNEL_WORD = '官服|[bB]服'
 LOGIN = re.compile(rf'(?:(?:登录|登陆|注册)\s*(?P<after>{_GAME_WORD})?|(?P<before>{_GAME_WORD})\s*(?:登录|登陆|注册))\s*(?P<channel>{_CHANNEL_WORD})?')
+# The code as people copy it: small letters, spaces inside, the brackets of the help picture, or the word itself.
+SITE_LOGIN = re.compile(r'(?:(?:登录|登陆)\s*网站|网站\s*(?:登录|登陆))\s*[\[【「]?\s*(?:短码|(?P<code>[A-Za-z0-9](?:[A-Za-z0-9 -]{0,30}[A-Za-z0-9])?))?\s*[\]】」]?')
+SITE_LOGOUT = re.compile(r'(?:退出|登出)\s*网站(?:登录)?')
 DONE = re.compile(r'(?:终末地\s*)?(?:完成|扫好了)')
 PHONE = re.compile(r'(?<!\d)(?:\+?86[- ]?)?1[3-9]\d[- ]?\d{4}[- ]?\d{4}(?!\d)')
 _AROUND_PHONE = re.compile(r'手机号码?|手机|号码|短信|验证码|绑定|[\s:：,，.。;；/+-]+')
@@ -184,6 +189,10 @@ def parse_command(content, owned=None):
         # Only 终末地 has a second channel.
         game = GAMES.get(found['after'] or found['before'] or ('endfield' if channel else None))
         return Command('login',game,channel=channel if game=='endfield' else None)
+    if found := SITE_LOGIN.fullmatch(unicodedata.normalize('NFKC',raw)):
+        return Command('site_login',code=re.sub('[ -]','',found['code']).upper() if found['code'] else None)
+    if SITE_LOGOUT.fullmatch(raw):
+        return Command('site_logout')
     if DONE.fullmatch(raw):
         return Command('login_done','endfield')
     parts = raw.split()

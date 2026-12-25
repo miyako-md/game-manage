@@ -393,7 +393,7 @@ def test_help_lists_only_what_can_be_answered_and_every_accepted_command_has_a_l
             listed.add((parsed.command,parsed.game))
     # Not listed: help itself, the bare 攻略 hint, and the old words whose answers later pictures take over.
     quiet={'phone','help','draw_pity','draw_odds','draw_decision','events','recent_events'}
-    assert {pair for pair in ACCEPTED-listed if pair[0] not in quiet}=={('guide',None),('progress','wuthering_waves'),('login',None),('login','wuthering_waves'),('login','nte')}
+    assert {pair for pair in ACCEPTED-listed if pair[0] not in quiet}=={('guide',None),('progress','wuthering_waves'),('login',None)}
     for game,name in GAME_NAMES.items():
         for word in VERBS:
             parsed=parse_command(name+' '+word)

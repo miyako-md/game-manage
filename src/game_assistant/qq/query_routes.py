@@ -77,8 +77,8 @@ class QqQueryService:
         self.asset_cache=asset_cache
         self.last_timing=None
         self.clock=clock or (lambda:datetime.now(view.BEIJING))
-        # Whether 登录 终末地 works in this conversation; ``new`` asks for somebody without an account. See login.py.
-        self.offers_scan=lambda identity,new=False:identity.scene=='group'
+        # The games whose 登录 works in this conversation; ``new`` asks for somebody without an account. See login.py.
+        self.offers=lambda identity,new=False:() if identity.scene!='group' else tuple(GAME_NAMES) if self._sends_address else ('endfield',)
         if render_queue is not None and query is not None:
             query.accounts._listeners.append(self.invalidate)
 
@@ -468,7 +468,7 @@ class QqQueryService:
             shown=view.obj(account.payload) if account is not None else {}
             if row['provider']=='skland':shown={'nickname':view.obj(shown.get('base')).get('name'),'level':view.obj(shown.get('base')).get('level')}
             rows.append(accounts.grant(*pair,status=status,account=shown,read=read or (account.fetched_at if account is not None else None),**options))
-        content=accounts.clean(accounts.content(rows,[(row['game'],row['provider']) for row in known],identity.scene,self.offers_scan(identity)))
+        content=accounts.clean(accounts.content(rows,[(row['game'],row['provider']) for row in known],identity.scene,self.offers(identity)))
         if not self._sends_address:content['steps']=tips.steps_without_address(content['steps'])
         self._capture_snapshot(context,None,'account_page',QueryResult(content,None,'ok',None))
         if context is not None:context['render_snapshot']=shared_view.account_snapshot(content,self.clock(),page)
@@ -505,7 +505,7 @@ class QqQueryService:
         if all(row[2] in ('不能刷新','授权过期') for row in rows):return tips.unavailable(game,'没有可以刷新的数据','这些授权没有可以重新读取的数据')
         said='重复发送不会加快。刷新完成前，查到的还是上次的数据。'
         card=tips.tip(game,'已开始刷新' if queued else '已经在排队',f'完成后发 {name} 查看',look='refresh',rows=rows,footer=said+('授权过期的要先到网站重新登录。' if expired else ''))
-        return tips.either(card,footer=said+'授权过期的发 `登录 终末地` 重新登录。') if expired and game=='endfield' else card
+        return tips.either(card,lambda here:{'footer':said+f'授权过期的发 `登录 {name}` 重新登录。'} if game in here else {}) if expired else card
 
     def owns_role(self,identity,game,name):
         """Whether this bound sender's cached roster has a character of exactly this name."""
@@ -677,7 +677,7 @@ class QqQueryService:
         if context is not None:
             context.update(grants=[],grant_ids={},snapshots=[],fingerprints=[],user_id=None,page=page,
                            next_command=continuation)
-        reply=lambda card:self._reply(tips.with_scan(card) if isinstance(card,tips.Tip) and self.offers_scan(identity) else card,page,context)
+        reply=lambda card:self._reply(tips.signed_in_here(card,self.offers(identity)) if isinstance(card,tips.Tip) else card,page,context)
         if command=='retired':
             # Fixed notice only: no binding, account or public-source read.
             return reply(tips.retired(game,re.search('「(.+?)」',retired_reply(retired,game))[1]))
@@ -718,7 +718,7 @@ class QqQueryService:
             principal=self.bindings.resolve_qq_identity(identity)
         except QqBindingError:
             if command=='draw_sim' and game in GAME_NAMES:return reply(self._draw_plan((),game,context,command,page,pool,pulls))
-            return reply(tips.unbound(identity.scene,self.offers_scan(identity,new=True)))
+            return reply(tips.unbound(identity.scene,self.offers(identity,new=True)))
         if context is not None:
             context.update(user_id=principal.user_id,binding_revision=self._binding_revision(identity))
         if self.query_service is None:return reply(tips.unavailable(game,reason='网站的账号服务没有开启'))
@@ -734,7 +734,7 @@ class QqQueryService:
                 return reply(self._public_events(games,command,context,page))
             if command=='status':
                 return reply(self._account(principal,identity,context,page))
-            if command=='overview':return reply(self._overview(principal,context,page,self.offers_scan(identity)))
+            if command=='overview':return reply(self._overview(principal,context,page,'endfield' in self.offers(identity)))
             if game is None or game not in GAME_NAMES:return reply(view.help_document())
             challenge=game=='endfield' and command=='combat'
             planning=command in ('draw_plan','draw_odds','draw_sim','draw_decision')
@@ -934,7 +934,9 @@ def install_qq_query_routes(app, *, app_id, dashboard_url='', urls_approved=Fals
     app.state.qq_query=service
     from .login import QqLoginService
     login=app.state.qq_login=QqLoginService(app.state.qq_bindings,app.state.identity,service,limit=settings.qq_register_limit,groups=getattr(app.state,'qq_group_settings',None))
-    service.offers_scan=login.offers
+    service.offers=login.offers
+    from .web_login import install_web_login_routes
+    install_web_login_routes(app,login)
     async def query(body:QueryBody,request:Request):
         if not getattr(request.state,'service_principal',False):raise HTTPException(401,'service_auth_required')
         if body.identity.app_id!=app_id:raise HTTPException(400,'qq_app_mismatch')

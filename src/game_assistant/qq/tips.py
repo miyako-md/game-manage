@@ -12,6 +12,7 @@ LOOKS = frozenset(('', 'expired', 'refresh', 'role'))
 MAX_LINES, MAX_STEPS = 12, 3
 FIELDS = frozenset(('title', 'reason', 'look', 'steps', 'lines', 'also', 'rows', 'footer', 'portrait_url', 'syntax', 'text', 'status', 'warn', 'qr'))
 SITE, SITE_CLOSED = '发 `网站` 拿到网址，登录', '打开网站，登录'
+SITE_QQ, SITE_QQ_CLOSED = '发 `网站` 拿到网址，在登录框选', '打开网站，在登录框选'
 SCAN = '发 `登录 终末地`，用森空岛扫码'
 WITHOUT_BINDING = (('日历', '三款游戏的活动时间'), ('公告', '最近的官方公告'), ('鸣潮 今汐 攻略', '配队、加点、武器和装备'), ('鸣潮 试抽 60', '模拟抽卡，次数自己填'), ('帮助', '全部指令'))
 
@@ -19,8 +20,8 @@ WITHOUT_BINDING = (('日历', '三款游戏的活动时间'), ('公告', '最近
 class Tip(dict):
     """A text card that also has the content of its picture.
 
-    ``scan`` is the same content where 终末地 can be signed in to with a QR code."""
-    content = scan = None
+    ``here`` takes the games that can be signed in to in the conversation, and gives what that changes."""
+    content = here = None
 
 
 def _text(value, limit):
@@ -82,20 +83,21 @@ def _card(game, content):
 
 
 def _closed(text):
-    return text.replace(SITE, SITE_CLOSED).replace('发 `网站` 登录', '打开网站登录')
+    return text.replace(SITE, SITE_CLOSED).replace(SITE_QQ, SITE_QQ_CLOSED).replace('发 `网站` 登录', '打开网站登录')
 
 
 def steps_without_address(steps):
     return [_closed(step) for step in steps]
 
 
-def with_scan(card):
-    """The same notice for a conversation in which 终末地 is signed in to with a QR code."""
-    return card if card.scan is None else _card(card['game'], {**card.content, **card.scan})
+def signed_in_here(card, games):
+    """The same notice for a conversation in which these games can be signed in to."""
+    changes = card.here(games) if card.here is not None and games else None
+    return _card(card['game'], clean({**card.content, **changes})) if changes else card
 
 
-def either(card, **scan):
-    card.scan = clean({**card.content, **scan})
+def either(card, here):
+    card.here = here
     return card
 
 
@@ -107,11 +109,29 @@ def without_address(card):
 
 # --- the notices that several commands share
 
-def unbound(scene, scan=False):
-    """``scan``: this person can sign in to 终末地 here, and gets an account by that."""
-    if scan:
-        return tip(None, '还没有绑定', '登录一次游戏，就会自动建好账号并绑定这个 QQ', steps=(SCAN, '已经有网站账号的，发 `网站` 登录，在账号页生成绑定码，再回来发 `绑定 绑定码`'),
-                   also=WITHOUT_BINDING, footer='鸣潮和异环暂时要在网站登录。没有网站账号，先向管理员要邀请。')
+def way(game):
+    """How a game is signed in to from a conversation."""
+    return SCAN if game == 'endfield' else f'发 `登录 {GAME_NAMES[game]}`，打开机器人给的链接登录'
+
+
+def ways(games):
+    """The same for several games, in at most two steps."""
+    links = [GAME_NAMES[game] for game in games if game != 'endfield']
+    return (*((f'终末地：{SCAN}',) if 'endfield' in games else ()),
+            *((f"{'、'.join(links)}：发 {' 或 '.join(f'`登录 {name}`' for name in links)}，打开机器人给的链接登录",) if links else ()))
+
+
+def others(games):
+    """The games that are not among these, by name."""
+    return '和'.join(name for game, name in GAME_NAMES.items() if game not in games)
+
+
+def unbound(scene, here=()):
+    """``here``: the games this person can sign in to here, and get an account by that."""
+    if here:
+        rest = others(here)
+        return tip(None, '还没有绑定', '登录一次游戏，就会自动建好账号并绑定这个 QQ', steps=(*ways(here), '已经有网站账号的，发 `网站` 登录，在账号页生成绑定码，再回来发 `绑定 绑定码`'),
+                   also=WITHOUT_BINDING, footer=f'{rest}要在网站登录，没有网站账号的先向管理员要邀请。' if rest else '')
     group = scene == 'group'
     return tip(None, '还没有绑定', '绑定以后才能查自己的数据', steps=('发 `网站` 拿到网址，登录后授权游戏', '在网站的账号页生成绑定码', f"回到{'这个群' if group else '这里'}发 `绑定 绑定码`"),
                also=WITHOUT_BINDING, footer='没有网站账号，要先向管理员要邀请。')
@@ -121,14 +141,17 @@ def _names(pairs):
     return '、'.join(f'{GAME_NAMES[game]}的{SOURCES[provider]}' for game, provider in pairs)
 
 
-def renewal_steps(pairs, scan=False):
-    """How to authorize these (game, provider) again. One scan renews both sources of 终末地."""
-    if scan and any(game == 'endfield' for game, _ in pairs):
-        rest = [pair for pair in pairs if pair[0] != 'endfield']
-        if not rest:
-            return (SCAN, f'也可以{SITE}后在账号页重新登录{_names(pairs)}')
-        return (f'终末地：{SCAN}', f'{SITE}后在账号页重新登录{_names(rest)}',
-                '回到这里发 ' + '、'.join(f'`刷新 {GAME_NAMES[game]}`' for game in dict.fromkeys(game for game, _ in rest)))
+def renewal_steps(pairs, here=()):
+    """How to authorize these (game, provider) again, ``here`` as far as that works in the conversation.
+
+    One sign-in renews both sources of 终末地."""
+    near = list(dict.fromkeys(game for game, _ in pairs if game in here))
+    if near:
+        rest = [pair for pair in pairs if pair[0] not in here]
+        if rest:
+            return (*ways(near), f'{SITE}后在账号页重新登录{_names(rest)}',
+                    '回到这里发 ' + '、'.join(f'`刷新 {GAME_NAMES[game]}`' for game in dict.fromkeys(game for game, _ in rest)))
+        return (way(near[0]), f'也可以{SITE}后在账号页重新登录{_names(pairs)}') if len(near) == 1 else ways(near)
     games = list(dict.fromkeys(game for game, _ in pairs))
     return (SITE, f'在账号页重新登录{_names(pairs)}', '回到这里发 ' + '、'.join(f'`刷新 {GAME_NAMES[game]}`' for game in games))
 
@@ -136,7 +159,7 @@ def renewal_steps(pairs, scan=False):
 def expired(game, providers, since=''):
     pairs = [(game, provider) for provider in providers]
     return either(tip(game, '授权过期', f'数据停在 {since}' if since else '重新授权以前不能更新', look='expired', steps=renewal_steps(pairs),
-                       footer='以前的记录都还在，重新授权后继续更新。'), steps=renewal_steps(pairs, True))
+                       footer='以前的记录都还在，重新授权后继续更新。'), lambda here: {'steps': renewal_steps(pairs, here)} if game in here else {})
 
 
 def needs_grant(game, providers, command, reason=''):
@@ -144,7 +167,7 @@ def needs_grant(game, providers, command, reason=''):
     sources = '或'.join(SOURCES[provider] for provider in providers)
     card = tip(game, '还没有授权' if not reason else f'没有接入{sources}', reason or f'授权以后才能查{GAME_NAMES[game]}的数据',
                steps=(SITE, f'在账号页授权{GAME_NAMES[game]}的{sources}', f'回到这里发 `{command}`'))
-    return either(card, steps=(SCAN, f'登录好以后发 `{command}`', f'也可以{SITE}后在账号页授权{GAME_NAMES[game]}的{sources}')) if game == 'endfield' else card
+    return either(card, lambda here: {'steps': (way(game), f'登录好以后发 `{command}`', f'也可以{SITE}后在账号页授权{GAME_NAMES[game]}的{sources}')} if game in here else {})
 
 
 def no_grants(command, *, lost=False):
@@ -152,7 +175,7 @@ def no_grants(command, *, lost=False):
     word = '重新登录' if lost else '授权'
     card = tip(None, '授权都用不了' if lost else '还没有授权', '原来的授权已取消或读不出来' if lost else '授权以后才能查自己的数据', look='expired' if lost else '',
                steps=(SITE, f'在账号页{word}要查的游戏', f'回到这里发 `{command}`'))
-    return either(card, steps=(f'终末地：{SCAN}', f'鸣潮和异环：{SITE}后在账号页{word}', f'回到这里发 `{command}`'))
+    return either(card, lambda here: {'steps': (*ways(here), *((f'{others(here)}：{SITE}后在账号页{word}',) if others(here) else ()), f'回到这里发 `{command}`')})
 
 
 def unavailable(game, title='暂时查不了', reason='读取数据时出错'):

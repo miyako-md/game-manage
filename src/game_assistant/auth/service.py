@@ -35,11 +35,12 @@ PUBLIC_CAPABILITIES = {
 
 
 class LoginError(Exception):
-    def __init__(self, message, status=400, error_kind=None):
+    def __init__(self, message, status=400, error_kind=None, retry_after=60):
         super().__init__(message)
         self.message = message
         self.status = status
         self.error_kind = error_kind
+        self.retry_after = retry_after  # seconds, only told with a 429
 
 
 class LoginService:
@@ -190,13 +191,16 @@ class LoginService:
         if not re.fullmatch(r'1[3-9]\d{9}', mobile):
             raise LoginError('请输入正确的 11 位手机号')
 
-    async def sms(self, game, sid, mobile, captcha=None):
+    async def sms(self, game, sid, mobile, captcha=None, reserve=None):
+        """``reserve`` is called when nothing else stands against this SMS, and may refuse it with a LoginError."""
         self._game(game)
         self._mobile(mobile)
         async with self._locks[game]:
             session = self._session(game, sid)
             if session['mobile'] and session['mobile'] != mobile:
                 raise LoginError('手机号已改变，请重新开始登录')
+            if reserve is not None:
+                reserve()
             now = self.clock()
             key = (game, hashlib.sha256(mobile.encode()).hexdigest())
             self._sms_times = {k: t for k, t in self._sms_times.items() if now - t < 60}
@@ -391,10 +395,26 @@ class ScopedLoginService:
         self.accounts._user(principal)
         key = (principal.user_id,provider)
         if key not in self._contexts:
-            from game_assistant.config import Settings
-            self._contexts[key] = LoginService(Settings.model_construct(), _EphemeralStore(),
-                providers={self.provider_games[provider]: self.providers[provider]}, clock=self.clock)
+            self._contexts[key] = self.protocol(provider)
         return self._contexts[key]
+
+    def protocol(self, provider, *, clock=None):
+        """The sign-in protocol of one community on its own: it belongs to nobody and stores nothing."""
+        from game_assistant.config import Settings
+        provider = self.provider(provider)
+        return LoginService(Settings.model_construct(), _EphemeralStore(),
+            providers={self.provider_games[provider]: self.providers[provider]}, clock=clock or self.clock)
+
+    async def verify(self, context, provider, sid, mobile, code):
+        """Sign in within ``context`` and take the verified credentials out of it."""
+        game = self.provider_games[self.provider(provider)]
+        await context.login(game,sid,mobile,code)
+        credentials = deepcopy(context._accounts[game])
+        # The completed protocol context is never the grant credential cache.
+        context._accounts[game] = {'logged_out': True}
+        context._saved = _EphemeralStore().load()
+        context._apply(game)
+        return credentials
 
     def _owned(self, principal, provider, sid):
         self.accounts._user(principal)
@@ -423,27 +443,20 @@ class ScopedLoginService:
     async def login(self, principal, provider, sid, mobile, code):
         provider = self.provider(provider)
         context = self._owned(principal,provider,sid)
-        game = self.provider_games[provider]
-        await context.login(game,sid,mobile,code)
+        credentials = await self.verify(context,provider,sid,mobile,code)
         try:
             # A revoke while awaiting the upstream must also cancel this login.
             if self._sessions.get(sid) != (principal.user_id,provider):
                 raise LoginError('登录会话已失效',410)
             self._sessions.pop(sid,None)
-            credentials = deepcopy(context._accounts[game])
             return self.accounts.save_verified(principal,provider,credentials)
         except CredentialStoreError:
             raise LoginError('授权凭据保存失败，原授权已保留',500) from None
-        finally:
-            # The completed protocol context is never the grant credential cache.
-            context._accounts[game] = {'logged_out': True}
-            context._saved = _EphemeralStore().load()
-            context._apply(game)
 
-    def save_passport(self, principal, credentials):
-        """Keep a passport that was verified without a website session, by a QR scan."""
+    def keep(self, principal, provider, credentials):
+        """Save credentials that were verified outside a website session: a QR scan, or a link from QQ."""
         try:
-            return self.accounts.save_verified(principal,'hypergryph',{**credentials,'_updated_at':self.clock()})
+            return self.accounts.save_verified(principal,provider,{**credentials,'_updated_at':self.clock()})
         except CredentialStoreError:
             raise LoginError('授权凭据保存失败，原授权已保留',500) from None
 
