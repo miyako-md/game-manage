@@ -4,7 +4,7 @@
 
 ## 规则来源和范围
 
-- 鸣潮参照[唤取概率公示转载](https://wiki.bittopup.com/zh-CN/wuthering/news/4954)及[武器活动唤取公告](https://www.taptap.cn/moment/861612264241758817)。五星基础概率 0.8%，最多 80 抽。限定角色出五星时有 50% 为 UP，歪后下个五星必为 UP，限定武器五星必为 UP。没有可靠的逐抽软保底曲线，计算只套用基础概率与硬保底，可能低估提前出货的概率。含保底综合概率不能直接代入每一抽。
+- 鸣潮参照[唤取概率公示转载](https://wiki.bittopup.com/zh-CN/wuthering/news/4954)及[武器活动唤取公告](https://www.taptap.cn/moment/861612264241758817)。五星基础概率 0.8%，最多 80 抽。限定角色出五星时有 50% 为 UP，歪后下个五星必为 UP，限定武器五星必为 UP。官方没有公布逐抽曲线，2026-12-25 起改用[玩家统计的逐抽表](https://wuwawiki.com/zh-hans/pity/)：第 1–65 抽 0.8%，第 66–70 抽每抽加 4 个百分点，第 71–79 抽每抽加 8 个百分点（第 79 抽 92.8%），第 80 抽必出。按这条曲线算，综合概率约 1.85%，官方公示 1.8%。三类卡池用同一条曲线，武器池没有单独的统计。原来只套用基础概率和硬保底，模拟里约一半五星正好落在第 80 抽，和公示的综合概率不符。含保底综合概率不能直接代入每一抽。
 - 异环角色参考[社区棋盘整理](https://ntegame.net/zh-cn/guides/gacha-pity-guide/)。第 1–70 抽估计为 0.99%，第 71–89 抽估计为固定 19.59%，第 90 抽保 S，限定 S 必为 UP。以公开整理的单抽数据近似棋盘，未模拟格子、额外奖励、前期折扣及自选。
 - 异环弧盘按[限定特刊公告](https://www.taptap.cn/moment/881854436907943912)每次研募获得 10 件，6 次保 S、8 次保当期 UP，限定特刊间继承。按[GameWith 概率表](https://gamewith.net/nte/74412)假设每件基础 S 概率 3%，其中 25% 为 UP。模型按出 UP 重置 8 次进度处理。
 - 终末地参考[寻访概率表](https://endfieldhub.org/tools/pity-calculator)、[Icy Veins 角色寻访](https://www.icy-veins.com/arknights-endfield/endfield-character-banner)及[Prydwen 武库申领](https://www.prydwen.gg/arknights-endfield/guides/gacha-system)。六星干员基础概率 0.8%，第 66 抽升至 5.8%，此后每抽增加 5 个百分点，第 80 抽保六星。限定六星有 50% 为 UP，歪后不锁定，当前池首次最多 120 抽保 UP。限定武器基础六星 4%，其中 25% 为 UP，每次申领计 10 件，4 次保六星，首次最多 8 次保 UP。两类首保在获得当期 UP 后失效，换期重置。未计试用赠抽、额外信物、自选和累计申领赠品。

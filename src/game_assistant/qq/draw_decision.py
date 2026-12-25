@@ -11,6 +11,7 @@ from .draw_sheet import SURE, TOP, clean, document, figure, figure_text, names_o
 from .overview import POOLS
 
 SHOWN = 5
+TRIAL_PULLS = 60  # without a plan and a number; every pool can be drawn this often
 # After a Latin letter.
 SPACE = {'wuthering_waves': '', 'nte': ' ', 'endfield': ''}
 CURRENCY = {'wuthering_waves': '星声', 'nte': '环石', 'endfield': '嵌晶玉'}
@@ -24,7 +25,7 @@ RULES = {
     'nte': {'limited': '限定角色棋盘的 S 必定是当期角色。', 'weapon': '弧盘研募每次抽 10 次，S 有四分之一是当期弧盘。换期以后已垫抽数继续算。', 'standard': '常驻棋盘只算出 S 的概率，抽不了指定的角色。'},
     'endfield': {'limited': '六星有一半可能不是当期干员。必定抽到只有一次，每期重新算。', 'weapon': '武器申领每次抽 10 次，六星有四分之一是当期武器。必定抽到只有一次，每期重新算。', 'standard': '基础寻访只算出六星的概率，抽不了指定的干员。'},
 }
-BASIS = {'wuthering_waves': '概率按公布的基础概率算，没有计入未公开的提升，实际可能更高。', 'nte': '概率按公开整理的规则估算，没有计入棋盘的额外奖励和新手福利。', 'endfield': '概率按公开整理的规则估算，没有计入赠送的寻访。'}
+BASIS = {'wuthering_waves': '第 66 抽起概率越来越高，按玩家统计估算，官方没有公布具体数值。', 'nte': '概率按公开整理的规则估算，没有计入棋盘的额外奖励和新手福利。', 'endfield': '概率按公开整理的规则估算，没有计入赠送的寻访。'}
 UNCALIBRATED = '你还没有填已垫抽数。垫过的话，实际概率更高。'
 
 
@@ -186,7 +187,10 @@ def invalid_pulls(game, word):
 
 
 def trial_content(game, plan, now, *, pool=None, pulls=None):
-    """One random run, or None when the plan can pay for none."""
+    """One random run, or None when the plan can pay for none. Without a plan it starts from nothing, by default with 60 pulls."""
+    guessed = plan is None and pulls is None
+    if guessed:
+        pulls = TRIAL_PULLS
     result = decide(game, plan, int(now.timestamp() * 1000), pool=pool, pulls=pulls, simulate=True)
     kind, sim, rule = result['pool'], result['simulation'], result['rules'][result['pool']]
     total, events = sim['pulls'], sim['events']
@@ -227,7 +231,9 @@ def trial_content(game, plan, now, *, pool=None, pulls=None):
     notes = ['随机模拟，每次结果都不同。不花资源，也不改你填的已垫抽数。']
     if pulls is None:
         notes.append(f"没有写次数，抽的是{'按目标分到' if any(row['pool'] == kind for row in result['targets']) else '现在够抽'}的 {total} 次。")
-    if kind not in states:
+    if guessed:
+        notes.append(f'没有写次数，抽的是 {total} 次。')
+    if plan is not None and kind not in states:
         notes.append('你还没有填已垫抽数。')
     notes.append(f'换卡池或次数，发 `{GAME_NAMES[game]} 试抽 武器 80`')
     return clean('trial', {'hero': hero, 'figures': figures, 'cells': total, 'left': left, 'tens': rule['step'] == 10 and total + left <= 160, 'marks': [{'pull': event['pull'], 'hit': won(event)} for event in events],

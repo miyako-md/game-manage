@@ -82,11 +82,33 @@ def test_without_a_saved_plan_only_a_number_has_an_answer(game):
     person = samples.fake_accounts()
     for part in person.values():
         part['plan'] = None
-    for command in ('抽卡规划', '决策', '概率 武器', '试抽'):
+    for command in ('抽卡规划', '决策', '概率 武器'):
         assert '还没有抽卡规划' in ask(f'{game} {command}', person)[2]
     alone = data(f'{game} 概率 武器 80', person)
     assert alone['hero']['value'] == '100' and not alone['targets'] and not alone['figures'] and not alone['shared']
     assert ask(f'{game} 试抽 60', person)[1]['render_snapshot']['kind'] == 'trial'
+    # Chance needs no plan: without a number it is 60 pulls.
+    for command, note in (('试抽', '没有写次数，抽的是 60 次。'), ('试抽 武器', '没有写次数，抽的是 60 次。'), ('试抽 60', '')):
+        trial = data(f'{game} {command}', person)
+        assert trial['cells'] == 60 and note in ''.join(trial['notes']) and '还没有填' not in ''.join(trial['notes'])
+
+
+@pytest.mark.parametrize('game', ['鸣潮', '异环', '终末地'])
+def test_a_trial_needs_neither_binding_nor_account(game):
+    from tests.test_qq_unified_queries import IDENTITY
+    from game_assistant.qq.bindings import QqBindingError
+    def nobody(identity):
+        raise QqBindingError('unbound')
+    # No account service at all: nothing of anyone can be read.
+    service = QqQueryService(SimpleNamespace(resolve_qq_identity=nobody), None, None, clock=lambda: NOW)
+    for text in ('试抽 60', '试抽', '试抽 武器 80'):
+        parsed, context = parse_command(f'{game} {text}'), {}
+        reply = service.query(IDENTITY, parsed.command, parsed.game, pool=parsed.pool, pulls=parsed.pulls, image_context=context)
+        assert '还没有绑定' not in reply['text'] and '从 0 抽开始' in reply['text']
+        assert context['render_snapshot']['kind'] == 'trial' and not context['grants'] and context['user_id'] is None
+    for text in ('抽卡规划', '概率 60', '抽卡'):
+        parsed = parse_command(f'{game} {text}')
+        assert '还没有绑定' in service.query(IDENTITY, parsed.command, parsed.game, pool=parsed.pool, pulls=parsed.pulls)['text']
 
 
 def test_pools_of_ten_refuse_other_numbers():

@@ -30,6 +30,15 @@ def event_art(data):
     return output.getvalue()
 
 
+def layout_codes(state):
+    """Why a page was refused, for the log: fixed words of the layout check, never what the picture says."""
+    codes={str(issue.get('type')) for issue in state.get('layout_details') or [] if isinstance(issue,dict)}
+    codes|={name.replace('_','-') for name in ('overflow','bad_names') if state.get(name)}
+    if state.get('state')=='failed':codes.add('page-failed')
+    if type(state.get('min_font')) in (int,float) and state['min_font']<MIN_FONT:codes.add('small-text')
+    return ','.join(sorted(code for code in codes if re.fullmatch(r'[a-z-]{1,40}',code)))
+
+
 class AImageRenderer:
     @staticmethod
     def _entry(snapshot):
@@ -179,6 +188,7 @@ class AImageRenderer:
                     **({'images':list(self._a_images),'art':self._kept_art()} if sheet else {})})
                 state=await self._a_page.evaluate('window.__LONG_RENDER_STATE__');self.last_state={**state,'asset_miss_hashes':self._a_asset_misses[:],'timing':timing}
                 timing['mount_ms']=elapsed_ms(started);timing['image_misses']=len(self._a_asset_misses)
+                if (codes:=layout_codes(state)):timing['layout']=codes
                 if self._a_forbidden or state.get('state')!='ready' or state.get('job_id')!=job or state.get('input_fingerprint')!=fingerprint:raise RenderingUnavailable('qq_browser_not_ready')
                 width,height=state.get('width'),state.get('height')
                 if type(width) is not int or type(height) is not int or not 0<width<=1080 or not 0<height<=16000 or width*height>self.max_pixels:raise RenderingUnavailable('qq_image_pixel_limit')

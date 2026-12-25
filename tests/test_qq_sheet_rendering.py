@@ -473,7 +473,7 @@ async def test_real_samples_of_every_kind_are_drawn(tmp_path):
     # Nobody else's games are drawn, and 1 MiB leaves room for the longest overview.
     assert rows['只有异环']['height'] < rows['我的']['height'] == 4490 and rows['帮助']['height'] == 4069
     # As tall as the approved pictures wherever the invented data has as many lines.
-    assert {name: rows[name]['height'] for name in ('异环', '公告', '没绑定', '授权过期提示', '没有这个角色', '刷新')} == {'异环': 2754, '公告': 2879, '没绑定': 1445, '授权过期提示': 1017, '没有这个角色': 936, '刷新': 1113}
+    assert {name: rows[name]['height'] for name in ('异环', '公告', '没绑定', '授权过期提示', '没有这个角色', '刷新')} == {'异环': 2754, '公告': 2879, '没绑定': 1543, '授权过期提示': 1017, '没有这个角色': 936, '刷新': 1113}
     approved = {'长离': 4124, '伊冯': 2887, '鸣潮角色': 2868, '终末地干员': 2460, '没有绑定的攻略': 3267, '伊冯攻略没绑定': 2817}
     assert {name: rows[name]['height'] for name in approved} == approved
     # The drawn card is a little flatter than the official one: with that one the plan is 3075 high, as approved.
@@ -555,3 +555,24 @@ async def test_real_reply_after_ones_that_ran_out_of_time_is_drawn(tmp_path):
         assert renderer.enabled and len(renderer._browser.contexts) == 1
     finally:
         await renderer.aclose()
+
+
+def test_the_log_says_which_check_refused_a_picture_and_nothing_it_shows():
+    from game_assistant.qq.a_rendering import layout_codes
+    state = {'state': 'ready', 'min_font': 26, 'layout_details': [{'type': 'broken-number', 'text': '212.60%', 'class': 'num'}, {'type': 'broken-number', 'text': '98.53'}, {'type': 'PRIVATE 名字'}], 'bad_names': 1}
+    assert layout_codes(state) == 'bad-names,broken-number'
+    assert layout_codes({'state': 'failed'}) == 'page-failed' and layout_codes({'state': 'ready', 'min_font': 30, 'layout_details': []}) == ''
+
+
+async def test_numbers_as_long_as_the_real_ones_stay_on_one_line(tmp_path, monkeypatch):
+    """The game writes two decimals: 212.60% in the large row once broke in two, and a text went out instead."""
+    options, person = browser(), samples.fake_characters(NOW)
+    role = person['tajiduo']['roles']['entries'][0]
+    role['properties'] = [samples.stat(*pair) for pair in (('暴击率', '54.80%'), ('暴击伤害', '212.60%'), ('攻击力', '19320.55'), ('生命值', '160600.55'), ('通用伤害增强', '110.25%'))]
+    role['weapon']['properties'] = [samples.stat('基础攻击力', '570.25'), samples.stat('暴击伤害', '136.00%')]
+    for piece in role['suit']['pie']:
+        piece['properties'] = [samples.stat('攻击力百分比', '112.50%', 'atkup'), samples.stat('暴击伤害', '120.00%', 'critdamagebase')]
+    role['suit']['pie'] *= 4
+    monkeypatch.setattr(samples, 'character_variants', lambda now: {'长数字': ('异环 真红', person)})
+    (line,) = await samples.draw(tmp_path, only=['长数字'], **options)
+    assert line['result'] == 'image' and line['min_font'] >= 26, line

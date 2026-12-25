@@ -85,3 +85,15 @@ def test_last_slot_top_guarantee_and_repeat(game, base, at):
 def test_bad_inputs(game, pool, state, n):
     with pytest.raises(ValueError):
         analyze(game, pool, state, n)
+
+
+@pytest.mark.parametrize("pity,expected", [(64, .008), (65, .048), (69, .208), (70, .288), (77, .848), (78, .928), (79, 1)])
+def test_wuwa_chances_rise_as_players_counted(pity, expected):
+    assert analyze(WW, "standard", {"pity": pity}, 1)["next"] == pytest.approx(expected)
+
+
+def test_wuwa_pulls_do_not_pile_up_on_the_guarantee():
+    """Base chance and guarantee alone put half of all hits on exactly the 80th pull, so a trial looked regular."""
+    shares = [analyze(WW, "standard", {}, pulls)["probability"] for pulls in range(81)]
+    average = sum(1 - share for share in shares[:80])
+    assert average == pytest.approx(54.1, abs=.1) and 1 - shares[79] < .001

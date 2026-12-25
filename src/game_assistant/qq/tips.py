@@ -12,7 +12,7 @@ LOOKS = frozenset(('', 'expired', 'refresh', 'role'))
 MAX_LINES, MAX_STEPS = 12, 3
 FIELDS = frozenset(('title', 'reason', 'look', 'steps', 'lines', 'also', 'rows', 'footer', 'portrait_url', 'syntax', 'text', 'status', 'warn'))
 SITE, SITE_CLOSED = '发 `网站` 拿到网址，登录', '打开网站，登录'
-WITHOUT_BINDING = (('日历', '三款游戏的活动时间'), ('公告', '最近的官方公告'), ('鸣潮 今汐 攻略', '配队、加点、武器和装备'), ('帮助', '全部指令'))
+WITHOUT_BINDING = (('日历', '三款游戏的活动时间'), ('公告', '最近的官方公告'), ('鸣潮 今汐 攻略', '配队、加点、武器和装备'), ('鸣潮 试抽 60', '模拟抽卡，次数自己填'), ('帮助', '全部指令'))
 
 
 class Tip(dict):

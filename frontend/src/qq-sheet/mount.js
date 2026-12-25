@@ -53,6 +53,29 @@ function smallestText(root) {
   return smallest === Infinity ? null : smallest
 }
 
+/**
+ * A number is one line. Where a real one is longer than the approved picture had room for, it gets smaller,
+ * never below the smallest text; the large ones of one row stay equally large.
+ */
+function fitNumbers(root) {
+  const numbers = [...root.querySelectorAll('.num')].filter(number => number.textContent.trim())
+  const tooWide = number => {
+    let box = number.parentElement
+    while (box !== root && getComputedStyle(box).display.startsWith('inline')) box = box.parentElement
+    const area = box.getBoundingClientRect(), style = getComputedStyle(box), range = document.createRange()
+    range.selectNodeContents(number)
+    const text = range.getBoundingClientRect()
+    return text.right > area.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight) + 1 || box.scrollWidth > box.clientWidth + 1
+  }
+  for (const number of numbers) {
+    const row = number.closest('.big2, .st3'), together = row ? [...row.querySelectorAll('.num')] : [number]
+    for (let size = parseFloat(getComputedStyle(number).fontSize); size > 26 && tooWide(number);) {
+      size = Math.max(26, size * .95)
+      for (const each of together) each.style.fontSize = `${size}px`
+    }
+  }
+}
+
 window.mountLongRender = async request => {
   const state = { job_id: request.job_id, input_fingerprint: request.input_fingerprint }
   window.__LONG_RENDER_STATE__ = { ...state, state: 'loading' }
@@ -82,6 +105,7 @@ window.mountLongRender = async request => {
     await document.fonts.ready; await frame(); await frame(); await document.fonts.ready
     // Text in a font that did not arrive has other widths and weights than the approved picture.
     if ([...document.fonts].some(face => face.status === 'error' || face.status === 'loading')) throw Error('font_unavailable')
+    fitNumbers(root)
     // Whole pixels, or the page behind shows through in the last row.
     root.style.height = `${Math.ceil(root.getBoundingClientRect().height)}px`
     const box = root.getBoundingClientRect(), overflow = []
