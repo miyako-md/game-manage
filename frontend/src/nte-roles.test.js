@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { filterRoles, comparisonGroups, favoritesKey, loadFavorites, saveFavorites } from './nte-roles.js'
+import { configureHttpClient } from './http-client.js'
 
 const roles = [
   { id: '1', name: '薄荷', quality: 'S', element: '灵', level: 0, awaken_level: null, mix_level: 3 },
@@ -55,4 +56,10 @@ test('favorites persist by NTE account, missing identity never accesses storage,
   assert.ok(saveFavorites('a', ['1'], fail).error)
   map.set(favoritesKey('a'), '{bad')
   assert.ok(loadFavorites('a', storage).error)
+})
+test('cloud favorites persist by user account and role and reject a shared uid',t=>{
+ configureHttpClient({mode:'cloud'});t.after(()=>configureHttpClient({mode:'local'}))
+ const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)}
+ const a={user_id:'A',account_id:'a',role_id:'r'},b={...a,user_id:'B'},r={...a,role_id:'r2'}
+ assert.ok(favoritesKey(a));saveFavorites(a,['character'],storage);assert.deepEqual(loadFavorites(a,storage).ids,['character']);assert.deepEqual(loadFavorites(b,storage).ids,[]);assert.deepEqual(loadFavorites(r,storage).ids,[]);assert.equal(favoritesKey('shared-uid'),null)
 })

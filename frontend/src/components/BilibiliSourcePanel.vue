@@ -55,7 +55,7 @@ async function audit(game) {
   }
   catch { error.value = '无法读取筛选记录' }
 }
-// App.vue keeps this panel across the overview and the game pages, so a list goes once its game is no longer shown.
+// LocalApp.vue keeps this panel across the overview and the game pages, so a list goes once its game is no longer shown.
 watch(() => props.gameId, () => { if (selected.value && !isVisible(selected.value)) { selected.value = ''; rows.value = [] } })
 async function accountChanged(value) { if (value) { account.value = value; login.value = value.configured } await load() }
 onMounted(load)

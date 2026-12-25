@@ -25,9 +25,9 @@ import { MODES, calendarEvents, calendarRange, countEvents, downloadCalendar, em
 
 const { route, user, now, marks, allEvents, openEvent, publicSnapshots, publicErrors, calendarLoading: loading, replaceQuery, openedKey, openedEvent, closeEvent } = useWorkspace()
 
-// The view is kept in the browser and shared with the current site. A game in the address goes first.
+// The view is kept in the browser. A game in the address goes first.
 const saved = readView(user.value, 'calendar') || {}, linked = !!route.value.game && route.value.game !== saved.game
-// `list` is the current site's own switch between its two views; the posters are this page's.
+// `list` was the former interface's own switch between two views and is only passed on; the posters are this page's.
 const VIEWS = [['poster', '海报', GalleryHorizontalEndIcon], ['chart', '时间轴', ChartGanttIcon], ['list', '列表', ListIcon]]
 const view = ref(VIEWS.some(([id]) => id === saved.view) ? saved.view : 'poster'), list = computed(() => view.value === 'chart' ? false : view.value === 'list' ? true : saved.list === true)
 const mode = ref(MODES.some(([id]) => id === saved.mode) ? saved.mode : 'version'), anchor = ref(now.value)

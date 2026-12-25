@@ -3,7 +3,7 @@ import { onOtherTab, storedObject } from '../../preference-sync.js'
 
 /**
  * Whether the list of every game's stamina stands on the page. The first screen says the same, so it does only
- * when asked for. The current site has no such choice, therefore it is kept apart from the shared preferences.
+ * when asked for. It is kept apart from the preferences of overview-planner.js, which the Windows version shares.
  */
 export function useStaminaList(user) {
   const key = () => 'gm-today-v1:cloud:' + user.value, read = () => storedObject(key())?.stamina === true, shown = ref(read())

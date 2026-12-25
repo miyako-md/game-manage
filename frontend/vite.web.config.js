@@ -26,7 +26,7 @@ const demoCloud = () => ({ name: 'demo-cloud', async configureServer(server) {
     needs. The older .woff copies of each would only double the release. */
 const titleFont = () => ({ name: 'title-font', enforce: 'pre', transform: (code, id) => id.includes('noto-sans-sc/900.css') ? { code: code.replace(/, url\([^)]*\.woff\) format\('woff'\)/g, ''), map: null } : null })
 
-// The redesigned cloud site. It is built after vite.config.js, into the same dist: that build owns the
+// The cloud site. It is built after vite.config.js, into the same dist: that build owns the
 // folder, public/, the OCR files and build-info.json, and this one only adds next.html and assets/web-*.
 // Two builds in turn also keep the peak memory at the larger of the two instead of their sum.
 export default defineConfig(({ mode }) => ({
