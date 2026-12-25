@@ -163,7 +163,7 @@ def test_a_new_person_gets_an_account_only_after_the_sign_in(world, caplog, tmp_
     caplog.set_level(logging.DEBUG)
     assert world.send('我的')['steps'][0] == '发 `登录 终末地`，用森空岛扫码'
     asked = world.send('登录 终末地')
-    assert (asked['title'], asked['reason']) == ('用森空岛扫码', '只给发起人用，16:03 前有效') and '自动建好账号' in asked['footer'] and '不要扫别人的码' in asked['footer']
+    assert (asked['title'], asked['reason']) == ('用森空岛扫码', '只给发起人用，16:03 前有效。不要扫别人的码，扫了会把你的资料登录到对方名下') and '自动建好账号' in asked['footer'] and '先别扫' in asked['footer']
     assert asked['qr'] == sign_in.matrix(json.loads(world.start.calls[0].response.content)['data']['scanUrl'])
     waiting = world.send('完成')
     assert (waiting['title'], waiting['reason']) == ('还没有扫码', '二维码还有 3 分钟有效')
@@ -201,7 +201,7 @@ def test_a_linked_person_keeps_the_account_and_renews_both_sources(world):
     user = world.link_admin()
     world.confirm()
     first = world.send('登录 终末地')
-    assert '自动建好账号' not in first['footer'] and '不要扫别人的码' in first['footer']
+    assert '自动建好账号' not in first['footer'] and '不要扫别人的码' in first['reason']
     assert '已自动' not in world.send('完成')['footer'] and world.users() == [] and world.grants(user) == [('hypergryph', 'active'), ('skland', 'active')]
     before = dict(world.rows('SELECT grant_id,version FROM grants WHERE user_id=?', user))
     world.send('登录 终末地')

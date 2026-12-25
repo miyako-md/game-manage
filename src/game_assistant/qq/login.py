@@ -292,9 +292,9 @@ def website(game, bound):
 
 def code(pending, new):
     until = datetime.fromtimestamp(pending.expires, view.BEIJING)
-    return tip('endfield', '用森空岛扫码', f'只给发起人用，{until:%H:%M} 前有效', look='role', qr=matrix(pending.url),
+    return tip('endfield', '用森空岛扫码', f'只给发起人用，{until:%H:%M} 前有效。不要扫别人的码，扫了会把你的资料登录到对方名下', look='role', qr=matrix(pending.url),
                steps=('打开森空岛 App，用扫一扫扫上面的码。在同一部手机上看图的，可以试试先保存图片，再从扫一扫里选相册', '在手机上确认登录', '回到群里 @ 机器人，发 `完成`'),
-               footer=('登录后会自动建好账号，并绑定这个 QQ。已经有网站账号的，先别扫，发 `网站` 登录后用绑定码绑定。' if new else '') + '请不要扫别人的码，扫了会把你的游戏资料登录到对方名下。')
+               footer='已经有网站账号的先别扫，发 `网站` 登录后用绑定码绑定。没有的，登录后会自动建好账号，并绑定这个 QQ。' if new else '')
 
 
 def success(name, channel, skland, *, new, ready):
