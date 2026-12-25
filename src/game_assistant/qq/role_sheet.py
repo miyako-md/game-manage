@@ -24,6 +24,11 @@ ROVERS = {'1309': '男', '1501': '男', '1604': '男', '1406': '男', '1310': '�
 ZEROS = {'1046': '零-男', '1051': '零-女'}
 
 
+# What a score calls a worn piece: its place and the game's own number of that kind of piece, the same for
+# everyone. Echo numbers have nine digits, which the cleaning of texts would hide as a private number.
+PIECE = re.compile(r'(?:echo|core|pie):\d{1,2}:[A-Za-z0-9_-]{1,64}')
+
+
 def _plain(text):
     return re.sub(r'[·：:\s「」『』]', '', str(text or ''))
 
@@ -62,6 +67,10 @@ def _copy(value, *, inside=False, depth=0):
         out = {}
         for key, child in value.items():
             if key == 'id' and inside and isinstance(child, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,64}', child):
+                out[key] = child
+            elif key == 'item_id' and isinstance(child, str) and PIECE.fullmatch(child):
+                out[key] = child
+            elif key == 'phantom_id' and isinstance(child, str) and re.fullmatch(r'\d{1,12}', child):
                 out[key] = child
             elif key in CHARACTER:
                 out[key] = safe_public_url(child) if key.endswith(('_url', '_icon')) else _copy(child, inside=inside or key == 'suit', depth=depth + 1)
