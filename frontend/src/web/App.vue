@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import 'vue-sonner/style.css'
 import { followSystem, themeMode } from '../theme.js'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import { createWorkspace, provideWorkspace } from '@/app/workspace.js'
 import AppShell from '@/shell/AppShell.vue'
 import ConfirmDialog from '@/shell/ConfirmDialog.vue'
 import SignIn from '@/shell/SignIn.vue'
+import QqLoginPage from '@/qq-login/QqLoginPage.vue'
 import EventSheet from '@/calendar/EventSheet.vue'
 
 const PAGES = {
@@ -18,17 +19,22 @@ const PAGES = {
   accounts: ['账号', lazyPage(() => import('@/accounts/AccountsPage.vue'))], game: ['', lazyPage(() => import('@/game/GamePage.vue'))],
 }
 const workspace = provideWorkspace(createWorkspace()), { state, route, user, signingOut } = workspace
-const page = computed(() => PAGES[route.value.page])
+const page = computed(() => PAGES[route.value.page]), viaLink = computed(() => route.value.page === 'qq-login')
+// The same link opened again starts over.
+const visit = ref(0)
+watch(route, () => { visit.value++ })
 watch([page, () => route.value.game, user], () => {
-  document.title = [user.value ? page.value[0] || gameOf(route.value.game).display_name : '登录', '游戏管家'].join(' · ')
+  document.title = [viaLink.value ? '登录游戏' : user.value ? page.value[0] || gameOf(route.value.game).display_name : '登录', '游戏管家'].join(' · ')
 }, { immediate: true })
 onBeforeUnmount(followSystem())
-onMounted(workspace.enter)
+onMounted(() => { if (!viaLink.value) workspace.enter() })
 </script>
 
 <template>
+  <!-- A link from the group shows nothing of the site, whoever is signed in to it. -->
+  <QqLoginPage v-if="viaLink" :key="visit" :ticket="route.ticket" />
   <!-- Private pages exist only while someone is signed in, and start over with another user. -->
-  <template v-if="state.user">
+  <template v-else-if="state.user">
     <AppShell :key="user"><component :is="page[1]" :key="route.page === 'game' ? route.game : route.page" /></AppShell>
     <EventSheet />
   </template>

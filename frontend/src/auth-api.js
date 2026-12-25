@@ -1,23 +1,29 @@
 import { requestResponse, isCloudMode, safeDetail } from './http-client.js'
 import { getAccounts, revokeAuthorization } from './accounts-api.js'
 export class AuthError extends Error {
-  constructor(message, status = 0, retryAfter = 0) {
+  constructor(message, status = 0, retryAfter = 0, code = '') {
     super(message)
     this.name = 'AuthError'
     this.status = status
     this.retryAfter = retryAfter
+    this.code = code
   }
 }
 
-async function request(path, method = 'GET', body, timeoutMs = 30000) {
+function request(path, method, body, timeoutMs) {
+  const provider = { wuthering_waves: 'kuro', nte: 'tajiduo', endfield: 'hypergryph' }
+  const cloudPath = path.replace(/^\/([^/]+)/, (_, game) => '/' + (provider[game] || game))
+  return requestLogin(isCloudMode() ? `/api/accounts/auth${cloudPath}` : `/api/auth${path}`, method, body, timeoutMs)
+}
+
+/** A request of a game login. The server's Chinese sentence becomes the message of the error, its error_code the code. */
+export async function requestLogin(address, method = 'GET', body, timeoutMs = 30000) {
   const headers = { Accept: 'application/json' }
   if (method !== 'GET') headers['X-Game-Assistant'] = '1'
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   let response
   try {
-    const provider = { wuthering_waves: 'kuro', nte: 'tajiduo', endfield: 'hypergryph' }
-    const cloudPath = path.replace(/^\/([^/]+)/, (_, game) => '/' + (provider[game] || game))
-    response = await requestResponse(isCloudMode() ? `/api/accounts/auth${cloudPath}` : `/api/auth${path}`, {
+    response = await requestResponse(address, {
       method, headers, credentials: 'same-origin',
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(timeoutMs),
@@ -31,7 +37,8 @@ async function request(path, method = 'GET', body, timeoutMs = 30000) {
     const detail = safeDetail(data?.detail, '登录服务暂时不可用，请稍后重试')
     const retry = Number(response.headers.get('Retry-After') || data?.retry_after)
     throw new AuthError(detail, response.status,
-      Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : (response.status === 429 ? 60 : 0))
+      Number.isFinite(retry) && retry > 0 ? Math.ceil(retry) : (response.status === 429 ? 60 : 0),
+      typeof data?.error_code === 'string' ? data.error_code : '')
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new AuthError('登录服务响应异常，请重试', response.status)
