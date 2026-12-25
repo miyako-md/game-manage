@@ -14,12 +14,19 @@
 #    data={list, hasMore}，按上一页最后一条 seqId 翻页；武器先取 record/weapon/pool 池列表，
 #    再按 pool_id 请求 record/weapon。社区工具称官方只回溯约 90 天。
 # ⑤ 以上链路均不使用森空岛与数美设备指纹（dId）。
+# ⑥ 扫码登录取自 github.com/FrostN0v0/nonebot-plugin-skland（MIT）：gen_scan/login {appCode} →
+#    data.{scanId, scanUrl}；scan_status?scanId= 的 status：100 未扫码、102 已失效、0 时有 data.scanCode，
+#    101 应为已扫码未确认；token_by_scan_code {scanCode} → data.token，即 ② 的通行证 token。
+#    2026-12-25 不带账号实测过前两个接口（100、102），真实扫码和换 token 还没有试过。
 HG_ACCOUNT = "https://as.hypergryph.com"
 HG_BINDING = "https://binding-api-account-prod.hypergryph.com"
 EF_WEBVIEW = "https://ef-webview.hypergryph.com"
 
 SEND_PHONE_CODE = f"{HG_ACCOUNT}/general/v1/send_phone_code"
 TOKEN_BY_PHONE_CODE = f"{HG_ACCOUNT}/user/auth/v1/token_by_phone_code"
+GEN_SCAN_LOGIN = f"{HG_ACCOUNT}/general/v1/gen_scan/login"
+SCAN_STATUS = f"{HG_ACCOUNT}/general/v1/scan_status"
+TOKEN_BY_SCAN_CODE = f"{HG_ACCOUNT}/user/auth/v1/token_by_scan_code"
 OAUTH_GRANT = f"{HG_ACCOUNT}/user/oauth2/v2/grant"
 BINDING_LIST = f"{HG_BINDING}/account/binding/v1/binding_list"
 U8_TOKEN_BY_UID = f"{HG_BINDING}/account/binding/v1/u8_token_by_uid"

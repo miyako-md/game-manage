@@ -1,6 +1,7 @@
 """Small community authentication clients; no SMS retries or credential logging.
 
-Protocol references: WutheringWavesUID 1d693a2, NTEUID ba7790e and EndUID 7781451.
+Protocol references: WutheringWavesUID 1d693a2, NTEUID ba7790e, EndUID 7781451
+and nonebot-plugin-skland eb485b5 (MIT; signing in to 终末地 with a QR code).
 Only human supplied Geetest proofs are accepted. SDK application constants below
 are public protocol identifiers, not user credentials.
 """
@@ -10,6 +11,7 @@ import base64
 import hashlib
 import ipaddress
 import json
+import re
 import time
 import uuid
 from typing import Any
@@ -21,10 +23,11 @@ from Crypto.Util.Padding import pad
 from game_assistant.adapters.endfield import endpoints as endfield_endpoints
 from game_assistant.adapters.endfield.channels import channel_master_id
 from game_assistant.adapters.endfield.hypergryph import EndfieldError, HypergryphClient, request_data
-from game_assistant.adapters.endfield.parse import select_role
+from game_assistant.adapters.endfield.parse import NoRoleError, select_role
 from game_assistant.adapters.neverness.endpoints import GAME_ID as NTE_GAME_ID
 from game_assistant.adapters.neverness.tajiduo_client import make_ds_header
 from game_assistant.adapters.wuthering_waves.rolebox_client import USER_AGENT
+from game_assistant.auth.private_requests import private_requests
 from game_assistant.config import WUWA_PUBLIC_IP_URLS
 
 WUWA_CAPTCHA_ID = "ec4aa4174277d822d73f2442a165a2cd"
@@ -42,6 +45,10 @@ class AuthError(Exception):
         self.message = message
         self.code = code
         super().__init__(message)
+
+
+class NoGameRole(AuthError):
+    """The sign-in itself was fine, but it has no character of this game."""
 
 
 def _text(value: Any) -> str:
@@ -265,15 +272,47 @@ class EndfieldLoginProvider:
 
     async def _account(self, url: str, body: dict, failure: str) -> Any:
         try:
-            async with httpx.AsyncClient(timeout=20, trust_env=False,
-                                         headers={"User-Agent": endfield_endpoints.USER_AGENT}) as client:
-                return await request_data(client, "POST", url, body=body)
+            return await self._send("POST", url, body=body)
         except EndfieldError as error:
             if error.status_code == 429:
                 raise AuthError("请求过于频繁，请稍后重试", 429) from None
             if error.expired:
                 raise AuthError(_INVALID_SESSION, 401) from None
             raise AuthError(error.hint or failure, error.status_code) from None
+
+    @staticmethod
+    async def _send(method: str, url: str, **options) -> Any:
+        with private_requests():
+            async with httpx.AsyncClient(timeout=20, trust_env=False,
+                                         headers={"User-Agent": endfield_endpoints.USER_AGENT}) as client:
+                return await request_data(client, method, url, **options)
+
+    async def scan_start(self) -> tuple[str, str]:
+        """(identity, content) of a new QR code for the 森空岛 app. Both are secrets while it is valid."""
+        data = await self._account(endfield_endpoints.GEN_SCAN_LOGIN, {"appCode": endfield_endpoints.SKLAND_APP_CODE},
+                                   "二维码获取失败，请稍后重试")
+        scan_id, url = _required(data, "scanId"), _required(data, "scanUrl")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{8,128}", scan_id) or not re.fullmatch(r"hypergryph://scan_login\?[!-~]{1,200}", url):
+            raise AuthError(_BAD_RESPONSE)
+        return scan_id, url
+
+    async def scan_state(self, scan_id: str) -> tuple[str, str]:
+        """(state, exchange code); the code is only there once the scan is confirmed in the app."""
+        try:
+            data = await self._send("GET", endfield_endpoints.SCAN_STATUS, params={"scanId": scan_id})
+        except EndfieldError as error:
+            if error.answered:
+                # 100 and 102 were seen; any other code only means that it is not finished.
+                return {100: "waiting", 102: "expired"}.get(error.status_code, "scanned"), ""
+            raise AuthError("登录服务请求失败，请稍后重试") from None
+        return "confirmed", _required(data, "scanCode")
+
+    async def scan_token(self, scan_code: str) -> str:
+        """The passport token for a confirmed scan. AuthError 401 when this code can no longer be exchanged."""
+        try:
+            return _required(await self._send("POST", endfield_endpoints.TOKEN_BY_SCAN_CODE, body={"scanCode": scan_code}), "token")
+        except EndfieldError as error:
+            raise AuthError("登录失败，请重新扫码", 401 if error.answered or error.expired else error.status_code) from None
 
     async def send_sms(self, context: dict, mobile: str, captcha: dict | None = None) -> None:
         await self._account(endfield_endpoints.SEND_PHONE_CODE, {"phone": mobile, "type": 1},
@@ -286,22 +325,32 @@ class EndfieldLoginProvider:
         channel = context.get("channel", "official")
         if channel not in ("official", "bilibili"):
             raise AuthError("不支持的终末地渠道")
-        role = await self._role(token, channel)
+        return await self.passport(token, (channel,))
+
+    async def passport(self, token: str, channels: tuple[str, ...]) -> dict:
+        """The credentials of a passport, with its character in the first of these channels that has one."""
+        role = await self._role(token, channels)
         identity = {"uid": role.uid, "role_id": role.role_id, "server_id": role.server_id,
                     "nickname": role.nickname or "", "channel": role.channel_id,
-                    "channel_name": role.channel or ("bilibili服" if channel == "bilibili" else "官服"),
+                    "channel_name": role.channel or ("bilibili服" if role.channel_id == "bilibili" else "官服"),
                     "channel_master_id": channel_master_id(role.channel_id)}
         return {"hg_token": token, **identity, "_verified_roles": [identity.copy()]}
 
-    async def _role(self, token: str, channel: str = "official"):
+    async def _role(self, token: str, channels: tuple[str, ...]):
         try:
-            async with HypergryphClient(trust_env=False) as client:
-                binding = await client.binding_list(await client.grant(token))
+            with private_requests():
+                async with HypergryphClient(trust_env=False) as client:
+                    binding = await client.binding_list(await client.grant(token))
         except EndfieldError as error:
             if error.expired:
                 raise AuthError(_INVALID_SESSION, 401) from None
             raise AuthError(error.hint or "终末地角色查询失败，请稍后重试", error.status_code) from None
-        try:
-            return select_role(binding, channel)
-        except ValueError as error:
-            raise AuthError(str(error)) from None
+        missing = None
+        for channel in channels:
+            try:
+                return select_role(binding, channel)
+            except NoRoleError as error:
+                missing = missing or error
+            except ValueError as error:
+                raise AuthError(str(error)) from None
+        raise NoGameRole(str(missing)) from None

@@ -61,6 +61,10 @@ class IdentityService:
             raise IdentityError('invalid_password')
         return password
 
+    def unusable_password(self):
+        """The hash of a secret nobody keeps, for an account that has no password yet."""
+        return self.hasher.hash(secrets.token_urlsafe(48))
+
     @staticmethod
     def _admin(db, principal):
         row = db.execute('SELECT is_admin FROM users WHERE user_id=? AND disabled_at IS NULL', (principal.user_id,)).fetchone()

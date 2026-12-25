@@ -353,8 +353,8 @@ def test_install_reads_the_shared_guide_services_only_when_present():
     from game_assistant.qq.query_routes import install_qq_query_routes
     for wuwa,nte in ((None,None),(FakeWuwa({}),None),(None,FakeNte({}))):
         app=FastAPI()
-        app.state.settings=SimpleNamespace(cloud_data_root='',qq_images_enabled=False)
-        app.state.qq_bindings=object();app.state.cloud_route_policy=[]
+        app.state.settings=SimpleNamespace(cloud_data_root='',qq_images_enabled=False,qq_register_limit=0)
+        app.state.qq_bindings=app.state.identity=object();app.state.cloud_route_policy=[]
         if wuwa is not None:app.state.wuwa_guide_updates=wuwa
         if nte is not None:app.state.nte_guides=nte
         service=install_qq_query_routes(app,app_id='app')

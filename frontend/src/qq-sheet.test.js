@@ -5,6 +5,7 @@ import { choosePictures, createPictures } from './qq-sheet/pictures.js'
 import { CALENDAR_HEADS } from './qq-sheet/pictures.js'
 import { dateLine, drawLine, headline, nearEvents, periods, readCard, readings, updatedLine } from './qq-sheet/overview-sheet.js'
 import { newsNotes, readNews, updatedText as newsUpdated } from './qq-sheet/news-sheet.js'
+import { drawCode } from './qq-sheet/qr-code.js'
 import { eventStandIn } from './web/app/art.js'
 
 const NOW = Date.parse('2026-12-24T20:30:00+08:00')
@@ -23,6 +24,15 @@ test('the calendar of all games lists up to and including the 21st day, by Beiji
   assert.deepEqual(shown.groups.map(group => [group.date, group.left, group.count]), [['1/14', 21, 2]])
   // Just after midnight in Beijing the same event is one day nearer.
   assert.equal(content([ends('第 22 天零点', '2027-01-15T00:00:00+08:00')], false, Date.parse('2026-12-24T16:01:00Z')).live.length, 1)
+})
+
+test('a QR code keeps whole pixels, at least 8 for a module, and a quiet zone of 4', () => {
+  for (const count of [21, 37, 57]) {
+    const { size, pixels, quiet } = drawCode(Array(count).fill('1'.repeat(count)))
+    assert.deepEqual([size, quiet, pixels % size], [count + 8, 4, 0])
+    assert.ok(pixels / size >= 8 && pixels <= 1000)
+  }
+  assert.equal(drawCode(['0110', '1001']).dark, 'M1 0h2v1h-2zM0 1h1v1h-1zM3 1h1v1h-1z')
 })
 
 test('one game lists everything and counts nothing as left out', () => {

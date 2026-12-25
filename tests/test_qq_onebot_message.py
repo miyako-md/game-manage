@@ -6,9 +6,11 @@ from fastapi.testclient import TestClient
 
 from game_assistant.cloud_app import create_cloud_app
 from game_assistant.config import Settings
+from game_assistant.qq import tips
+from game_assistant.qq.cards import card_to_text
 from game_assistant.qq.bindings import QqBindingError
 from game_assistant.qq.commands import command_matched, parse_command
-from game_assistant.qq.replies import BINDING_ERRORS, BINDING_SUCCESS, GROUP_POLICY_ERRORS
+from game_assistant.qq.replies import BINDING_ERRORS, GROUP_POLICY_ERRORS, binding_notice
 from tests.test_account_queries import cloud_settings
 from tests.test_identity import write
 
@@ -19,6 +21,11 @@ IDENTITY = {'app_id':APP,'scene':'group','group_openid':'20000','sender_openid':
 
 def body(content, message_id='m1', **extra):
     return {'identity':IDENTITY,'message_id':message_id,'content':content,**extra}
+
+
+def shown(code=None):
+    """The notice of a service that does not send the address of the site."""
+    return card_to_text(tips.without_address(binding_notice(code)))
 
 
 def peer_client(app, peer='127.0.0.1'):
@@ -80,13 +87,13 @@ def test_binding_success_and_error_texts_come_from_the_cloud(cloud):
     app, client = cloud
     code = write(client, '/api/qq/link-codes').json()['code']
     linked = client.post('/internal/qq/message', json=body('绑定 '+code), headers=AUTH)
-    assert linked.status_code == 200 and linked.json() == {'text':BINDING_SUCCESS,'matched':True}
+    assert linked.status_code == 200 and linked.json() == {'text':shown(),'matched':True}
     assert client.get('/api/qq/link-attempts').json()['links'][0]['identity'] == IDENTITY
     # Same message again is a replay of the same link; another message reuses a spent code.
-    assert client.post('/internal/qq/message', json=body('绑定 '+code), headers=AUTH).json()['text'] == BINDING_SUCCESS
-    assert client.post('/internal/qq/message', json=body('绑定 '+code, 'm2'), headers=AUTH).json()['text'] == BINDING_ERRORS['qq_link_code_used']
+    assert client.post('/internal/qq/message', json=body('绑定 '+code), headers=AUTH).json()['text'] == shown()
+    assert client.post('/internal/qq/message', json=body('绑定 '+code, 'm2'), headers=AUTH).json()['text'] == shown('qq_link_code_used')
     unknown = client.post('/internal/qq/message', json=body('绑定 unknown-code', 'm3'), headers=AUTH).json()
-    assert unknown == {'text':BINDING_ERRORS['qq_link_code_invalid'],'matched':True}
+    assert unknown == {'text':shown('qq_link_code_invalid'),'matched':True}
 
 
 @pytest.mark.parametrize('code', sorted(BINDING_ERRORS))
@@ -94,7 +101,7 @@ def test_every_binding_error_code_has_its_text(cloud, monkeypatch, code):
     app, client = cloud
     def refuse(*args):raise QqBindingError(code, 409)
     monkeypatch.setattr(app.state.qq_bindings, 'redeem_link_code', refuse)
-    assert client.post('/internal/qq/message', json=body('绑定 abcd1234'), headers=AUTH).json() == {'text':BINDING_ERRORS[code],'matched':True}
+    assert client.post('/internal/qq/message', json=body('绑定 abcd1234'), headers=AUTH).json() == {'text':shown(code),'matched':True}
 
 
 def test_unknown_binding_error_stays_a_plain_http_error(cloud, monkeypatch):
@@ -154,7 +161,7 @@ def test_draw_plan_needs_current_group_binding_and_game_access(cloud):
 
     assert '还没有绑定' in send('异环规划')['text']
     code = write(client, '/api/qq/link-codes').json()['code']
-    assert send('绑定 '+code)['text'] == BINDING_SUCCESS
+    assert send('绑定 '+code)['text'] == shown()
     assert '还没有绑定' in send('异环规划', {**IDENTITY, 'sender_openid':'30001'})['text']
     assert '还没有绑定' in send('异环规划', {**IDENTITY, 'group_openid':'20001'})['text']
     write(client, '/api/admin/qq/groups/20000/settings',
@@ -181,7 +188,7 @@ def test_onebot_reads_saved_website_plan_without_collecting(cloud, provider, com
                 income=[dict(resource='currency',amount=price*3,at=now+3600000)])
     assert write(client, path, dict(client.get(path).json(), plan=plan), 'put').status_code == 200
     code = write(client, '/api/qq/link-codes').json()['code']
-    assert client.post('/internal/qq/message', json=body('绑定 '+code), headers=AUTH).json()['text'] == BINDING_SUCCESS
+    assert client.post('/internal/qq/message', json=body('绑定 '+code), headers=AUTH).json()['text'] == shown()
     reply = client.post('/internal/qq/message', json=body(command,'m2'), headers=AUTH).json()
     assert reply['matched'] and '合成目标' in reply['text']
     assert '计划抽：20 次' in reply['text'] and '到时够抽：15 次' in reply['text'] and '截止' in reply['text']

@@ -1,4 +1,4 @@
-"""QQ service-only cached queries; no login or upstream I/O on messages."""
+"""QQ service-only cached queries; no upstream I/O. Signing in to a game is in login.py."""
 from typing import Literal
 import base64
 import hashlib
@@ -77,6 +77,8 @@ class QqQueryService:
         self.asset_cache=asset_cache
         self.last_timing=None
         self.clock=clock or (lambda:datetime.now(view.BEIJING))
+        # Whether 登录 终末地 works in this conversation; ``new`` asks for somebody without an account. See login.py.
+        self.offers_scan=lambda identity,new=False:identity.scene=='group'
         if render_queue is not None and query is not None:
             query.accounts._listeners.append(self.invalidate)
 
@@ -466,7 +468,7 @@ class QqQueryService:
             shown=view.obj(account.payload) if account is not None else {}
             if row['provider']=='skland':shown={'nickname':view.obj(shown.get('base')).get('name'),'level':view.obj(shown.get('base')).get('level')}
             rows.append(accounts.grant(*pair,status=status,account=shown,read=read or (account.fetched_at if account is not None else None),**options))
-        content=accounts.clean(accounts.content(rows,[(row['game'],row['provider']) for row in known],identity.scene))
+        content=accounts.clean(accounts.content(rows,[(row['game'],row['provider']) for row in known],identity.scene,self.offers_scan(identity)))
         if not self._sends_address:content['steps']=tips.steps_without_address(content['steps'])
         self._capture_snapshot(context,None,'account_page',QueryResult(content,None,'ok',None))
         if context is not None:context['render_snapshot']=shared_view.account_snapshot(content,self.clock(),page)
@@ -501,8 +503,9 @@ class QqQueryService:
                 rows.append((tips.SOURCES[provider],text,'排队中' if 'queued' in states else '已在排队' if states else '不能刷新',not states))
         if len(expired)==len(selected):return tips.expired(game,expired,self._since(max(filter(None,times),default=None)))
         if all(row[2] in ('不能刷新','授权过期') for row in rows):return tips.unavailable(game,'没有可以刷新的数据','这些授权没有可以重新读取的数据')
-        return tips.tip(game,'已开始刷新' if queued else '已经在排队',f'完成后发 {name} 查看',look='refresh',rows=rows,
-                        footer='重复发送不会加快。刷新完成前，查到的还是上次的数据。'+('授权过期的要先到网站重新登录。' if expired else ''))
+        said='重复发送不会加快。刷新完成前，查到的还是上次的数据。'
+        card=tips.tip(game,'已开始刷新' if queued else '已经在排队',f'完成后发 {name} 查看',look='refresh',rows=rows,footer=said+('授权过期的要先到网站重新登录。' if expired else ''))
+        return tips.either(card,footer=said+'授权过期的发 `登录 终末地` 重新登录。') if expired and game=='endfield' else card
 
     def owns_role(self,identity,game,name):
         """Whether this bound sender's cached roster has a character of exactly this name."""
@@ -572,14 +575,15 @@ class QqQueryService:
         if owner is not None:self._capture_snapshot(context,owner[1],'overview_draw',QueryResult(draws,None,'ok',None))
         return overview.clean_card(card)
 
-    def _overview(self,principal,context,page):
+    def _overview(self,principal,context,page,scan=False):
         from . import overview
         states={}
         for row in self.query_service.accounts.list_accounts(principal):states.setdefault(row['game'],[]).append(row['state'])
         selected={game:self._accounts(principal,game) for game in GAME_NAMES}
-        missing=[{'game_id':game,'reason':'inactive' if states.get(game) else 'none'} for game in GAME_NAMES if not selected[game]]
+        reasons=lambda game:('scan_again','scan') if scan and game=='endfield' else ('inactive','none')
+        missing=[{'game_id':game,'reason':reasons(game)[0 if states.get(game) else 1]} for game in GAME_NAMES if not selected[game]]
         games=[game for game in GAME_NAMES if selected[game]]
-        if not games:return self._no_grants(states,'我的')
+        if not games:return tips.no_grants('我的',lost=any(states.values()))
         cache={};events=self._read_events(games,context)
         cards=[self._overview_card(game,selected[game],events[game],context,cache) for game in games]
         snapshot,picked=shared_view.overview_snapshot(cards,missing,events,self.clock(),page)
@@ -594,13 +598,6 @@ class QqQueryService:
         snapshot,picked=shared_view.overview_snapshot([card],[],events,self.clock(),page,game=game)
         if context is not None:context['render_snapshot']=snapshot
         return overview.summary_document(card,events,picked,self.clock())
-
-    @staticmethod
-    def _no_grants(states,command):
-        """Nothing of any game can be read. ``states`` are those of the authorizations there are, by game."""
-        if any(states.values()):
-            return tips.tip(None,'授权都用不了','原来的授权已取消或读不出来',look='expired',steps=(tips.SITE,'在账号页重新登录要查的游戏',f'回到这里发 `{command}`'))
-        return tips.tip(None,'还没有授权','授权以后才能查自己的数据',steps=(tips.SITE,'在账号页授权要查的游戏',f'回到这里发 `{command}`'))
 
     def _no_grant(self,principal,game,command):
         """Why nothing of this game can be read: never authorized, or no longer."""
@@ -680,7 +677,7 @@ class QqQueryService:
         if context is not None:
             context.update(grants=[],grant_ids={},snapshots=[],fingerprints=[],user_id=None,page=page,
                            next_command=continuation)
-        reply=lambda card:self._reply(card,page,context)
+        reply=lambda card:self._reply(tips.with_scan(card) if isinstance(card,tips.Tip) and self.offers_scan(identity) else card,page,context)
         if command=='retired':
             # Fixed notice only: no binding, account or public-source read.
             return reply(tips.retired(game,re.search('「(.+?)」',retired_reply(retired,game))[1]))
@@ -721,7 +718,7 @@ class QqQueryService:
             principal=self.bindings.resolve_qq_identity(identity)
         except QqBindingError:
             if command=='draw_sim' and game in GAME_NAMES:return reply(self._draw_plan((),game,context,command,page,pool,pulls))
-            return reply(tips.unbound(identity.scene))
+            return reply(tips.unbound(identity.scene,self.offers_scan(identity,new=True)))
         if context is not None:
             context.update(user_id=principal.user_id,binding_revision=self._binding_revision(identity))
         if self.query_service is None:return reply(tips.unavailable(game,reason='网站的账号服务没有开启'))
@@ -737,7 +734,7 @@ class QqQueryService:
                 return reply(self._public_events(games,command,context,page))
             if command=='status':
                 return reply(self._account(principal,identity,context,page))
-            if command=='overview':return reply(self._overview(principal,context,page))
+            if command=='overview':return reply(self._overview(principal,context,page,self.offers_scan(identity)))
             if game is None or game not in GAME_NAMES:return reply(view.help_document())
             challenge=game=='endfield' and command=='combat'
             planning=command in ('draw_plan','draw_odds','draw_sim','draw_decision')
@@ -810,7 +807,7 @@ class QqQueryService:
             return reply(self._report(context,game,kind,content,tell))
         except (AccountNotFoundError,CredentialStoreError):
             if game in GAME_NAMES:return reply(tips.expired(game,self._broken(principal,game)))
-            return reply(self._no_grants({'':True},continuation))
+            return reply(tips.no_grants(continuation,lost=True))
         except (HTTPException,PermissionError,ValueError,shared_view.RenderingUnavailable):
             return reply(tips.unavailable(game,'现在刷新不了','提交刷新时出错') if command=='refresh' else tips.unavailable(game))
 
@@ -827,8 +824,19 @@ class QqQueryService:
             # Public projections run before private-account lookup. A rejected
             # full input must not become an HTTP 500 or a truncated image.
             return {'text':'完整内容超出 QQ 图片处理限制或暂时无法生成图片，未截断；请到网站查看。'}
+        return await self._drawn(identity,context,response,command,page,started,deadline,timing)
+
+    async def notice_reply(self,identity,card,command,*,image_requested=False,budget_seconds=0):
+        """A notice that is no answer to a query, as a picture with its text. Nobody's stored data is in it."""
+        started=time.monotonic()
+        context=dict(grants=[],grant_ids={},snapshots=[],fingerprints=[],user_id=None,page=1,next_command=command) if image_requested else None
+        response=self._reply(card,1,context)
+        return await self._drawn(identity,context or {},response,'notice',1,started,started+max(0,min(10,budget_seconds)),{'command':'notice','game':card['game']})
+
+    async def _drawn(self,identity,context,response,command,page,started,deadline,timing):
+        """The answer with its picture, or its text when there cannot be one."""
         if not context.get('card'):return response
-        if self.render_queue is None or budget_seconds<=0 or context.get('render_snapshot') is None:
+        if self.render_queue is None or deadline<=started or context.get('render_snapshot') is None:
             return self._text_fallback(context['card'])
         grants=context['grants'];user_id=context.get('user_id')
         scope=grants[0][0] if grants else AccountScope(user_id or 'public','summary','summary')
@@ -924,6 +932,9 @@ def install_qq_query_routes(app, *, app_id, dashboard_url='', urls_approved=Fals
     service=QqQueryService(app.state.qq_bindings,getattr(app.state,'account_query',None),
                            getattr(app.state,'public_query',None),dashboard_url=dashboard_url,urls_approved=urls_approved,render_queue=render_queue,asset_cache=asset_cache,guides=guides)
     app.state.qq_query=service
+    from .login import QqLoginService
+    login=app.state.qq_login=QqLoginService(app.state.qq_bindings,app.state.identity,service,limit=settings.qq_register_limit,groups=getattr(app.state,'qq_group_settings',None))
+    service.offers_scan=login.offers
     async def query(body:QueryBody,request:Request):
         if not getattr(request.state,'service_principal',False):raise HTTPException(401,'service_auth_required')
         if body.identity.app_id!=app_id:raise HTTPException(400,'qq_app_mismatch')

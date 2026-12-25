@@ -20,10 +20,11 @@ _EXPIRED_TEXT = re.compile(r"(?:登录|登陆|token|凭证|授权).{0,8}(?:过�
 
 class EndfieldError(Exception):
     def __init__(self, message: str, status_code: int | None = None, expired: bool = False,
-                 hint: str = ""):
+                 hint: str = "", answered: bool = False):
         self.message = message
         self.status_code = status_code
         self.expired = expired
+        self.answered = answered  # status_code 是接口自己的状态码，不是 HTTP 状态码
         self.hint = hint  # 服务端的简短提示，登录流程直接展示给用户
         super().__init__(message)
 
@@ -69,7 +70,7 @@ async def request_data(client: httpx.AsyncClient, method: str, url: str, *, key:
         hint = server_message(payload)
         expired = bool(_EXPIRED_TEXT.search(hint))
         raise EndfieldError(EXPIRED_MESSAGE if expired else f"接口错误 {key}={status}{'：' + hint if hint else ''}",
-                            status_code=status, expired=expired, hint=hint)
+                            status_code=status, expired=expired, hint=hint, answered=True)
     return payload.get("data")
 
 

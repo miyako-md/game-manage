@@ -69,7 +69,7 @@ def validate_snapshot(value):
     # The module that lists the fields of a kind and cleans them.
     shaped = {kind:module for module in (draw_sheet,report_sheet) for kind in module.SHAPES}
     expected = {'calendar':{'games','snapshots'},'guide':{'guide'},**dict.fromkeys(('overview','summary'),{'cards','missing','games','snapshots'}),'news':{'sources','articles','limit'},'account':{'grants','reason','steps','footer'},
-        'tip':{'title','reason','look','steps','lines','also','rows','footer','portrait_url'},'help':{'sections','portrait_url'},
+        'tip':{'title','reason','look','steps','lines','also','rows','footer','portrait_url','qr'},'help':{'sections','portrait_url'},
         'role':{'entry','detail','source','observed','form','art','guide','fallback_url'},'roster':{'entries','source','command'},**{kind:set(module.SHAPES[kind]) for kind,module in shaped.items()}}
     if set(value['display_data']) != expected[value['kind']]: raise RenderingUnavailable('qq_browser_invalid_snapshot')
     count = 0

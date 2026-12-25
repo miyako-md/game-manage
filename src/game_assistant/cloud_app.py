@@ -309,7 +309,8 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             # One failed closer must not skip the remaining account/private resources.
             cleanup_errors = []
             qq_query = getattr(app.state, 'qq_query', None)
-            closers = [scheduler.shutdown if scheduler else None, assessment_store.close if assessment_store else None, bili_login.aclose if bili_login else None,
+            qq_login = getattr(app.state, 'qq_login', None)
+            closers = [scheduler.shutdown if scheduler else None, qq_login.aclose if qq_login else None, assessment_store.close if assessment_store else None, bili_login.aclose if bili_login else None,
                        public.aclose if public else None,
                        qq_query.aclose if qq_query else None,
                        web_art.aclose if web_art else None,

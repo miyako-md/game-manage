@@ -17,6 +17,7 @@ const pictures = inject('pictures')
 const now = parseBeijingTime(props.snapshot.as_of), { cards: read, missing } = props.snapshot.display_data
 const cards = read.map(card => readCard(card, now)), top = headline(cards), { late, updated } = readings(cards, now)
 const tiles = periods(cards, now), { shown, listed, notes } = nearEvents(props.snapshot.display_data, now), lines = cards.map(card => drawLine(card, now))
+const MISSING = { none: '还没有授权，到网站的账号页授权', inactive: '授权已失效，到网站的账号页重新授权', scan: '还没有授权，发 登录 终末地', scan_again: '授权已失效，发 登录 终末地 重新登录' }
 const HERO = { wuthering_waves: '50% 40%', nte: '52% 0', endfield: '30% 42%' }
 const chosen = computed(() => choosePictures(listed, pictures, CALENDAR_HEADS))
 </script>
@@ -25,7 +26,7 @@ const chosen = computed(() => choosePictures(listed, pictures, CALENDAR_HEADS))
   <section>
     <h2><GameMark />体力和待办</h2>
     <StaminaCard v-for="card in cards" :key="card.game_id" :card="card" :late="late[card.game_id]" />
-    <div v-if="missing.length" class="note"><p v-for="row in missing" :key="row.game_id" :class="GAMES[row.game_id].style"><GameMark :game="row.game_id" /><b>{{ GAMES[row.game_id].name }}</b><span>{{ row.reason === 'inactive' ? '授权已失效，到网站的账号页重新授权' : '还没有授权，到网站的账号页授权' }}</span></p></div>
+    <div v-if="missing.length" class="note"><p v-for="row in missing" :key="row.game_id" :class="GAMES[row.game_id].style"><GameMark :game="row.game_id" /><b>{{ GAMES[row.game_id].name }}</b><span>{{ MISSING[row.reason] }}</span></p></div>
   </section>
   <section v-if="tiles.length"><h2><GameMark />本期进度</h2><div class="g2"><PeriodTile v-for="period in tiles" :key="period.id" :period="period" /></div></section>
   <section>

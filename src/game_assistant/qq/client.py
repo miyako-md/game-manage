@@ -15,10 +15,9 @@ from urllib.parse import urlsplit
 import httpx
 from PIL import Image, UnidentifiedImageError
 
-from .commands import parse_command
+from .commands import SIGN_IN, parse_command
 from .rendering import ImagePreparationFailed
-# Moved to replies.py for the cloud message entry; re-exported for existing imports.
-from .replies import BINDING_ERRORS, BINDING_SUCCESS, GROUP_POLICY_ERRORS
+from .replies import BINDING_ERRORS, GROUP_POLICY_ERRORS, binding_text
 from .transport import instant, utcnow
 
 API_BASE='https://api.bot.qq.com'
@@ -183,12 +182,14 @@ class InternalQqClient:
             try:
                 result=await self.post('/internal/qq/link-redemptions',{'identity':identity,'code':command.code,'message_id':message.message_id})
             except QqClientError as error:
-                if str(error) in BINDING_ERRORS:return BINDING_ERRORS[str(error)]
+                if str(error) in BINDING_ERRORS:return binding_text(str(error),message.identity.scene)
                 raise
             if result.get('status')!='linked':
                 raise QqClientError('qq_binding_response_invalid')
-            return BINDING_SUCCESS
-        body={'identity':identity,'command':command.command,'game':command.game}
+            return binding_text(scene=message.identity.scene)
+        sign_in=command.command in SIGN_IN
+        # Signing in needs the message itself: the cloud ties the code to it.
+        body={'identity':identity,'message_id':message.message_id,'content':message.content} if sign_in else {'identity':identity,'command':command.command,'game':command.game}
         if getattr(command,'role_name',None) is not None:body['role_name']=command.role_name
         if command.command=='retired':body['retired']=command.retired
         if command.pool is not None:body['pool']=command.pool
@@ -197,7 +198,7 @@ class InternalQqClient:
         if self.images_enabled:
             body.update(image_requested=True,render_budget_seconds=max(0,min(10,(instant(message.reply_deadline)-utcnow()).total_seconds()-15)))
         try:
-            result=await self.post('/internal/qq/query',body)
+            result=await self.post('/internal/qq/message' if sign_in else '/internal/qq/query',body)
         except QqClientError as error:
             if str(error) in GROUP_POLICY_ERRORS:return GROUP_POLICY_ERRORS[str(error)]
             raise

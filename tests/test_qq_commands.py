@@ -168,7 +168,7 @@ async def test_internal_binding_redeems_once_with_trusted_message_id():
     now=datetime.now(timezone.utc)
     message=InboundMessage(IDENTITY,'msg','绑定 CODE',now.isoformat(),(now+timedelta(minutes=5)).isoformat())
     text=await client.execute(message)
-    assert '绑定成功' in text and 'CODE' not in text and '填回' not in text
+    assert '绑定好了' in text and 'CODE' not in text and '填回' not in text
     assert requests[0].url.path=='/internal/qq/link-redemptions'
     import json
     assert json.loads(requests[0].content)['message_id']=='msg'
@@ -387,13 +387,13 @@ def test_help_lists_only_what_can_be_answered_and_every_accepted_command_has_a_l
     assert [(line['label'],line['value']) for line in lines]==[(entry.syntax,entry.description) for entry in REGISTRY if entry.section]
     for entry in (entry for entry in REGISTRY if entry.section):
         for name in GAME_NAMES.values() if '[鸣潮]' in entry.syntax else ('',):
-            raw=entry.syntax.replace('[鸣潮]',name).replace('[今汐]',{'鸣潮':'今汐','异环':'娜娜莉','终末地':'伊冯'}.get(name,'')).replace('[60]','60').replace('[绑定码]','CODE1234')
+            raw=entry.syntax.replace('[鸣潮]',name).replace('[今汐]',{'鸣潮':'今汐','异环':'娜娜莉','终末地':'伊冯'}.get(name,'')).replace('[60]','60').replace('[绑定码]','CODE1234').replace('[终末地]','终末地')
             parsed=parse_command(raw)
             assert parsed.command==entry.command and (parsed.command,parsed.game) in ACCEPTED,raw
             listed.add((parsed.command,parsed.game))
     # Not listed: help itself, the bare 攻略 hint, and the old words whose answers later pictures take over.
-    quiet={'help','draw_pity','draw_odds','draw_decision','events','recent_events'}
-    assert {pair for pair in ACCEPTED-listed if pair[0] not in quiet}=={('guide',None),('progress','wuthering_waves')}
+    quiet={'phone','help','draw_pity','draw_odds','draw_decision','events','recent_events'}
+    assert {pair for pair in ACCEPTED-listed if pair[0] not in quiet}=={('guide',None),('progress','wuthering_waves'),('login',None),('login','wuthering_waves'),('login','nte')}
     for game,name in GAME_NAMES.items():
         for word in VERBS:
             parsed=parse_command(name+' '+word)

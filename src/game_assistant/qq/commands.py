@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from functools import lru_cache
 import re
+import unicodedata
 
 GAMES = {'ww':'wuthering_waves','鸣潮':'wuthering_waves','wuthering_waves':'wuthering_waves',
          'yh':'nte','异环':'nte','nte':'nte','终末地':'endfield','endfield':'endfield'}
@@ -28,6 +29,8 @@ VERBS.update({'攻略':'guide','角色攻略':'guide','guide':'guide','guides':'
 PAGED_COMMANDS = frozenset(('help','overview','summary','status','roles','exploration','combat','progress','gacha','calendar','events','recent_events','news',
                             'resources','realestate','vehicles','teams','ship','honor'))
 MAX_PAGE = 100
+# Answered by login.py with the message itself, not by a query.
+SIGN_IN = frozenset(('login','login_done','phone'))
 ALL_GAMES = tuple(GAME_NAMES)
 WW, NTE, EF = ('wuthering_waves',), ('nte',), ('endfield',)
 
@@ -69,12 +72,15 @@ REGISTRY = (
     Entry('combat',OWN,'终末地 挑战','战争回响、丰碑、合约',EF),
     Entry('ship',OWN,'终末地 帝江号','舱室和驻守干员',EF),
     Entry('honor',OWN,'终末地 奖章','光荣之路',EF),
-    Entry('dashboard',ACCOUNT,'网站','登录网址，先在这里授权游戏',bare=True),
-    Entry('binding',ACCOUNT,'绑定 [绑定码]','绑定码在网站的账号页生成',bare=True),
+    Entry('login',ACCOUNT,'登录 [终末地]','没有账号会自动建好',ALL_GAMES,bare=True),
+    Entry('login_done',ACCOUNT,'完成','扫码以后发',EF),
+    Entry('dashboard',ACCOUNT,'网站','网址，鸣潮和异环在网站登录',bare=True),
+    Entry('binding',ACCOUNT,'绑定 [绑定码]','已经有网站账号的用',bare=True),
     Entry('status',ACCOUNT,'账号','授权了哪些游戏，是否过期',bare=True),
     Entry('refresh',ACCOUNT,'刷新 [鸣潮]','重新读取这款游戏的数据',ALL_GAMES),
     # Still answered, not listed: help itself, and what later pictures take over.
     Entry('help',games=ALL_GAMES,bare=True),
+    Entry('phone',bare=True),  # a phone number in the message: only answered with a warning
     Entry('progress',games=WW),
     Entry('draw_pity',games=ALL_GAMES),
     Entry('draw_odds',games=ALL_GAMES),
@@ -119,6 +125,7 @@ class Command:
     retired: str | None = None  # the retired verb, see RETIRED
     pool: str | None = None
     pulls: int | None = None
+    channel: str | None = None  # of 终末地, for 登录
 
 
 @lru_cache(maxsize=None)
@@ -147,6 +154,22 @@ def _verb(word, game):
     return VERBS.get(word) if game in WORD_GAMES.get(word,(game,)) else None
 
 
+# Signing in, in either order and with or without spaces. 登陆 is a common misspelling.
+_GAME_WORD = '|'.join(sorted(map(re.escape,GAMES),key=len,reverse=True))
+_CHANNEL_WORD = '官服|[bB]服'
+LOGIN = re.compile(rf'(?:(?:登录|登陆|注册)\s*(?P<after>{_GAME_WORD})?|(?P<before>{_GAME_WORD})\s*(?:登录|登陆|注册))\s*(?P<channel>{_CHANNEL_WORD})?')
+DONE = re.compile(r'(?:终末地\s*)?(?:完成|扫好了)')
+PHONE = re.compile(r'(?<!\d)(?:\+?86[- ]?)?1[3-9]\d[- ]?\d{4}[- ]?\d{4}(?!\d)')
+_AROUND_PHONE = re.compile(r'手机号码?|手机|号码|短信|验证码|绑定|[\s:：,，.。;；/+-]+')
+
+
+def _has_phone(text):
+    """A phone number in a sign-in, or alone, or with a code from an SMS: nothing for a group to read."""
+    text = unicodedata.normalize('NFKC',text)
+    if not PHONE.search(text):return False
+    return bool(re.search('登录|登陆|注册',text)) or re.fullmatch(r'(?:\d{4,8})?',_AROUND_PHONE.sub('',PHONE.sub(' ',text,count=1))) is not None
+
+
 def parse_command(content, owned=None):
     """``owned(game, name)`` tells whether the sender has a character that no catalogue lists."""
     if not isinstance(content, str) or len(content)>512:
@@ -154,6 +177,15 @@ def parse_command(content, owned=None):
     raw = re.sub(r'<@!?\d+>', '', content).strip().lstrip('/').strip()
     if any(ord(c)<32 and c not in ('\t','\n','\r') for c in raw):
         return Command('help')
+    if _has_phone(raw):
+        return Command('phone')
+    if found := LOGIN.fullmatch(raw):
+        channel = {None:None,'官服':'official'}.get(found['channel'],'bilibili')
+        # Only 终末地 has a second channel.
+        game = GAMES.get(found['after'] or found['before'] or ('endfield' if channel else None))
+        return Command('login',game,channel=channel if game=='endfield' else None)
+    if DONE.fullmatch(raw):
+        return Command('login_done','endfield')
     parts = raw.split()
     if len(parts)==2 and parts[0] in ('绑定','bind') and re.fullmatch(r'[A-Za-z0-9_-]{4,128}',parts[1]):
         return Command('binding',code=parts[1])
