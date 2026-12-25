@@ -254,36 +254,6 @@ def test_overview_and_status_existing_continuations_keep_their_meaning(alias,com
     assert parse_command(f'{alias} 101').command=='help'
 
 
-def test_snapshot_next_commands_parse_back_into_their_public_or_scoped_query():
-    from datetime import datetime
-    from game_assistant.qq.render_snapshot import (
-        calendar_snapshot, filtered_events_snapshot, game_snapshot, role_snapshot, gacha_snapshot,
-    )
-    now=datetime.fromisoformat('2026-10-17T12:00:00+08:00')
-    empty=QueryResult([],now.isoformat(),'ok',True)
-    rows={game:empty for game in ('wuthering_waves','nte','endfield')}
-    snapshots=[(calendar_snapshot(rows,now),'calendar',None,None)]
-    for command in ('events','recent_events'):
-        snapshots.append((filtered_events_snapshot(rows,command,now),'calendar',None,None))
-    for game,label in (('wuthering_waves','鸣潮'),('nte','异环'),('endfield','终末地')):
-        snapshots.append((calendar_snapshot({game:empty},now),'calendar',game,None))
-        snapshots.append((game_snapshot([],now,command=label+' 总览'),'summary',game,None))
-    nte=QueryResult({'schema_version':1,'entries':[{'id':'9001','name':'合成角色','level':0}]},now.isoformat(),'ok',True)
-    wuwa=QueryResult({'role':{'role_name':'合成角色','level':0}},now.isoformat(),'ok',True)
-    snapshots.extend([
-        (role_snapshot('nte',nte,now),'roles','nte',None),
-        (role_snapshot('nte',nte,now,resolved_id='9001'),'roles','nte','9001'),
-        (role_snapshot('wuthering_waves',wuwa,now,detail=wuwa,resolved_id='1501'),'roles','wuthering_waves','1501'),
-        (gacha_snapshot('wuthering_waves',empty,now),'gacha','wuthering_waves',None),
-        (gacha_snapshot('nte',empty,now),'gacha','nte',None),
-        (game_snapshot([],now,command='终末地 寻访战报'),'gacha','endfield',None),
-    ])
-    for snapshot,command,game,role in snapshots:
-        continuation=snapshot['next_command']+' 2'
-        parsed=parse_command(continuation)
-        assert (parsed.command,parsed.game,parsed.page,parsed.role_name)==(command,game,2,role),continuation
-
-
 @pytest.mark.parametrize('raw,command,game',[
     ('帮助 2','help',None),('help 100','help',None),('鸣潮 帮助 2','help','wuthering_waves'),
     ('异环 探索 2','exploration','nte'),('鸣潮 资源 2','resources','wuthering_waves'),
@@ -332,19 +302,6 @@ def test_query_snapshot_continuation_preserves_the_query(command,game,role):
     if command in ('events','recent_events'):command='calendar'
     if command=='help':game=None
     assert (parsed.command,parsed.game,parsed.role_name,parsed.page)==(command,game,role,2),snapshot['next_command']
-
-
-async def test_multipage_action_reply_falls_back_without_exposing_action_continuation():
-    from game_assistant.qq.rendering import RenderedImage
-    from tests.test_qq_unified_queries import CachedQuery,service
-    query=CachedQuery();query.add('nte','tajiduo','n',{'stamina':{'current':0}})
-    class Queue:
-        renderer=SimpleNamespace(invalidate_account=lambda *args:None)
-        async def render(self,scope,result,**kwargs):return RenderedImage(b'png',page=1,total_pages=2)
-    api=service(query);api.render_queue=Queue()
-    reply=await api.query_reply(IDENTITY,'refresh','nte',image_requested=True,budget_seconds=5)
-    assert 'image' not in reply and '图片暂不可用' in reply['text'] and '下一页' not in reply['text']
-    assert len(query.refreshes)==1 and query.refreshes[0][1]=='stamina'
 
 
 RETIRED_FORMS=[
@@ -401,7 +358,7 @@ def test_retired_reply_is_a_fixed_notice_image_without_any_binding_or_data_read(
     text=service.query(IDENTITY,'retired',game,image_context=context,retired=retired)['text']
     assert '这个指令停用了' in text and pointer in text
     snapshot=context['render_snapshot']
-    assert snapshot['kind']=='tip' and not context['panels'] and not context['snapshots'] and not context['grants']
+    assert snapshot['kind']=='tip' and not context['snapshots'] and not context['grants']
     assert [line['syntax'] for line in snapshot['display_data']['lines']]==[pointer]
 
 

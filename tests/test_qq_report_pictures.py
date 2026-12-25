@@ -12,7 +12,7 @@ import pytest
 
 from game_assistant.accounts.models import AccountScope, QueryResult
 from game_assistant.qq import assets, render_snapshot as shared, report_sheet
-from game_assistant.qq.browser_rendering import BrowserRenderer, validate_snapshot
+from game_assistant.qq.browser_rendering import KINDS as KNOWN, BrowserRenderer, validate_snapshot
 from game_assistant.qq.commands import parse_command
 from game_assistant.qq.query_routes import QqQueryService
 from game_assistant.qq.rendering import RenderedImage, RenderingUnavailable, RenderQueue
@@ -86,7 +86,7 @@ def test_every_sample_is_a_valid_picture_that_names_nobody(name):
 
 
 def test_the_kinds_and_their_words_belong_together():
-    assert set(KINDS.values()) == set(report_sheet.SHAPES) == set(report_sheet.WORDS) and set(KINDS.values()) <= shared.SHEET_KINDS
+    assert set(KINDS.values()) == set(report_sheet.SHAPES) == set(report_sheet.WORDS) and set(KINDS.values()) <= KNOWN
 
 
 @pytest.mark.parametrize('name', KINDS)
@@ -336,16 +336,8 @@ async def test_new_data_makes_a_new_picture_and_a_lost_binding_none(name):
 
 
 def test_the_cache_key_belongs_to_one_person(tmp_path):
-    for name in ('render.html', 'render-a.html', 'render-b.html'):
-        (tmp_path / name).write_text('x')
-    renderer = BrowserRenderer(template='a', dist_path=str(tmp_path))
+    (tmp_path / 'render-b.html').write_text('x')
+    renderer = BrowserRenderer(dist_path=str(tmp_path))
     for name in ('鸣潮探索', '异环配队按已有角色', '终末地帝江号'):
         result = QueryResult({'text': 'x', 'render_snapshot': ask(*SAMPLES[name])[1]['render_snapshot']}, NOW.isoformat(), 'ok', None)
         assert renderer.cache_key(AccountScope('one', 'a', 'r'), result) != renderer.cache_key(AccountScope('two', 'a', 'r'), result)
-
-
-def test_pictures_taken_off_the_new_page_bring_the_former_ones_back(monkeypatch):
-    monkeypatch.setattr(shared, 'SHEET_KINDS', shared.SHEET_KINDS - set(report_sheet.SHAPES))
-    for name in KINDS:
-        snapshot = ask(*SAMPLES[name])[1]['render_snapshot']
-        assert snapshot['kind'] == 'game_snapshot' and validate_snapshot(snapshot) == snapshot, name

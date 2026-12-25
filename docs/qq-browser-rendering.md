@@ -1,39 +1,28 @@
-# QQ shared Vue image runtime
+# QQ image runtime
 
 Official protocol checks, repaired upload fields and platform-side conditions
 are recorded in [the 2026-10-17 documentation review](qq-official-compliance.md).
 The dimensions and typography below are project reading constraints, not
 pixel limits specified by QQ.
 
-QQ images retain the website's authorized Vue display data, game colors and
-rounded surfaces. The selected A layout uses 960–1080-pixel single long images.
-Calendar images now use the [redesigned page](#redesigned-page). The former
-calendar layout reuses the dashboard's illustrated timeline, showing exactly 14
-Beijing dates starting two days before today. Activities continuing beyond the
-window retain boundary arrows; dates before the window are omitted. Role, gacha and game reports adapt the shared
-content components. Body text uses 26–30 pixels and secondary text at least 22
-pixels, with no menus, scrolling rails or decorative motion. Long descriptions
-continue without text loss; table records retain their local context. Build both
-entries with `npm ci && npm run
-build` in `frontend`. The selected screenshot entry is `dist/render-a.html`;
-`dist/render.html` remains an internal pagination compatibility entry. Rendering needs no
-public screenshot service and does not grant anonymous API access. Existing
-cloud static validation accepts its HTML/JS/CSS files. Source maps, credentials,
-account profiles and private database files must never be placed in `dist`.
+Every picture is one 1080-pixel wide long image, drawn by `dist/render-b.html`
+(`frontend/src/qq-sheet/`). The two former pages, `render.html` and `render-a.html`,
+were removed on 2026-12-25, with the components and data only they used. Build the
+page with `npm ci && npm run build` in `frontend`. Rendering needs no public
+screenshot service and does not grant anonymous API access. Existing cloud static
+validation accepts its HTML/JS/CSS files. Source maps, credentials, account profiles
+and private database files must never be placed in `dist`.
 
-## Redesigned page
+## The page
 
-`dist/render-b.html` (`frontend/src/qq-sheet/`) draws the kinds in
-`render_snapshot.SHEET_KINDS`: `calendar`, `overview` (我的), `summary` (one game),
-`news`, `account`, `tip` (every notice), `help`, `role`, `roster`, `guide`, `pulls` (抽卡),
-`plan` (抽卡规划), `trial` (试抽) and the twelve kinds below; no command uses
-`render-a.html` any more. Taking `calendar`, `role`, `roster`, `guide`, `pulls` or one of the
-twelve out of that set brings its former picture back; the others then become a plain notice with the same facts. One page is
-open at a time: a switch closes the other page's context first. Warm-up opens
-the redesigned page. Its styles share nothing with the website or `qq-image/`.
+The kinds are listed in `browser_rendering.KINDS`: `calendar`, `overview` (我的),
+`summary` (one game), `news`, `account`, `tip` (every notice), `help`, `role`, `roster`,
+`guide`, `pulls` (抽卡), `plan` (抽卡规划), `trial` (试抽) and the twelve kinds below.
+`events` and `recent_events` are drawn as the calendar; only their text differs. A reply
+without a picture of its own is sent as text. The styles share nothing with the website.
 
-All readiness checks of the A page apply, and no text may be smaller than 26
-pixels. Noto Sans SC (400/700/900) and Barlow Condensed (600/700) are packed as
+No text may be smaller than 26 pixels, nothing may overflow or overlap, and no internal
+name may show. Noto Sans SC (400/700/900) and Barlow Condensed (600/700) are packed as
 woff2 files. A font that fails to load fails the render. The configured server
 font is used only for characters the packed files lack.
 
@@ -119,11 +108,11 @@ the real service and renderer (`--events`, `--news`, `--now`, `--art`). The name
 of the kinds select all samples of a kind. Set
 `QQ_RENDER_TEST_EXECUTABLE` and `QQ_RENDER_TEST_FONT` first.
 
-When the browser has to start for one of these pictures, the page opens while the
+When the browser has to start, the page opens while the
 event pictures are fetched, and the reply waits at most 2.5 seconds for them
 instead of five. The renderer owns the opening: a reply that runs out of time
 leaves it running and the next one joins it. Chromium starts with
-`--disable-gpu` for both pages, because the first capture otherwise often waited
+`--disable-gpu`, because the first capture otherwise often waited
 over a second. This was measured with Edge on Windows, not on the server.
 
 The updater does not carry this page's files over from the previous release: only
@@ -142,22 +131,18 @@ browser. No user's Chrome/Edge profile or bundled Codex runtime is selected.
 `qq_browser_render_enabled` defaults true; `qq_browser_render_dist_path` defaults
 to the repository's `frontend/dist`. Configure `qq_image_font_path` to a
 service-readable Noto Simplified Chinese font, obtained under its own license.
-No Windows font is bundled. Both modes reuse `--font-sans` and the application's
-theme tokens; image mode loads those explicit font bytes and validates real CJK
-glyphs. Keep the website's Noto family installed/available when comparing modes.
-Missing build, font or browser produces the existing text fallback. Game panels
-and notices use the same runtime; no Pillow card renderer remains.
+No Windows font is bundled. Real CJK glyphs of that font are checked before a render.
+Missing build, font or browser produces the existing text fallback.
 
-The A renderer retains a bounded browser context with no storage state or account
+The renderer retains a bounded browser context with no storage state or account
 token, timezone Asia/Shanghai, reduced motion and blocked service workers. Each
-job unmounts the prior Vue application, clears its model configuration, and
-mounts only the current authorized snapshot. It disposes that DOM immediately
-after capture. Only the fixed render entry, its built assets,
-configured font and pre-sanitized public asset cache can resolve. API requests,
+job unmounts the prior Vue application and mounts only the current authorized snapshot. It disposes that DOM immediately
+after capture. Only the page, its built assets,
+the configured font, the kept scenes and pre-sanitized public asset cache can resolve. API requests,
 external navigation and unexpected resources abort; attempts at active requests
 invalidate rendering. Optional missing images show placeholders; required font
-or unstable/omitted content fails readiness. The job/fingerprint marker must
-match before a selected complete page is captured.
+or a broken layout fails readiness. The job/fingerprint marker must
+match before the picture is captured.
 
 Role guides use 46 static WuWa entries, 24 NTE entries and 36 Endfield
 entries, plus source-specific overlays. A named query can match cached
@@ -198,15 +183,11 @@ component contents. Invalidation prevents results from being inserted again.
 Final link/grant checks still occur after render; this alone is not an atomic
 guarantee across QQ upload/send or concurrent revocation on the remote platform.
 
-The outbound protocol remains one image with `msg_seq=1`. A retains the original
-text size and image dimensions: at most 1080 pixels wide, 16000 pixels tall,
-16 million pixels and 1 MiB. Fast capture is encoded as lossless or palette PNG,
-with readable JPEG as a bounded fallback. Content exceeding those limits returns
-the existing text explanation; it is never cropped or silently omitted. A has
-one page; later pages report its available range. Calendar and Endfield medal
-images additionally repack the selected PNG losslessly, accepting only a smaller
-result with the same dimensions, palette and decoded pixels. Other A images keep
-their existing encoding path. Upload receives up to 40 seconds
+The outbound protocol remains one image with `msg_seq=1`: at most 1080 pixels wide, 16000 pixels tall,
+16 million pixels and 1 MiB. Content exceeding those limits returns
+the existing text explanation; it is never cropped or silently omitted. There is
+one page: `render_snapshot.page` other than 1 is answered with the available range,
+and the response keeps its fields `page` and `total_pages`. Upload receives up to 40 seconds
 while reserving 5 seconds for the reply and remains bounded by the passive reply
 deadline. Uncertain uploads are not retried and file_info is not cached.
 The request passes its timeout explicitly to the QQ SDK: the SDK's default
@@ -218,24 +199,9 @@ URLs, account identifiers, request bodies, credentials and file_info are never
 logged. Measure upload separately from sample downloads: these share the host's
 outbound bandwidth and can materially delay the request body.
 
-The internal compatibility `pages` renderer retains the earlier behavior: blocks
-paginate into at most 100 pages, each at most 1440 pixels tall including its
-header and footer. Content keeps its readable size rather than shrinking the
-whole document. Every page geometry and the complete content-block count must
-validate before any selected page can be captured; omitted or oversized blocks
-fail rendering rather than returning a clipped page. `render_snapshot.page` is
-one-based, and only that page is captured. The response exposes `page` and
-`total_pages`; page numbers and next commands are visible in the image and
-response fallback text. The bot still sends just the selected image, with no
-automatic multi-image burst. Continuation commands preserve the original query,
-game and selected role. Read-only help, stamina and calabash queries can also
-paginate; action replies such as refresh fall back to text if they would require
-multiple pages, so a next-page command never repeats an action. Each page retains the existing hard pixel/byte
-limits and PNG/JPEG encoding checks. Out-of-range requests report the available range.
-Calendar receives the complete authorized public activity snapshot before legacy
-text-card truncation. NTE imported ledger content
-is currently a summary, separately from community S-record details. Neither
-mode invents missing history or claims complete official calendar coverage.
+The calendar receives the complete public activity snapshot, not the shortened text card.
+Imported NTE pulls and community S records are separate sources and are never added
+together. Neither missing history nor complete official calendar coverage is claimed.
 
 Before deployment, measure this exact Linux Chromium/font build under the
 existing systemd memory/task/CPU limits, verify its sandbox works without adding
@@ -255,13 +221,12 @@ and dates never establish ownership. NTE API post links and public forum links
 share their exact post ID, including the exact official
 `www.tajiduo.com/bbs/index.html#/post?postId=<digits>` route; other fragments
 remain rejected. Calendar/event/news titles never trigger character-catalog art. News timestamps/state/content participate in snapshot
-fingerprints. News `cover_url` and `image_urls` become sanitized `images` candidates
-for the shared announcement component. No live article collection runs on a QQ
+fingerprints. No live article collection runs on a QQ
 query, and absent artwork leaves the original event text intact.
 
-Public artwork is a separate cache mode, bounded to a 1080-pixel longest edge;
-ordinary icons retain 192 pixels and reviewed Endfield loadout portraits retain
-512. References and fingerprints include the mode, so a cached thumbnail cannot
+The asset cache also has a mode for artwork with a 1080-pixel longest edge, which no
+picture asks for since the former pages were removed; ordinary icons retain 192
+pixels and official Endfield portraits 512. References and fingerprints include the mode, so a cached thumbnail cannot
 replace a cover. All modes keep the same anonymous URL allowlist, pinned public
 DNS/TLS connection and redirect refusal. Icons and portraits retain a 2 MiB /
 4-million-pixel source limit. Artwork alone allows at most 6 MiB and 12 million
@@ -272,16 +237,9 @@ independently configurable); icons and portraits retain the three-second
 `request_timeout` default. Every fetch is shortened to the remaining shared
 prefetch deadline, still at most five seconds within the ten-second reply budget.
 No retry extends that deadline. The renderer serves only already sanitized
-in-memory PNGs. Mounted image
-URLs and exact public character/weapon/skill catalog matches are prefetched;
-NTE roster images omit hidden equipment/skills, and full Endfield portraits are
-reserved for loadouts. Missing and newly available image fingerprints produce
+in-memory PNGs. `render_snapshot.asset_requests` names exactly the pictures a kind may
+show, and only those are prefetched. Missing and newly available image fingerprints produce
 different screenshot cache keys.
 
-Calendar pages reuse a shared version cover once in each continued game header,
-while independently illustrated activities keep their own compact image. Dates
-with minute precision do not inherit an uncertain-day label, and equivalent
-source date strings are not repeated. Character, weapon, equipment and gacha
-record art remain visible where supplied or identified by the reviewed catalog.
-Image failures preserve the record and its original text; readiness waits for
-the component's image fallback before measuring and paginating.
+Image failures preserve the record and its text; the page waits for its fallback
+picture before it is measured.

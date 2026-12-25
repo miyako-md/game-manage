@@ -6,33 +6,7 @@ const Calendar=await loadVue(new URL('./VersionCalendarContent.vue',import.meta.
 const NteRoles=await loadVue(new URL('./NteRolesPanel.vue',import.meta.url))
 const WuwaGacha=await loadVue(new URL('./WuwaGacha.vue',import.meta.url))
 const Community=await loadVue(new URL('./NteCommunityGacha.vue',import.meta.url))
-const RenderRoot=await loadVue(new URL('./RenderRoot.vue',import.meta.url))
 
-test('shared render source and output target both inherit the existing game accent token',t=>{
- for(const [game,color] of [['nte','var(--game-nte)'],['wuthering_waves','var(--game-wuwa)']]){
-  const root=mount(t,RenderRoot,{snapshot:{kind:game==='nte'?'nte_role':'wuwa_role',game,as_of:'2026-10-15T12:00:00+08:00',display_data:{snapshot:{payload:{schema_version:1,entries:[]}},detail:{role:{}},fetched_at:null}}})
-  for(const id of ['render-content','render-pages']){
-   const node=nodes(root,'div').find(node=>node.props.id===id)
-   assert.ok(node.props.class.includes('game-theme'))
-   assert.equal(node.props.style['--game-accent'],color)
-  }
- }
-})
-
-test('image pages for events and the calendar request no game icon file, which the QQ renderer would abort',t=>{
- const events=[{name:'跨月活动',category:'限时活动',start_at:'2026-10-01T10:00:00+08:00',end_at:'2026-11-20T10:00:00+08:00',source_title:'版本公告'}]
- const events_snapshot={payload:events,fetched_at:'2026-10-14T11:00:00+08:00',state:'ok',complete:true,stale:false}
- const base={schema_version:1,game:'nte',as_of:'2026-10-14T12:00:00+08:00',page:1,theme:'light'}
- const pages={
-  game_snapshot:{...base,kind:'game_snapshot',title:'近期活动',next_command:'近期活动',display_data:{notices:[],panels:[{game:'nte',provider:'public',capability:'events',snapshot:events_snapshot}]}},
-  calendar:{...base,kind:'calendar',title:'活动日历',next_command:'活动日历',display_data:{games:[{game_id:'nte',display_name:'异环'}],snapshots:{nte:{events:events_snapshot}}}},
- }
- for(const [kind,snapshot] of Object.entries(pages)){
-  const root=mount(t,RenderRoot,{snapshot})
-  assert.match(content(root),/跨月活动/,kind)
-  assert.deepEqual(nodes(root,'img').map(n=>n.props.src),[],kind)
- }
-})
 test('screen and image calendar share all dated and unknown content without clipping or fake version end',t=>{
  const now=Date.parse('2026-10-14T12:00:00+08:00')
  const calendars=collectVersionCalendars([{game_id:'nte',display_name:'异环'}],{nte:{events:{payload:[

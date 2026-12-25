@@ -6,10 +6,10 @@ import pytest
 from pydantic import ValidationError
 
 from game_assistant.qq.assets import PublicAssetCache
-from game_assistant.qq.cards import card_to_text
+from game_assistant.qq.cards import card_to_text, image_references
 from game_assistant.qq.commands import parse_command
 from game_assistant.qq.endfield_presentation import operator_document
-from game_assistant.qq.presentation import long_document, asset_refs
+from game_assistant.qq.presentation import long_document
 from game_assistant.qq.query_routes import QueryBody
 from tests.test_qq_endfield_reports import sheet, snapshot, synthetic_account
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service, no_external_network
@@ -60,7 +60,7 @@ def test_honor_icons_only_use_safe_refs_and_do_not_modify_source():
     source['achievements']['medals'][1]['achievementData']['initIcon']='https://web.hycdn.cn/public/medal.png?token=private'
     before=deepcopy(source)
     content,card=sheet('medals',snapshot(source))
-    assert not any(row.get('icon') for row in content['rows']) and not asset_refs(long_document(card))
+    assert not any(row.get('icon') for row in content['rows']) and not image_references(long_document(card))
     assert source==before and 'private' not in str(content) and 'private' not in str(card)
 
 
@@ -72,4 +72,4 @@ def test_portrait_catalog_precedes_avatar_url():
     portrait_ref=cache.ref_for('endfield','portrait','佩丽卡')
     avatar_ref=cache.register_url(operator['avatar_url'])
     assert card['image']==portrait_ref and card['sections'][0]['image']==avatar_ref
-    assert asset_refs(card)=={portrait_ref,avatar_ref}
+    assert set(image_references(card))=={portrait_ref,avatar_ref}

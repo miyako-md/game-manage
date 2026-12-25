@@ -9,7 +9,7 @@ import pytest
 
 from game_assistant.accounts.models import AccountScope, QueryResult
 from game_assistant.qq.browser_rendering import BrowserRenderer
-from game_assistant.qq.render_snapshot import game_panel, game_snapshot
+from game_assistant.qq.render_snapshot import calendar_snapshot
 from game_assistant.qq.rendering import RENDER_TIMING, RenderQueue, RenderedImage, RenderingUnavailable
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service
 
@@ -31,9 +31,8 @@ class Page:
 def renderer_with(tmp_path, ready):
     dist = tmp_path / 'dist'
     dist.mkdir(exist_ok=True)
-    for name in ('render.html', 'render-a.html', 'render-b.html'):
-        (dist / name).write_text('<!doctype html>', encoding='utf-8')
-    renderer = BrowserRenderer(template='a', dist_path=str(dist))
+    (dist / 'render-b.html').write_text('<!doctype html>', encoding='utf-8')
+    renderer = BrowserRenderer(dist_path=str(dist))
     recycled = []
     async def recycle():
         recycled.append(1)
@@ -44,8 +43,7 @@ def renderer_with(tmp_path, ready):
 
 
 def snapshot():
-    panel = game_panel('nte', 'tajiduo', 'account', QueryResult({'nickname': '合成'}, NOW.isoformat(), 'ok', True))
-    return game_snapshot([panel], NOW, title='异环 · 总览', command='异环 总览')
+    return calendar_snapshot({'nte': QueryResult([], NOW.isoformat(), 'ok', True)}, NOW)
 
 
 async def test_layout_failure_closes_only_the_page_and_keeps_phase_timings(tmp_path):
@@ -86,7 +84,7 @@ async def test_prewarm_needs_an_enabled_built_renderer_and_recycles_on_failure(t
     assert await renderer.prewarm() is True and started == [1]
     renderer.enabled = False
     assert await renderer.prewarm() is False and started == [1]
-    assert await BrowserRenderer(template='a', dist_path=str(tmp_path / 'missing')).prewarm() is False
+    assert await BrowserRenderer(dist_path=str(tmp_path / 'missing')).prewarm() is False
     async def broken():
         raise RuntimeError('launch failed')
     renderer.enabled, renderer._a_ready = True, broken

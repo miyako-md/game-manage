@@ -190,16 +190,6 @@ def test_recent_day_precision_end_counts_until_end_of_beijing_day():
     assert recent_window(dict(name='未知',start_precision='unknown',end_precision='unknown'),NOW)==((),True)
 
 
-def test_recent_render_snapshot_keeps_listed_and_pending_rows_only():
-    from game_assistant.qq.render_snapshot import filtered_events_snapshot
-    data=[event('即将开始',(NOW+timedelta(hours=3)).isoformat(),(NOW+timedelta(days=9)).isoformat()),
-          event('窗口外的进行中',(NOW-timedelta(days=3)).isoformat(),(NOW+timedelta(days=5)).isoformat()),
-          event('日期项结束','2026-10-01','2026-10-16',start_precision='day',end_precision='day'),
-          event('时间未知',None,None,start_precision='unknown',end_precision='unknown')]
-    value=filtered_events_snapshot({'nte':QueryResult(data,NOW.isoformat(),'ok',None)},'recent_events',NOW)
-    assert value['title']=='近期活动 · 未来 72 小时'
-    assert [e['name'] for e in value['display_data']['panels'][0]['snapshot']['payload']]==['即将开始','日期项结束','时间未知']
-
 def test_nte_gacha_weapon_uses_audited_weapon_icon_lookup():
     from game_assistant.qq.public_asset_catalog import CATALOG
     snapshot=QueryResult({'schema_version':1,'pools':[{'name':'弧盘池','details':[{'item_id':'fork_whale','name':'鲸歌','pity':40}]}]},NOW.isoformat(),'ok',None)

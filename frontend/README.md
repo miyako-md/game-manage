@@ -2,14 +2,14 @@
 
 | 目录 | 用途 | 构建 |
 | --- | --- | --- |
-| `src/` | 原云端网页（线上为 `/classic.html`）、Windows 本机版、QQ 图片 | `npm run build`，配置在 `vite.config.js` |
+| `src/` | 原云端网页（线上为 `/classic.html`）、Windows 本机版、QQ 图片（`src/qq-sheet/`） | `npm run build`，配置在 `vite.config.js` |
 | `src/web/` | 新云端网页，构建出 `next.html`，线上同时作为首页 `/` | `npm run build:web`，配置在 `vite.web.config.js` |
 
 第一次构建清空 `dist`，第二次只往里添加 `next.html` 和 `assets/web-*`。云端用 `scripts/cloud/build_frontend.py` 依次执行两次。
 
 ## src/web 的规则
 
-- 可以使用 `src/` 下的 `.js` 逻辑模块，不能导入现有的组件和样式，它们与 QQ 图片共用。`build.test.js` 会检查。
+- 可以使用 `src/` 下的 `.js` 逻辑模块，不能导入现有的组件和样式，它们属于原网页。`build.test.js` 会检查。
 - 别名 `@/` 指向 `src/web/`。基础组件在 `components/ui/`，来自 shadcn-vue，用 `npx shadcn-vue@2.9.0 add <名称>` 添加。添加后把读屏用的英文改成中文，并确认 `style.css` 没有被改动。
 - 颜色和字体在 `style.css`。三款游戏用 `line-<游戏 ID>` 类取得自己的颜色，不直接写色值。游戏页的底色和圆角由 `<html data-page>` 决定。
 - 压在图片上的文字放在 `on-art` 里，浅色主题下也保持浅色。

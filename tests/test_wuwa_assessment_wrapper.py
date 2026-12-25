@@ -1,6 +1,5 @@
 """Anonymous actual response SHAPE: values/identities are invented, not live data."""
 from copy import deepcopy
-from datetime import datetime,timezone
 from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -8,7 +7,8 @@ from game_assistant.assessment_equipped import equipped_configuration
 from game_assistant.assessment_projection import with_assessment
 from game_assistant.assessment_routes import install_assessment_routes
 from game_assistant.accounts.models import AccountScope,QueryResult
-from game_assistant.qq.render_snapshot import role_snapshot
+from game_assistant.qq.role_sheet import role_content
+from game_assistant.wuwa_role_detail import role_detail_data
 from tests.test_identity import identity,register
 
 OBSERVED='2026-10-14T16:03:01Z'
@@ -54,10 +54,11 @@ def test_wrapped_assessment_projection_and_shared_render_use_inner_character():
     enriched=with_assessment(snapshot,None,AccountScope('u','a','r'),'wuthering_waves')
     assert enriched.payload['data']['assessment']['status']=='unconfigured'
     assert len(enriched.payload['data']['assessment']['item_results'])==5
-    projected=role_snapshot('wuthering_waves',snapshot,datetime.now(timezone.utc),detail=enriched,resolved_id='c1')
-    assert len(projected['display_data']['detail']['phantom_data']['equip_phantom_list'])==5
-    assert 'data' not in projected['display_data']['detail'] and 'private-account-uid' not in str(projected)
-    assert role_snapshot('wuthering_waves',snapshot,datetime.now(timezone.utc),detail=enriched,resolved_id='private-account-uid') is None
+    detail=role_detail_data(enriched.payload,'c1',allow_flat_missing_identity=True)
+    projected=role_content('wuthering_waves',{'role_id':'c1','name':'合成角色'},None,detail=detail)
+    assert len(projected['detail']['phantom_data']['equip_phantom_list'])==5
+    assert 'data' not in projected['detail'] and 'private-account-uid' not in str(projected)
+    assert role_detail_data(enriched.payload,'private-account-uid',allow_flat_missing_identity=True) is None
 
 
 def test_local_equipped_reads_wrapped_archive_without_touching_source_time(tmp_path):

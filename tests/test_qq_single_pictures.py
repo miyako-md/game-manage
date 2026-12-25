@@ -400,9 +400,3 @@ def test_a_notice_only_takes_known_fields():
         broken['display_data'].update(change)
         with pytest.raises(RenderingUnavailable):
             validate_snapshot(broken)
-
-
-def test_a_kind_taken_off_the_new_page_falls_back_to_a_notice(monkeypatch):
-    monkeypatch.setattr(shared, 'SHEET_KINDS', frozenset(('calendar',)))
-    for name in ('鸣潮', '公告', '账号', '没绑定'):
-        assert shown(name)[1]['render_snapshot']['kind'] == 'notice'

@@ -23,7 +23,7 @@
 | --- | --- |
 | `game_assistant-*.whl` | 本项目后端；不含运行依赖、浏览器或字体 |
 | `game-manage-source-<SHA>.tar.gz` | 该提交源码、锁文件、公开文档与模板；不含工作树私有状态 |
-| `game-manage-cloud-frontend-<SHA>.tar.gz` | cloud 前端 dist，含 `index.html`、`render.html` 和构建资源 |
+| `game-manage-cloud-frontend-<SHA>.tar.gz` | cloud 前端 dist，含网页、QQ 出图页 `render-b.html` 和构建资源 |
 | `game-manage-cloud-operations-<SHA>.tar.gz` | 现有运维脚本、待审核模板与本手册 |
 | `manifest.json` / `SHA256SUMS` | 提交/tree、构建平台、工具版本、锁文件及产物 SHA-256、未完成部署门槛 |
 

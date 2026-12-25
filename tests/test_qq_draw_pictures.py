@@ -370,18 +370,10 @@ async def test_new_data_a_new_trial_and_another_person_make_a_new_picture_and_a_
 def test_the_cache_key_belongs_to_one_person(tmp_path):
     from game_assistant.accounts.models import AccountScope
     from game_assistant.qq.browser_rendering import BrowserRenderer
-    for name in ('render.html', 'render-a.html', 'render-b.html'):
-        (tmp_path / name).write_text('x')
-    renderer = BrowserRenderer(template='a', dist_path=str(tmp_path))
+    (tmp_path / 'render-b.html').write_text('x')
+    renderer = BrowserRenderer(dist_path=str(tmp_path))
     result = QueryResult({'text': 'x', 'render_snapshot': ask('鸣潮 抽卡', samples.fake_pulls())[1]['render_snapshot']}, NOW.isoformat(), 'ok', None)
     assert renderer.cache_key(AccountScope('one', 'a', 'r'), result) != renderer.cache_key(AccountScope('two', 'a', 'r'), result)
-
-
-def test_the_pulls_taken_off_the_new_page_bring_their_former_picture_back(monkeypatch):
-    monkeypatch.setattr(shared, 'SHEET_KINDS', shared.SHEET_KINDS - {'pulls', 'plan', 'trial'})
-    person = samples.fake_pulls()
-    kinds = {command: ask(command, person)[1]['render_snapshot']['kind'] for command in ('鸣潮 抽卡', '异环 抽卡', '终末地 抽卡', '鸣潮 抽卡规划', '鸣潮 试抽 60')}
-    assert kinds == {'鸣潮 抽卡': 'wuwa_gacha', '异环 抽卡': 'nte_gacha', '终末地 抽卡': 'game_snapshot', '鸣潮 抽卡规划': 'notice', '鸣潮 试抽 60': 'notice'}
 
 
 def test_the_help_names_the_chance_again():

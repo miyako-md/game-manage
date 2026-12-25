@@ -965,17 +965,18 @@ def test_reachable_assets_follow_entry_pages_and_skip_chunks_carried_from_older_
     from game_assistant.system_update_worker import reachable_assets
     dist = _dist(tmp_path / 'dist', {
         'index.html': '<script type="module" src="/assets/index-A1.js"></script>',
-        'render-a.html': '<script src="/assets/renderA-A1.js"></script>',
+        # The page of the QQ pictures is only opened by its own release.
+        'render-b.html': '<script src="/assets/renderB-A1.js"></script>',
         'assets/index-A1.js': 'import("./CloudApp-A1.js");const m=["assets/CloudApp-A1.css"]',
         'assets/CloudApp-A1.js': 'import "./index-A1.js";export const icon="icon-A1.svg"',
         'assets/CloudApp-A1.css': '@font-face{src:url(./font-A1.woff2)}',
-        'assets/font-A1.woff2': 'f', 'assets/icon-A1.svg': '<svg/>', 'assets/renderA-A1.js': '',
+        'assets/font-A1.woff2': 'f', 'assets/icon-A1.svg': '<svg/>', 'assets/renderB-A1.js': '',
         # Carried forward by an earlier upgrade; nothing in this build names it.
         'assets/CloudApp-OLD.js': 'import("./Gone-OLD.js")', 'assets/Gone-OLD.js': '',
     })
     files = [path for path in (dist / 'assets').iterdir()]
     names = {path.name for path in reachable_assets(dist, files)}
-    assert names == {'index-A1.js', 'renderA-A1.js', 'CloudApp-A1.js', 'CloudApp-A1.css', 'font-A1.woff2', 'icon-A1.svg'}
+    assert names == {'index-A1.js', 'CloudApp-A1.js', 'CloudApp-A1.css', 'font-A1.woff2', 'icon-A1.svg'}
 
 
 def test_retained_render_assets_keep_one_previous_release_instead_of_every_earlier_one(tmp_path):

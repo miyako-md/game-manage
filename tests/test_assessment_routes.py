@@ -104,8 +104,8 @@ def test_projection_uses_scope_model_else_builtin_default_and_strips_unrelated_p
     from game_assistant.assessment_store import AssessmentStore
     from game_assistant.assessment_projection import with_assessment
     from game_assistant.assessment_equipped import equipped_configuration
-    from game_assistant.qq.render_snapshot import role_snapshot
-    from datetime import datetime,timezone
+    from game_assistant.qq.role_sheet import role_content
+    from game_assistant.wuwa_role_detail import role_detail_data
     store=AssessmentStore(tmp_path/'score.db'); scope=AccountScope('u','a','r')
     snap=detail_snapshot()
     items=equipped_configuration('wuthering_waves','1205',snap.payload).items
@@ -113,14 +113,14 @@ def test_projection_uses_scope_model_else_builtin_default_and_strips_unrelated_p
     value=with_assessment(snap,store,scope,'wuthering_waves')
     assessment=value.payload['assessment']
     assert (assessment['status'],assessment['value'],assessment['origin'],assessment['attribution'])==('scored','168.16','builtin_default','xwuid_snapshot')
-    projected=role_snapshot('wuthering_waves',snap,datetime.now(timezone.utc),detail=value,resolved_id='1205')
-    shown=projected['display_data']['detail']['assessment']
+    projected=role_content('wuthering_waves',{'role_id':'1205','name':'长离'},None,detail=role_detail_data(value.payload,'1205',allow_flat_missing_identity=True))
+    shown=projected['detail']['assessment']
     assert {k:shown[k] for k in ('value','grade','max_value','origin','unofficial','attribution')}=={'value':'168.16','grade':'a','max_value':250,
         'origin':'builtin_default','unofficial':True,'attribution':'xwuid_snapshot'}
     assert [(i['cost'],i['grade'],i['max_value']) for i in shown['item_results']][:2]==[(4,'ss',50),(3,'ss',50)]
-    echo_ids=[e['phantom_prop']['phantom_id'] for e in projected['display_data']['detail']['phantom_data']['equip_phantom_list']]
-    assert [i['item_id'] for i in shown['item_results']]==[f'echo:{n}:{p}' for n,p in enumerate(echo_ids)]
-    assert 'token' not in projected['display_data']['detail']
+    echo_ids=[e['phantom_prop']['phantom_id'] for e in projected['detail']['phantom_data']['equip_phantom_list']]
+    assert [i['item_id'] for i in assessment['item_results']]==[f'echo:{n}:{p}' for n,p in enumerate(echo_ids)]
+    assert 'token' not in projected['detail']
     # A saved model wholly replaces the default, only for its own scope.
     store.save(scope,wuwa_model({'attack_flat':'0.1'}).model_copy(update=dict(character_id='1205')),'model')
     mine=with_assessment(snap,store,scope,'wuthering_waves').payload['assessment']

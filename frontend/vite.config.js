@@ -47,7 +47,7 @@ export default defineConfig({
   } }],
   // The picture page takes fonts from its own address only, so none may be written into its styles.
   build: { assetsInlineLimit: file => /@fontsource[\\/](?:noto-sans-sc|barlow-condensed)[\\/]/.test(file) ? false : undefined, rolldownOptions: {
-    input: { main: fileURLToPath(new URL('./index.html', import.meta.url)), render: fileURLToPath(new URL('./render.html', import.meta.url)), renderA:fileURLToPath(new URL('./render-a.html',import.meta.url)), renderB: fileURLToPath(new URL('./render-b.html', import.meta.url)) },
+    input: { main: fileURLToPath(new URL('./index.html', import.meta.url)), renderB: fileURLToPath(new URL('./render-b.html', import.meta.url)) },
     // Vue changes only with a dependency bump, so it gets its own long-lived chunk instead of riding in
     // whichever app chunk Rolldown shares first. Game pages keep the automatic split.
     output: { codeSplitting: { groups: [{ name: 'vendor-vue', test: /node_modules[\\/](@vue|vue)[\\/]/ }] } },

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { tokenizeNteGuide } from '../nte-icons.js'
 import NteIcon from './NteIcon.vue'
-import {guideAtoms} from '../qq-image/guide-presentation.js'
+import {guideAtoms} from '../guide-presentation.js'
 const props=defineProps({text:{type:String,default:''},sectionKey:{type:String,required:true},roleName:{type:String,required:true},imageMode:Boolean})
 const tokens=computed(()=>{const raw=tokenizeNteGuide(props.text,props.sectionKey,props.roleName);return props.imageMode?guideAtoms(raw):raw})
 </script>

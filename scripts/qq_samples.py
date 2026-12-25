@@ -944,7 +944,7 @@ async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font=
         if invented:
             prepare_event_pictures(cache, events, news)
             prepare_portraits(cache)
-        renderer = BrowserRenderer(template='a', font_path=font, executable_path=browser, dist_path=dist, asset_cache=cache,
+        renderer = BrowserRenderer(font_path=font, executable_path=browser, dist_path=dist, asset_cache=cache,
                                    art_directory=prepare_art(Path(folder) / 'web-art', art))
         # The calendar and 我的 keep the answers they were approved with: no articles beside the events.
         public = SimpleNamespace(rows={}, news={}, teams=None, read=lambda game, capability: public.rows[game] if capability == 'events' else public.teams if capability == 'teams' and public.teams else public.news.get(game) or QueryResult(None, None, 'never', None))

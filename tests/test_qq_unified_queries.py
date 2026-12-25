@@ -192,8 +192,8 @@ async def test_multi_scope_overview_rechecks_every_authorization_after_async_ren
     class Queue:
         renderer = SimpleNamespace(invalidate_account=lambda *args: None)
         async def render(self, scope, result, **kwargs):
-            assert set(result.payload) <= {'card', 'grant_version', 'snapshot_times', 'scopes', 'snapshot_fingerprints','shared_required','render_snapshot'}
-            assert result.payload['shared_required'] is True and result.payload['render_snapshot']['kind']=='overview'
+            assert set(result.payload) <= {'card', 'grant_version', 'snapshot_times', 'scopes', 'snapshot_fingerprints','render_snapshot'}
+            assert result.payload['render_snapshot']['kind']=='overview'
             assert len(result.payload['scopes']) == 2
             if change == 'secondary_revoke': query.versions['sk'] = None
             elif change == 'secondary_rotate': query.versions['sk'] += 1

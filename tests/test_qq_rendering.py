@@ -242,7 +242,6 @@ async def test_central_render_rechecks_revoke_and_unlink_after_await(tmp_path, c
 async def test_central_png_envelope_contains_only_safe_summary(tmp_path, monkeypatch):
     import base64
     from types import SimpleNamespace
-    from unittest.mock import AsyncMock
     from tests.test_account_queries import query_fixture
     from tests.test_qq_browser_image_encoding import renderer_boundary
     from game_assistant.qq.query_routes import QqQueryService
@@ -252,9 +251,8 @@ async def test_central_png_envelope_contains_only_safe_summary(tmp_path, monkeyp
     store.save_scoped(scope, 'account', '{"nickname":"玩家","level":0,"token":"private-token","uid":"123456789"}', 1)
     module = renderer_module()
     # The production renderer and queue; only the Chromium page is a stand-in.
-    renderer = renderer_boundary(monkeypatch, {'png': 200})[0]
+    renderer = renderer_boundary(monkeypatch, tmp_path)[0]
     renderer.cache_entries = 16
-    renderer._browser.close = AsyncMock()
     envelopes = []
     render = renderer.render_summary_async
     async def capture(scope, result, **kwargs):

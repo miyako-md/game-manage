@@ -3,9 +3,9 @@ from copy import deepcopy
 
 from game_assistant.accounts.models import QueryResult
 from game_assistant.qq.assets import PublicAssetCache
-from game_assistant.qq.cards import card_to_text
+from game_assistant.qq.cards import card_to_text, image_references
 from game_assistant.qq.endfield_presentation import operator_document
-from game_assistant.qq.presentation import asset_refs, long_document
+from game_assistant.qq.presentation import long_document
 from tests.test_qq_endfield_reports import snapshot, synthetic_account
 from tests.test_qq_unified_queries import no_external_network
 
@@ -21,7 +21,7 @@ def test_operator_assembly_keeps_real_icon_refs_names_dates_and_unknown_slots():
     before=deepcopy(source);cache=PublicAssetCache()
     detail=QueryResult(deepcopy(operator),'2026-10-14T00:00:00Z','ok',None)
     card=long_document(operator_document(snapshot(source),'陈千语',cache,detail=detail),asset_cache=cache)
-    refs=asset_refs(card)
+    refs=set(image_references(card))
     item_refs={cache.register_url(item['icon_url']) for item in items}
     assert item_refs<=refs and None not in item_refs
     plain=card_to_text(card)

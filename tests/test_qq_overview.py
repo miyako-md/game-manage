@@ -206,15 +206,6 @@ def test_help_is_one_picture_for_every_game_and_reads_nothing():
     assert '看板' not in str(lines) and lines['三款游戏一起看'] == ['我的', '日历', '公告'] and lines['看一款游戏'][-1] == '[鸣潮] 公告'
 
 
-def test_a_kind_taken_off_the_new_page_falls_back_to_a_notice(monkeypatch):
-    monkeypatch.setattr(shared, 'SHEET_KINDS', frozenset(('calendar',)))
-    service, context, _ = ask(samples.fake_accounts())
-    assert context['render_snapshot']['kind'] == 'notice' and '战歌重奏' in str(context['render_snapshot'])
-    context = {}
-    service.query(samples.IDENTITY, 'help', image_context=context)
-    assert context['render_snapshot']['kind'] == 'notice'
-
-
 # --- events
 
 def moment(days, clock='04:00'):
@@ -320,7 +311,7 @@ async def test_the_picture_is_sent_for_every_state(monkeypatch):
     class Queue:
         renderer = SimpleNamespace(invalidate_account=lambda *args: None)
         async def render(self, scope, result, **options):
-            assert result.payload['render_snapshot']['kind'] in shared.SHEET_KINDS
+            assert result.payload['render_snapshot']['kind'] == command
             return b'png'
     service, _, _ = ask(samples.fake_accounts(), render_queue=None)
     service.render_queue = Queue()

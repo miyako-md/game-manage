@@ -8,7 +8,6 @@ import pytest
 
 from game_assistant.accounts.models import AccountScope, QueryResult
 from game_assistant.qq.browser_rendering import BrowserRenderer
-from game_assistant.qq.render_snapshot import role_snapshot
 from game_assistant.qq.rendering import RenderingUnavailable
 
 NOW = datetime.fromisoformat('2026-10-15T12:00:00+08:00')
@@ -32,20 +31,6 @@ def rich_roster():
     return QueryResult({'schema_version': 1, 'entries': entries}, NOW.isoformat(), 'ok', False)
 
 
-def test_selected_role_projection_filters_the_roster_and_keeps_unknown_values():
-    row = rich_roster()
-    value = role_snapshot('nte', row, NOW, resolved_id='9008')
-    data = value['display_data']['snapshot']
-    assert data['display_mode'] == 'detail'
-    assert [entry['id'] for entry in data['payload']['entries']] == ['9008']
-    assert data['payload']['entries'][0]['level'] == 0
-    assert data['payload']['entries'][0]['awaken_level'] is None
-    assert len(row.payload['entries']) == 21
-    assert value['next_command'] == '异环 角色 9008'
-    with pytest.raises(RenderingUnavailable):
-        role_snapshot('nte', row, NOW, resolved_id='absent')
-
-
 @pytest.mark.parametrize('selected', [False, True])
 def test_query_routes_preserve_roster_and_selected_character_semantics(selected):
     from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service
@@ -57,6 +42,7 @@ def test_query_routes_preserve_roster_and_selected_character_semantics(selected)
     assert context['render_snapshot']['kind'] == ('role' if selected else 'roster')
     if selected:
         assert data['entry']['weapon'] and data['entry']['skills'] and data['entry']['assessment']
+        assert data['entry']['name'] == '合成角色7' and data['entry']['level'] == 0 and data['entry']['awaken_level'] is None
         assert context['render_snapshot']['next_command'] == '异环 角色 9008'
     else:
         assert len(data['entries']) == 21 and all('weapon' not in entry and 'skills' not in entry and 'assessment' not in entry for entry in data['entries'])
@@ -80,46 +66,35 @@ async def test_query_reply_explains_image_limits_without_showing_internal_codes(
 
 
 @pytest.mark.parametrize('selected', [False, True])
-async def test_real_production_sized_nte_roster_and_selected_detail(selected, tmp_path):
+async def test_real_production_sized_nte_roster_and_selected_detail(selected, tmp_path, monkeypatch):
+    import base64
+    from playwright.async_api import Page
+    from game_assistant.qq.rendering import RenderQueue
+    from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service
     executable, font = os.environ.get('QQ_RENDER_TEST_EXECUTABLE'), os.environ.get('QQ_RENDER_TEST_FONT')
     if not executable or not font:
         pytest.skip('Explicit isolated Chromium/font required')
-    class InspectableRenderer(BrowserRenderer):
-        page_texts = None
-        async def _bounded_close(self, operation):
-            if self._browser is not None and self._browser.contexts:
-                page = self._browser.contexts[0].pages[0]
-                if not page.is_closed() and self.last_state and self.last_state.get('state') == 'ready':
-                    self.page_texts = await page.locator('.render-page').all_inner_texts()
-            return await super()._bounded_close(operation)
-    renderer = InspectableRenderer(executable_path=executable, font_path=font,
-        dist_path=os.environ.get('QQ_RENDER_TEST_DIST', ''), template='pages')
-    value = role_snapshot('nte', rich_roster(), NOW, resolved_id='9008' if selected else None)
-    envelope = QueryResult({'text': '合成角色渲染验证', 'shared_required': True, 'render_snapshot': value,
-        'scopes': [{'account_id': SCOPE.account_id, 'role_id': SCOPE.role_id, 'grant_version': 1}]}, NOW.isoformat(), 'ok', False)
+    texts, original = [], Page.evaluate
+    async def evaluate(page, expression, *args, **options):
+        value = await original(page, expression, *args, **options)
+        if expression == 'window.__LONG_RENDER_STATE__':
+            texts.append(await page.locator('.qq-sheet').inner_text())
+        return value
+    monkeypatch.setattr(Page, 'evaluate', evaluate)
+    renderer = BrowserRenderer(executable_path=executable, font_path=font, dist_path=os.environ.get('QQ_RENDER_TEST_DIST', ''))
+    query = CachedQuery()
+    query.add('nte', 'tajiduo', 'fixture-role', {'roles': rich_roster().payload})
+    api = service(query, queue=RenderQueue(renderer))
     try:
-        png = await renderer.render_summary_async(SCOPE, envelope, budget_seconds=10)
-        assert renderer.last_state['state'] == 'ready'
-        assert renderer.last_state['displayed_blocks'] == renderer.last_state['content_blocks']
-        # The selected role is the role sheet: hero, attributes, skills and one block per piece (no score here).
-        assert renderer.last_state['content_blocks'] == (9 if selected else 21)
-        assert 1<=png.total_pages<=100
-        assert all(row['width']==720 and 0<row['height']<=1440 for row in renderer.last_state['pages'])
-        assert Image.open(BytesIO(png)).width == 720
-        if selected:
-            assert '合成角色7' in '\n'.join(renderer.page_texts)
-            for text in ('Lv0', '觉醒', '未提供', '合成弧盘', '属性0', '技能0', '合成套装', '合成装备'):
-                assert text in '\n'.join(renderer.page_texts)
-            # City skills are left out of the role sheet.
-            assert '城区技能' not in '\n'.join(renderer.page_texts)
-        else:
-            assert any(f'合成角色{i}' in '\n'.join(renderer.page_texts) for i in range(21))
-            assert '合成角色0' in '\n'.join(renderer.page_texts)
-            assert '合成角色20' in '\n'.join(renderer.page_texts)
+        reply = await api.query_reply(IDENTITY, 'roles', 'nte', role_name='9008' if selected else None, image_requested=True, budget_seconds=10)
+        assert 'image' in reply, renderer.last_state
+        png = base64.b64decode(reply['image'])
+        assert Image.open(BytesIO(png)).width == 1080 and renderer.last_state['layout_issues'] == 0
+        expected = ('合成角色7', '合成弧盘', '属性0', '技能0', '合成套装') if selected else [f'合成角色{index}' for index in range(21)]
+        assert all(text in texts[-1] for text in expected), texts[-1]
         # Skill, city skill, 弧盘 and suit effect texts are never part of the image.
-        for text in ('连续伤害与技能描述。', '城区描述', '资料资料', '效果效果', '二件二件', '四件四件', '战技说明'):
-            assert text not in '\n'.join(renderer.page_texts)
-        assert not renderer._browser.contexts
+        for text in ('连续伤害与技能描述。', '城区描述', '资料资料', '效果效果', '二件二件', '四件四件'):
+            assert text not in texts[-1]
         (tmp_path / ('selected.png' if selected else 'roster.png')).write_bytes(png)
     finally:
-        await renderer.aclose()
+        await api.aclose()

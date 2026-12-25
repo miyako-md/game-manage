@@ -12,7 +12,7 @@ from game_assistant.qq.browser_rendering import BrowserRenderer
 
 def fixture(tmp_path):
     source=tmp_path/'original.otf';source.write_bytes(b'OTTO-original-font')
-    dist=tmp_path/'dist';dist.mkdir();(dist/'assets').mkdir();(dist/'render.html').write_text('render')
+    dist=tmp_path/'dist';dist.mkdir();(dist/'assets').mkdir();(dist/'render-b.html').write_text('render')
     woff=dist/'render-font.woff2';woff.write_bytes(b'wOF2-complete-font')
     digest=lambda raw:hashlib.sha256(raw).hexdigest()
     manifest={'schema_version':1,'source_sha256':digest(source.read_bytes()),'woff2_sha256':digest(woff.read_bytes()),

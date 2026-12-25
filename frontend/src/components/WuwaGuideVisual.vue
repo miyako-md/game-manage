@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { tokenizeGuide } from '../wuwa-icons.js'
 import WuwaIcon from './WuwaIcon.vue'
-import {guideAtoms} from '../qq-image/guide-presentation.js'
+import {guideAtoms} from '../guide-presentation.js'
 // Category marks when there is no verified character-specific skill artwork.
 const marks = {
   常态攻击:'M5 19 19 5l-2 7-7 6M6 13l5 5M5 19l-1 1',

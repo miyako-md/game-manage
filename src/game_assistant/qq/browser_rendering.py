@@ -1,34 +1,23 @@
-"""Built shared Vue components in isolated Chromium contexts; no network/profile.
+"""The built picture page in an isolated Chromium context; no network/profile.
 
 Browser and font installation are deployment prerequisites, never runtime downloads.
 """
 import asyncio
 from collections import OrderedDict
-from io import BytesIO
 import hashlib
 import json
-import mimetypes
 import os
 import re
 from pathlib import Path
 import sys
 import time
-import uuid
-from urllib.parse import urlsplit, unquote
 
-from PIL import Image
-
-from .assets import mode_options,safe_public_url
-from .rendering import SummaryRenderer, RenderingUnavailable, RenderingPageUnavailable, RenderedImage
+from .assets import mode_options
+from .rendering import SummaryRenderer, RenderingUnavailable, RENDER_TIMING
 from .a_rendering import AImageRenderer, SHEET_PAGE
 
-ORIGIN = 'https://render.invalid'
-KINDS = frozenset(('calendar', 'wuwa_role', 'nte_role', 'wuwa_gacha', 'nte_gacha','game_snapshot','notice','guide','overview','help','summary','news','account','tip','role','roster','pulls','plan','trial',
+KINDS = frozenset(('calendar','guide','overview','help','summary','news','account','tip','role','roster','pulls','plan','trial',
     'lands','combat','income','areas','achievements','houses','cars','teams','regions','challenges','ship','medals'))
-UPLOAD_TARGET_BYTES = 256 * 1024
-PAGE_WIDTH = 720
-PAGE_MAX_HEIGHT = 1440
-MAX_PAGES = 100
 MIB = 1024 * 1024
 # A long-lived browser is replaced between renders before the service reaches
 # its memory ceiling (both 2026-11 and 2026-12 outages followed days of uptime).
@@ -79,38 +68,14 @@ def validate_snapshot(value):
     from . import draw_sheet, report_sheet
     # The module that lists the fields of a kind and cleans them.
     shaped = {kind:module for module in (draw_sheet,report_sheet) for kind in module.SHAPES}
-    expected = {'calendar':{'games','snapshots'},'wuwa_role':{'detail','fetched_at'},'nte_role':{'snapshot'},'wuwa_gacha':{'archive'},'nte_gacha':{'snapshot','ledger','roles'},'game_snapshot':{'panels','notices'},'notice':{'title','sections','notices'},'guide':{'guide'},**dict.fromkeys(('overview','summary'),{'cards','missing','games','snapshots'}),'news':{'sources','articles','limit'},'account':{'grants','reason','steps','footer'},
+    expected = {'calendar':{'games','snapshots'},'guide':{'guide'},**dict.fromkeys(('overview','summary'),{'cards','missing','games','snapshots'}),'news':{'sources','articles','limit'},'account':{'grants','reason','steps','footer'},
         'tip':{'title','reason','look','steps','lines','also','rows','footer','portrait_url'},'help':{'sections','portrait_url'},
         'role':{'entry','detail','source','observed','form','art','guide','fallback_url'},'roster':{'entries','source','command'},**{kind:set(module.SHAPES[kind]) for kind,module in shaped.items()}}
     if set(value['display_data']) != expected[value['kind']]: raise RenderingUnavailable('qq_browser_invalid_snapshot')
     count = 0
-    from .render_snapshot import CALENDAR_SHEET, VERSION, ROLE, GACHA, DISPLAY_FIELDS, PANEL_CAPS, PROVIDERS, panel_payload
+    from .render_snapshot import CALENDAR, VERSION
     def strings(values):
         if not isinstance(values,list) or any(not isinstance(item,str) for item in values):raise RenderingUnavailable('qq_browser_invalid_snapshot')
-    if value['kind'] in ('notice','game_snapshot'):strings(value['display_data']['notices'])
-    if value['kind']=='notice':
-        data=value['display_data']
-        if not isinstance(data['title'],str) or not isinstance(data['sections'],list):raise RenderingUnavailable('qq_browser_invalid_snapshot')
-        for section in data['sections']:
-            # An optional game names the game a help group belongs to (presentation only).
-            if not isinstance(section,dict) or not {'title','items'}<=set(section)<={'title','items','game'} or not isinstance(section['title'],str):raise RenderingUnavailable('qq_browser_invalid_snapshot')
-            if 'game' in section and section['game'] not in ('wuthering_waves','nte','endfield'):raise RenderingUnavailable('qq_browser_invalid_snapshot')
-            strings(section['items'])
-    if value['kind']=='game_snapshot':
-        panels=value['display_data']['panels']
-        if not isinstance(panels,list) or len(panels)>64:raise RenderingUnavailable('qq_browser_invalid_snapshot')
-        for panel in panels:
-            if not isinstance(panel,dict) or set(panel)!={'game','provider','capability','snapshot'}:raise RenderingUnavailable('qq_browser_invalid_snapshot')
-            game,provider,cap=panel['game'],panel['provider'],panel['capability']
-            if game not in PANEL_CAPS or provider not in PROVIDERS or cap not in PANEL_CAPS[game]:raise RenderingUnavailable('qq_browser_invalid_snapshot')
-            providers=({'public'} if cap in ('events','recent_events') else {'kuro'} if game=='wuthering_waves' else {'tajiduo'} if game=='nte' else {'hypergryph','skland'})
-            if game=='nte' and cap=='teams':providers={'public','tajiduo'}
-            if provider not in providers:raise RenderingUnavailable('qq_browser_invalid_snapshot')
-            if game=='endfield' and ((cap in ('ship','honor','operator_detail','combat') and provider!='skland') or (cap=='gacha' and provider!='hypergryph')):raise RenderingUnavailable('qq_browser_invalid_snapshot')
-            row=panel['snapshot']
-            if not isinstance(row,dict) or set(row)!={'payload','fetched_at','state','complete','stale'}:raise RenderingUnavailable('qq_browser_invalid_snapshot')
-            if type(row['stale']) is not bool or row['complete'] is not None and type(row['complete']) is not bool or not isinstance(row['state'],str) or row['fetched_at'] is not None and not isinstance(row['fetched_at'],str):raise RenderingUnavailable('qq_browser_invalid_snapshot')
-            if panel_payload(game,provider,cap,row['payload'])!=row['payload']:raise RenderingUnavailable('qq_browser_private_field')
     if value['kind'] in ('overview','summary','news','account','tip','role','roster',*shaped):
         # These are built field by field; anything else in them did not come from there.
         from . import account_view, news, role_sheet, tips
@@ -123,7 +88,7 @@ def validate_snapshot(value):
             else:known=len(data['cards'])<=(3 if value['kind']=='overview' else 1) and [clean_card(card) for card in data['cards']]==data['cards'] and clean_missing(data['missing'])==data['missing']
         except (KeyError,TypeError,AttributeError,ValueError):raise RenderingUnavailable('qq_browser_invalid_snapshot') from None
         if not known:raise RenderingUnavailable('qq_browser_private_field')
-    guide_fields=frozenset('guide key text note sourceId author version url aliases attribute element role status image sources asset_hints freshness mark lines review suggestion blocks parts notices credit facts command art also listed missing'.split()) if value['kind']=='guide' else frozenset()
+    guide_fields=frozenset('guide id name game title sections key text note sourceId author version url aliases attribute element role status image sources asset_hints freshness mark lines review suggestion blocks parts notices credit facts command art also listed missing'.split()) if value['kind']=='guide' else frozenset()
     if value['kind']=='guide' and not isinstance(value['display_data']['guide'],dict):raise RenderingUnavailable('qq_browser_invalid_snapshot')
     if value['kind']=='guide':
         for field in ('review', 'suggestion'):
@@ -138,8 +103,8 @@ def validate_snapshot(value):
         if len(freshness['lines'])>4 or any(len(line)>120 for line in freshness['lines']):raise RenderingUnavailable('qq_browser_data_limit')
     from . import account_view, news, overview, role_sheet, tips
     own_fields={'role':role_sheet,'roster':role_sheet,'overview':overview,'summary':overview,'news':news,'account':account_view,'tip':tips,**shaped}.get(value['kind'])
-    sheet_fields=own_fields.FIELDS if own_fields else frozenset(('syntax','text','lines','portrait_url')) if value['kind']=='help' else frozenset()
-    display_keys=sheet_fields|CALENDAR_SHEET|VERSION|ROLE|GACHA|DISPLAY_FIELDS|guide_fields|frozenset('games snapshots game_id display_name events payload fetched_at state complete stale detail snapshot archive ledger roles wuthering_waves nte endfield all 0 1 2 3 4 5 6 S A B unknown panels game provider capability notices sections items 轻波级 巨浪级 怒涛级 海啸级'.split())
+    sheet_fields=own_fields.FIELDS if own_fields else frozenset(('sections','title','syntax','text','lines','portrait_url')) if value['kind']=='help' else frozenset()
+    display_keys=sheet_fields|CALENDAR|VERSION|guide_fields|frozenset('games snapshots game_id display_name events payload fetched_at state complete stale wuthering_waves nte endfield'.split())
     def inspect(node, depth=0):
         nonlocal count
         count += 1
@@ -147,7 +112,7 @@ def validate_snapshot(value):
         if isinstance(node, dict):
             if len(node)>128: raise RenderingUnavailable('qq_browser_data_limit')
             for key, child in node.items():
-                if not isinstance(key,str) or key not in display_keys and not re.fullmatch(r'bucket_\d{1,4}',key) or len(key)>96 or any(word in key.lower() for word in ('token','password','cookie','credential','openid','account_id','user_id','authorization','uid')) and key!='guide':
+                if not isinstance(key,str) or key not in display_keys or len(key)>96 or any(word in key.lower() for word in ('token','password','cookie','credential','openid','account_id','user_id','authorization','uid')) and key!='guide':
                     raise RenderingUnavailable('qq_browser_private_field')
                 inspect(child,depth+1)
         elif isinstance(node,list):
@@ -164,10 +129,8 @@ def validate_snapshot(value):
 
 
 class BrowserRenderer(AImageRenderer,SummaryRenderer):
-    def __init__(self, *, dist_path='', executable_path='', enabled=True, template='pages', art_directory='', **kwargs):
+    def __init__(self, *, dist_path='', executable_path='', enabled=True, art_directory='', **kwargs):
         super().__init__(**kwargs)
-        if template not in ('pages','a'):raise ValueError('qq_template_invalid')
-        self.template=template
         self.enabled = enabled
         self.dist = Path(dist_path).resolve() if dist_path else Path(__file__).resolve().parents[3] / 'frontend' / 'dist'
         self.executable_path=executable_path
@@ -179,8 +142,6 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
         self._memo={}
         self._a_context=self._a_page=self._a_session=None
         self._a_build=None;self._a_images={};self._a_forbidden=[]
-        # The page a render needs, and the one that is loaded.
-        self._a_entry=self._a_loaded=None
         self._opening=None
         self._a_asset_misses=[]
         # Scenes already reduced for an event, by file name: every calendar repeats most of them.
@@ -284,8 +245,8 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
         return value
 
     def _build(self):
-        if not (self.dist/'render.html').is_file():raise RenderingUnavailable('qq_browser_build_unavailable')
-        files = [self.dist/'render.html',self.dist/'render-a.html',self.dist/'render-b.html', *sorted((self.dist/'assets').glob('*')),self.dist/'render-font.woff2',self.dist/'render-font.json']
+        if not (self.dist/SHEET_PAGE).is_file():raise RenderingUnavailable('qq_browser_build_unavailable')
+        files = [self.dist/SHEET_PAGE, *sorted((self.dist/'assets').glob('*')),self.dist/'render-font.woff2',self.dist/'render-font.json']
         def digest_files():
             digest=hashlib.sha256()
             for path in files:
@@ -353,10 +314,10 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
         from .render_snapshot import asset_requests
         snapshot=result.payload.get('render_snapshot')
         assets=[(url,mode,self.asset_cache.url_fingerprint(url,**mode_options(mode)))
-                for url,mode in asset_requests(snapshot,sheets=self.template=='a')] if self.asset_cache is not None else []
+                for url,mode in asset_requests(snapshot)] if self.asset_cache is not None else []
         # A scene that has been downloaded since must replace the stand-in of an earlier picture.
-        if self.template=='a' and snapshot is not None and self._entry(snapshot)==SHEET_PAGE:assets.append(self._kept_art())
-        return hashlib.sha256(json.dumps([base,self._build(),font_hash,assets,'shared-vue-v1',self.template]).encode()).hexdigest()
+        if snapshot is not None:assets.append(self._kept_art())
+        return hashlib.sha256(json.dumps([base,self._build(),font_hash,assets,'shared-vue-v1']).encode()).hexdigest()
 
     async def render_summary_async(self, scope, result, *, budget_seconds):
         deadline=time.monotonic()+min(10,budget_seconds)
@@ -370,105 +331,10 @@ class BrowserRenderer(AImageRenderer,SummaryRenderer):
         with self.lock:
             cached=self.cache.get(key)
             if cached and cached[1]>time.monotonic():
-                from .rendering import RENDER_TIMING
                 if (timing:=RENDER_TIMING.get()) is not None:timing['render_cache']='hit'
                 return cached[2]
             generation=self.generation
-        if self.template=='a':return await self._render_a(scope,result,snapshot,deadline,key,generation)
-        context=None
-        if time.monotonic()>=deadline:raise RenderingUnavailable('qq_image_time_limit')
-        try:
-            async with asyncio.timeout(max(.001,deadline-time.monotonic())):
-                await self._start()
-                context=await self._browser.new_context(viewport={'width':PAGE_WIDTH,'height':PAGE_MAX_HEIGHT},device_scale_factor=1,
-                    locale='zh-CN',timezone_id='Asia/Shanghai',reduced_motion='reduce',service_workers='block',accept_downloads=False)
-                from .render_snapshot import asset_requests
-                image_modes={}
-                priority={'icon':0,'portrait':1,'artwork':2}
-                for url,mode in asset_requests(snapshot,sheets=False):
-                    if priority[mode]>=priority.get(image_modes.get(url),-1):image_modes[url]=mode
-                forbidden=[]
-                async def route(request):
-                    url=request.request.url
-                    parts=urlsplit(url)
-                    if request.request.method!='GET' or request.request.resource_type in ('fetch','xhr','websocket'):
-                        forbidden.append('active_request')
-                        return await request.abort()
-                    if url==ORIGIN+'/render-font.ttf':
-                        font_path,font_type=self._font_resource()
-                        return await request.fulfill(path=str(font_path),content_type=font_type)
-                    if parts.scheme=='https' and parts.netloc=='render.invalid' and not parts.query and not parts.fragment:
-                        path=unquote(parts.path)
-                        if path=='/render.html' or path.startswith('/assets/'):
-                            target=(self.dist/path.lstrip('/')).resolve()
-                            if target.is_relative_to(self.dist.resolve()) and target.is_file() and target.suffix in ('.html','.js','.css','.woff2','.png','.svg'):
-                                return await request.fulfill(body=target.read_bytes(),content_type=mimetypes.guess_type(target.name)[0] or 'application/octet-stream',headers={'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src https:; connect-src 'none'; frame-src 'none'; base-uri 'none'"})
-                    # Only audited anonymous image URLs resolve to sanitized in-memory PNGs.
-                    safe=safe_public_url(url)
-                    if safe and self.asset_cache is not None and request.request.resource_type=='image':
-                        mode=image_modes.get(safe,'icon')
-                        png=self.asset_cache.get_url_png(safe,artwork=mode=='artwork',portrait=mode=='portrait')
-                        if png is not None:
-                            return await request.fulfill(body=png,content_type='image/png')
-                    if request.request.resource_type!='image':forbidden.append('external_or_unexpected_resource')
-                    await request.abort()
-                await context.route('**/*',route)
-                page=await context.new_page()
-                await page.goto(ORIGIN+'/render.html',wait_until='domcontentloaded')
-                fingerprint=hashlib.sha256(json.dumps(snapshot,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
-                job=uuid.uuid4().hex
-                await page.evaluate('(input) => window.mountRender(input)',dict(snapshot,job_id=job,input_fingerprint=fingerprint))
-                state=await page.evaluate('window.__RENDER_STATE__')
-                self.last_state=state
-                if forbidden or state.get('state')!='ready' or state.get('job_id')!=job or state.get('input_fingerprint')!=fingerprint:raise RenderingUnavailable('qq_browser_not_ready')
-                pages=state.get('pages',[])
-                if not isinstance(pages,list) or not 1<=len(pages)<=MAX_PAGES:raise RenderingUnavailable('qq_browser_page_limit')
-                content,displayed=state.get('content_blocks'),state.get('displayed_blocks')
-                if type(content) is not int or type(displayed) is not int or content<0 or content!=displayed:
-                    raise RenderingUnavailable('qq_browser_shared_content_incomplete')
-                # Validate every page: returning page one must not conceal invalid later content.
-                for geometry in pages:
-                    if (not isinstance(geometry,dict) or type(geometry.get('width')) is not int
-                        or type(geometry.get('height')) is not int or geometry['width']!=PAGE_WIDTH
-                        or not 0<geometry['height']<=PAGE_MAX_HEIGHT
-                        or geometry['width']*geometry['height']>self.max_pixels):
-                        raise RenderingUnavailable('qq_image_pixel_limit')
-                if snapshot['page']>len(pages):raise RenderingPageUnavailable(snapshot['page'],len(pages))
-                box=pages[snapshot['page']-1]
-                target=page.locator('.render-page').nth(snapshot['page']-1)
-                png=await target.screenshot(type='png',animations='disabled')
-                upload_target=min(UPLOAD_TARGET_BYTES,self.max_bytes)
-                if len(png)>upload_target:
-                    # Prefer smaller uploads even below the hard byte limit.
-                    # Every candidate retains the whole original browser surface;
-                    # missing the soft target never rejects an otherwise valid image.
-                    for quality in (90,85,80):
-                        optional=len(png)<=self.max_bytes
-                        remaining=deadline-time.monotonic()
-                        # Keep time to validate and return an already usable image.
-                        if optional and remaining<=.1:break
-                        try:
-                            candidate=await asyncio.wait_for(target.screenshot(type='jpeg',quality=quality,animations='disabled'),
-                                timeout=max(.001,remaining-(.1 if optional else 0)))
-                        except Exception:
-                            if not optional:raise
-                            break
-                        if len(candidate)<len(png):png=candidate
-                        if len(png)<=upload_target:break
-                with Image.open(BytesIO(png)) as image:
-                    if image.size!=(box['width'],box['height']) or image.height*image.width>self.max_pixels:raise RenderingUnavailable('qq_image_pixel_limit')
-                if len(png)>self.max_bytes:raise RenderingUnavailable('qq_image_size_limit')
-                png=RenderedImage(png,page=snapshot['page'],total_pages=len(pages))
-                with self.lock:
-                    # Any account change bumps the shared generation. The caller re-checks this
-                    # user's binding and grants after rendering, so the image is returned, not cached.
-                    if self.generation==generation and self.cache_entries:
-                        owner=(scope.user_id,frozenset([scope.account_id]+[s['account_id'] for s in result.payload.get('scopes',[])]))
-                        self.cache[key]=(owner,time.monotonic()+self.cache_ttl,png)
-                        while len(self.cache)>self.cache_entries:self.cache.popitem(last=False)
-                return png
-        finally:
-            if context is not None and not await self._bounded_close(context.close()):await self._recycle()
+        return await self._render_a(scope,result,snapshot,deadline,key,generation)
 
     def memory_report(self):
         """Whole MiB and hours only: the service cgroup, this process and its browser descendants."""

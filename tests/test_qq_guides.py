@@ -374,20 +374,16 @@ async def test_real_guide_freshness_renders_clean_images(case,tmp_path,roster):
                    '1311':check('1311','心','导电',[candidate(NEW_POST)],live('1311','心','导电',NEW_POST))})
     nte=FakeNte({560562:{'fetched_at':'2026-10-21T22:00:00+00:00','summary_changed':True,'stale':False,'error':False}},images=12)
     game,name={'wuwa_pending':('wuthering_waves','散华'),'wuwa_draft':('wuthering_waves','心'),'nte_changed':('nte','安魂曲'),'endfield_detail':('endfield','小刻')}[case]
-    renderer=BrowserRenderer(template='a',executable_path=executable,font_path=font,dist_path=os.environ.get('QQ_RENDER_TEST_DIST',''))
+    renderer=BrowserRenderer(executable_path=executable,font_path=font,dist_path=os.environ.get('QQ_RENDER_TEST_DIST',''))
     out=Path(os.environ.get('QQ_GUIDE_RENDER_OUT') or tmp_path);out.mkdir(parents=True,exist_ok=True)
     try:
-        page=1
-        while True:
-            _,snap=reply(game,name,NOW,page,sources=GuideSources(wuwa,nte))
-            value=QueryResult({'text':'合成检查','render_snapshot':snap,'snapshot_fingerprints':['a'*64]},NOW.isoformat(),'ok',True)
-            image=await renderer.render_summary_async(AccountScope('fixture','account','role'),value,budget_seconds=10)
-            state=renderer.last_state
-            assert state['state']=='ready' and not state['overflow'] and state['layout_issues']==0,state
-            assert Image.open(BytesIO(image)).size[0]<=1080
-            (out/f'guide-{case}-p{image.page}.png').write_bytes(bytes(image))
-            if image.page>=image.total_pages:break
-            page+=1
+        _,snap=reply(game,name,NOW,sources=GuideSources(wuwa,nte))
+        value=QueryResult({'text':'合成检查','render_snapshot':snap,'snapshot_fingerprints':['a'*64]},NOW.isoformat(),'ok',True)
+        image=await renderer.render_summary_async(AccountScope('fixture','account','role'),value,budget_seconds=10)
+        state=renderer.last_state
+        assert state['state']=='ready' and not state['overflow'] and state['layout_issues']==0,state
+        assert Image.open(BytesIO(image)).size[0]<=1080
+        (out/f'guide-{case}.png').write_bytes(bytes(image))
     finally:await renderer.aclose()
 
 

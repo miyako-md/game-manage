@@ -1,4 +1,4 @@
-"""Transfer optimization must preserve image pixels and SDK deadline boundaries."""
+"""SDK deadline boundaries of an upload, and what its log says."""
 from datetime import datetime,timedelta,timezone
 from io import BytesIO
 import logging
@@ -7,7 +7,6 @@ import httpx
 from PIL import Image,ImageDraw
 
 from game_assistant.qq.client import OfficialQqClient,load_sdk
-from game_assistant.qq.long_image_encoding import encode
 from game_assistant.qq.models import InboundMessage,QqIdentity
 
 
@@ -16,35 +15,6 @@ def sample(mode='RGB'):
     draw=ImageDraw.Draw(image)
     for y in range(20,980,28):draw.text((12,y),'Calendar 14 days / 153 medals',fill='black')
     stream=BytesIO();image.save(stream,'PNG',compress_level=0);return stream.getvalue()
-
-
-def test_transfer_png_preserves_full_size_and_every_pixel():
-    for mode in ['RGB','RGBA']:
-        raw=sample(mode);baseline,old=encode(raw,True)
-        optimized,metadata=encode(raw,True,optimize_transfer=True)
-        with Image.open(BytesIO(baseline)) as before,Image.open(BytesIO(optimized)) as after:
-            assert before.size==after.size==(180,1000)
-            assert before.convert('RGBA').tobytes()==after.convert('RGBA').tobytes()
-        assert len(optimized)<len(baseline)*.9
-        assert metadata['format']=='png' and metadata['lossless_repacked'] is True
-        assert metadata['saved_bytes']==len(baseline)-len(optimized)
-        assert encode(raw,True)==(baseline,old)
-
-
-def test_transfer_png_preserves_selected_palette_pixels():
-    image=Image.new('RGB',(300,1200),'white')
-    draw=ImageDraw.Draw(image)
-    for y in range(10,1180,23):draw.text((12,y),'Full medal collection / unchanged text',fill='black')
-    stream=BytesIO();image.save(stream,'PNG',compress_level=0);raw=stream.getvalue()
-    assert len(raw)>850*1024
-    baseline,old=encode(raw,True)
-    optimized,metadata=encode(raw,True,optimize_transfer=True)
-    with Image.open(BytesIO(baseline)) as before,Image.open(BytesIO(optimized)) as after:
-        assert before.mode==after.mode=='P'
-        assert before.size==after.size==(300,1200)
-        assert before.convert('RGBA').tobytes()==after.convert('RGBA').tobytes()
-    assert len(optimized)<=len(baseline)
-    assert metadata['palette']==old['palette']
 
 
 async def test_real_sdk_respects_upload_timeout_and_logs_only_safe_timings(caplog):
@@ -77,17 +47,3 @@ async def test_real_sdk_respects_upload_timeout_and_logs_only_safe_timings(caplo
         assert 'send_body_ms=' in text and 'wait_headers_ms=' in text and 'wire_bytes=' in text
         assert 'private-' not in text
     finally:await client.aclose()
-
-
-def test_renders_over_the_lossless_limit_take_a_palette_at_original_size():
-    from random import Random
-    from game_assistant.qq.long_image_encoding import LOSSLESS_BYTES
-    rng=Random(7);image=Image.new('RGB',(1080,250))
-    image.putdata([(rng.randrange(0,40),rng.randrange(0,40),rng.randrange(60,90)) for _ in range(1080*250)])
-    stream=BytesIO();image.save(stream,'PNG');raw=stream.getvalue()
-    assert LOSSLESS_BYTES<len(raw)<=850*1024
-    data,metadata=encode(raw,True)
-    assert metadata['palette']==256 and metadata['format']=='png'
-    with Image.open(BytesIO(data)) as out:assert out.size==(1080,250)
-    stream=BytesIO();Image.open(BytesIO(sample())).save(stream,'PNG');small=stream.getvalue()
-    assert len(small)<=LOSSLESS_BYTES and encode(small,True)[0]==small

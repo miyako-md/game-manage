@@ -237,13 +237,12 @@ def test_image_cap_keeps_unknown_and_short_lists_unchanged():
     content=context['render_snapshot']['display_data']
     assert len(content['crisis']['rows'])==2 and content['crisis']['figures'][1]['value']=='未知'
     assert not any('只列' in note or '没有列出' in note for note in content['notes'])
-    assert challenge_image_reports(challenge_reports(None))==(challenge_reports(None),[])
+    assert challenge_image_reports(challenge_reports(None))==challenge_reports(None)
     # Without a time for every record the upstream (newest-first) order decides.
     value={**shaped_challenges(*REALISTIC)['monument'],
            'records':[{'id':f'm{i}','start_at':None if i==1 else 'x','groups':[]} for i in range(5)]}
-    shown,notices=challenge_image_reports([build_challenge_report(value)])
+    shown=challenge_image_reports([build_challenge_report(value)])
     assert [r['id'] for r in shown[0]['records']]==['m0','m1','m2'] and shown[0]['summary']['listed_count']==5
-    assert notices==['挑战图片最多展示丰碑最近 3 条记录（共 5）；完整列表请到网站查看。']
 
 
 @pytest.mark.parametrize('shape,limit',[(REALISTIC,8000),(WORST,14000)],ids=['realistic','worst'])
@@ -255,7 +254,7 @@ async def test_real_challenge_image_stays_under_pixel_limit(shape,limit,tmp_path
     from game_assistant.qq.rendering import RenderQueue
     executable=os.environ.get('QQ_RENDER_TEST_EXECUTABLE');font=os.environ.get('QQ_RENDER_TEST_FONT')
     if not executable or not font:pytest.skip('Real challenge rendering requires QQ_RENDER_TEST_EXECUTABLE and QQ_RENDER_TEST_FONT')
-    renderer=BrowserRenderer(template='a',executable_path=executable,font_path=font,dist_path=os.environ.get('QQ_RENDER_TEST_DIST',''))
+    renderer=BrowserRenderer(executable_path=executable,font_path=font,dist_path=os.environ.get('QQ_RENDER_TEST_DIST',''))
     query,scope,grant=setup(values=shaped_challenges(*shape))
     try:
         await renderer._a_ready()  # cold Chromium start outside the 10 s reply budget

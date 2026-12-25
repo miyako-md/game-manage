@@ -1,4 +1,4 @@
-"""The redesigned QQ pictures (render-b.html): data, pictures, encoding, page switching and real drawing."""
+"""The page of the QQ pictures (render-b.html): data, pictures, encoding, opening and real drawing."""
 import asyncio
 from datetime import datetime, timedelta
 import importlib.util
@@ -79,7 +79,7 @@ async def test_bilibili_pictures_are_for_events_only():
         with pytest.raises(ValueError, match='qq_asset_invalid_url'):
             await assets._download(url, **options)
     snapshot = calendar({'own_images': [url]})
-    assert list(shared.asset_requests(snapshot)) == [(url, 'event')] and not list(shared.asset_requests(snapshot, sheets=False))
+    assert list(shared.asset_requests(snapshot)) == [(url, 'event')]
 
 
 async def test_bilibili_pictures_still_need_a_public_address(monkeypatch):
@@ -95,9 +95,6 @@ def test_calendar_asks_for_own_pictures_then_an_unshared_notice_picture():
     snapshot = calendar({'own_images': [CUT, '/api/art/scene-nte.webp'], 'image_urls': [notice]}, {'image_urls': [cover, notice]}, {'image_urls': [cover]},
                         {'image_urls': ['https://web.hycdn.cn/single.jpg']}, {'own_images': [OWN], 'end_at': (NOW - timedelta(minutes=1)).isoformat()})
     assert list(shared.asset_requests(snapshot)) == [(CUT, 'event'), ('https://web.hycdn.cn/single.jpg', 'event')]
-    # Without the redesigned page the calendar asks for what it always did.
-    assert {mode for _, mode in shared.asset_requests(snapshot, sheets=False)} == {'artwork'}
-    assert not {CUT, OWN} & {url for url, _ in shared.asset_requests(snapshot, sheets=False)}
 
 
 def test_own_pictures_and_kept_scenes_change_the_cache_key(tmp_path, monkeypatch):
@@ -219,28 +216,46 @@ async def test_the_page_gets_kept_pictures_from_disk_and_nothing_else(tmp_path, 
             answer['aborted'] = True
         await routes[-1](SimpleNamespace(request=SimpleNamespace(url=address, method='GET', resource_type=kind), fulfill=fulfill, abort=abort))
         return answer
-    renderer._a_entry = a_rendering.SHEET_PAGE
     await renderer._a_ready()
     assert (await ask('https://render.invalid/art/scene-nte.webp'))['body'] == path.read_bytes()
     small = await ask('https://render.invalid/art/event/scene-nte.webp')
     assert small['content_type'] == 'image/jpeg' and Image.open(BytesIO(small['body'])).size == (640, 360)
-    for address in ('/art/scene-endfield.webp', '/art/unknown.webp', '/art/..%2f..%2fsecret.webp', '/art/event/../scene-nte.webp', '/art/scene-nte.webp?x=1', '/render-a.html'):
+    for address in ('/art/scene-endfield.webp', '/art/unknown.webp', '/art/..%2f..%2fsecret.webp', '/art/event/../scene-nte.webp', '/art/scene-nte.webp?x=1', '/index.html'):
         assert await ask('https://render.invalid' + address) == {'aborted': True}, address
     assert await ask('https://render.invalid/art/scene-nte.webp', 'script') == {'aborted': True}
-    renderer._a_entry = a_rendering.FORMER_PAGE
+
+
+async def test_the_page_gets_only_prepared_pictures_and_its_own_files(tmp_path, monkeypatch):
+    renderer, routes = drawn_by(tmp_path, monkeypatch)
     await renderer._a_ready()
-    assert await ask('https://render.invalid/art/scene-nte.webp') == {'aborted': True}
+    renderer._a_images, renderer._a_forbidden, renderer._a_asset_misses = {OWN: b'prepared'}, [], []
+    async def ask(address, kind='image', method='GET'):
+        answer = {}
+        async def fulfill(**options):
+            answer.update(options)
+        async def abort():
+            answer['aborted'] = True
+        await routes[-1](SimpleNamespace(request=SimpleNamespace(url=address, method=method, resource_type=kind), fulfill=fulfill, abort=abort))
+        return answer
+    assert await ask(OWN) == {'body': b'prepared', 'content_type': 'image/png'}
+    page = await ask('https://render.invalid/render-b.html', 'document')
+    assert page['body'] == b'<!doctype html>' and "connect-src 'none'" in page['headers']['Content-Security-Policy']
+    assert not renderer._a_forbidden and not renderer._a_asset_misses
+    # A picture that was not prepared is only missing; anything else spoils the render.
+    assert await ask(CUT) == {'aborted': True} and len(renderer._a_asset_misses) == 1 and not renderer._a_forbidden
+    for address, kind, method in ((OWN, 'fetch', 'GET'), (OWN, 'image', 'POST'), ('https://evil.invalid/a.js', 'script', 'GET'), ('https://render.invalid/index.html', 'document', 'GET'), (OWN, 'script', 'GET')):
+        renderer._a_forbidden.clear()
+        assert await ask(address, kind, method) == {'aborted': True} and renderer._a_forbidden, (address, kind)
 
 
-# --- the two pages
+# --- the page
 
 def drawn_by(tmp_path, monkeypatch):
     """A renderer on a stand-in browser; the returned list receives the request handler of every context."""
     dist = tmp_path / 'dist'
     dist.mkdir(exist_ok=True)
-    for name in ('render.html', *a_rendering.SHEET_ELEMENT):
-        (dist / name).write_text('<!doctype html>', encoding='utf-8')
-    renderer, routes = BrowserRenderer(template='a', dist_path=str(dist)), []
+    (dist / a_rendering.SHEET_PAGE).write_text('<!doctype html>', encoding='utf-8')
+    renderer, routes = BrowserRenderer(dist_path=str(dist)), []
     renderer.opened, renderer.open_pages, renderer._a_asset_misses = [], set(), []
 
     class Page:
@@ -271,15 +286,15 @@ def drawn_by(tmp_path, monkeypatch):
     return renderer, routes
 
 
-async def test_one_page_is_open_at_a_time_and_a_switch_loads_the_other(tmp_path, monkeypatch):
+async def test_one_page_is_open_at_a_time_and_a_new_build_opens_it_again(tmp_path, monkeypatch):
     renderer, _ = drawn_by(tmp_path, monkeypatch)
-    assert await renderer.prewarm() is True
+    assert await renderer.prewarm() is True and not renderer.needs_opening()
+    await renderer._a_ready()
     assert renderer.opened == ['render-b.html']
-    for entry in (a_rendering.SHEET_PAGE, a_rendering.FORMER_PAGE, a_rendering.FORMER_PAGE, a_rendering.SHEET_PAGE):
-        renderer._a_entry = entry
-        await renderer._a_ready()
-        assert len(renderer.open_pages) == 1 and renderer._a_loaded == entry
-    assert renderer.opened == ['render-b.html', 'render-a.html', 'render-b.html']
+    (tmp_path / 'dist' / a_rendering.SHEET_PAGE).write_text('<!doctype html><title>new</title>', encoding='utf-8')
+    assert renderer.needs_opening()
+    await renderer._a_ready()
+    assert renderer.opened == ['render-b.html'] * 2 and len(renderer.open_pages) == 1
 
 
 async def test_a_reply_that_runs_out_of_time_leaves_the_opening_to_the_next_one(tmp_path, monkeypatch):
@@ -296,9 +311,8 @@ async def test_a_reply_that_runs_out_of_time_leaves_the_opening_to_the_next_one(
             await renderer._render_a(SCOPE, row({}), calendar(), time.monotonic() + .05, 'key', 0)
         assert not renderer._opening.done() and renderer.enabled
     released.set()
-    renderer._a_entry = a_rendering.SHEET_PAGE
     await renderer._a_ready()
-    assert starts == [1] and renderer.opened == ['render-b.html'] and renderer._a_is_open(a_rendering.SHEET_PAGE)
+    assert starts == [1] and renderer.opened == ['render-b.html'] and renderer._a_is_open()
 
 
 async def test_a_failed_opening_is_tried_again_and_a_clean_up_ends_one_that_hangs(tmp_path, monkeypatch):
@@ -311,9 +325,9 @@ async def test_a_failed_opening_is_tried_again_and_a_clean_up_ends_one_that_hang
         await renderer._a_ready()
     monkeypatch.setattr(renderer, '_start', start)
     await renderer._a_ready()
-    assert renderer._a_is_open(a_rendering.FORMER_PAGE)
+    assert renderer._a_is_open()
     monkeypatch.setattr(renderer, '_start', asyncio.Event().wait)
-    renderer._a_entry, renderer.opening_seconds, renderer._browser = a_rendering.SHEET_PAGE, .05, None
+    renderer._a_page.closed, renderer.opening_seconds, renderer._browser = True, .05, None
     with pytest.raises(TimeoutError):
         await asyncio.wait_for(renderer._a_ready(), .05)
     await renderer._recycle()
@@ -326,9 +340,9 @@ async def test_the_page_opens_while_the_pictures_are_fetched_and_the_wait_is_sho
     events, budgets = [], []
     class Renderer:
         open = False
-        def needs_opening(self, snapshot):
+        def needs_opening(self):
             return not self.open
-        async def open_for(self, snapshot):
+        async def open_ahead(self):
             events.append('opening')
             await asyncio.sleep(.02)
             self.open = True
@@ -348,23 +362,20 @@ async def test_the_page_opens_while_the_pictures_are_fetched_and_the_wait_is_sho
     try:
         for _ in range(2):
             assert 'image' in await service.query_reply(samples.IDENTITY, 'calendar', 'nte', image_requested=True, budget_seconds=10)
-        # The former page keeps the order it had.
-        queue.renderer.open = False
-        await service.query_reply(samples.IDENTITY, 'events', 'nte', image_requested=True, budget_seconds=10)
     finally:
         await queue.aclose()
-    assert events[:6] == ['opening', 'pictures', 'open', 'render', 'pictures', 'render'] and 'opening' not in events[6:]
+    assert events == ['opening', 'pictures', 'open', 'render', 'pictures', 'render']
     assert budgets[0] == query_routes.COLD_PREFETCH_SECONDS and budgets[1] > 4
 
 
 async def test_opening_ahead_never_disturbs_a_queue_in_use():
     from game_assistant.qq.rendering import RenderQueue
-    queue = RenderQueue(SimpleNamespace(needs_opening=lambda snapshot: True, open_for=None))
+    queue = RenderQueue(SimpleNamespace(needs_opening=lambda: True, open_ahead=None))
     queue.pending = 1
-    assert queue.open_page({}) is False
+    assert queue.open_page() is False
     queue.pending = 0
     async with queue.lock:
-        assert queue.open_page({}) is False
+        assert queue.open_page() is False
 
 
 async def test_a_scene_is_reduced_once(tmp_path, monkeypatch):
@@ -380,30 +391,22 @@ async def test_a_scene_is_reduced_once(tmp_path, monkeypatch):
     assert made == [1] and len(renderer._event_art) == 1
 
 
-def test_only_the_listed_kinds_use_the_new_page(monkeypatch):
-    assert BrowserRenderer._entry(calendar()) == a_rendering.SHEET_PAGE
-    assert BrowserRenderer._entry(shared.filtered_events_snapshot({'nte': row([])}, 'events', NOW)) == a_rendering.FORMER_PAGE
-    monkeypatch.setattr(shared, 'SHEET_KINDS', frozenset())
-    assert BrowserRenderer._entry(calendar()) == a_rendering.FORMER_PAGE
-    assert list(shared.asset_requests(calendar({'image_urls': [OWN]}))) == [(OWN, 'artwork')]
-
-
-def test_releases_must_carry_both_pages():
+def test_releases_must_carry_the_page():
     text = (ROOT / 'scripts/cloud/package_release.py').read_text(encoding='utf-8')
-    assert "RENDER_PAGES = ('render.html', 'render-a.html', 'render-b.html')" in text
+    assert "RENDER_PAGE = 'render-b.html'" in text and "(RENDER_PAGE, 'index.html', 'next.html')" in text
 
 
-def test_the_updater_does_not_carry_the_new_pages_files_over():
+def test_the_updater_does_not_carry_the_files_of_the_page_over():
     # Its fonts are over 300 files. With them the files kept from the previous release pass the
     # updater's limit of 512, and every later update stops with retained_public_assets_limit.
     # Only the service opens this page, always from its own release, so nothing needs the old files.
-    from game_assistant.system_update_worker import RENDER_ENTRYPOINTS
-    assert 'render-b.html' not in RENDER_ENTRYPOINTS
+    from game_assistant.system_update_worker import SITE_ENTRYPOINTS
+    assert 'render-b.html' not in SITE_ENTRYPOINTS
 
 
 @pytest.mark.parametrize('state,passes', [({'min_font': 26}, True), ({'min_font': 25.9}, False), ({'min_font': None}, False), ({}, False),
                                           ({'min_font': 26, 'overflow': ['x']}, False), ({'min_font': 26, 'layout_issues': 1}, False), ({'min_font': 26, 'bad_names': 1}, False)])
-async def test_the_new_page_is_checked_like_the_former_one_and_for_small_text(tmp_path, monkeypatch, state, passes):
+async def test_the_page_is_checked_for_layout_names_and_small_text(tmp_path, monkeypatch, state, passes):
     renderer, _ = drawn_by(tmp_path, monkeypatch)
     asked = {}
     class Page:
@@ -428,7 +431,7 @@ async def test_the_new_page_is_checked_like_the_former_one_and_for_small_text(tm
 
 # --- encoding
 
-def test_new_pictures_use_smaller_jpeg_and_former_ones_keep_their_encoder(monkeypatch):
+def test_pictures_are_encoded_as_small_jpeg_or_lossless():
     raw = picture((1080, 900), noise=True)
     assert len(raw) > long_image_encoding.LOSSLESS_BYTES
     data, how = long_image_encoding.encode_sheet(raw)
@@ -447,8 +450,6 @@ def test_new_pictures_use_smaller_jpeg_and_former_ones_keep_their_encoder(monkey
     small = BytesIO()
     Image.new('RGB', (1080, 900), 'navy').save(small, 'PNG')
     assert long_image_encoding.encode_sheet(small.getvalue())[0] == small.getvalue()
-    # The former path still starts with a palette, then JPEG 4:4:4.
-    assert long_image_encoding.encode(raw, True)[1]['format'] == 'png' and long_image_encoding.encode(raw, False)[1]['method'].startswith('JPEG 4:4:4')
 
 
 # --- real drawing
@@ -488,7 +489,7 @@ async def test_real_samples_of_every_kind_are_drawn(tmp_path):
 
 async def test_real_page_reports_missing_pictures_and_loads_every_weight(tmp_path):
     options = browser()
-    renderer = BrowserRenderer(template='a', executable_path=options['browser'], font_path=options['font'], dist_path=options['dist'], asset_cache=assets.PublicAssetCache())
+    renderer = BrowserRenderer(executable_path=options['browser'], font_path=options['font'], dist_path=options['dist'], asset_cache=assets.PublicAssetCache())
     events = [{'name': '缺图活动', 'category': '限时活动', 'own_images': [OWN], 'end_at': (NOW + timedelta(days=3)).isoformat()},
               {'name': '名' * 200, 'category': '限时活动', 'end_at': (NOW + timedelta(days=3)).isoformat()}]
     try:
@@ -500,10 +501,10 @@ async def test_real_page_reports_missing_pictures_and_loads_every_weight(tmp_pat
         assert renderer.last_state['missing_assets'] == ['scene-nte', '缺图活动'] and not renderer.last_state['asset_miss_hashes']
         assert {'Noto Sans SC 400', 'Noto Sans SC 700', 'Noto Sans SC 900', 'Sheet Numbers 600'} <= set(renderer.last_state['fonts'])
         assert 'Sheet Fallback' not in ' '.join(renderer.last_state['fonts'])
-        # An event list is still drawn on the former page, and the next calendar on the new one.
-        for snapshot, page in ((shared.filtered_events_snapshot({'nte': row(events[:1])}, 'events', NOW), 'render-a.html'), (calendar(events[0]), 'render-b.html')):
-            await renderer.render_summary_async(SCOPE, row({'text': 'x', 'render_snapshot': snapshot}), budget_seconds=10)
-            assert renderer._a_loaded == page and len(renderer._browser.contexts) == 1 and renderer._a_page.url.endswith(page)
+        # The next picture is drawn on the same page.
+        page = renderer._a_page
+        await renderer.render_summary_async(SCOPE, row({'text': 'x', 'render_snapshot': calendar(events[0])}), budget_seconds=10)
+        assert renderer._a_page is page and len(renderer._browser.contexts) == 1 and page.url.endswith('/render-b.html')
     finally:
         await renderer.aclose()
 
@@ -532,7 +533,7 @@ async def test_real_pictures_never_change_the_height(tmp_path):
             for index in range(1, 11):
                 keep(web_art.WebArt(folder), f'scene-nte-city-{index}', scenes)
             keep(web_art.WebArt(folder), 'scene-nte', scenes)
-        renderer = BrowserRenderer(template='a', executable_path=options['browser'], font_path=options['font'], dist_path=options['dist'], asset_cache=cache, art_directory=folder)
+        renderer = BrowserRenderer(executable_path=options['browser'], font_path=options['font'], dist_path=options['dist'], asset_cache=cache, art_directory=folder)
         try:
             image = await renderer.render_summary_async(SCOPE, row({'text': 'x', 'render_snapshot': snapshot}), budget_seconds=10)
             heights[case] = Image.open(BytesIO(image)).height
@@ -543,7 +544,7 @@ async def test_real_pictures_never_change_the_height(tmp_path):
 
 async def test_real_reply_after_ones_that_ran_out_of_time_is_drawn(tmp_path):
     options = browser()
-    renderer = BrowserRenderer(template='a', executable_path=options['browser'], font_path=options['font'], dist_path=options['dist'])
+    renderer = BrowserRenderer(executable_path=options['browser'], font_path=options['font'], dist_path=options['dist'])
     value = row({'text': 'x', 'render_snapshot': calendar({'end_at': (NOW + timedelta(days=3)).isoformat()})})
     try:
         # Too short to start a browser on any machine: this used to switch images off.
