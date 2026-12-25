@@ -7,7 +7,7 @@
 | 部分 | 状态 |
 | --- | --- |
 | 云端网页 | 已上线，首页 `/` 是新界面，原界面在 `/classic.html`。真实账号还没确认 |
-| QQ 出图 | 样图已定稿，[实施计划](superpowers/plans/2026-12-24-qq-image-redesign.md)已通过，六步里前两步已上线，正在观察内存和耗时 |
+| QQ 出图 | 前五步已上线，真实 QQ 收图正常。第 6 步（删除旧出图代码）的代码已写好，待审核 |
 | 版本 | 主分支和线上都是 `3e5fdbf`（2026-12-24 核对） |
 
 **下一步**：按实施计划逐类换版式 → 合并和发布分别请用户同意 → 清理旧版网页 → 之后再重做三款游戏的角色练度评分。
@@ -77,7 +77,7 @@
 | 登录、授权、角色隔离 | [auth](../src/game_assistant/auth/) · [accounts](../src/game_assistant/accounts/) · [身份服务](../src/game_assistant/identity/) | [社区登录](community-login.md) · [云端 B 站授权](cloud-bilibili-authorization.md) |
 | 定时采集、缓存 | [scheduler.py](../src/game_assistant/scheduler.py) · [游戏适配器](../src/game_assistant/adapters/) · [snapshots.py](../src/game_assistant/snapshots.py) | 区分公共快照与私人快照。私人读取检查用户、账号、角色和授权版本 |
 | 公告、日历 | [分类](../src/game_assistant/sources/bilibili.py) → [解析](../src/game_assistant/sources/public_content.py) → [合并](../src/game_assistant/sources/public_snapshot.py) → [时间轴](../frontend/src/calendar.js) | [筛选和排查](bilibili-source.md) · [资讯正文](article-news.md) · [版本边界](../src/game_assistant/version_calendar.py) |
-| QQ 查询、渲染、推送 | [消息路由](../src/game_assistant/qq/message_routes.py) · [Vue 图片](../frontend/src/qq-image/) · [通知生成](../src/game_assistant/bot_notices.py) | [重做的设计决定](qq-image-redesign.md) · [OneBot 与指令](cloud-qq-interaction.md) · [图片运行环境](qq-browser-rendering.md) · [公开素材](qq-public-assets.md) |
+| QQ 查询、渲染、推送 | [消息路由](../src/game_assistant/qq/message_routes.py) · [Vue 图片](../frontend/src/qq-sheet/) · [通知生成](../src/game_assistant/bot_notices.py) | [重做的设计决定](qq-image-redesign.md) · [OneBot 与指令](cloud-qq-interaction.md) · [图片运行环境](qq-browser-rendering.md) · [公开素材](qq-public-assets.md) |
 | 更新与备份 | [检查和排队](../src/game_assistant/system_update.py) · [更新助手](../src/game_assistant/system_update_worker.py) · [备份和恢复](../scripts/cloud/) | [发布和回退](cloud-operations.md#发布和回退) · [异机备份](cloud-local-backup.md) |
 
 ## 按游戏查资料

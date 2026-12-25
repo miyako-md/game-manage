@@ -182,8 +182,7 @@ def test_reviewed_crop_leads_nte_calendar_artwork_only(art):
     nte = shared.calendar_snapshot({'nte': shared.events_with_artwork(row, empty, 'nte')}, NOW)
     payload = nte['display_data']['snapshots']['nte']['events']['payload']
     assert payload[0]['image_urls'] == [crop, shared_art] and payload[1]['image_urls'] == [shared_art]
-    # The former layout asks for both at artwork size; the redesigned one leaves out the cover two events share.
-    assert (crop, 'artwork') in set(shared.asset_requests(nte, sheets=False))
+    # The cover two events share is left out.
     assert list(shared.asset_requests(nte)) == [(crop, 'event')]
     other = shared.events_with_artwork(row, empty, 'wuthering_waves')
     assert other.payload[0]['image_urls'] == [shared_art]

@@ -145,8 +145,7 @@ def test_qq_image_projection_keeps_the_public_results_own_freshness():
         context = {}
         QqQueryService(None, None, public, clock=lambda: now).query(
             QqIdentity('app', 'group', 'g', 's'), command, 'wuthering_waves', image_context=context)
-        data = context['render_snapshot']['display_data']
-        return data['snapshots']['wuthering_waves']['events'] if command == 'calendar' else data['panels'][0]['snapshot']
+        return context['render_snapshot']['display_data']['snapshots']['wuthering_waves']['events']
     q, store = query(status='error', message='B站不可达', failures=1)
     save(store, 'wuthering_waves', 'events', [{'name': '最新社区活动'}], now.isoformat())
     store.record_poll('wuthering_waves', 'events', FetchResult(ok=True))

@@ -1,4 +1,4 @@
-"""All basic QQ images use safe offline website component snapshots."""
+"""Basic commands: safe pictures from cached data, and their real drawing."""
 import json
 import base64
 from io import BytesIO
@@ -10,54 +10,9 @@ import pytest
 
 from game_assistant.accounts.models import QueryResult
 from game_assistant.qq import render_snapshot as shared
-from game_assistant.qq.browser_rendering import validate_snapshot
-from game_assistant.qq.rendering import RenderingUnavailable
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service
 
 NOW=datetime.fromisoformat('2026-10-15T12:00:00+08:00')
-
-
-def test_capability_projection_is_explicit_and_preserves_zero_unknown_and_safe_assets():
-    row=QueryResult({'schema_version':1,'nickname':'合成昵称','level':0,'role_id':'PRIVATE-UID',
-        'token':'PRIVATE-TOKEN','path':'C:/PRIVATE/file','extra':{'profile':{'world_level':None,'active_days':0},'role_id':'PRIVATE-UID'}},NOW.isoformat(),'ok',False)
-    panel=shared.game_panel('wuthering_waves','kuro','account',row)
-    assert panel['snapshot']['payload']=={'schema_version':1,'nickname':'合成昵称','level':0,'extra':{'profile':{'world_level':None,'active_days':0}}}
-    snapshot=shared.game_snapshot([panel],NOW,title='概览',command='鸣潮 总览')
-    assert snapshot['kind']=='game_snapshot' and snapshot['theme']=='light'
-    assert 'PRIVATE' not in json.dumps(snapshot)
-    poisoned=json.loads(json.dumps(snapshot));poisoned['display_data']['panels'][0]['snapshot']['payload']['weapon']={'name':'wrong capability'}
-    with pytest.raises(RenderingUnavailable):validate_snapshot(poisoned)
-
-
-def test_notice_is_only_sanitized_user_strings_without_technical_metadata():
-    from game_assistant.qq import presentation as view
-    card=view.document('status','all','绑定状态',sections=[{'title':'帮助','fields':[view.field('步骤','登录网页'),view.field('完整性','未知')]}],notices=['缓存状态：error','缓存快照','请重新授权'])
-    snapshot=shared.notice_snapshot(card,NOW)
-    assert snapshot['kind']=='notice'
-    data=snapshot['display_data']
-    assert data['sections']==[{'title':'帮助','items':['步骤：登录网页']}]
-    assert data['notices']==['请重新授权']
-    assert '未知' not in json.dumps(data)
-    data['sections'][0]['items'].append({'token':'private'})
-    with pytest.raises(RenderingUnavailable):validate_snapshot(snapshot)
-
-
-def test_rich_business_fields_survive_projection_while_dynamic_source_keys_and_paths_do_not():
-    row=QueryResult({'hologram':{'data':{'challenge_info':{'raw_source_key':[{'boss_name':'首领','difficulty':0,'boss_level':None,'token':'PRIVATE'}]}}}},None,'ok',False)
-    panel=shared.game_panel('wuthering_waves','kuro','combat',row)
-    assert panel['snapshot']['payload']['hologram']['data']['challenge_info']=={'bucket_0':[{'boss_name':'首领','difficulty':0,'boss_level':None}]}
-    shared.game_snapshot([panel],NOW)
-    row=QueryResult({'schema_version':1,'total':2,'pools':[{'key':'pool','label':'角色池','six_star':1,'five_star':0,'history':[{'name':'陈千语','pulls':None,'status':'lower_bound','pool_name':'角色池'}]}]},None,'ok',False)
-    panel=shared.game_panel('endfield','hypergryph','gacha',row)
-    assert panel['snapshot']['payload']['pools'][0]['history'][0]['pulls'] is None
-    assert panel['snapshot']['payload']['pools'][0]['five_star']==0
-    shared.game_snapshot([panel],NOW)
-    data=shared.panel_payload('nte','tajiduo','account',{'nickname':'C:/private/user/file','token':'secret'})
-    assert 'private' not in data['nickname'] and 'secret' not in str(data)
-    # Panels that only served retired commands are no longer projectable.
-    for game,cap in (('nte','news'),('wuthering_waves','activities'),('endfield','stamina'),('endfield','training'),('endfield','regions'),('endfield','progress')):
-        with pytest.raises(RenderingUnavailable,match='unsupported_panel'):shared.panel_payload(game,'public' if cap=='news' else 'skland',cap,{})
-    with pytest.raises(RenderingUnavailable,match='data_limit'):shared.panel_payload('nte','tajiduo','account',{'nickname':'长'*8001})
 
 
 def test_original_article_links_stay_exact_without_allowing_private_urls():
@@ -75,15 +30,14 @@ def test_original_article_links_stay_exact_without_allowing_private_urls():
  ('endfield','hypergryph','gacha',{'schema_version':1,'total':3,'complete':False,'pools':[{'key':'E_CharacterGachaPoolType_Standard','label':'基础寻访','total':3,'six_star':0}]}),
  ('wuthering_waves','kuro','roles',[{'role_id':1304,'name':'今汐','level':0}]),
 ])
-def test_cached_data_commands_emit_component_panel_without_detail_fetch(game,provider,cap,payload):
+def test_cached_data_commands_have_a_picture_without_detail_fetch(game,provider,cap,payload):
     query=CachedQuery();query.add(game,provider,'private-account',{cap:payload})
     context={};api=service(query)
     reply=api.query(IDENTITY,cap,game,image_context=context)
     value=context['render_snapshot']
-    assert context['shared_required'] is True
     if cap=='roles':assert value['kind']=='roster' and value['display_data']['entries']
     elif cap=='gacha':assert value['kind']=='pulls' and [pool['name'] for pool in value['display_data']['pools']]==['基础寻访']
-    # Unknown stays unknown and 0 stays 0 on the redesigned pages too.
+    # Unknown stays unknown and 0 stays 0.
     elif cap=='progress':assert value['kind']=='achievements' and value['display_data']['hero']['value']=='0'
     else:assert value['kind']=='lands' and [(row['name'],row['word'],row['now']) for row in value['display_data']['small']]==[('区域','未知',None)] and '未知' in reply['text']
     assert 'private-account' not in json.dumps(value)
@@ -113,28 +67,14 @@ def test_shared_full_roster_does_not_inherit_legacy_document_clipping_notices():
 def test_structural_responses_have_their_own_pictures(command):
     query=CachedQuery();query.add('nte','tajiduo','private-account',{'stamina':{'current':0}})
     context={};service(query).query(IDENTITY,command,'nte' if command=='refresh' else None,image_context=context)
-    assert context['shared_required'] is True
     assert context['render_snapshot']['kind']=={'status':'account','refresh':'tip'}[command]
     assert '覆盖待核验' not in json.dumps(context['render_snapshot'],ensure_ascii=False)
 
 
-def test_current_and_recent_event_panels_filter_original_events_without_invented_times():
-    from game_assistant.qq.query_routes import QqQueryService
-    rows=[{'name':'进行中','start_at':'2026-10-14T00:00:00+08:00','end_at':'2026-10-16T00:00:00+08:00'},
-        {'name':'未来','start_at':'2026-10-17T00:00:00+08:00','end_at':'2026-10-30T00:00:00+08:00'},
-        {'name':'已结束','start_at':'2026-10-01T00:00:00+08:00','end_at':'2026-10-02T00:00:00+08:00'},
-        {'name':'预计','start_date':'2026-10-18','start_precision':'relative','start_estimated':True}]
-    api=QqQueryService(None,None,SimpleNamespace(read=lambda *args:QueryResult(rows,NOW.isoformat(),'ok',False)),clock=lambda:NOW)
-    for command,names in [('events',['进行中','预计']),('recent_events',['进行中','未来','预计'])]:
-        context={};api.query(IDENTITY,command,'nte',image_context=context)
-        value=context['render_snapshot'];events=value['display_data']['panels'][0]['snapshot']['payload']
-        assert [row['name'] for row in events]==names
-        assert 'start_at' not in events[-1] and events[-1]['start_estimated'] is True
-
-
 @pytest.mark.parametrize('command',['events','recent_events'])
-def test_filtered_events_match_existing_timezone_phase_unknown_invalid_and_inclusive_window_semantics(command):
+def test_the_former_event_words_are_drawn_as_the_calendar_and_keep_their_text(command):
     from game_assistant.qq.event_views import event_document
+    from game_assistant.qq.query_routes import QqQueryService
     raw=[{'name':'分期活动','phases':[
         {'start_at':'2026-10-15T03:00:00Z','end_at':'2026-10-15T05:00:00Z'},
         {'start_at':'2026-10-16T00:00:00+08:00','end_at':'2026-10-18T00:00:00+08:00'}]},
@@ -149,31 +89,20 @@ def test_filtered_events_match_existing_timezone_phase_unknown_invalid_and_inclu
     row=QueryResult(raw,NOW.isoformat(),'ok',False)
     original=event_document(command,{'nte':row},now=NOW)
     expected={item['title'] for section in original['sections'] if section['title']!='公共快照状态' for item in section.get('rows',[])}
-    value=shared.filtered_events_snapshot({'nte':row},command,NOW)
-    events=value['display_data']['panels'][0]['snapshot']['payload']
-    assert {item['name'] for item in events}==expected
+    api=QqQueryService(None,None,SimpleNamespace(read=lambda game,cap:row if cap=='events' else QueryResult([],None,'ok',True)),clock=lambda:NOW)
+    pictures=[];texts=[]
+    for word in (command,'calendar'):
+        context={};texts.append(api.query(IDENTITY,word,'nte',image_context=context)['text'])
+        pictures.append({**context['render_snapshot'],'next_command':''})
+    assert pictures[0]==pictures[1] and pictures[0]['kind']=='calendar'
+    assert texts[0]==api.query(IDENTITY,command,'nte')['text']!=texts[1]
+    assert all(title in texts[0] for title in expected)
     assert '分期活动 · 阶段 1' in expected
     if command=='recent_events':
         assert '分期活动 · 阶段 2' in expected and '窗口右边界' in expected and '窗口外' not in expected
         # Day precision now has a place in the window; only vague times stay pending.
         assert '仅日期' in expected and '刚结束' in expected and '异常区间' not in expected
     assert json.dumps(raw,ensure_ascii=False).count('display_title')==0
-
-
-def test_typed_assets_only_prefetch_actually_visible_urls_and_deduplicate_safely():
-    icon='https://webstatic.tajiduo.com/role.png'
-    hidden='https://webstatic.tajiduo.com/hidden.png'
-    panels=[shared.game_panel('nte','tajiduo','roles',QueryResult({'schema_version':1,'entries':[{'name':'角色','icon_url':icon,'weapon':{'icon_url':hidden}}]},None,'ok',False)),
-        shared.game_panel('endfield','skland','account',QueryResult({'operators':[{'name':'隐藏','avatar_url':hidden}]},None,'ok',False))]
-    assert list(shared.asset_urls(shared.game_snapshot(panels,NOW)))==[icon]
-
-
-async def test_shared_required_missing_snapshot_is_refused():
-    from game_assistant.accounts.models import AccountScope
-    from game_assistant.qq.browser_rendering import BrowserRenderer
-    renderer=BrowserRenderer()
-    with pytest.raises(RenderingUnavailable,match='shared_content_unavailable'):
-        await renderer.render_summary_async(AccountScope('u','a','r'),QueryResult({'shared_required':True},None,'ok',False),budget_seconds=1)
 
 
 async def test_new_component_images_still_recheck_authorization_after_render():
@@ -189,7 +118,7 @@ async def test_new_component_images_still_recheck_authorization_after_render():
 
 
 @pytest.mark.parametrize('case',['wuwa_roster','endfield_selected'])
-async def test_real_character_command_shows_everything_known_on_the_redesigned_page(case,monkeypatch):
+async def test_real_character_command_shows_everything_known_on_its_page(case,monkeypatch):
     from PIL import Image
     from playwright.async_api import Page
     from game_assistant.qq.browser_rendering import BrowserRenderer
@@ -213,7 +142,7 @@ async def test_real_character_command_shows_everything_known_on_the_redesigned_p
             {'id':'2','name':'未选干员'}]}})
         command,game,role='roles','endfield','陈千语'
         expected=('陈千语','缓存长剑','合成护甲','合成技能末尾','词条末尾')
-    renderer=BrowserRenderer(template='a',executable_path=executable,font_path=font)
+    renderer=BrowserRenderer(executable_path=executable,font_path=font)
     api=service(query,queue=RenderQueue(renderer))
     try:
         reply=await api.query_reply(IDENTITY,command,game,role_name=role,image_requested=True,budget_seconds=10)
@@ -241,7 +170,7 @@ async def test_real_basic_command_through_projection_queue_and_browser(case,tmp_
         if expression=='window.__LONG_RENDER_STATE__':texts.append('\n'.join(await page.locator('.qq-sheet').all_inner_texts()))
         return value
     monkeypatch.setattr(Page,'evaluate',evaluate)
-    renderer=BrowserRenderer(template='a',executable_path=executable,font_path=font)
+    renderer=BrowserRenderer(executable_path=executable,font_path=font)
     query=CachedQuery()
     # Every command has its own page now: an empty list answers with the picture that says so, not with 0 houses.
     query.add('nte','tajiduo','PRIVATE-ACCOUNT',{'realestate':{'schema_version':1,'entries':[]}})

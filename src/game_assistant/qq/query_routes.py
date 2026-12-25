@@ -148,20 +148,12 @@ class QqQueryService:
         card=view.long_document(card,1 if context is not None else page,asset_cache=self.asset_cache)
         if context is not None:
             context['card']=card
-            if context.get('render_snapshot') is None:
-                if isinstance(presentation_card,tips.Tip) and 'tip' in shared_view.SHEET_KINDS:
-                    context['render_snapshot']=shared_view.tip_snapshot(presentation_card,self.clock(),page,command=context['next_command'])
-                elif context.get('panels'):
-                    context['render_snapshot']=shared_view.game_snapshot(context['panels'],self.clock(),page,title=presentation_card['title'],
-                        command=context['next_command'],notices=context.get('panel_notices',[])+context.get('shared_notices',presentation_card.get('notices',[])))
-                else:context['render_snapshot']=shared_view.notice_snapshot(presentation_card,self.clock(),page,command=context['next_command'])
-            if context['render_snapshot']['kind'] not in ('wuwa_role','nte_role','role','pulls','plan','trial'):
-                context['render_snapshot']['next_command']=context['next_command']
+            snapshot=context.get('render_snapshot')
+            if snapshot is None and isinstance(presentation_card,tips.Tip):
+                context['render_snapshot']=shared_view.tip_snapshot(presentation_card,self.clock(),page,command=context['next_command'])
+            elif snapshot is not None and snapshot['kind'] not in ('role','pulls','plan','trial'):
+                snapshot['next_command']=context['next_command']
         return {'text':card_to_text(card)}
-
-    def _panel(self,context,row,cap,snapshot,*,resolved=None):
-        if context is None or cap not in shared_view.PANEL_CAPS.get(row['game'],{}):return
-        context['panels'].append(shared_view.game_panel(row['game'],row['provider'],cap,snapshot,resolved=resolved))
 
     def _with_owned_team_roles(self,identity,snapshot,context,cache):
         """Bound users get their NTE roster names so the team image keeps teams they can field.
@@ -257,7 +249,7 @@ class QqQueryService:
             return tips.tip(game, '现在够抽 0 次', '按填的资源一次也抽不了，写上次数就能试', lines=((f'{name} 试抽 60', '模拟 60 抽'), (f'{name} 抽卡规划', '够抽多少次，抽到目标的概率')))
         # Only what is shown takes part in the fingerprint of the picture, never the balances.
         self._capture_snapshot(context, scope, kind, QueryResult(content, None, 'ok', True))
-        if context is not None and kind in shared_view.SHEET_KINDS:
+        if context is not None:
             context['render_snapshot'] = shared_view.draw_snapshot(kind, game, content, self.clock(), page, command=context['next_command'])
         return tell(game, content)
 
@@ -288,13 +280,7 @@ class QqQueryService:
             return self._no_data(game,'寻访记录' if game=='endfield' else '抽卡记录')
         self._capture_snapshot(context,scope,'pulls',QueryResult(content,None,'ok',None))
         if context is not None:
-            if 'pulls' in shared_view.SHEET_KINDS:
-                context['render_snapshot']=shared_view.draw_snapshot('pulls',game,content,self.clock(),page,command=context['next_command'])
-            elif game=='endfield':
-                from game_assistant.endfield_reports import build_gacha_report
-                context['shared_notices']=[]
-                self._panel(context,row,'gacha',QueryResult({**view.obj(ledger.payload),'report':build_gacha_report(ledger.payload)},ledger.fetched_at,ledger.state,ledger.complete))
-            else:context['render_snapshot']=shared_view.gacha_snapshot(game,source or QueryResult(None,None,'never',None),self.clock(),page,ledger=ledger if game=='nte' else None)
+            context['render_snapshot']=shared_view.draw_snapshot('pulls',game,content,self.clock(),page,command=context['next_command'])
         return pull_sheet.pull_document(game,content)
 
     def _ledger_snapshot(self, scope, game):
@@ -380,10 +366,8 @@ class QqQueryService:
         return snapshot
 
     def _endfield_challenge_document(self,selected,context):
-        if context is not None:context['shared_notices']=[]
         from game_assistant.endfield_challenges import challenge_reports
         from . import endfield_sheet
-        from .endfield_presentation import challenge_image_reports
         selected=[item for item in selected if item[0]['provider']=='skland']
         if not selected:
             return tips.needs_grant('endfield',('skland',),'终末地 挑战','挑战记录要用森空岛的授权')
@@ -397,7 +381,6 @@ class QqQueryService:
             snapshot=QueryResult(report,report['fetched_at'],
                 'error' if report['stale'] else 'ok' if report['available'] else 'never',None)
             self._capture_snapshot(context,scope,'challenge:'+kind,snapshot)
-        # The picture keeps each kind's latest records (pixel limit); the website keeps all.
         try:events=self.public.read('endfield','events') if self.public is not None else None
         except (AccountNotFoundError,HTTPException,ValueError,RuntimeError,OSError):events=None
         content=endfield_sheet.challenge_content(reports,self.clock(),events=events.payload if events is not None else None,expired=cached is not None and cached.state=='auth_expired')
@@ -405,17 +388,12 @@ class QqQueryService:
             if cached is not None and cached.state=='auth_expired':return tips.expired('endfield',['skland'],self._since(cached.fetched_at))
             if any(report['stale'] for report in reports):return tips.unavailable('endfield','挑战读取失败','最近一次读取失败，以前也没有读到过')
             return self._no_data('endfield','挑战的数据')
-        shown,notices=challenge_image_reports(reports)
-        observation=QueryResult({'reports':shown},max((r['fetched_at'] for r in reports if r['fetched_at']),default=None),
-            'error' if any(r['stale'] for r in reports) else 'ok',None)
-        if context is not None and 'challenges' not in shared_view.SHEET_KINDS:context['panel_notices']+=notices
-        return self._report(context,row,'challenges',content,endfield_sheet.challenge_document,'combat',observation)
+        return self._report(context,'endfield','challenges',content,endfield_sheet.challenge_document)
 
-    def _report(self,context,row,kind,content,document,cap,snapshot):
-        """The text of one of the pictures of report_sheet; its picture, or the former panel, goes into the context."""
-        if context is not None and kind in shared_view.SHEET_KINDS:
-            context['render_snapshot']=shared_view.report_snapshot(kind,row['game'],content,self.clock(),context['page'],command=context['next_command'])
-        else:self._panel(context,row,cap,snapshot)
+    def _report(self,context,game,kind,content,document):
+        """The text of one of the pictures of report_sheet; the picture goes into the context."""
+        if context is not None:
+            context['render_snapshot']=shared_view.report_snapshot(kind,game,content,self.clock(),context['page'],command=context['next_command'])
         return document(content)
 
     def _read_events(self,games,context):
@@ -439,7 +417,7 @@ class QqQueryService:
         from .event_views import event_document
         snapshots=self._read_events(games,context)
         if context is not None:
-            context['render_snapshot']=shared_view.calendar_snapshot(snapshots,self.clock(),page) if command=='calendar' else shared_view.filtered_events_snapshot(snapshots,command,self.clock(),page)
+            context['render_snapshot']=shared_view.calendar_snapshot(snapshots,self.clock(),page)
         return event_document(command,snapshots,now=self.clock(),asset_cache=self.asset_cache)
 
     def _news(self,games,context,page):
@@ -452,7 +430,7 @@ class QqQueryService:
             self._capture_snapshot(context,None,game+':news',snapshot)
             snapshots[game]=snapshot
         content=news.content(snapshots)
-        if context is not None and 'news' in shared_view.SHEET_KINDS:context['render_snapshot']=shared_view.news_snapshot(content,self.clock(),page)
+        if context is not None:context['render_snapshot']=shared_view.news_snapshot(content,self.clock(),page)
         return news.document(content,self.clock())
 
     def _grant_state(self,row,scope):
@@ -491,7 +469,7 @@ class QqQueryService:
         content=accounts.clean(accounts.content(rows,[(row['game'],row['provider']) for row in known],identity.scene))
         if not self._sends_address:content['steps']=tips.steps_without_address(content['steps'])
         self._capture_snapshot(context,None,'account_page',QueryResult(content,None,'ok',None))
-        if context is not None and 'account' in shared_view.SHEET_KINDS:context['render_snapshot']=shared_view.account_snapshot(content,self.clock(),page)
+        if context is not None:context['render_snapshot']=shared_view.account_snapshot(content,self.clock(),page)
         return accounts.document(content)
 
     def _since(self,value):
@@ -605,7 +583,7 @@ class QqQueryService:
         cache={};events=self._read_events(games,context)
         cards=[self._overview_card(game,selected[game],events[game],context,cache) for game in games]
         snapshot,picked=shared_view.overview_snapshot(cards,missing,events,self.clock(),page)
-        if context is not None and 'overview' in shared_view.SHEET_KINDS:context['render_snapshot']=snapshot
+        if context is not None:context['render_snapshot']=snapshot
         return overview.overview_document(cards,missing,events,picked,self.clock())
 
     def _summary(self,game,selected,context,page):
@@ -614,7 +592,7 @@ class QqQueryService:
         events=self._read_events([game],context)
         card=self._overview_card(game,selected,events[game],context,{},full=True)
         snapshot,picked=shared_view.overview_snapshot([card],[],events,self.clock(),page,game=game)
-        if context is not None and 'summary' in shared_view.SHEET_KINDS:context['render_snapshot']=snapshot
+        if context is not None:context['render_snapshot']=snapshot
         return overview.summary_document(card,events,picked,self.clock())
 
     @staticmethod
@@ -633,59 +611,39 @@ class QqQueryService:
     def _endfield_document(self, selected, command, context, cache, role_name=None, page=1):
         """One picture of one source; the two sources are never joined."""
         from . import endfield_presentation as endfield
-        # Shared website components carry their own coverage/state text. Legacy
-        # text-card image budgets must never describe this complete Vue image.
-        if context is not None:context['shared_notices']=[]
-        account_commands = ('roles','exploration','ship','honor')
-        if command in account_commands:
-            selected = [item for item in selected if item[0]['provider']=='skland']
-            if not selected:
-                return tips.needs_grant('endfield',('skland',),'账号','这些内容要用森空岛的授权')
-        for row,scope in selected:
-            self._capture_scope(context,scope)
-            if row['provider']=='skland':
-                snapshot=self._snapshot(row,scope,'account',context,cache)
-                if snapshot is None:
-                    return self._no_data('endfield','森空岛的数据')
-                if snapshot.payload is None and snapshot.state=='auth_expired':return tips.expired('endfield',['skland'],self._since(snapshot.fetched_at))
-                from game_assistant.endfield_reports import build_endfield_report
-                raw=view.obj(snapshot.payload)
-                projected=QueryResult({**raw,'report':build_endfield_report(raw,fetched_at=snapshot.fetched_at)},
-                    snapshot.fetched_at,snapshot.state,snapshot.complete)
-                if command=='roles' and role_name is not None:
-                    if snapshot.payload is None:return self._no_data('endfield','干员')
-                    matches=[entry for entry in view.role_entries('endfield',snapshot.payload,'skland') if entry.get('name')==role_name]
-                    detail=None
-                    if len(matches)==1:
-                        detail=self._endfield_operator_snapshot(scope,matches[0].get('id'))
-                        if detail is not None:self._capture_snapshot(context,scope,'operator_detail',detail)
-                    if len(matches)==1:
-                        basic=matches[0]
-                        operator={**view.obj(detail.payload if detail is not None else basic)}
-                        for key in ('id','name','char_id','level','rarity','potential','evolve_phase','profession','property','avatar_url','obtained_at'):
-                            if key in basic:operator[key]=basic[key]
-                        selected_profile={**raw,'operators':[basic]}
-                        data={**selected_profile,'report':build_endfield_report(selected_profile,fetched_at=snapshot.fetched_at),
-                              'operator_detail':operator,'operator_detail_id':str(basic.get('id') or ''),
-                              'operator_fetched_at':detail.fetched_at if detail is not None else None,
-                              'operator_stale':detail.state not in ('ok','success') if detail is not None else False}
-                        if context is not None and 'role' in shared_view.SHEET_KINDS:
-                            seen=detail is not None and detail.payload is not None
-                            self._character(context,'endfield',operator,role_sheet.meta(snapshot),page,observed=role_sheet.meta(detail) if seen else None)
-                        else:self._panel(context,row,'operator_detail',QueryResult(data,snapshot.fetched_at,snapshot.state,snapshot.complete))
-                    return endfield.operator_document(snapshot,role_name,self.asset_cache,detail=detail,now=self.clock())
-                if command=='roles' and snapshot.payload is None:return self._no_data('endfield','干员')
-                if command=='roles' and context is not None and 'roster' in shared_view.SHEET_KINDS:
-                    self._roster(context,'endfield',view.role_entries('endfield',snapshot.payload,'skland'),snapshot,page)
-                elif command=='roles':self._panel(context,row,command,projected)
-                if command=='roles':return endfield.training_document(snapshot,self.asset_cache)
-                from . import endfield_sheet
-                kind,make,tell,what={'exploration':('regions',endfield_sheet.region_content,endfield_sheet.region_document,'地区'),
-                                     'ship':('ship',endfield_sheet.ship_content,endfield_sheet.ship_document,'帝江号的舱室'),
-                                     'honor':('medals',endfield_sheet.medal_content,endfield_sheet.medal_document,'奖章')}[command]
-                content=make(snapshot,self.clock())
-                if content is None:return self._no_data('endfield',what)
-                return self._report(context,row,kind,content,tell,command,projected)
+        selected = [item for item in selected if item[0]['provider']=='skland']
+        if not selected:
+            return tips.needs_grant('endfield',('skland',),'账号','这些内容要用森空岛的授权')
+        row,scope = selected[0]
+        self._capture_scope(context,scope)
+        snapshot=self._snapshot(row,scope,'account',context,cache)
+        if snapshot is None:return self._no_data('endfield','森空岛的数据')
+        if snapshot.payload is None and snapshot.state=='auth_expired':return tips.expired('endfield',['skland'],self._since(snapshot.fetched_at))
+        if command=='roles' and snapshot.payload is None:return self._no_data('endfield','干员')
+        if command=='roles' and role_name is not None:
+            matches=[entry for entry in view.role_entries('endfield',snapshot.payload,'skland') if entry.get('name')==role_name]
+            detail=None
+            if len(matches)==1:
+                basic=matches[0]
+                detail=self._endfield_operator_snapshot(scope,basic.get('id'))
+                if detail is not None:self._capture_snapshot(context,scope,'operator_detail',detail)
+                if context is not None:
+                    operator={**view.obj(detail.payload if detail is not None else basic)}
+                    for key in ('id','name','char_id','level','rarity','potential','evolve_phase','profession','property','avatar_url','obtained_at'):
+                        if key in basic:operator[key]=basic[key]
+                    seen=detail is not None and detail.payload is not None
+                    self._character(context,'endfield',operator,role_sheet.meta(snapshot),page,observed=role_sheet.meta(detail) if seen else None)
+            return endfield.operator_document(snapshot,role_name,self.asset_cache,detail=detail,now=self.clock())
+        if command=='roles':
+            if context is not None:self._roster(context,'endfield',view.role_entries('endfield',snapshot.payload,'skland'),snapshot,page)
+            return endfield.training_document(snapshot,self.asset_cache)
+        from . import endfield_sheet
+        kind,make,tell,what={'exploration':('regions',endfield_sheet.region_content,endfield_sheet.region_document,'地区'),
+                             'ship':('ship',endfield_sheet.ship_content,endfield_sheet.ship_document,'帝江号的舱室'),
+                             'honor':('medals',endfield_sheet.medal_content,endfield_sheet.medal_document,'奖章')}[command]
+        content=make(snapshot,self.clock())
+        if content is None:return self._no_data('endfield',what)
+        return self._report(context,'endfield',kind,content,tell)
 
     def _character(self,context,game,entry,source,page,*,detail=None,observed=None):
         """Put the picture of one character into the context; its last line names the guide there is, if any."""
@@ -720,14 +678,14 @@ class QqQueryService:
         if pool is not None:continuation+=' '+next(label for label,key in DRAW_POOLS.items() if key==pool)
         if pulls is not None:continuation+=' '+str(pulls)
         if context is not None:
-            context.update(grants=[],grant_ids={},snapshots=[],fingerprints=[],user_id=None,panels=[],panel_notices=[],shared_required=True,page=page,
+            context.update(grants=[],grant_ids={},snapshots=[],fingerprints=[],user_id=None,page=page,
                            next_command=continuation)
         reply=lambda card:self._reply(card,page,context)
         if command=='retired':
             # Fixed notice only: no binding, account or public-source read.
             return reply(tips.retired(game,re.search('「(.+?)」',retired_reply(retired,game))[1]))
         if command=='help':
-            if context is not None and 'help' in shared_view.SHEET_KINDS:context['render_snapshot']=shared_view.help_snapshot(self.clock(),page)
+            if context is not None:context['render_snapshot']=shared_view.help_snapshot(self.clock(),page)
             return reply(view.help_document())
         if command=='guide':
             from .guides import reply as guide_reply
@@ -756,7 +714,7 @@ class QqQueryService:
                 if content is None:return reply(self._no_data(game,'官方推荐的队伍'))
                 if not content['rows']:
                     return reply(tips.tip(game,'没有对得上的官方配队','官方推荐的队伍里没有你已有的角色',lines=(('异环 角色','自己的全部角色'),('异环 早雾 攻略','单个角色的加点和弧盘'))))
-                return reply(self._report(context,{'game':game,'provider':'public'},'teams',content,nte_sheet.team_document,'teams',snapshot))
+                return reply(self._report(context,game,'teams',content,nte_sheet.team_document))
             except AccountNotFoundError:
                 return reply(tips.unavailable(game,reason='读取官方配队时出错'))
         try:
@@ -825,17 +783,13 @@ class QqQueryService:
                         projected=with_assessment(projected,assessment_store,scope,game) if game=='nte' and resolution is not None else projected
                         detail=with_assessment(detail,assessment_store,scope,game) if game=='wuthering_waves' else detail
                         self._capture_snapshot(context,scope,'assessment',detail if detail is not None else projected)
-                        from ..character_search import character_id
-                        chosen=character_id(resolution['entry']) if resolution is not None else None
-                        if resolution is None and 'roster' in shared_view.SHEET_KINDS:self._roster(context,game,view.role_entries(game,projected.payload),projected,page)
-                        elif resolution is not None and 'role' in shared_view.SHEET_KINDS:
+                        if resolution is None:self._roster(context,game,view.role_entries(game,projected.payload),projected,page)
+                        else:
+                            from ..character_search import character_id
                             from ..wuwa_role_detail import role_detail_data
-                            reading=role_detail_data(detail.payload,chosen,allow_flat_missing_identity=True) if game=='wuthering_waves' and detail is not None else None
+                            reading=role_detail_data(detail.payload,character_id(resolution['entry']),allow_flat_missing_identity=True) if game=='wuthering_waves' and detail is not None else None
                             self._character(context,game,resolution['entry'] if game=='wuthering_waves' else projected.payload['entries'][0],role_sheet.meta(projected),page,
                                 detail=reading,observed=role_sheet.meta(detail) if reading is not None else None)
-                        else:context['render_snapshot']=shared_view.role_snapshot(game,projected,self.clock(),page,detail=detail,resolved_id=chosen)
-                        if context.get('render_snapshot') is None:
-                            self._panel(context,row,cap,projected,resolved=resolution['entry'] if resolution is not None else None)
                 return reply(card)
             from . import nte_sheet, wuwa_sheet
             found={('wuthering_waves','exploration'):('lands',wuwa_sheet.land_content,wuwa_sheet.land_document),
@@ -853,7 +807,7 @@ class QqQueryService:
                 options['roles']=view.role_entries(game,roster.payload) if roster is not None else ()
             content=make(snapshot,self.clock(),**options)
             if content is None:return reply(self._no_data(game,view.LABELS.get(command,'这项数据')+'的数据'))
-            return reply(self._report(context,row,kind,content,tell,cap,snapshot))
+            return reply(self._report(context,game,kind,content,tell))
         except (AccountNotFoundError,CredentialStoreError):
             if game in GAME_NAMES:return reply(tips.expired(game,self._broken(principal,game)))
             return reply(self._no_grants({'':True},continuation))
@@ -874,15 +828,13 @@ class QqQueryService:
             # full input must not become an HTTP 500 or a truncated image.
             return {'text':'完整内容超出 QQ 图片处理限制或暂时无法生成图片，未截断；请到网站查看。'}
         if not context.get('card'):return response
-        if self.render_queue is None or budget_seconds<=0:
+        if self.render_queue is None or budget_seconds<=0 or context.get('render_snapshot') is None:
             return self._text_fallback(context['card'])
         grants=context['grants'];user_id=context.get('user_id')
         scope=grants[0][0] if grants else AccountScope(user_id or 'public','summary','summary')
-        snapshots=context['snapshots']
+        snapshots=context['snapshots'];snapshot=context['render_snapshot']
         payload={'card':context['card'],'scopes':[{'account_id':s.account_id,'role_id':s.role_id,'grant_version':version} for s,version in grants],
-                 'snapshot_times':[s.fetched_at for s in snapshots], 'snapshot_fingerprints':context['fingerprints']}
-        if context.get('shared_required'):payload['shared_required']=True
-        if context.get('render_snapshot') is not None:payload['render_snapshot']=context['render_snapshot']
+                 'snapshot_times':[s.fetched_at for s in snapshots], 'snapshot_fingerprints':context['fingerprints'],'render_snapshot':snapshot}
         if grants:payload['grant_version']=grants[0][1]
         rendered=QueryResult(payload,max((s.fetched_at for s in snapshots if s.fetched_at),default=None),
             'ok' if all(s.state in ('ok','success') for s in snapshots) else 'stale',
@@ -892,12 +844,11 @@ class QqQueryService:
             remaining=max(0,deadline-time.monotonic())
             prefetch_started=time.monotonic()
             try:
-                refs=[self.asset_cache.register_url(url,**mode_options(mode)) for url,mode in shared_view.asset_requests(context['render_snapshot'])] if context.get('render_snapshot') is not None else list(view.asset_refs(context['card']))
+                refs=[self.asset_cache.register_url(url,**mode_options(mode)) for url,mode in shared_view.asset_requests(snapshot)]
                 refs=list(dict.fromkeys(ref for ref in refs if ref))
-                # The redesigned pictures ask for many. When the browser has to start as well, both happen
+                # The pictures ask for many. When the browser has to start as well, both happen
                 # at once and the wait is shorter: what is still missing follows, and a scene stands in.
-                snapshot=context.get('render_snapshot')
-                opening=refs and snapshot is not None and snapshot['kind'] in shared_view.SHEET_KINDS and hasattr(self.render_queue,'open_page') and self.render_queue.open_page(snapshot)
+                opening=refs and hasattr(self.render_queue,'open_page') and self.render_queue.open_page()
                 counts=await self.asset_cache.prefetch(refs,budget_seconds=min(COLD_PREFETCH_SECONDS if opening else 5,remaining*0.5))
                 if isinstance(counts,dict):timing.update({'prefetch_'+key:value for key,value in counts.items()})
             except Exception:
@@ -940,19 +891,10 @@ class QqQueryService:
                 return {'text':content+'超出 QQ 图片尺寸或大小限制，未截断；请到网站查看。'}
             return self._text_fallback(context['card'])
         if png is None:return self._text_fallback(context['card'])
-        if getattr(png,'total_pages',1)>1 and command not in PAGED_COMMANDS:
-            # Action replies cannot expose a continuation that repeats the action.
-            return self._text_fallback(context['card'])
         # The bot sends only the image; the full card text is what it falls back to if delivery fails.
         response['image']=base64.b64encode(png).decode('ascii')
         response['page']=getattr(png,'page',page)
         response['total_pages']=getattr(png,'total_pages',1)
-        if response['total_pages']>1:
-            continuation=f"第 {response['page']} / {response['total_pages']} 页"
-            if response['page']<response['total_pages']:
-                next_command=context['render_snapshot']['next_command']
-                continuation+=f"；下一页：{next_command} {response['page']+1}"
-            response['text']+='\n'+continuation
         return response
 
     def _text_fallback(self,card):
@@ -974,7 +916,7 @@ def install_qq_query_routes(app, *, app_id, dashboard_url='', urls_approved=Fals
     from .browser_rendering import BrowserRenderer
     render_queue=RenderQueue(BrowserRenderer(font_path=settings.qq_image_font_path,max_bytes=settings.qq_image_max_bytes,asset_cache=asset_cache,
         enabled=settings.qq_browser_render_enabled,dist_path=settings.qq_browser_render_dist_path,
-        executable_path=settings.qq_browser_render_executable_path,template='a',art_directory=art_directory)) if settings.qq_images_enabled else None
+        executable_path=settings.qq_browser_render_executable_path,art_directory=art_directory)) if settings.qq_images_enabled else None
     # The same guide service instances the website uses; absent when cloud accounts are disabled.
     from .guides import GuideSources
     wuwa,nte=getattr(app.state,'wuwa_guide_updates',None),getattr(app.state,'nte_guides',None)

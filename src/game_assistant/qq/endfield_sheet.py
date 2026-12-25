@@ -149,7 +149,7 @@ def challenge_content(reports, now, *, events=None, expired=False):
     from .endfield_presentation import challenge_image_reports
     if not any(report['available'] for report in reports):
         return None
-    shown = {report['kind']: report for report in challenge_image_reports(reports)[0]}
+    shown = {report['kind']: report for report in challenge_image_reports(reports)}
     war, monument, crisis = shown['war'], shown['monument'], shown['crisis']
     every = {report['kind']: report for report in reports}
     season = overview.war_record(every['war'], events, now)

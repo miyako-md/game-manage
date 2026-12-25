@@ -29,10 +29,6 @@ test('no thick side-colored accent borders or stripes anywhere in frontend/src',
     assert.doesNotMatch(content, /border-left-width\s*:\s*[2-9]\d*px/i, `${rel} should not have border-left-width >= 2px`)
     assert.doesNotMatch(content, /border-inline-start\s*:\s*[2-9]\d*px\s+solid/i, `${rel} should not have border-inline-start >= 2px`)
   }
-  assert.doesNotMatch(read('qq-image/Panel.vue'), /chapter-mark/)
-  assert.doesNotMatch(read('qq-image/skin.css'), /border-left-color/)
-  assert.doesNotMatch(read('qq-image/skin-endfield.css'), /background-size\s*:\s*8px\s+100%/)
-  assert.doesNotMatch(read('qq-image/HelpSheet.vue'), /inset\s+0\s+[2-9]px\s+0\s+var\(--skin-accent\)/)
   const timeline = read('components/CalendarTimelineContent.vue')
   assert.doesNotMatch(timeline, /\.timeline-event:not\(\.is-point\)::before\s*\{[^}]*width\s*:\s*[2-9]px/)
   assert.doesNotMatch(timeline, /\.timeline-event\.clipped-end::after/)

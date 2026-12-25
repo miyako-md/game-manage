@@ -265,12 +265,3 @@ def long_document(card, requested_page=1,asset_cache=None):
     output['sections']=sections
     if clipped:output['notices'].append('内容超过单张长图显示上限；部分条目或字段已省略，完整内容请到网站查看。')
     return validate_card_document(output)
-
-
-def asset_refs(card):
-    refs={card['image']} if card.get('image') else set()
-    for section in card.get('sections',[]):
-        if section.get('image'):refs.add(section['image'])
-        refs.update(row['image'] for row in section.get('rows',[]) if row.get('image'))
-        refs.update(item['image'] for row in section.get('rows',[]) for item in row.get('equipment',[]) if item.get('image'))
-    return refs

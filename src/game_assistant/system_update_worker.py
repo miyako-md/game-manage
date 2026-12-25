@@ -38,9 +38,10 @@ OFFICIAL_REF = 'refs/heads/main'
 OFFICIAL_API_REF = 'https://api.github.com/repos/miyako-md/game-manage/git/ref/heads/'
 SOURCE = 'miyako-md/game-manage'
 SERVICE_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.@-]*\.service\Z')
-# render-b.html is left out on purpose. Only the service itself opens it, always from its own release,
-# and its fonts are over 300 files: carrying them along would exceed the limit in retain_render_assets.
-RENDER_ENTRYPOINTS = ('index.html', 'render.html', 'render-a.html', 'theme-boot.js')
+# render-b.html, the page of the QQ pictures, is left out on purpose. Only the service itself opens it,
+# always from its own release, and its fonts are over 300 files: carrying them along would exceed the
+# limit in retain_render_assets.
+SITE_ENTRYPOINTS = ('index.html', 'theme-boot.js')
 ASSET_REFERENCE = re.compile(r'[A-Za-z0-9_.@-]+\.(?:js|css|woff2?|ttf|svg|png|jpe?g|webp|gif|ico)')
 
 
@@ -304,7 +305,7 @@ def git_clean(root, run):
 def reachable_assets(dist, files):
     """Assets an open tab of this build can request: its entry pages and every file they name, transitively."""
     names = {path.name: path for path in files}
-    queue = [safe_path(dist / name) for name in RENDER_ENTRYPOINTS if (dist / name).is_file()]
+    queue = [safe_path(dist / name) for name in SITE_ENTRYPOINTS if (dist / name).is_file()]
     seen = set()
     while queue:
         text = queue.pop().read_text(encoding='utf-8', errors='ignore')

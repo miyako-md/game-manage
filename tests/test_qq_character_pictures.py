@@ -290,9 +290,3 @@ async def test_at_most_two_pictures_are_decoded_at_once(monkeypatch):
     assert (await cache.prefetch(refs, budget_seconds=5))['failed'] == 0
     assert max(most) <= assets.DECODING == 2
     await cache.aclose()
-
-
-def test_a_kind_taken_off_the_new_page_brings_its_former_picture_back(monkeypatch):
-    monkeypatch.setattr(shared, 'SHEET_KINDS', shared.SHEET_KINDS - {'role', 'roster'})
-    kinds = {name: ask(*SAMPLES[name])[1]['render_snapshot']['kind'] for name in ('今汐', '真红', '伊冯', '鸣潮角色', '异环角色', '终末地干员')}
-    assert kinds == {'今汐': 'wuwa_role', '真红': 'nte_role', '伊冯': 'game_snapshot', '鸣潮角色': 'game_snapshot', '异环角色': 'nte_role', '终末地干员': 'game_snapshot'}

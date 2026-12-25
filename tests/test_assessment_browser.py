@@ -1,5 +1,4 @@
 """Optional isolated Chromium synthetic rich-equipment/scoring acceptance."""
-from pathlib import Path
 import os
 from datetime import datetime,timezone
 import pytest
@@ -7,10 +6,11 @@ from game_assistant.accounts.models import AccountScope,QueryResult
 from game_assistant.adapters.neverness.parse import parse_roles
 from game_assistant.assessment import AssessmentModel,Configuration,assess
 from game_assistant.qq.browser_rendering import BrowserRenderer
-from game_assistant.qq.render_snapshot import role_snapshot
+from game_assistant.qq.render_snapshot import character_snapshot
+from game_assistant.qq.role_sheet import meta,role_content
 
 
-async def test_rich_role_score_shared_browser_png():
+async def test_rich_role_and_its_personal_score_are_drawn():
     executable,font=os.environ.get('QQ_RENDER_TEST_EXECUTABLE'),os.environ.get('QQ_RENDER_TEST_FONT')
     if not executable or not font:pytest.skip('Explicit isolated Chromium/font required')
     now=datetime.now(timezone.utc)
@@ -24,14 +24,12 @@ async def test_rich_role_score_shared_browser_png():
         nte_spec=dict(version='nte-custom-weighting-v1',quality_factors={'custom':'1'},eligible_substats=['a'],mainstat_reference_values=[],catalog=[dict(canonical_id='a',label='自定义攻击偏好',kinds=['drive'],main=False,sub=True,unit='flat')])))
     configuration=Configuration.model_validate(dict(game='nte',character_id='synthetic',name='手动测试配置',source='user_configured',items=[dict(id='manual1',nte=dict(kind='drive',quality='custom',area='4',substats_complete=True,substats=[dict(canonical_id='a',observation_id='test1',value='100',unit='flat')]))]))
     roles['entries'][0]['assessment']=assess(configuration,model)
-    snapshot=role_snapshot('nte',QueryResult(roles,now.isoformat(),'ok',None),now,resolved_id='synthetic')
-    assert snapshot['display_data']['snapshot']['payload']['entries'][0]['assessment']['item_results'][0]['item_id']=='manual1'
+    content=role_content('nte',roles['entries'][0],meta(QueryResult(roles,now.isoformat(),'ok',None)))
+    snapshot=character_snapshot('nte',content,now,command='异环 合成验证角色')
+    assert snapshot['display_data']['entry']['assessment']['item_results'][0]['item_id']=='manual1'
     renderer=BrowserRenderer(executable_path=executable,font_path=font)
-    envelope=QueryResult({'text':'合成富字段与个人评分验证','render_snapshot':snapshot,'shared_required':True,'scopes':[{'account_id':'synthetic-a','role_id':'synthetic-r','grant_version':1}]},now.isoformat(),'ok',None)
+    envelope=QueryResult({'text':'合成富字段与个人评分验证','render_snapshot':snapshot,'scopes':[{'account_id':'synthetic-a','role_id':'synthetic-r','grant_version':1}]},now.isoformat(),'ok',None)
     try:
         png=await renderer.render_summary_async(AccountScope('synthetic-u','synthetic-a','synthetic-r'),envelope,budget_seconds=10)
-        assert png.startswith(b'\x89PNG') and renderer.last_state['state']=='ready'
-        assert not renderer._browser.contexts
-        target=Path('.superpowers/sdd/2026-10-14-game-modules-phase-one/render-evidence/rich-assessment.png')
-        target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(png)
+        assert png and renderer.last_state['state']=='ready' and renderer.last_state['width']==1080
     finally:await renderer.aclose()

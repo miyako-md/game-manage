@@ -21,8 +21,8 @@ import uuid
 import zipfile
 
 
-# The pages the QQ pictures are drawn on. They hold no site and carry no cloud mark.
-RENDER_PAGES = ('render.html', 'render-a.html', 'render-b.html')
+# The page the QQ pictures are drawn on. It holds no site and carries no cloud mark.
+RENDER_PAGE = 'render-b.html'
 
 
 class PackageError(ValueError):
@@ -189,9 +189,9 @@ def package(repo, commit, output_root, work_root, npm):
     run('npm-ci', [npm_path, 'ci'], cwd=source / 'frontend')
     run('cloud-frontend', [sys.executable, 'scripts/cloud/build_frontend.py', '--frontend', 'frontend'])
     dist = source / 'frontend/dist'
-    # The QQ image pages, and every site page marked for cloud hosting (see build_frontend.py).
-    site_pages = [path for path in dist.glob('*.html') if path.name not in RENDER_PAGES]
-    if (any(not (dist / name).is_file() for name in (*RENDER_PAGES, 'index.html', 'next.html'))
+    # The QQ picture page, and every site page marked for cloud hosting (see build_frontend.py).
+    site_pages = [path for path in dist.glob('*.html') if path.name != RENDER_PAGE]
+    if (any(not (dist / name).is_file() for name in (RENDER_PAGE, 'index.html', 'next.html'))
             or any('data-service-mode="cloud"' not in path.read_text(encoding='utf-8') for path in site_pages)):
         raise PackageError('cloud_render_entry_required')
     # Use the existing static validator with the caller's application environment.
@@ -219,7 +219,7 @@ def package(repo, commit, output_root, work_root, npm):
         'npm_version': subprocess.check_output([npm_path, '--version'], env=env, text=True).strip(),
         'build_packages': build_packages, 'lockfiles_sha256': lockfiles,
         'packaging_driver_sha256': sha256(driver),
-        'frontend_mode': 'cloud', 'frontend_render_entry': 'render.html',
+        'frontend_mode': 'cloud', 'frontend_render_entry': RENDER_PAGE,
         'wheel_source_files_byte_verified': matched, 'excluded_tracked_paths': excluded,
         'private_state_included': False, 'runtime_dependencies_bundled': False,
         'deployed': False, 'production_services_restarted': False,

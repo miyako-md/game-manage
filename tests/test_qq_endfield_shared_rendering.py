@@ -1,14 +1,11 @@
-"""Endfield commands use the complete, scoped shared Vue display contract."""
+"""Endfield commands: complete, scoped pictures and their real drawing."""
 from copy import deepcopy
 from datetime import datetime
 import json
-import re
 import pytest
 
 from game_assistant.accounts.models import QueryResult
-from game_assistant.qq.render_snapshot import game_panel, game_snapshot
 from game_assistant.qq.browser_rendering import validate_snapshot
-from game_assistant.qq.rendering import RenderingUnavailable
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service, no_external_network
 from tests.test_qq_endfield_reports import synthetic_account, synthetic_gacha
 from tests.test_qq_endfield_challenges import setup, stored, synthetic_challenges
@@ -81,24 +78,6 @@ def test_gacha_keeps_all_seventeen_returned_pools_and_history_rows():
     assert len(content['rows'])==15 and content['more']=='更早的 36 个没有列出' and {row['when'] for row in content['rows']}=={'10月14日'}
 
 
-def test_report_maps_keep_only_bounded_business_counts_and_validator_rejects_unknown_map_keys():
-    payload={'report':{'schema_version':1,'training':{'summary':{'rarity_counts':{'6':0,'token':9,'1000':1},'phase_counts':{'0':0,'3':4,'-1':5}}}}}
-    row=QueryResult(payload,NOW.isoformat(),'ok',None)
-    panel=game_panel('endfield','skland','roles',row)
-    summary=panel['snapshot']['payload']['report']['training']['summary']
-    assert summary=={'rarity_counts':{'6':0},'phase_counts':{'0':0,'3':4}}
-    snapshot=game_snapshot([panel],NOW)
-    snapshot['display_data']['panels'][0]['snapshot']['payload']['report']['training']['summary']['rarity_counts']['unexpected']=1
-    with pytest.raises(RenderingUnavailable):validate_snapshot(snapshot)
-
-
-def test_noncredential_roster_identifiers_survive_text_sanitization_for_exact_joins():
-    identity='123456789abcdef0123456789abcdef0'
-    row=QueryResult({'operators':[{'id':identity,'char_id':'chr_0001_sample','name':'合成干员'}]},NOW.isoformat(),'ok',None)
-    data=game_panel('endfield','skland','roles',row)['snapshot']['payload']
-    assert data['operators'][0]['id']==identity
-
-
 @pytest.mark.parametrize('command,role_name',[('roster',None),('exploration',None),('ship',None),('honor',None),('roles','佩丽卡'),('roles_icon','佩丽卡'),('combat',None),('gacha',None)])
 async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfield_views(tmp_path,monkeypatch,command,role_name):
     import os
@@ -135,7 +114,7 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
     with svc.bindings.store.connect(write=True) as db:db.execute("INSERT INTO users(user_id,username,password_hash) VALUES('u','fixture','fixture')")
     svc.bindings.redeem_link_code(identity,svc.bindings.create_link_code(Principal('u',False))['code'],'fixture-binding')
     renderer=svc.render_queue.renderer
-    root='.qq-sheet'  # every command of 终末地 has the redesigned page
+    root='.qq-sheet'
     captured=[];original=Page.evaluate
     async def evaluate(page,expression,*args,**kwargs):
         value=await original(page,expression,*args,**kwargs)
@@ -178,7 +157,7 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
             'capture':captured[-1] if captured else None}
         (tmp_path/'a-render-diagnostic.json').write_text(json.dumps(diagnostic,ensure_ascii=False,indent=2),encoding='utf-8')
         assert getattr(reply,'image',None) is not None,json.dumps(diagnostic,ensure_ascii=False)
-        assert renderer.template=='a' and captured[-1]['sheet_count']==1
+        assert captured[-1]['sheet_count']==1
         with Image.open(BytesIO(reply.image)) as picture:
             assert picture.width==1080 and 0<picture.height<=16000
             assert picture.width*picture.height<=renderer.max_pixels

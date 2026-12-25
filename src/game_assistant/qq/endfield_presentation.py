@@ -70,8 +70,7 @@ def _missing(snapshot, key, label):
     return '本次成功快照的' + label + '列表为空。'
 
 
-# Measured in the A-renderer (single column, 1080 px): a war season with two weeks of four groups
-# is ~2200 px (four weeks ~4300), a monument record ~1000 (six groups ~1450), an honor ~140.
+# So that the largest report stays below the pixel limit of one picture.
 CHALLENGE_IMAGE_RECORDS = {'war': 1, 'monument': 3, 'crisis': 3}
 CHALLENGE_IMAGE_HONORS = 6
 
@@ -90,20 +89,9 @@ def challenge_image_reports(reports):
 
     The website keeps the full lists. Unavailable kinds have no records and stay unknown.
     """
-    capped = []; parts = []
-    for report in reports:
-        kind = report.get('kind'); limit = CHALLENGE_IMAGE_RECORDS.get(kind)
-        if limit is None: capped.append(report); continue
-        records = _latest(report['records'], limit, 'start_at')
-        honors = _latest(report['honors'], CHALLENGE_IMAGE_HONORS, 'first_pass_at')
-        label, unit = {'war': ('战争', '个赛季'), 'monument': ('丰碑', '条记录'), 'crisis': ('危机', '条记录')}[kind]
-        if len(records) < len(report['records']):
-            parts.append(f"{label}最近 {limit} {unit}（共 {len(report['records'])}）")
-        if len(honors) < len(report['honors']):
-            parts.append(f"战争荣誉最近 {CHALLENGE_IMAGE_HONORS} 条（共 {len(report['honors'])}）")
-        capped.append({**report, 'records': records, 'honors': honors})
-    notices = ['挑战图片最多展示' + '、'.join(parts) + '；完整列表请到网站查看。'] if parts else []
-    return capped, notices
+    return [{**report, 'records': _latest(report['records'], CHALLENGE_IMAGE_RECORDS[report['kind']], 'start_at'),
+             'honors': _latest(report['honors'], CHALLENGE_IMAGE_HONORS, 'first_pass_at')}
+            if report.get('kind') in CHALLENGE_IMAGE_RECORDS else report for report in reports]
 
 
 def overview_document(snapshot, asset_cache=None, *, focus=None):

@@ -36,7 +36,7 @@ async def test_help_then_own_overview_in_new_group_distinguishes_binding_from_he
         if expression=='window.__LONG_RENDER_STATE__':
             assert 0<value['width']<=1080 and 0<value['height']<=16000
             assert value['layout_issues']==0 and not value['overflow']
-            rendered_text.append('\n'.join(await page.locator('.lab-sheet, .qq-sheet').all_inner_texts()))
+            rendered_text.append('\n'.join(await page.locator('.qq-sheet').all_inner_texts()))
         return value
     monkeypatch.setattr(Page,'evaluate',evaluate)
     original_render=service.render_queue.renderer.render_summary_async

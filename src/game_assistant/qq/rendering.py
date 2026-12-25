@@ -27,11 +27,10 @@ logger = logging.getLogger(__name__)
 RENDER_DIAGNOSTIC_CODES = frozenset('''
 qq_browser_build_unavailable qq_browser_cleanup_failed qq_browser_cleanup_unconfirmed
 qq_browser_data_limit qq_browser_disabled qq_browser_invalid_snapshot
-qq_browser_not_ready qq_browser_page_limit qq_browser_private_field
-qq_browser_runtime_unavailable qq_browser_selected_role_unavailable
-qq_browser_shared_content_incomplete qq_browser_shared_content_unavailable qq_browser_unsupported_panel
+qq_browser_not_ready qq_browser_private_field
+qq_browser_runtime_unavailable qq_browser_shared_content_unavailable
 qq_image_cjk_font_unavailable qq_image_pixel_limit qq_image_safe_summary_required
-qq_image_size_limit qq_image_text_card_mismatch qq_image_time_limit
+qq_image_size_limit qq_image_text_card_mismatch
 '''.split())
 # One reply's phase timings: whole milliseconds, counts and the fixed codes above only.
 # The render task copies the caller's context, so the renderer fills the caller's dict.
@@ -79,7 +78,7 @@ class SummaryRenderer:
 
     def _payload(self, result):
         payload = result.payload
-        if not isinstance(payload, dict) or set(payload) - {'text', 'card', 'render_snapshot', 'shared_required', 'grant_version', 'snapshot_times', 'scopes', 'snapshot_fingerprints'}:
+        if not isinstance(payload, dict) or set(payload) - {'text', 'card', 'render_snapshot', 'grant_version', 'snapshot_times', 'scopes', 'snapshot_fingerprints'}:
             raise RenderingUnavailable('qq_image_safe_summary_required')
         payload = dict(payload)
         if 'card' in payload:
@@ -229,19 +228,19 @@ the HTTP request never starts a second render concurrently.
             fallback('qq_render_deadline')
             return None
 
-    def open_page(self, snapshot, *, timeout=8):
+    def open_page(self, *, timeout=8):
         """Start opening the page a reply is about to need, while its pictures are still being fetched.
 
         True when there was something to open. Never beside another render: a queue in use is left alone.
         The render itself joins the opening, and reports its failure.
         """
         needs = getattr(self.renderer, 'needs_opening', None)
-        if needs is None or self.pending or self.lock.locked() or not needs(snapshot):
+        if needs is None or self.pending or self.lock.locked() or not needs():
             return False
         async def work():
             async with self.lock:
                 try:
-                    await asyncio.wait_for(self.renderer.open_for(snapshot), timeout)
+                    await asyncio.wait_for(self.renderer.open_ahead(), timeout)
                 except Exception:
                     logger.warning('QQ render page not opened ahead')
         task = asyncio.create_task(work())

@@ -1,9 +1,8 @@
-"""Exercise the real renderer pipeline with deterministic browser screenshot bytes."""
-import asyncio
+"""The renderer's limits, cache ownership and page reports, with a stand-in page and real screenshot bytes."""
+import base64
 from datetime import datetime
 from io import BytesIO
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 from PIL import Image
 import pytest
@@ -13,235 +12,132 @@ from game_assistant.qq.browser_rendering import BrowserRenderer
 from game_assistant.qq.render_snapshot import calendar_snapshot
 from game_assistant.qq.rendering import RenderingUnavailable, RenderingPageUnavailable
 
+SCOPE = AccountScope('u', 'a', 'r')
 
-def encoded_image(format, size_kib, *, quality=90, dimensions=(720, 100)):
+
+def screenshot(dimensions, *, noise=False):
     output = BytesIO()
-    Image.new('RGB', dimensions, '#f5f5f5').save(output, format, **({'quality': quality} if format == 'JPEG' else {}))
-    # Padding after the encoded image controls byte budgets without huge fixtures.
-    return output.getvalue().ljust(size_kib * 1024, b'\0')
+    (Image.effect_noise(dimensions, 80) if noise else Image.new('RGB', dimensions, '#f5f5f5')).save(output, 'PNG')
+    return output.getvalue()
 
 
-def renderer_boundary(monkeypatch, sizes, *, hard_kib=1024, height=100, delay_jpeg=False, pages=None, counts=(3, 3), dimensions=(720, 100)):
-    renderer = BrowserRenderer(cache_entries=0, max_bytes=hard_kib * 1024)
-    calls = []
-    outputs = {key: encoded_image('PNG' if key == 'png' else 'JPEG', size,
-                                 quality=key if isinstance(key, int) else 90, dimensions=dimensions)
-               for key, size in sizes.items()}
-    state = {}
+def renderer_boundary(monkeypatch, tmp_path, *, size=(1080, 900), captured=None, noise=False, hard_kib=1024):
+    """``size`` is what the page reports, ``captured`` what the browser really returns."""
+    (tmp_path / 'render-b.html').write_text('<!doctype html>')
+    renderer = BrowserRenderer(cache_entries=0, max_bytes=hard_kib * 1024, dist_path=str(tmp_path))
+    raw, captures, asked = screenshot(captured or size, noise=noise), [], {}
 
-    async def screenshot(**options):
-        calls.append(options)
-        if options['type'] == 'jpeg' and delay_jpeg == 'error':
-            raise RuntimeError('optional browser encoding unavailable')
-        if options['type'] == 'jpeg' and (delay_jpeg is True or delay_jpeg == options['quality']):
-            await asyncio.Event().wait()
-        return outputs[options.get('quality', 'png')]
+    class Page:
+        closed = False
+        def is_closed(self):
+            return self.closed
+        async def close(self):
+            self.closed = True
+        async def evaluate(self, script, value=None):
+            if value:
+                asked.update(value)
+            return {'state': 'ready', 'width': size[0], 'height': size[1], 'min_font': 26, 'job_id': asked.get('job_id'), 'input_fingerprint': asked.get('input_fingerprint')}
+        def locator(self, selector):
+            async def bounding_box():
+                return {'x': 0, 'y': 0}
+            return SimpleNamespace(bounding_box=bounding_box)
 
-    async def evaluate(expression, input=None):
-        if input is not None:
-            state.update(state='ready', job_id=input['job_id'], input_fingerprint=input['input_fingerprint'],
-                         pages=pages if pages is not None else [{'width': 720, 'height': height}],
-                         content_blocks=counts[0], displayed_blocks=counts[1])
-        return state
-
-    selected = []
-    renderer.selected_pages = selected
-    target = SimpleNamespace(screenshot=screenshot)
-    page = SimpleNamespace(goto=AsyncMock(), evaluate=evaluate,
-                           locator=lambda selector: SimpleNamespace(nth=lambda index: selected.append(index) or target))
-    context = SimpleNamespace(route=AsyncMock(), new_page=AsyncMock(return_value=page), close=AsyncMock())
-    renderer._browser = SimpleNamespace(new_context=AsyncMock(return_value=context))
-    monkeypatch.setattr(renderer, '_start', AsyncMock())
+    async def send(method, options):
+        captures.append(options['clip'])
+        return {'data': base64.b64encode(raw).decode()}
+    async def ready():
+        renderer._a_page, renderer._a_session, renderer._a_drawn = renderer.page, SimpleNamespace(send=send), 0
+    renderer.page, renderer._a_ready = Page(), ready
     monkeypatch.setattr(renderer, '_font', lambda: None)
-    monkeypatch.setattr(renderer, 'cache_key', lambda *args: 'fixture-key')
     now = datetime.fromisoformat('2026-10-15T12:00:00+08:00')
     snapshot = calendar_snapshot({'nte': QueryResult([], now.isoformat(), 'ok', True)}, now)
-    result = QueryResult({'render_snapshot': snapshot}, now.isoformat(), 'ok', True)
-    return renderer, context, result, calls, outputs
+    return renderer, QueryResult({'text': '同一份数据', 'render_snapshot': snapshot}, now.isoformat(), 'ok', True), captures
 
 
-@pytest.mark.parametrize(('sizes', 'expected_key', 'qualities'), [
-    ({'png': 200}, 'png', []),
-    ({'png': 676, 90: 200}, 90, [90]),
-    ({'png': 676, 90: 360, 85: 240}, 85, [90, 85]),
-    ({'png': 676, 90: 360, 85: 310, 80: 280}, 80, [90, 85, 80]),
-    ({'png': 700, 90: 900, 85: 800, 80: 850}, 'png', [90, 85, 80]),
-])
-async def test_large_png_targets_upload_budget_without_changing_geometry_or_rejecting_soft_miss(
-        monkeypatch, sizes, expected_key, qualities):
-    renderer, context, result, calls, outputs = renderer_boundary(monkeypatch, sizes)
-    image = await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
-    assert image == outputs[expected_key]
-    assert calls == [{'type': 'png', 'animations': 'disabled'}] + [
-        {'type': 'jpeg', 'quality': quality, 'animations': 'disabled'} for quality in qualities]
-    assert image.total_pages == 1 and image.page == 1
+async def test_a_large_picture_keeps_its_size_and_fits_the_limit(monkeypatch, tmp_path):
+    renderer, result, captures = renderer_boundary(monkeypatch, tmp_path, noise=True)
+    image = await renderer.render_summary_async(SCOPE, result, budget_seconds=10)
+    assert (image.page, image.total_pages) == (1, 1) and len(image) <= renderer.max_bytes
     with Image.open(BytesIO(image)) as decoded:
-        assert decoded.size == (720, 100)
-        assert decoded.format == ('PNG' if expected_key == 'png' else 'JPEG')
-    context.close.assert_awaited_once()
+        assert decoded.size == (1080, 900) and decoded.format == 'JPEG'
+    assert captures == [{'x': 0, 'y': 0, 'width': 1080, 'height': 900, 'scale': 1}] and not renderer.page.closed
 
 
-async def test_upload_soft_budget_does_not_relax_hard_byte_limit(monkeypatch):
-    renderer, context, result, calls, _ = renderer_boundary(
-        monkeypatch, {'png': 676, 90: 350, 85: 320, 80: 310}, hard_kib=300)
+async def test_the_byte_limit_is_never_relaxed(monkeypatch, tmp_path):
+    renderer, result, captures = renderer_boundary(monkeypatch, tmp_path, noise=True, hard_kib=60)
     with pytest.raises(RenderingUnavailable, match='^qq_image_size_limit$'):
-        await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
-    assert len(calls) == 4
-    context.close.assert_awaited_once()
+        await renderer.render_summary_async(SCOPE, result, budget_seconds=10)
+    assert len(captures) == 1 and renderer.page.closed
 
 
-@pytest.mark.parametrize('height', [1441, 16001])
-async def test_upload_encoding_does_not_bypass_pixel_or_height_limit(monkeypatch, height):
-    renderer, context, result, calls, _ = renderer_boundary(monkeypatch, {'png': 200}, height=height)
+@pytest.mark.parametrize('size', [(1081, 100), (1080, 0), (1080, 16001), (1080, True), (1080, None)])
+async def test_a_size_outside_the_limits_is_never_captured(monkeypatch, tmp_path, size):
+    renderer, result, captures = renderer_boundary(monkeypatch, tmp_path, size=size, captured=(10, 10))
     with pytest.raises(RenderingUnavailable, match='^qq_image_pixel_limit$'):
-        await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
-    assert calls == []
-    context.close.assert_awaited_once()
+        await renderer.render_summary_async(SCOPE, result, budget_seconds=10)
+    assert captures == [] and renderer.page.closed
 
 
-@pytest.mark.parametrize('page', [1, 2, 100])
-async def test_only_requested_complete_short_page_is_captured(monkeypatch, page):
-    pages = [{'width': 720, 'height': 100}] * 100
-    renderer, context, result, calls, _ = renderer_boundary(monkeypatch, {'png': 200}, pages=pages)
-    result.payload['render_snapshot']['page'] = page
-    image = await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
-    assert (image.page, image.total_pages) == (page, 100)
-    assert renderer.selected_pages == [page - 1] and len(calls) == 1
-    renderer._browser.new_context.assert_awaited_once_with(
-        viewport={'width': 720, 'height': 1440}, device_scale_factor=1,
-        locale='zh-CN', timezone_id='Asia/Shanghai', reduced_motion='reduce',
-        service_workers='block', accept_downloads=False)
-    context.close.assert_awaited_once()
-
-
-@pytest.mark.parametrize('pages,code', [
-    ([], 'qq_browser_page_limit'),
-    ([{'width': 720, 'height': 100}] * 101, 'qq_browser_page_limit'),
-    ([{'width': 720, 'height': 100}, {'width': 720, 'height': 1441}], 'qq_image_pixel_limit'),
-    ([{'width': 1080, 'height': 100}], 'qq_image_pixel_limit'),
-    ([{'width': 720, 'height': 0}], 'qq_image_pixel_limit'),
-    ([{'width': 720, 'height': True}], 'qq_image_pixel_limit'),
-])
-async def test_invalid_unselected_page_or_page_count_rejects_whole_render(monkeypatch, pages, code):
-    renderer, context, result, calls, _ = renderer_boundary(monkeypatch, {'png': 200}, pages=pages)
-    with pytest.raises(RenderingUnavailable, match=f'^{code}$'):
-        await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
-    assert calls == []
-    context.close.assert_awaited_once()
-
-
-@pytest.mark.parametrize('counts', [(3, 2), (-1, -1), (True, True), (None, None)])
-async def test_incomplete_content_never_returns_even_a_valid_first_page(monkeypatch, counts):
-    renderer, context, result, calls, _ = renderer_boundary(monkeypatch, {'png': 200}, counts=counts)
-    with pytest.raises(RenderingUnavailable, match='^qq_browser_shared_content_incomplete$'):
-        await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
-    assert calls == []
-    context.close.assert_awaited_once()
-
-
-async def test_out_of_range_page_reports_actual_total_without_capture(monkeypatch):
-    renderer, context, result, calls, _ = renderer_boundary(monkeypatch, {'png': 200},
-        pages=[{'width': 720, 'height': 100}] * 2)
-    result.payload['render_snapshot']['page'] = 3
-    with pytest.raises(RenderingPageUnavailable) as error:
-        await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
-    assert (error.value.page, error.value.total_pages) == (3, 2) and calls == []
-    context.close.assert_awaited_once()
-
-
-@pytest.mark.parametrize('dimensions', [(720, 101), (720, 99), (719, 100)])
-async def test_browser_screenshot_must_match_selected_page_dimensions(monkeypatch, dimensions):
-    renderer, context, result, calls, _ = renderer_boundary(monkeypatch, {'png': 200}, dimensions=dimensions)
+async def test_the_pixel_limit_holds_to_the_pixel(monkeypatch, tmp_path):
+    renderer, result, captures = renderer_boundary(monkeypatch, tmp_path)
+    renderer.max_pixels = 1080 * 900
+    assert await renderer.render_summary_async(SCOPE, result, budget_seconds=10)
+    renderer.max_pixels -= 1
     with pytest.raises(RenderingUnavailable, match='^qq_image_pixel_limit$'):
-        await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
-    assert len(calls) == 1
-    context.close.assert_awaited_once()
+        await renderer.render_summary_async(SCOPE, result, budget_seconds=10)
+    assert len(captures) == 1
 
 
-async def test_near_deadline_retains_complete_png_without_starting_optional_capture(monkeypatch):
-    renderer, context, result, calls, outputs = renderer_boundary(
-        monkeypatch, {'png': 676, 90: 200}, delay_jpeg=True)
-    image = await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=.02)
-    assert image == outputs['png']
-    assert len(calls) == 1
-    context.close.assert_awaited_once()
+@pytest.mark.parametrize('captured', [(1080, 901), (1080, 899), (1079, 900)])
+async def test_the_screenshot_must_have_the_reported_size(monkeypatch, tmp_path, captured):
+    renderer, result, captures = renderer_boundary(monkeypatch, tmp_path, captured=captured)
+    with pytest.raises(RenderingUnavailable, match='^qq_image_pixel_limit$'):
+        await renderer.render_summary_async(SCOPE, result, budget_seconds=10)
+    assert len(captures) == 1
 
 
-@pytest.mark.parametrize('delay', [True, 'error', 85])
-async def test_optional_jpeg_timeout_or_failure_retains_complete_candidate(monkeypatch, delay):
-    sizes = {'png': 676, 90: 360, 85: 200} if delay == 85 else {'png': 676, 90: 200}
-    renderer, context, result, calls, outputs = renderer_boundary(
-        monkeypatch, sizes, delay_jpeg=delay)
-    image = await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=.2)
-    assert image == outputs[90 if delay == 85 else 'png']
-    assert len(calls) == (3 if delay == 85 else 2)
-    assert image.total_pages == 1
-    context.close.assert_awaited_once()
+@pytest.mark.parametrize('spoil', ['request', 'job_id', 'input_fingerprint', 'state'])
+async def test_a_forbidden_request_or_the_state_of_another_job_is_never_captured(monkeypatch, tmp_path, spoil):
+    renderer, result, captures = renderer_boundary(monkeypatch, tmp_path)
+    evaluate = renderer.page.evaluate
+    async def spoiled(script, value=None):
+        state = await evaluate(script, value)
+        if spoil == 'request':
+            renderer._a_forbidden.append('active_request')
+            return state
+        return {**state, spoil: 'other'}
+    renderer.page.evaluate = spoiled
+    with pytest.raises(RenderingUnavailable, match='^qq_browser_not_ready$'):
+        await renderer.render_summary_async(SCOPE, result, budget_seconds=10)
+    assert captures == [] and renderer.page.closed
 
 
-async def test_real_short_calendar_browser_encodings_keep_selected_page_geometry(monkeypatch):
-    from playwright.async_api import Locator
-    from tests.test_qq_browser_rendering import browser, calendar, envelope, SCOPE
-
-    renderer = browser()
-    original = Locator.screenshot
-    captures = []
-
-    async def screenshot(locator, **options):
-        image = await original(locator, **options)
-        with Image.open(BytesIO(image)) as decoded:
-            captures.append((options['type'], len(image), decoded.size))
-        return image
-
-    monkeypatch.setattr(Locator, 'screenshot', screenshot)
-    try:
-        image = await renderer.render_summary_async(SCOPE, envelope(calendar(30)), budget_seconds=10)
-        assert captures[0][0] == 'png'
-        assert 1 <= len(captures) <= 4
-        assert len({capture[2] for capture in captures}) == 1
-        with Image.open(BytesIO(image)) as decoded:
-            assert decoded.size == captures[0][2]
-            assert decoded.width == 720 and 0 < decoded.height <= 1440
-        assert image.total_pages > 1 and image.page == 1 and len(image) <= renderer.max_bytes
-        assert renderer.last_state['content_blocks'] == renderer.last_state['displayed_blocks']
-        assert not renderer._browser.contexts
-    finally:
-        await renderer.aclose()
-
-
-async def test_another_accounts_change_mid_render_still_returns_the_image(monkeypatch):
+async def test_another_accounts_change_mid_render_still_returns_the_image(monkeypatch, tmp_path):
     # Any account change bumps the renderer's shared generation. The query service
     # re-checks this user's binding and grants after rendering, so the image is kept
     # for this reply; only caching it would be unsafe.
-    renderer, context, result, calls, outputs = renderer_boundary(monkeypatch, {'png': 200})
+    renderer, result, _ = renderer_boundary(monkeypatch, tmp_path)
     renderer.cache_entries = 16
-    page = context.new_page.return_value
-    evaluate = page.evaluate
-    async def evaluate_while_another_account_changes(expression, input=None):
-        state = await evaluate(expression, input)
-        if input is None:
-            renderer.invalidate_account('another-user')
-        return state
-    page.evaluate = evaluate_while_another_account_changes
-    image = await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
-    assert image == outputs['png'] and len(renderer.cache) == 0
-    page.evaluate = evaluate
-    await renderer.render_summary_async(AccountScope('u', 'a', 'r'), result, budget_seconds=10)
+    evaluate = renderer.page.evaluate
+    async def evaluate_while_another_account_changes(script, value=None):
+        renderer.invalidate_account('another-user')
+        return await evaluate(script, value)
+    renderer.page.evaluate = evaluate_while_another_account_changes
+    assert await renderer.render_summary_async(SCOPE, result, budget_seconds=10) and len(renderer.cache) == 0
+    renderer.page.evaluate = evaluate
+    await renderer.render_summary_async(SCOPE, result, budget_seconds=10)
     assert len(renderer.cache) == 1
 
 
 async def test_cached_images_are_keyed_per_user_and_dropped_with_any_scoped_account(monkeypatch, tmp_path):
-    renderer, context, result, calls, outputs = renderer_boundary(monkeypatch, {'png': 200})
-    (tmp_path / 'render.html').write_text('<!doctype html>')
-    renderer.dist = tmp_path
-    monkeypatch.setattr(renderer, 'cache_key', BrowserRenderer.cache_key.__get__(renderer))
+    renderer, result, captures = renderer_boundary(monkeypatch, tmp_path)
     renderer.cache_entries = 2
     scopes = [{'account_id': 'a', 'role_id': 'r', 'grant_version': 1}, {'account_id': 'b', 'role_id': 's', 'grant_version': 1}]
-    shared = QueryResult({**result.payload, 'text': '同一份数据', 'scopes': scopes}, result.fetched_at, result.state, result.complete)
+    shared = QueryResult({**result.payload, 'scopes': scopes}, result.fetched_at, result.state, result.complete)
     for user in ('u', 'v', 'w'):
         await renderer.render_summary_async(AccountScope(user, 'a', 'r'), shared, budget_seconds=10)
     # Identical display data never reaches another user through the cache.
-    assert len(calls) == 3 and len(renderer.cache) == 2
+    assert len(captures) == 3 and len(renderer.cache) == 2
     assert [owner for owner, _, _ in renderer.cache.values()] == [('v', frozenset('ab')), ('w', frozenset('ab'))]
     renderer.invalidate_account('w', 'c')
     assert len(renderer.cache) == 2
@@ -249,63 +145,35 @@ async def test_cached_images_are_keyed_per_user_and_dropped_with_any_scoped_acco
     assert [owner[0] for owner, _, _ in renderer.cache.values()] == ['v']
 
 
-@pytest.mark.parametrize('page', [1, 2, 3])
-async def test_query_reply_reports_image_pages_with_complete_input_and_valid_next_command(page):
+async def test_a_later_page_is_refused_with_the_real_count_and_has_its_own_cache_key(monkeypatch, tmp_path):
+    renderer, result, captures = renderer_boundary(monkeypatch, tmp_path)
+    first = renderer.cache_key(SCOPE, result)
+    result.payload['render_snapshot']['page'] = 2
+    assert renderer.cache_key(SCOPE, result) != first
+    with pytest.raises(RenderingPageUnavailable) as error:
+        await renderer.render_summary_async(SCOPE, result, budget_seconds=10)
+    assert (error.value.page, error.value.total_pages) == (2, 1) and captures == []
+
+
+async def test_query_reply_passes_the_complete_input_and_refuses_a_page_there_is_not():
     from game_assistant.qq.query_routes import QqQueryService
     from game_assistant.qq.models import QqIdentity
     from game_assistant.qq.rendering import RenderedImage
-    from game_assistant.qq.commands import parse_command
     from tests.test_qq_browser_rendering import calendar, NOW
 
-    observed=[]
+    observed = []
     class Queue:
         async def render(self, scope, result, *, budget_seconds):
-            snapshot=result.payload['render_snapshot']
+            snapshot = result.payload['render_snapshot']
             observed.append(snapshot)
-            return RenderedImage(encoded_image('PNG', 20), page=snapshot['page'], total_pages=3)
-    events=calendar(70)['display_data']['snapshots']['nte']['events']['payload']
-    service=QqQueryService(None,None,SimpleNamespace(read=lambda game,cap:QueryResult(events,NOW.isoformat(),'ok',False)),
-        render_queue=Queue(),clock=lambda:NOW)
-    identity=QqIdentity('app','group','g','s')
-    original=service.query(identity,'calendar','nte')['text']
-    response=await service.query_reply(identity,'calendar','nte',image_requested=True,budget_seconds=10,page=page)
-    assert 'image' in response and response['page']==page and response['total_pages']==3
-    assert observed[0]['page']==page
-    assert len(observed[0]['display_data']['snapshots']['nte']['events']['payload'])==70
-    assert response['text'].startswith(original)
-    assert '无需翻页' not in response['text']
-    assert f'第 {page} / 3 页' in response['text']
-    if page<3:
-        command=response['text'].split('下一页：')[1]
-        parsed=parse_command(command)
-        assert parsed.page==page+1 and parsed.game=='nte' and parsed.command=='calendar'
-    else:assert '下一页：' not in response['text']
-
-
-async def test_browser_cache_key_includes_selected_page(monkeypatch, tmp_path):
-    renderer, _, result, _, _=renderer_boundary(monkeypatch, {'png':200})
-    (tmp_path/'render.html').write_text('<!doctype html>')
-    renderer.dist=tmp_path
-    monkeypatch.setattr(renderer, 'cache_key', BrowserRenderer.cache_key.__get__(renderer))
-    scope=AccountScope('u','a','r')
-    result.payload['text']='完整摘要'
-    first=renderer.cache_key(scope,result)
-    result.payload['render_snapshot']['page']=2
-    assert renderer.cache_key(scope,result)!=first
-
-
-async def test_short_page_at_exact_height_limit_is_accepted_without_resizing(monkeypatch):
-    renderer, context, result, calls, _=renderer_boundary(monkeypatch, {'png':200}, height=1440, dimensions=(720,1440))
-    image=await renderer.render_summary_async(AccountScope('u','a','r'),result,budget_seconds=10)
-    with Image.open(BytesIO(image)) as decoded:assert decoded.size==(720,1440)
-    assert len(calls)==1
-    context.close.assert_awaited_once()
-
-
-async def test_short_pages_do_not_relax_configured_pixel_limit(monkeypatch):
-    renderer, context, result, calls, _=renderer_boundary(monkeypatch, {'png':200})
-    renderer.max_pixels=720*99
-    with pytest.raises(RenderingUnavailable, match='^qq_image_pixel_limit$'):
-        await renderer.render_summary_async(AccountScope('u','a','r'),result,budget_seconds=10)
-    assert calls==[]
-    context.close.assert_awaited_once()
+            return RenderedImage(screenshot((1080, 100))) if snapshot['page'] == 1 else RenderingPageUnavailable(snapshot['page'], 1)
+    events = calendar(70)['display_data']['snapshots']['nte']['events']['payload']
+    service = QqQueryService(None, None, SimpleNamespace(read=lambda game, cap: QueryResult(events, NOW.isoformat(), 'ok', False)),
+        render_queue=Queue(), clock=lambda: NOW)
+    identity = QqIdentity('app', 'group', 'g', 's')
+    response = await service.query_reply(identity, 'calendar', 'nte', image_requested=True, budget_seconds=10)
+    assert 'image' in response and (response['page'], response['total_pages']) == (1, 1)
+    assert response['text'] == service.query(identity, 'calendar', 'nte')['text']
+    assert len(observed[0]['display_data']['snapshots']['nte']['events']['payload']) == 70
+    response = await service.query_reply(identity, 'calendar', 'nte', image_requested=True, budget_seconds=10, page=3)
+    assert observed[1]['page'] == 3 and response == {'text': '请求第 3 页超出范围；当前共 1 页。请查询 1–1 页。'}
