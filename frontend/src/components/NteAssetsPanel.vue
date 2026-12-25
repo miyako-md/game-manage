@@ -1,7 +1,7 @@
 <script setup>
 import { nteAssetImage } from '../nte-artwork.js'
-import { displayVehicleStat, imageTeams, vehicleDecorationType } from '../nte-display.js'
-import { computed, reactive, ref, watch,inject } from 'vue'
+import { displayVehicleStat, vehicleDecorationType } from '../nte-display.js'
+import { computed, reactive, ref, watch } from 'vue'
 import { fetchedLabel } from '../time.js'
 import { percentOf } from '../dashboard.js'
 import { safeUrl } from '../calendar.js'
@@ -16,7 +16,6 @@ const props = defineProps({
   capability: { type: String, required: true },
   snap: { type: Object, default: null },
   roles: { type: Array, default: () => [] },
-  imageMode: Boolean,
 })
 const search = ref('')
 const ownership = ref('all')
@@ -32,12 +31,6 @@ function onFold(event, key) {
 const titles = { realestate: '房产详情', vehicles: '载具详情', teams: '官方配队推荐' }
 const searchLabels = { realestate: '搜索房产', vehicles: '搜索载具', teams: '搜索配队推荐' }
 const placeholders = { realestate: '搜索名称、入住角色、家具', vehicles: '搜索载具名称', teams: '搜索名称、描述' }
-// Official team cards carry other guide images too. The QQ team command keeps
-// one entry per team name and its complete team diagram; skill/weapon guide images remain
-// in the original cached payload rather than repeating unrelated guide pages.
-const recommendationImages=entry=>props.imageMode
-  ? list(entry.image_urls).filter(url=>/peidui|2team_rec/i.test(url))
-  : list(entry.image_urls)
 const list = value => Array.isArray(value) ? value : []
 const display = (value) => displayRoleValue(value, '未知')
 const state = value => value === true ? '已拥有' : value === false ? '未拥有' : '拥有状态未知'
@@ -47,15 +40,9 @@ const stateClass = value => value === true ? 'owned' : value === false ? 'unowne
 const payload = computed(() => props.snap?.payload ?? null)
 const legacy = computed(() => payload.value !== null && payload.value.schema_version !== 1)
 const data = computed(() => legacy.value ? {} : payload.value ?? {})
-const renderRoleCatalog=inject('renderRoleCatalog',{})
-// The image keeps one entry per team name and, when an owned roster is supplied, only teams naming an owned role.
-const entries = computed(() => props.imageMode && props.capability === 'teams'
-  ? imageTeams(list(data.value.entries), list(data.value.owned_role_names).length ? list(data.value.owned_role_names) : props.roles.map(role => role.name), list(renderRoleCatalog.nte).map(role => role.name))
-  // Bot images list only what the player has; explicitly unowned property and vehicles are left out, unknown stays.
-  : props.imageMode ? list(data.value.entries).filter(entry => entry?.owned !== false)
-  : list(data.value.entries))
-const roleMap = computed(() => new Map([...(renderRoleCatalog.nte||[]),...props.roles].map(role => [String(role.id), role])))
-const roleName = id => roleMap.value.get(String(id))?.name || (props.imageMode?'名称未提供':`角色 ${id}`)
+const entries = computed(() => list(data.value.entries))
+const roleMap = computed(() => new Map(props.roles.map(role => [String(role.id), role])))
+const roleName = id => roleMap.value.get(String(id))?.name || `角色 ${id}`
 const fetchedAt = computed(() => fetchedLabel(props.snap?.fetched_at))
 const ownedShare = computed(() => percentOf(data.value.owned_count, data.value.total))
 const filtered = computed(() => {
@@ -83,11 +70,11 @@ watch(() => props.capability, () => { search.value = ''; ownership.value = 'all'
 </script>
 
 <template>
-  <section class="nte-assets cap-card" :class="{ 'is-image': imageMode }">
+  <section class="nte-assets cap-card">
     <header class="cap-title">
       <h3>{{ titles[capability] }}</h3>
       <InfoHint :text="capability === 'teams' ? '来源：塔吉多官方配队推荐 · 公共内容' : '来源：塔吉多已登录角色资产'" />
-      <span v-if="snap?.stale && !imageMode" class="badge badge-stale">缓存已过期</span>
+      <span v-if="snap?.stale" class="badge badge-stale">缓存已过期</span>
       <span v-if="payload && !legacy && capability !== 'teams'" class="owned-count">
         <span class="owned-label">拥有</span><b>{{ display(data.owned_count) }}</b><small>/ {{ display(data.total) }}</small>
         <span v-if="ownedShare !== null" class="owned-ring" aria-hidden="true"><RingGauge :value="ownedShare" :max="100" label="拥有" :size="36" :stroke="5" color="var(--game-vivid)" /></span>
@@ -98,12 +85,12 @@ watch(() => props.capability, () => { search.value = ''; ownership.value = 'all'
     <p v-if="!payload" class="empty">暂无数据，请刷新后查看</p>
     <p v-else-if="legacy" class="empty">数据版本已更新，请刷新获取资产详情</p>
     <template v-else>
-      <div v-if="entries.length && !imageMode" class="toolbar">
+      <div v-if="entries.length" class="toolbar">
         <input class="grow" type="search" :aria-label="searchLabels[capability]" :placeholder="placeholders[capability]" :value="search" @input="$event.isComposing || (search = $event.target.value)" @compositionend="search = $event.target.value" />
         <MenuSelect v-if="capability !== 'teams'" v-model="ownership" label="拥有状态" align="end" :options="ownershipOptions" />
         <span class="count" role="status">显示 {{ filtered.length }} / {{ entries.length }} 条</span>
       </div>
-      <p v-if="!entries.length" class="empty">{{ capability === 'teams' ? '暂无官方配队推荐' : imageMode && list(data.entries).length ? '暂无已拥有的条目' : '暂无资产明细' }}</p>
+      <p v-if="!entries.length" class="empty">{{ capability === 'teams' ? '暂无官方配队推荐' : '暂无资产明细' }}</p>
       <p v-else-if="!filtered.length" class="empty" role="status">没有符合筛选条件的条目</p>
       <div v-else class="asset-list" :class="capability === 'teams' ? 'team-list' : capability === 'vehicles' ? 'vehicle-grid' : 'asset-grid'">
         <details v-for="(entry, index) in filtered" :key="`${entry.id}-${index}`" class="asset t-item" :style="{ '--i': Math.min(index, 11) }" :open="!folded.has(foldKey(entry))" @toggle="onFold($event, foldKey(entry))">
@@ -169,7 +156,7 @@ watch(() => props.capability, () => { search.value = ''; ownership.value = 'all'
             <template v-else-if="capability === 'teams'">
               <p class="description">{{ entry.description || '未提供推荐说明' }}</p>
               <div class="recommendation-images">
-                <template v-for="(url, i) in recommendationImages(entry)" :key="i">
+                <template v-for="(url, i) in list(entry.image_urls)" :key="i">
                   <a v-if="safeUrl(url)" :href="safeUrl(url)" target="_blank" rel="noopener noreferrer" :aria-label="`${entry.name || '配队推荐'}图片 ${i + 1}，打开原图`">
                     <img v-if="imageUrl(url)" :src="imageUrl(url)" :alt="`${entry.name || '配队推荐'}图片 ${i + 1}`" loading="lazy" referrerpolicy="no-referrer" @error="imageFailed" />
                     <span v-else>图片暂时无法加载，打开原图 ↗</span>
@@ -206,9 +193,8 @@ watch(() => props.capability, () => { search.value = ''; ownership.value = 'all'
 .asset-grid > .asset { break-inside: avoid; margin-bottom: 12px; }
 /* Vehicle cards are all the same shape, so a plain grid keeps rows aligned. */
 .vehicle-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-.base-stats { --kv-min: 84px; gap: 8px; }
-/* On the page a stat with its unit (267 km/h) needs a wider tile than the bot image's ellipsis allows. */
-.nte-assets:not(.is-image) .base-stats { --kv-min: 112px; }
+/* A stat with its unit (267 km/h) needs a wide tile. */
+.base-stats { --kv-min: 112px; gap: 8px; }
 .base-stats > div { padding: 10px 12px; border-radius: var(--radius-well); background: var(--surface-soft); box-shadow: inset 0 0 0 1px var(--overlay-2); }
 .base-stats dd { font-size: 15px; line-height: 20px; }
 /* Entries are soft tiles with a hairline. */

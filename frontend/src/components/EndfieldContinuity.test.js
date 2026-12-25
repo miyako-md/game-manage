@@ -2,10 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nextTick, reactive } from 'vue'
 import { loadVue,mount,content,nodes,choose } from '../test-utils/vue.js'
-import { configureHttpClient,setAccountScope } from '../http-client.js'
 const Dashboard=await loadVue(new URL('./EndfieldDashboard.vue',import.meta.url))
 const Card=await loadVue(new URL('./GameCard.vue',import.meta.url))
-const CloudCard=await loadVue(new URL('./CloudGameCard.vue',import.meta.url))
 const flush=async()=>{await new Promise(setImmediate);await nextTick()}
 const button=(root,label)=>nodes(root,'button').find(n=>content(n)===label)
 const response=value=>new Response(JSON.stringify(value))
@@ -60,14 +58,4 @@ test('formal GameCard overview passes local auth gate, keeps Eagle identity sepa
  button(root,'查看寻访详情 →').props.onClick();await flush();assert.match(content(root),/寻访记录/)
  props.authAccount={configured:true,state:'expired'};await flush();assert.doesNotMatch(content(root),/鹰角甲|已记录寻访 123/)
  assert.equal(nodes(root,'button').find(n=>content(n)==='导出记录'),undefined)
-})
-test('formal cloud card refuses mismatched grant, role and Skland provider data',async t=>{
- configureHttpClient({mode:'cloud'});t.after(()=>configureHttpClient({mode:'local'}))
- setAccountScope({user_id:'u',account_id:'a',role_id:'p',provider:'hypergryph'})
- t.mock.method(globalThis,'fetch',async()=>response({}))
- const props=reactive({account:{account_id:'a',provider:'hypergryph',state:'active',roles:[{role_id:'p'}],capabilities:['account','gacha']},role:'p',userId:'u',snapshots:{account:{...account,account_id:'a',role_id:'p'},gacha:{...gacha,account_id:'a',role_id:'p'}}})
- const root=mount(t,CloudCard,props);await flush();assert.match(content(root),/已记录寻访 123/)
- props.snapshots.gacha={...props.snapshots.gacha,account_id:'other'};await flush();assert.doesNotMatch(content(root),/已记录寻访 123/);assert.match(content(root),/快照与当前鹰角身份不一致/)
- props.snapshots.gacha={...props.snapshots.gacha,account_id:'a',payload:{...gacha.payload,role_id:'other'}};await flush();assert.doesNotMatch(content(root),/已记录寻访 123/)
- props.account={...props.account,provider:'skland'};await flush();assert.doesNotMatch(content(root),/寻访摘要|鹰角甲|已记录寻访 123/)
 })

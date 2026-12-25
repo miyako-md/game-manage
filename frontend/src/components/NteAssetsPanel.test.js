@@ -115,33 +115,14 @@ test('official asset pictures fail back without losing ownership or fields',asyn
  }
 })
 
-test('the team image lists each name once while the website keeps every official entry', (t) => {
+test('the team list keeps every official entry, repeated names included', (t) => {
   const entries = [{ id: '1', name: '主角·零', description: '男' }, { id: '2', name: '主角·零', description: '女' }, { id: '3', name: '合成配队' }]
   assert.equal(nodes(card(t, 'teams', { entries }), 'details').length, 3)
-  const image = mount(t, NteAssetsPanel, { capability: 'teams', imageMode: true, snap: snap({ entries }) })
-  assert.deepEqual(nodes(image, 'details').map(n => content(nodes(n, 'strong')[0])), ['主角·零', '合成配队'])
 })
 
-test('the team image filters by the roster the server attaches, ahead of the roles prop', async (t) => {
-  const { defineComponent, h, provide } = await import('vue')
-  const entries = [{ id: '1', name: '娜娜莉配队' }, { id: '2', name: '安魂曲配队' }, { id: '3', name: '合成配队' }]
-  const wrapped = (roles) => defineComponent({ setup() {
-    provide('renderRoleCatalog', { nte: [{ id: '1', name: '娜娜莉' }, { id: '2', name: '安魂曲' }] })
-    return () => h(NteAssetsPanel, { capability: 'teams', imageMode: true, roles, snap: snap({ entries, owned_role_names: ['娜娜莉'] }) })
-  } })
-  const names = root => nodes(root, 'details').map(n => content(nodes(n, 'strong')[0]))
-  // 安魂曲 is a known but unowned role; a name with no known role is kept.
-  assert.deepEqual(names(mount(t, wrapped([{ name: '安魂曲' }]), {})), ['娜娜莉配队', '合成配队'])
-})
-
-test('bot images leave out explicitly unowned property and vehicles, keep unknown ownership, and the website keeps all', t => {
+test('property and vehicles list owned, unowned and unknown entries', t => {
   const payload = { owned_count: 1, total: 3, entries: [{ id: 'a', name: '已有公寓', owned: true }, { id: 'b', name: '未有别墅', owned: false }, { id: 'c', name: '状态未知屋', owned: null }] }
   for (const capability of ['realestate', 'vehicles']) {
-    const image = content(mount(t, NteAssetsPanel, { capability, snap: snap(payload), imageMode: true }))
-    assert.match(image, /已有公寓/); assert.match(image, /状态未知屋/); assert.doesNotMatch(image, /未有别墅/)
-    assert.match(image, /1[\s\S]*\/ 3/)
-    assert.match(content(card(t, capability, payload)), /未有别墅/)
+    assert.match(content(card(t, capability, payload)), /已有公寓[\s\S]*未有别墅[\s\S]*状态未知屋/)
   }
-  const none = content(mount(t, NteAssetsPanel, { capability: 'vehicles', snap: snap({ owned_count: 0, total: 1, entries: [{ id: 'b', name: '未有车', owned: false }] }), imageMode: true }))
-  assert.match(none, /暂无已拥有的条目/); assert.doesNotMatch(none, /未有车/)
 })

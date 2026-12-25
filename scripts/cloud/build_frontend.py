@@ -2,7 +2,6 @@
 import argparse
 import os
 from pathlib import Path
-import re
 import subprocess
 
 # The updater builds under a 320 MiB soft limit, where an unbounded heap once stalled
@@ -10,47 +9,30 @@ import subprocess
 # with this script too, so a heap that has become too small fails there first.
 NODE_HEAP = '--max-old-space-size=128'
 
-# Two interfaces are published side by side until the former one is removed:
-#   trial     /  current site     /next.html  redesigned site
-#   switched  /  redesigned site  /next.html  redesigned site  /classic.html  former site
-# The updater never installs an older commit, so going back is setting this to 'trial' again.
-STAGE = 'switched'
-
+# Every address answers with the same page. /next.html was its address on trial, and /classic.html
+# that of the former interface: it stays only so that old bookmarks open the site instead of a 404.
+PAGES = ('index.html', 'next.html', 'classic.html')
 CLOUD_MARK = 'data-service-mode="cloud"'
-ENTRY_ASSET = re.compile(r'(?:src|href)="/assets/([^"]+)"')
 
 
-def entry_pages(current, redesigned, stage):
-    """Page name -> HTML for every address the site answers in this stage."""
-    if stage == 'trial':
-        return {'index.html': current, 'next.html': redesigned}
-    if stage == 'switched':
-        return {'index.html': redesigned, 'next.html': redesigned, 'classic.html': current}
-    raise ValueError('Unknown interface stage')
-
-
-def finish_pages(dist, stage=STAGE):
-    """Name the pages for this stage, mark them for cloud hosting and list the other pages' files.
+def finish_pages(dist):
+    """Mark the site's page for cloud hosting and write it under each of its addresses.
 
     An update keeps the previous release's files for tabs that are still open, and finds them by
-    following file names from index.html. The installed updater is not replaced by an update and
-    knows no other page of ours, so index.html names the entry files of the others.
+    following file names from index.html. The other pages are the same, so that covers them too; a page
+    with files of its own would have to be named in index.html, because the installed updater is not
+    replaced by an update and knows no other page of ours.
     """
-    pages = entry_pages(*((dist / name).read_text(encoding='utf-8') for name in ('index.html', 'next.html')), stage)
-    if any('<html ' not in text or '</head>' not in text for text in pages.values()):
+    text = (dist / 'next.html').read_text(encoding='utf-8')
+    if '<html ' not in text or '</head>' not in text:
         raise ValueError('Build page missing html or head element')
-    companions = sorted({name for page, text in pages.items() if page != 'index.html' for name in ENTRY_ASSET.findall(text)})
-    if not companions:
+    if '"/assets/' not in text:
         raise ValueError('Build page names no entry file')
-    for page, text in pages.items():
-        # The redesigned page links to the former one, which has moved once this stage gives it a page of its own.
-        moved = ' data-former-page="/classic.html"' if 'classic.html' in pages and page != 'classic.html' else ''
-        text = text.replace('<html ', f'<html {CLOUD_MARK}{moved} ', 1)
-        if page == 'index.html':
-            text = text.replace('</head>', f'  <meta name="companion-assets" content="{" ".join(companions)}" />\n  </head>', 1)
+    text = text.replace('<html ', f'<html {CLOUD_MARK} ', 1)
+    for page in PAGES:
         # The same bytes wherever it is built: releases are also packaged on Windows.
         (dist / page).write_text(text, encoding='utf-8', newline='\n')
-    return sorted(pages)
+    return sorted(PAGES)
 
 
 def main(argv=None):

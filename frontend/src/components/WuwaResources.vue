@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useWuwaRequest } from '../wuwa-api.js'
-import { friendlyDataError } from '../cloud-display.js'
 import { list, value, sourceDateTime } from '../wuwa-display.js'
 import { sourceShares } from '../wuwa-charts.js'
 import { vGlide, vReveal } from '../motion.js'
@@ -12,7 +11,6 @@ import WuwaFields from './WuwaFields.vue'
 const props = defineProps({
   snap: { default: null },
   accountKey: { type: String, default: '' },
-  imageMode: Boolean,
 })
 const report = ref(null),
   pending = ref(''),
@@ -64,7 +62,6 @@ watch(
   },
 )
 async function select(period) {
-  if (props.imageMode) return
   pending.value = `${period.kind}:${period.period}`
   error.value = ''
   try {
@@ -151,7 +148,7 @@ const totals = computed(() => {
         </span>
         <WuwaStatus :snap="current" />
       </header>
-      <HRail v-if="!imageMode" label="资源报告周期" class="wuwa-periods">
+      <HRail label="资源报告周期" class="wuwa-periods">
         <div
           v-for="(name, kind) in kinds"
           :key="kind"
@@ -180,7 +177,7 @@ const totals = computed(() => {
       </HRail>
       <p v-if="pending" role="status" class="wuwa-meta">正在读取所选周期…</p>
       <p v-if="error || snap?.payload?.error" role="alert" class="wuwa-error">
-        {{ imageMode ? friendlyDataError(error || snap?.payload?.error,snap?.state) : error || snap?.payload?.error }}
+        {{ error || snap?.payload?.error }}
       </p>
       <p v-if="current?.data && (pending || error)" class="wuwa-warning wuwa-meta">
         当前仍显示上一份报告。
@@ -207,13 +204,12 @@ const totals = computed(() => {
           <p v-else class="wuwa-muted">未提供明细</p>
         </section>
       </div>
-      <!-- The bot image skips the category dump: the two donuts above already carry it. -->
-      <section v-if="current.data.copy_writing || (!imageMode && list(current.data.item_list).length) || current.data.recommend" class="wuwa-panel">
+      <section v-if="current.data.copy_writing || list(current.data.item_list).length || current.data.recommend" class="wuwa-panel">
         <p v-if="current.data.copy_writing" class="wuwa-note">
           {{ current.data.copy_writing }}
         </p>
         <details
-          v-if="!imageMode && list(current.data.item_list).length"
+          v-if="list(current.data.item_list).length"
           class="wuwa-supplement"
         >
           <summary>全部资源类别与明细</summary>

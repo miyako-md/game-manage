@@ -102,8 +102,6 @@ const time=value=>value == null || value === '' ? '未知' : displayBeijing(valu
 .skill-slots h4{font-size:13px;font-weight:600}
 .skill-mastery{font-size:12px;color:var(--text-muted);margin-top:2px}
 .module-empty{font-size:13px;color:var(--text-muted);line-height:1.7;padding:8px 0}
-/* A bot image is one still frame: flat fills, no shadows or washes (they inflate the PNG). */
-:global(.render-image) .loadout-hero,:global(.render-image) .loadout-module{box-shadow:none;border-color:var(--border)}
 @media(max-width:900px){
   .loadout-hero,.loadout-assembly,.skills-module,.ef-loadout>.ef-tactical{grid-column:1/-1}
   .loadout-portrait{height:274px}

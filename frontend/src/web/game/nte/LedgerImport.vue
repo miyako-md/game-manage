@@ -22,7 +22,7 @@ const open = defineModel('open', { type: Boolean })
 const emit = defineEmits(['done'])
 const { scope, workspace } = useGame()
 onBeforeUnmount(workspace.guard(() => draft.value))
-// The same name the current site gives a remembered file.
+// The name a remembered file has always had here.
 const account = computed(() => scope.value.account_id && scope.value.role_id ? `${scope.value.account_id}:${scope.value.role_id}` : '')
 const MAX = 8 * 1024 * 1024
 const mode = ref('file'), input = ref(null), content = ref(null), fileName = ref(''), preview = ref(null), busy = ref(false), saving = ref(false), error = ref(''), draft = ref(false)

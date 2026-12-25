@@ -58,14 +58,11 @@ python scripts/cloud/publish_release.py status --server gm-admin    # 查看进�
 
 CI 每次都在一次性机器上用真实服务演练：只核对、正常发布、无法启动的版本退回、中途终止后重试。2026-12-23 首次用于线上，从 `54c237a` 更新到 `71b0117`，停服务到检查通过约 6 秒，QQ 服务随后恢复运行。
 
-### 新旧界面切换
+### 网页的网址
 
-新旧两个界面同时发布，由 [build_frontend.py](../scripts/cloud/build_frontend.py) 的 `STAGE` 决定网址。更新助手不会安装较旧的提交，要撤回切换就把 `STAGE` 改回 `trial`，作为新提交发布。
+[build_frontend.py](../scripts/cloud/build_frontend.py) 把同一个页面写到 `/`、`/next.html` 和 `/classic.html`。`/classic.html` 原来是旧版网页，现在只为旧书签保留。
 
-| STAGE | `/` | `/next.html` | `/classic.html` |
-| --- | --- | --- | --- |
-| `trial` | 原界面 | 新界面 | 无 |
-| `switched`（当前） | 新界面 | 新界面 | 原界面 |
+旧版网页已从代码中删除（2026-12-25，尚未发布，线上 `/classic.html` 仍是旧版）。更新助手不会安装较旧的提交，发布后要恢复旧版网页，需要撤销删除它的提交，再作为新提交发布。
 
 ### 网页图片缓存
 
@@ -130,7 +127,7 @@ python -m game_assistant.cloud_runtime --config /etc/game-manage-cloud/cloud.tom
 python -m game_assistant.cloud_runtime --config /etc/game-manage-cloud/cloud.toml
 ```
 
-前端构建工具显式设置 `VITE_SERVICE_MODE=cloud`，依次执行 `npm run build` 和 `npm run build:web`，成功后给每个网站页面添加模式标记，并在首页写入其他页面的入口文件清单 `companion-assets`。更新助手靠这份清单保留旧标签页还要用的文件，不要删除。专用静态 helper 只公开实际 dist 文件的精确路径，拒绝符号链接、数据目录和未知 artifact；JSON 仅允许已知图标来源 `game-icons/sources.json` 与不含私密配置的版本标记 `build-info.json`。它不公开配置、密钥、数据库或源码，不使用 catch-all 覆盖运行时账户 API。
+前端构建工具显式设置 `VITE_SERVICE_MODE=cloud`，依次执行 `npm run build` 和 `npm run build:web`，成功后给网站页面添加模式标记，并写到三个网址。云端模式的第一次构建只出 QQ 图片页面 `render-b.html`，不出 Windows 本机版的页面。更新助手从 `index.html` 开始查找旧标签页还要用的文件，以后若有页面使用另外的文件，要在 `index.html` 里写出它们的名字。专用静态 helper 只公开实际 dist 文件的精确路径，拒绝符号链接、数据目录和未知 artifact；JSON 仅允许已知图标来源 `game-icons/sources.json` 与不含私密配置的版本标记 `build-info.json`。它不公开配置、密钥、数据库或源码，不使用 catch-all 覆盖运行时账户 API。
 
 管理员可在网页右上角打开“系统更新”，检查受保护配置指定的分支。执行更新需先安装独立助手，配置和首次接入步骤见[网页更新助手说明](../deploy/cloud/updater-setup.md)。普通网站用户无此入口和接口权限；网站进程不获得写程序目录或启停服务的权限。现有无 Git 发布记录的安装需先经人工建立可核验版本，不会直接改造线上目录。
 

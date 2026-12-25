@@ -13,7 +13,7 @@ import InfoHint from './InfoHint.vue'
 import MenuSelect from './MenuSelect.vue'
 
 const cloudMode = isCloudMode()
-const props = defineProps({ snap: { type: Object, default: null }, accountId: { type: String, default: '' }, imageMode:Boolean })
+const props = defineProps({ snap: { type: Object, default: null }, accountId: { type: String, default: '' } })
 const summary = computed(() => props.snap?.payload?.schema_version === 1 ? props.snap.payload : null)
 const report = computed(() => summary.value?.report?.schema_version === 1 ? summary.value.report : null)
 const show = value => value == null || value === '' ? '未知' : value
@@ -37,13 +37,12 @@ const statusHint = computed(() => {
     '跨缺口、更早记录缺失或含免费寻访时，抽数以 ≥ 表示已知最少值；免费寻访是否计入保底尚不确定。'].join('')
 })
 
-// The web page details one chosen category at a time; a bot image prints every category in turn.
-// Inside a category each banner (期) is listed on its own.
+// The page details one chosen category at a time. Inside a category each banner (期) is listed on its own.
 const selected = ref('')
 const current = computed(() => categories.value.find(category => category.key === selected.value) || categories.value[0] || null)
 const rulers = computed(() => ({ character: pullRuler(pools.value, 'character'), weapon: pullRuler(pools.value, 'weapon') }))
 const dayRange = item => Number.isFinite(item?.oldest_at) && Number.isFinite(item?.newest_at) ? `${pullDay(item.oldest_at)} – ${pullDay(item.newest_at)}` : ''
-const views = computed(() => (props.imageMode ? categories.value : current.value ? [current.value] : []).map(category => {
+const views = computed(() => (current.value ? [current.value] : []).map(category => {
   const banners = bannerGroups(category), split = banners.length > 1
   // Unknown/other is only listed when it is not a plain zero.
   const shares = rarityShares(category).filter(part => part.field !== 'unknown_rarity' || part.count !== 0)
@@ -72,7 +71,6 @@ const unverifiedWeapon = row => recordKind(row) === 'weapon' && row.record_kind 
 const RARITY_COLOR = { six_star: 'var(--eg-six)', five_star: 'var(--eg-five)', four_star: 'var(--eg-four)', unknown_rarity: 'var(--eg-unknown)' }
 
 async function load(start = 0) {
-  if (props.imageMode) return
   if (!props.accountId) return
   const request = ++generation
   busy.value = true; message.value = ''
@@ -87,7 +85,7 @@ async function load(start = 0) {
   }
 }
 // 逐条记录只在展开时读取本机账本。
-watch(() => [props.accountId, recordPool.value, opened.value], () => { ++generation; records.value = []; total.value = 0; offset.value = 0; busy.value = false; message.value = ''; if (!props.imageMode && opened.value) load(0) })
+watch(() => [props.accountId, recordPool.value, opened.value], () => { ++generation; records.value = []; total.value = 0; offset.value = 0; busy.value = false; message.value = ''; if (opened.value) load(0) })
 onBeforeUnmount(() => { ++generation })
 const range = computed(() => total.value ? `${offset.value + 1}–${Math.min(offset.value + PAGE, total.value)} / ${total.value}` : '0 条')
 
@@ -110,16 +108,16 @@ async function download() {
 </script>
 
 <template>
-  <section class="endfield-gacha" :class="{ 'is-image': imageMode }" aria-labelledby="endfield-gacha-title">
+  <section class="endfield-gacha" aria-labelledby="endfield-gacha-title">
     <div v-reveal class="eg-card eg-hero">
       <header class="eg-head">
         <h2 id="endfield-gacha-title">寻访分析</h2>
-        <InfoHint v-if="!imageMode" :text="cloudMode ? '官方记录有查询时限，云端档案保留已同步数据；撤销授权会禁止读取。' : '官方可查询约 90 天记录；同步后保存在本机，退出登录不会删除本机记录。'" />
-        <span v-if="summary" class="eg-status" :class="status.tone">{{ status.label }}<InfoHint v-if="!imageMode" align="end" :text="statusHint" /></span>
-        <span v-if="snap?.stale && !imageMode" class="badge badge-stale">待更新</span>
-        <span class="cap-meta"><template v-if="summary && fetchedAt">同步于 {{ fetchedAt }}</template><button v-if="!imageMode" type="button" class="ui-button small-button" :disabled="busy || !accountId" @click="download">导出记录</button></span>
+        <InfoHint :text="cloudMode ? '官方记录有查询时限，云端档案保留已同步数据；撤销授权会禁止读取。' : '官方可查询约 90 天记录；同步后保存在本机，退出登录不会删除本机记录。'" />
+        <span v-if="summary" class="eg-status" :class="status.tone">{{ status.label }}<InfoHint align="end" :text="statusHint" /></span>
+        <span v-if="snap?.stale" class="badge badge-stale">待更新</span>
+        <span class="cap-meta"><template v-if="summary && fetchedAt">同步于 {{ fetchedAt }}</template><button type="button" class="ui-button small-button" :disabled="busy || !accountId" @click="download">导出记录</button></span>
       </header>
-      <p v-if="!accountId && !imageMode" class="notice">登录终末地后，点「刷新数据」开始同步寻访记录。</p>
+      <p v-if="!accountId" class="notice">登录终末地后，点「刷新数据」开始同步寻访记录。</p>
       <p v-else-if="!summary" class="notice">尚未同步寻访记录，点「刷新数据」开始同步。</p>
       <template v-else>
         <div v-if="kinds.length" class="eg-kinds">
@@ -129,7 +127,7 @@ async function download() {
             <dl class="kind-stats">
               <div class="six"><dt>6★</dt><dd>{{ show(kind.six_star) }}</dd></div>
               <div class="five"><dt>5★</dt><dd>{{ show(kind.five_star) }}</dd></div>
-              <div><dt>平均出 6★<InfoHint v-if="!imageMode && kind.pace.average != null" :text="`只统计已展示历史中 ${kind.pace.count} 次抽数准确的 6★；跨缺口或含免费寻访的区间不计入。`" /></dt><dd><template v-if="kind.pace.average != null">{{ kind.pace.average }}<small>抽</small></template><template v-else>—</template></dd></div>
+              <div><dt>平均出 6★<InfoHint v-if="kind.pace.average != null" :text="`只统计已展示历史中 ${kind.pace.count} 次抽数准确的 6★；跨缺口或含免费寻访的区间不计入。`" /></dt><dd><template v-if="kind.pace.average != null">{{ kind.pace.average }}<small>抽</small></template><template v-else>—</template></dd></div>
             </dl>
           </section>
         </div>
@@ -141,9 +139,9 @@ async function download() {
     </div>
 
     <template v-if="summary">
-      <GachaAnalytics v-if="!imageMode && summary?.analytics" :key="accountId" :data="summary.analytics" rarity="六星" hint="可通过「刷新数据」继续同步。" />
+      <GachaAnalytics v-if="summary?.analytics" :key="accountId" :data="summary.analytics" rarity="六星" hint="可通过「刷新数据」继续同步。" />
       <p v-if="!pools.length" class="empty eg-card">暂无寻访记录。</p>
-      <nav v-else-if="!imageMode" class="eg-pools" aria-label="选择卡池">
+      <nav v-else class="eg-pools" aria-label="选择卡池">
         <button v-for="category in categories" :key="category.key" type="button" class="pool-tile" :class="{ active: current?.key === category.key }" :aria-pressed="current?.key === category.key" @click="select(category.key)">
           <span class="tile-name">{{ category.label }}<i v-if="category.gaps || category.pending" class="tile-flag" :title="category.pending ? '部分待同步' : '记录有缺口'" /></span>
           <span class="tile-pity"><small>{{ category.kind === 'weapon' ? '当期已垫' : '已垫' }}</small><b><template v-if="categoryPity(category)">{{ categoryPity(category).prefix }}{{ categoryPity(category).count }}</template><template v-else>?</template></b></span>
@@ -155,13 +153,13 @@ async function download() {
         <header class="detail-head">
           <h3>{{ view.category.label }}</h3>
           <span class="chip">{{ view.category.kind === 'weapon' ? '武器申领' : '干员寻访' }}</span>
-          <span v-if="view.category.gaps || view.category.pending" class="chip warn">{{ view.category.pending ? '部分待同步' : '记录有缺口' }}<InfoHint v-if="!imageMode" align="end" text="记录不连续时，跨缺口的抽数以 ≥ 表示已知最少值。" /></span>
+          <span v-if="view.category.gaps || view.category.pending" class="chip warn">{{ view.category.pending ? '部分待同步' : '记录有缺口' }}<InfoHint align="end" text="记录不连续时，跨缺口的抽数以 ≥ 表示已知最少值。" /></span>
           <span v-if="view.range" class="detail-range">{{ view.range }}</span>
         </header>
 
         <div class="detail-top">
           <div class="pity-block">
-            <span class="k">{{ view.category.kind === 'weapon' ? '当期已垫' : '已垫' }}<InfoHint v-if="!imageMode && (view.category.kind === 'weapon' ? view.category.latest : view.category).since_last_six?.status === 'lower_bound'" text="≥ 表示已知最少抽数。记录缺口、更早记录缺失或免费寻访会影响统计；免费寻访是否计入保底尚不确定。" /></span>
+            <span class="k">{{ view.category.kind === 'weapon' ? '当期已垫' : '已垫' }}<InfoHint v-if="(view.category.kind === 'weapon' ? view.category.latest : view.category).since_last_six?.status === 'lower_bound'" text="≥ 表示已知最少抽数。记录缺口、更早记录缺失或免费寻访会影响统计；免费寻访是否计入保底尚不确定。" /></span>
             <strong><template v-if="categoryPity(view.category)">{{ categoryPity(view.category).prefix }}{{ categoryPity(view.category).count }}<small>{{ categoryPity(view.category).unit }}</small></template><template v-else>未知</template></strong>
             <span class="k-sub">{{ view.category.kind === 'weapon' ? `${view.category.latest.label} · 距上次 6★` : '距上次 6★' }}</span>
           </div>
@@ -188,7 +186,7 @@ async function download() {
         <div class="six-head">
           <h4>{{ view.split ? '按期统计' : '6★ 出货记录' }}</h4>
           <span>{{ view.split ? `${view.banners.length} 期` : `${view.category.history_total ?? view.category.history.length} 次` }}</span>
-          <InfoHint v-if="!imageMode && view.ruler" align="end" :text="`${view.split && view.category.kind !== 'weapon' ? '6★ 抽数为距同类卡池上一次 6★ 的寻访次数，可能包含上一期的垫抽。' : ''}横条按${view.category.kind === 'weapon' ? '武器' : '干员'}卡池中最长的一次 6★ 绘制（标尺 ${view.ruler} 抽），不代表保底；斜纹表示已知最少抽数。`" />
+          <InfoHint v-if="view.ruler" align="end" :text="`${view.split && view.category.kind !== 'weapon' ? '6★ 抽数为距同类卡池上一次 6★ 的寻访次数，可能包含上一期的垫抽。' : ''}横条按${view.category.kind === 'weapon' ? '武器' : '干员'}卡池中最长的一次 6★ 绘制（标尺 ${view.ruler} 抽），不代表保底；斜纹表示已知最少抽数。`" />
         </div>
         <p v-if="!view.split && !view.category.history.length" class="empty">该卡池暂无 6★ 记录。</p>
         <div v-else class="banners">
@@ -213,12 +211,12 @@ async function download() {
             <p v-if="view.split && group.history.length && group.six_star > group.history.length" class="banner-empty">另有 {{ group.six_star - group.history.length }} 次 6★ 不在已展示的历史中。</p>
           </section>
         </div>
-        <p v-if="view.category.history_truncated === true" class="notice">仅显示最近 {{ view.category.history_available }} 次 6★（账本共 {{ view.category.history_total }} 次）；{{ imageMode ? '完整记录请在网页查看。' : '更早的可在逐条记录中查看或导出。' }}</p>
+        <p v-if="view.category.history_truncated === true" class="notice">仅显示最近 {{ view.category.history_available }} 次 6★（账本共 {{ view.category.history_total }} 次）；更早的可在逐条记录中查看或导出。</p>
         <p v-else-if="view.category.kind !== 'weapon' && view.category.history_truncated == null" class="notice">6★ 历史的覆盖范围未知。</p>
       </article>
       <p v-if="pools.length" class="eg-footnote">≥ 表示含未计入的免费抽或记录断档。</p>
 
-      <details v-if="!imageMode" class="panel record-list" @toggle="opened = $event.target.open">
+      <details class="panel record-list" @toggle="opened = $event.target.open">
         <summary>逐条记录（北京时间）<AppIcon name="chevron" :size="14" class="t-disclosure" /></summary>
         <div class="panel-body">
           <div class="toolbar">
@@ -254,8 +252,7 @@ async function download() {
    then the chosen type's pity, pace and rarity split, and each of its banners with its 6★ bars. Rarity takes the
    in-game hues (6★ orange, 5★ gold, 4★ purple); selection takes the game colour.
    The 5★ gold is lighter than the chart amber, so it stays apart from the 6★ orange
-   beside it (dataviz validator, both themes).
-   Bot images set only --game-accent, so every colour has a static fallback. */
+   beside it (dataviz validator, both themes). */
 .endfield-gacha { --eg-six:var(--chart-2,#d95926); --eg-five:#dba11c; --eg-four:color-mix(in srgb,var(--chart-7,#9085e9) 42%,var(--track)); --eg-unknown:var(--border-strong);
   --eg-tone:var(--game-tone,var(--game-endfield-tone)); --eg-ink:var(--game-accent,var(--game-endfield));
   --eg-bar:color-mix(in srgb,var(--eg-six) 30%,var(--card-bg)); --eg-bar-end:color-mix(in srgb,var(--eg-six) 50%,var(--card-bg));
@@ -389,9 +386,6 @@ small { margin-left:3px; color:var(--text-muted); font-size:.5em; font-weight:50
 .data-table tr.five .rarity { color:var(--text); font-weight:500; }
 .data-table .rarity { white-space:nowrap; }
 
-/* A bot image is one still frame: flat fills, no shadows (they inflate the PNG). */
-.is-image .eg-card, .is-image .panel { box-shadow:none; border-color:var(--border); }
-.is-image .eg-hero { border-color:transparent; }
 
 @media (max-width:760px) {
   .detail-top { grid-template-columns:1fr; }

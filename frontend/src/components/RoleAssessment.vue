@@ -6,7 +6,7 @@ import { attributionLabel, gradeLabel, isDefaultScore } from '../assessment-disp
 import { onUnmounted } from 'vue'
 // autoLoad: the website reads the score of the equipped echoes without a click (the live role detail only, never history entries).
 // embedded: the host shows the score in its own layout; this component is then only the editor, shown once the host opens it.
-const props=defineProps({game:{type:String,required:true},characterId:{type:String,default:''},scopeKey:{type:[String,Object],default:''},imageMode:{type:Boolean,default:false},initialAssessment:{type:Object,default:null},autoLoad:{type:Boolean,default:false},embedded:{type:Boolean,default:false}})
+const props=defineProps({game:{type:String,required:true},characterId:{type:String,default:''},scopeKey:{type:[String,Object],default:''},autoLoad:{type:Boolean,default:false},embedded:{type:Boolean,default:false}})
 const emit=defineEmits(['assessment','state'])
 const opened=ref(false),busy=ref(false),error=ref(''),modelJson=ref(''),itemsJson=ref('[]'),name=ref('配置 A'),saved=ref([]),a=ref(''),b=ref(''),result=ref(null),comparison=ref(null),observedAt=ref(null)
 // generation: the character, game or session on screen. revision: the model and equipment input. A response lands only while the one it answers is still current.
@@ -17,7 +17,7 @@ const superseded=new DOMException('输入已变化','AbortError')
 const reasons={UNKNOWN_COST:'声骸 COST 未提供或无法识别',NO_MODEL:'请先配置评分模型',NO_WEIGHTS:'请先填写偏好权重',NO_EQUIPMENT:'没有可评分的装备输入',UNKNOWN_STAT_COMPLETENESS:'尚未核对完整词条列表',NO_POSITIVE_ELIGIBLE_WEIGHTS:'请配置有效副词条的正权重',MISSING_EXPLICIT_NTE_INPUT:'请补充装备类型、品质、面积及完整词条输入',UNKNOWN_QUALITY:'装备品质未提供或未配置品质因子',UNKNOWN_AREA:'驱动面积未提供或无效',UNKNOWN_SUBSTATS:'副词条列表及完整性未确认',UNKNOWN_STAT:'词条尚未映射或未提供数值',UNKNOWN_VALUE:'词条数值未提供',INVALID_VALUE:'词条数值格式无效',UNIT_MISMATCH:'词条单位与模型不一致',UNKNOWN_UNIT:'词条单位未提供',INELIGIBLE_SUBSTAT:'词条不适用于已声明的装备类型',UNKNOWN_MAINSTAT:'卡带主词条未提供或未声明',UNKNOWN_MAIN_VALUE:'主词条值未提供',UNKNOWN_MAIN_REFERENCE:'该主词条的满级参考值尚未收录',REFERENCE_CONTEXT_MISMATCH:'主词条与参考上下文不一致',CONFLICTING_OBSERVATION:'同一观察记录出现不同词条值',AMBIGUOUS_DUPLICATE_STAT:'主副词条身份重复或不明确',AMBIGUOUS_DUPLICATE_SUBSTAT:'副词条身份重复或不明确',DUPLICATE_ITEM:'装备标识重复',BOTH_CONFIGURATIONS_REQUIRE_SCORE:'双方都可评分后才能计算差值',ZERO_BASELINE:'A 的精确分数为零，百分比无法计算',NO_STAT_VALUES:'未提供可验证的词条值'}
 const reason=code=>code?(reasons[code]||'输入资料不足或不一致，请核对') : ''
 // Once the editor is open the result is the one of its input; before that, the equipped score.
-const visibleScore=computed(()=>props.imageMode?props.initialAssessment:opened.value?result.value:equipped.value)
+const visibleScore=computed(()=>opened.value?result.value:equipped.value)
 // No stored model and no default weights for this character: the backend answers with its empty stub.
 const noDefault=computed(()=>props.game==='wuthering_waves'&&visibleScore.value?.status==='unconfigured'&&visibleScore.value?.model_version==='unconfigured')
 const sources={user_configured:'用户配置',builtin_default:'内置默认（非官方）'}
@@ -35,14 +35,14 @@ const template=()=>({game:props.game,character_id:props.characterId,version:'per
 function edited(){revision++;result.value=null;comparison.value=null}
 function clear(){generation++;edited();opened.value=false;saved.value=[];a.value='';b.value='';itemsJson.value='[]';observedAt.value=null;modelJson.value='';error.value='';busy.value=false;equipped.value=null;loading.value=false;loadError.value='';userModel.value=false}
 async function loadEquipped(){
- if(props.imageMode||!props.autoLoad||!props.characterId)return
+ if(!props.autoLoad||!props.characterId)return
  const version=generation,mine=++loads,current=()=>version===generation&&mine===loads
  loading.value=true;loadError.value=''
  try{const data=await requestJson(base()+'/equipped');if(current())equipped.value=data?.assessment||null}
  catch(e){if(current())loadError.value=e?.message||'评分读取失败'}
  finally{if(current())loading.value=false}
 }
-watch(()=>[props.game,props.characterId,props.imageMode,props.scopeKey,props.autoLoad],()=>{clear();loadEquipped()},{flush:'sync'})
+watch(()=>[props.game,props.characterId,props.scopeKey,props.autoLoad],()=>{clear();loadEquipped()},{flush:'sync'})
 watch(equipped,value=>emit('assessment',value))
 watch(()=>({loading:loading.value,error:loadError.value,opened:opened.value}),value=>emit('state',value))
 // The comparison names no configuration, so it belongs to the A/B pair it was computed for.
@@ -73,7 +73,7 @@ function removeStat(index,statIndex){changeItems(items=>{const item=items[index]
 function setMain(index,key,value){changeItems(items=>{const item=items[index];if(!item.nte)return;if(!item.nte.mainstat)item.nte.mainstat={canonical_id:null,value:null,unit:null,context:{kind:'cartridge',scope:''}};if(key==='scope')item.nte.mainstat.context.scope=value;else item.nte.mainstat[key]=value||null})}
 const unsubscribe=subscribeSessionInvalidation(clear);onUnmounted(unsubscribe)
 loadEquipped()
-async function run(action){if(props.imageMode||busy.value)return;const version=generation;busy.value=true;error.value='';try{await action()}catch(e){if(e!==superseded&&version===generation)error.value=e?.message||'操作失败'}finally{if(version===generation)busy.value=false}}
+async function run(action){if(busy.value)return;const version=generation;busy.value=true;error.value='';try{await action()}catch(e){if(e!==superseded&&version===generation)error.value=e?.message||'操作失败'}finally{if(version===generation)busy.value=false}}
 async function call(path,options,fromInput){const version=generation,input=revision;const data=await requestJson(path,options);if(version!==generation||fromInput&&input!==revision)throw superseded;return data}
 const json=value=>JSON.stringify(value,null,2)
 function parseJson(raw){try{return JSON.parse(raw)}catch{throw new Error('JSON 格式无效，请检查后再保存')}}
@@ -94,14 +94,13 @@ async function remove(id){await run(async()=>{await call(base()+'/configurations
 function load(row){name.value=row.data.name;itemsJson.value=json(row.data.items);observedAt.value=row.data.observed_at||null;edited()}
 </script>
 <template>
- <!-- Images show a scored set, or a partial one whose pieces carry badges: either way the weights' source is named. -->
- <section v-if="embedded ? !imageMode && opened : !imageMode || initialAssessment?.status === 'scored' || initialAssessment?.partial === true" class="personal-assessment">
+ <section v-if="!embedded || opened" class="personal-assessment">
   <h4 v-if="embedded">个人权重设置 <button type="button" @click="close">收起</button></h4>
   <h4 v-else>{{ isDefaultScore(visibleScore) ? '默认评分 · 非官方' : '个人权重评分' }}</h4>
-  <p v-if="!embedded && !imageMode && !opened && loading" role="status">正在读取当前装备评分…</p>
-  <p v-if="!embedded && !imageMode && !opened && loadError" role="alert">{{ loadError }}</p>
-  <button v-if="!imageMode && !opened" type="button" :disabled="!characterId" @click="open">配置权重与 A/B 对比</button>
-  <div v-if="!imageMode && opened" class="assessment-editor">
+  <p v-if="!embedded && !opened && loading" role="status">正在读取当前装备评分…</p>
+  <p v-if="!embedded && !opened && loadError" role="alert">{{ loadError }}</p>
+  <button v-if="!opened" type="button" :disabled="!characterId" @click="open">配置权重与 A/B 对比</button>
+  <div v-if="opened" class="assessment-editor">
    <p role="alert" v-if="error">{{ error }}</p>
    <details><summary>输入单位与公式</summary><p v-if="game==='wuthering_waves'">鸣潮公式：Σ(规范值×自定义权重)。flat 是平值；ratio 是小数比例；percent_points 是百分数的数值部分，10% 填 "10"。attack_flat/attack_ratio、health_flat/health_ratio、defense_flat/defense_ratio、crit_rate、crit_damage、energy_regen、basic_damage、heavy_damage、skill_damage、liberation_damage、aero_damage、glacio_damage、fusion_damage、electro_damage、spectro_damage、havoc_damage、healing_bonus。未提供已配置词条值保持不可评分。</p><p v-else>NTE：D 是最高四项正副词条权重和；驱动副项=10×面积×品质因子×权重/D；卡带副项=100×品质因子×权重/D；卡带主项=50×主项权重×当前值/参考值。需显式声明词条 catalog（ID、label、kinds、main/sub、unit），eligible_substats、quality_factors 与 mainstat_reference_values（canonical_id、正 value、unit、含 kind 的 context）。每件 nte 输入需 kind、quality、area（驱动）、substats、substats_complete:true，卡带还需 mainstat。core/pie 来源分组不代表 kind。百分数使用 percent_points，比例使用 ratio，平值使用 flat。未知品质/面积/完成标记请保留 null；用户补充资料须自己确认来源。</p><p>所有数值填十进制定点字符串（如 "0.5"），版本/来源与逐项贡献保留。更改模型后双方重新评分。</p></details>
    <label>模型版本<input aria-label="模型版本" :value="editedModel.version" @input="changeModel(m=>m.version=$event.target.value)" /></label>
@@ -129,10 +128,9 @@ function load(row){name.value=row.data.name;itemsJson.value=json(row.data.items)
    <p v-else-if="visibleScore.status==='scored' && visibleScore.max_value!=null">总分 {{ visibleScore.value }} / {{ visibleScore.max_value }}<template v-if="gradeLabel(visibleScore.grade)"> · 等级 {{ gradeLabel(visibleScore.grade) }}</template></p>
    <p v-else>{{ status(visibleScore.status) }}：{{ visibleScore.value ?? '—' }} <span v-if="visibleScore.reason">{{ reason(visibleScore.reason) }}</span></p>
    <p v-if="attributionLabel(visibleScore)" class="assessment-source">{{ attributionLabel(visibleScore) }}</p>
-   <!-- NTE images show each piece's score on the piece itself. -->
-   <ul v-if="visibleScore.item_results?.length && !(imageMode && game==='nte')"><li v-for="(item,index) in visibleScore.item_results" :key="item.item_id">装备 {{ index+1 }}：{{ status(item.status) }} {{ reason(item.reason) }} · {{ item.value ?? '—' }}<template v-if="item.max_value!=null"> / {{ item.max_value }}</template><template v-if="gradeLabel(item.grade)"> · {{ gradeLabel(item.grade) }}</template></li></ul>
+   <ul v-if="visibleScore.item_results?.length"><li v-for="(item,index) in visibleScore.item_results" :key="item.item_id">装备 {{ index+1 }}：{{ status(item.status) }} {{ reason(item.reason) }} · {{ item.value ?? '—' }}<template v-if="item.max_value!=null"> / {{ item.max_value }}</template><template v-if="gradeLabel(item.grade)"> · {{ gradeLabel(item.grade) }}</template></li></ul>
    <p v-if="visibleScore.partial">仅部分装备可评分，已知小计 {{ visibleScore.partial_known_total }}；套装总分仍不可评分。</p>
-   <details v-if="!imageMode" data-render-collapsed><summary>评分详情</summary>
+   <details><summary>评分详情</summary>
     <p>模型 {{ visibleScore.model_version }} · 权重 {{ visibleScore.weight_version }} · 来源 {{ sources[visibleScore.origin||visibleScore.source]||visibleScore.source }} · 公式 {{ visibleScore.formula }}</p><p>{{ visibleScore.formula_text }}</p><table v-if="contributionRows.length"><thead><tr><th>装备 / 词条</th><th>规范值</th><th>单位</th><th>权重</th><th>因子</th><th>参考值</th><th>贡献</th></tr></thead><tbody><tr v-for="(entry,i) in contributionRows" :key="i"><td>{{ entry.item_id }} / {{ entry.contribution_id }}</td><td>{{ entry.current_value ?? '存在性' }}</td><td>{{ entry.unit }}</td><td>{{ entry.weight }}</td><td>{{ entry.factor ?? '—' }}</td><td>{{ entry.reference_value ?? '—' }}</td><td>{{ entry.value }}</td></tr></tbody></table><table v-if="visibleScore.item_results?.length"><thead><tr><th>装备</th><th>状态</th><th>单件小计</th></tr></thead><tbody><tr v-for="item in visibleScore.item_results" :key="item.item_id"><td>{{ item.item_id }}</td><td>{{ status(item.status) }} {{ reason(item.reason) }}</td><td>{{ item.value ?? '—' }}</td></tr></tbody></table><p v-if="visibleScore.rounding_adjustment">最终舍入调整 {{ visibleScore.rounding_adjustment }}</p>
    </details>
   </div>

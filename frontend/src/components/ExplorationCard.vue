@@ -6,7 +6,6 @@ import RingGauge from './RingGauge.vue'
 
 const props = defineProps({
   snap: { type: Object, default: null },
-  imageMode: Boolean,
   // The summary on the board: regions and the phantom total, without the area chips.
   compact: Boolean,
 })
@@ -52,7 +51,7 @@ const fetchedAt = computed(() => fetchedLabel(props.snap?.fetched_at))
   <div class="cap-card">
     <div class="cap-title">
       探索度
-      <span v-if="snap?.stale && !imageMode" class="badge badge-stale">
+      <span v-if="snap?.stale" class="badge badge-stale">
         数据可能过期
       </span>
       <span v-if="fetchedAt" class="cap-meta">更新于 {{ fetchedAt }}</span>
@@ -73,9 +72,8 @@ const fetchedAt = computed(() => fetchedLabel(props.snap?.fetched_at))
       </ul>
 
       <div v-if="detections?.total != null" class="detection">
-        <h3 v-if="imageMode" class="detection-heading">残象已收录</h3>
         <DonutChart :segments="levels" label="残象按等级收录" :size="124" :stroke="14">
-          <span v-if="!imageMode" class="detection-label">残象已收录</span>
+          <span class="detection-label">残象已收录</span>
           <b class="detection-total">{{ detections.total }}</b>
           <span class="detection-unit">只</span>
         </DonutChart>

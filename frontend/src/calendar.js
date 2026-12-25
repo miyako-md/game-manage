@@ -44,18 +44,6 @@ export function calendarDaysRange(start, end) {
   return { start, end, days }
 }
 
-export function versionCalendarRange(events = [], asOf = Date.now()) {
-  const dates = events.flatMap(event => {
-    const geometry = eventGeometry(event, { start: asOf, end: asOf + DAY_MS })
-    if (['invalid', 'undated'].includes(geometry.kind)) return []
-    const endpoints = [geometry.start, geometry.end === null ? null : geometry.end - (!event.end_at && event.end_date ? 1 : 0)].filter(value => value !== null)
-    if (event.permanent === true && event.end_precision === 'permanent' && geometry.start !== null) endpoints.push(asOf)
-    return endpoints
-  })
-  if (!dates.length) return null
-  return calendarDaysRange(beijingDayStart(Math.min(...dates)), beijingDayStart(Math.max(...dates)) + DAY_MS)
-}
-
 /** Browser display helpers are separate from the China-server source parser above. */
 export function browserTimeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || '本地时区'

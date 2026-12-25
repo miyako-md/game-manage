@@ -1,12 +1,11 @@
 <script setup>
-import { formatBeijingDateTime, formatBrowserDateTime, browserCalendarBoundary, safeUrl } from '../calendar.js'
+import { formatBrowserDateTime, browserCalendarBoundary, safeUrl } from '../calendar.js'
 import { gameStyle } from '../dashboard.js'
 
-const props = defineProps({ calendars:{type:Array,default:()=>[]}, mode:{type:String,default:'screen'} })
-const formatTime = value => (props.mode === 'image' ? formatBeijingDateTime : formatBrowserDateTime)(value)
+defineProps({ calendars:{type:Array,default:()=>[]} })
 function versionBoundary(version,side) {
   if (!version[side+'_at'] && !version[side+'_date']) return '未知'
-  return props.mode === 'image' ? version[side+'_at'] ? formatBeijingDateTime(version[side+'_at']) : version[side+'_date'] : browserCalendarBoundary(version,side,true)
+  return browserCalendarBoundary(version,side,true)
 }
 const gameAccent = id => gameStyle(id).color
 const versionLabel = version => version.id ? `${version.id}版本活动` : '已公布活动'
@@ -25,7 +24,7 @@ function sources(calendar) {
     <p>版本开放：{{ versionBoundary(calendar.version,'start') }}；版本结束：{{ versionBoundary(calendar.version,'end') }}</p>
     <p>{{ calendar.version.source_stale ? '数据可能过期。' : '' }}{{ calendar.version.coverage === 'partial' ? '部分来源不可用。' : '' }}</p>
     <p v-for="diagnostic in calendar.version.diagnostics || []" :key="diagnostic">{{ diagnostic.replace('有界来源列表可能遗漏公告', '公告列表可能遗漏补充内容') }}</p>
-    <div class="version-sources"><strong>来源与读取状态</strong><p v-for="source in sources(calendar)" :key="source.key"><strong>{{ source.name }}</strong> · <a v-if="source.url" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a><span v-else>{{ source.title }}</span>{{ source.stale ? ' · 数据可能过期' : '' }} · 更新于 {{ formatTime(source.fetchedAt) }}</p></div>
+    <div class="version-sources"><strong>来源与读取状态</strong><p v-for="source in sources(calendar)" :key="source.key"><strong>{{ source.name }}</strong> · <a v-if="source.url" :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a><span v-else>{{ source.title }}</span>{{ source.stale ? ' · 数据可能过期' : '' }} · 更新于 {{ formatBrowserDateTime(source.fetchedAt) }}</p></div>
   </section>
 </template>
 <style scoped>

@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { clamp, stepSpringRk4 } from './motion.js'
 
 const CARD = '[data-elastic-card]'
-const GLOBAL_EXCLUDED = '[data-elastic-ignore], .render-image, [data-bot-render], [data-render-image]'
+const GLOBAL_EXCLUDED = '[data-elastic-ignore]'
 const INNER_EXCLUDED = 'a, button:not(.wuwa-open), input, select, textarea, option, label, summary, dialog, [role="button"], [role="slider"], [contenteditable]:not([contenteditable="false"]), [draggable="true"], .calendar, .version-calendar, .h-rail-track'
 const PROPERTIES = ['translate', 'rotate', 'scale']
 const PASSIVE = { passive: true }
@@ -28,7 +28,7 @@ export function createElasticCards(root, { selector = CARD } = {}) {
   const observeRoot = () => {
     if (observing) return
     observing = true
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-bot-render', 'data-render-image'] })
+    observer.observe(root, { childList: true, subtree: true })
   }
   const reset = () => {
     if (!frame && !gesture) return
@@ -45,7 +45,7 @@ export function createElasticCards(root, { selector = CARD } = {}) {
     }
     gesture = null
   }
-  const available = () => !disposed && !media?.matches && !root.closest('.render-image, [data-bot-render], [data-render-image]')
+  const available = () => !disposed && !media?.matches
   const hasScrollableAncestor = (target, card) => {
     for (let el = target; el && el !== card; el = el.parentElement) {
       const style = view.getComputedStyle(el)

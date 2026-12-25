@@ -17,8 +17,8 @@ import InfoHint from './InfoHint.vue'
 import WuwaGachaImport from './WuwaGachaImport.vue'
 import WuwaGachaSummary from './WuwaGachaSummary.vue'
 import { gachaSource } from '../wuwa-gacha.js'
-const props = defineProps({ accountKey: { type: String, default: '' }, snapshot: {type:Object,default:null}, imageMode:{type:Boolean,default:false} })
-const archive = ref(props.imageMode ? props.snapshot : null),
+const props = defineProps({ accountKey: { type: String, default: '' } })
+const archive = ref(null),
   url = ref(''),
   linkPreview = ref(null),
   outcome = ref(null),
@@ -75,7 +75,7 @@ async function importUrl() {
   return previewLink(submitted)
 }
 async function fromClipboard() {
-  if (busy.value || props.imageMode || !props.accountKey) return
+  if (busy.value || !props.accountKey) return
   const ticket = ++generation, owner = props.accountKey
   importOpen.value = true
   importDecided = true
@@ -85,7 +85,7 @@ async function fromClipboard() {
   busy.value = true
   try {
     const text = await navigator.clipboard.readText()
-    if (generation !== ticket || props.accountKey !== owner || props.imageMode) return
+    if (generation !== ticket || props.accountKey !== owner) return
     const submitted = cleanWuwaLink(text, owner)
     if (!submitted) {
       error.value = '未识别到匹配当前账号和区服的鸣潮官方记录链接。请检查后重试，或手动粘贴。'
@@ -121,12 +121,12 @@ function confirmUrl() {
   busy.value = true
   return perform({ preview_id })
 }
-onMounted(() => { if (!props.imageMode) load() })
+onMounted(() => load())
 watch(
   () => props.accountKey,
   () => {
     importDecided = false
-    if (!props.imageMode) load()
+    load()
   },
 )
 // The import form opens by itself only when the first archive read for an
@@ -146,17 +146,6 @@ const poolNames = computed(() =>
       .map((p) => [p.pool, p.name]),
   ),
 )
-function byPool(rows) {
-  const groups = new Map()
-  for (const row of list(rows)) {
-    const key = row.pool == null ? '' : String(row.pool)
-    if (!groups.has(key)) groups.set(key, {key, name: poolNames.value[key] || (key ? `卡池 ${key}` : '未知卡池'), rows: []})
-    groups.get(key).rows.push(row)
-  }
-  return [...groups.values()]
-}
-const goldGroups = computed(() => byPool(archive.value?.gold))
-const recordGroups = computed(() => byPool(archive.value?.items))
 // Coverage bounds are record times in the source time zone: reformat, never convert.
 const SOURCE_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/
 function sourceTime(v) {
@@ -181,7 +170,7 @@ const goldShare = computed(() => {
   const total = archive.value?.total, gold = archive.value?.gold_total
   return typeof total === 'number' && total > 0 && typeof gold === 'number' ? `${((gold / total) * 100).toFixed(1)}%` : null
 })
-// The five-star rail: newest first, the latest one saturated. The image table uses the same exact catalog artwork.
+// The five-star rail: newest first, the latest one saturated.
 const goldRail = computed(() => recentGold(archive.value?.gold, 12))
 function rarities(pool) {
   return Object.entries(pool.rarity_distribution || {})
@@ -203,11 +192,11 @@ function rarities(pool) {
   <section class="wuwa-panel">
     <header class="cap-title">
       <h2>抽卡历史</h2>
-      <button v-if="!imageMode" class="ui-button small-button" type="button" :disabled="busy || !accountKey"
+      <button class="ui-button small-button" type="button" :disabled="busy || !accountKey"
         title="仅点击后读取剪贴板，核对当前账号和区服后提交官方链接预览，确认后才写入"
         @click="fromClipboard">剪贴板预览</button>
     </header>
-    <details v-if="!imageMode" class="wuwa-import" :open="importOpen" @toggle="importOpen = $event.target.open">
+    <details class="wuwa-import" :open="importOpen" @toggle="importOpen = $event.target.open">
       <summary>导入记录</summary>
       <div class="wuwa-import-body">
         <p class="wuwa-meta">授权链接仅用于本次导入，用后清空；记录保存在{{ cloudMode ? '当前账号' : '本机' }}。</p>
@@ -255,12 +244,11 @@ function rarities(pool) {
         }}。仅保存成功部分。
       </p>
     </div>
-    <p v-if="imageMode" class="wuwa-meta">已导入记录 {{ archive?.total ?? '未知' }} 抽 · 本次明细 {{ list(archive?.items).length }} 条；更多明细可在看板查看。</p>
     <template v-if="archive"
       ><p v-if="archive.state === 'need_import'" class="wuwa-notice">
         暂无抽卡记录，请通过上方链接或文件导入。
       </p>
-      <details v-if="!imageMode" data-render-collapsed><summary>导入详情</summary><p class="wuwa-coverage">
+      <details><summary>导入详情</summary><p class="wuwa-coverage">
         <span class="wuwa-meta" role="heading" aria-level="3">覆盖范围</span>
         <span v-if="!archive.coverage?.complete" class="badge badge-stale">不完整历史</span>
         <span class="wuwa-range"
@@ -301,8 +289,8 @@ function rarities(pool) {
           <BarChart :items="pullBars" label="各卡池已导入抽数" unit=" 抽" :height="112" />
         </section>
       </div>
-      <GachaAnalytics v-if="!imageMode && archive?.analytics" :key="accountKey" :data="archive.analytics" rarity="五星" hint="可在上方「导入记录」补全。" />
-      <WuwaGachaSummary :archive="archive" :image-mode="imageMode" />
+      <GachaAnalytics v-if="archive?.analytics" :key="accountKey" :data="archive.analytics" rarity="五星" hint="可在上方「导入记录」补全。" />
+      <WuwaGachaSummary :archive="archive" />
       <section class="wuwa-section">
         <h3 class="wuwa-subhead">
           各池统计<span class="wuwa-meta"
@@ -349,8 +337,7 @@ function rarities(pool) {
             >共 {{ value(archive.gold_total) }} 条</span
           >
         </h3>
-        <template v-if="imageMode"><section v-for="group in goldGroups" :key="group.key" class="wuwa-section wuwa-pool-records"><h4 class="wuwa-subhead">{{ group.name }}</h4><WuwaDrawTable :rows="group.rows" :pool-names="poolNames" image-mode /></section><p v-if="!goldGroups.length" class="empty">暂无五星记录</p></template>
-        <HRail v-else-if="goldRail.length" label="最近五星记录" class="gold-rail">
+        <HRail v-if="goldRail.length" label="最近五星记录" class="gold-rail">
           <article v-for="(row, i) in goldRail" :key="row.draw_id || i" class="gold-card" :class="{ 'is-latest': i === 0 }">
             <WuwaIcon :src="gachaItemIcon(row)" :name="row.name || '五星'" size="large" />
             <strong>{{ row.name || '名称未知' }}</strong>
@@ -359,14 +346,13 @@ function rarities(pool) {
             <span v-if="i === 0" class="badge gold-latest">最近一次</span>
           </article>
         </HRail>
-        <WuwaDrawTable v-if="!imageMode" :rows="list(archive.gold)" :pool-names="poolNames" />
+        <WuwaDrawTable :rows="list(archive.gold)" :pool-names="poolNames" />
       </section>
       <details open class="wuwa-section wuwa-records-all">
-        <summary>{{ imageMode ? '已导入记录（本次读取）' : '全部记录（当前页）' }}</summary>
-        <template v-if="imageMode"><section v-for="group in recordGroups" :key="group.key" class="wuwa-section wuwa-pool-records"><h4 class="wuwa-subhead">{{ group.name }}</h4><WuwaDrawTable :rows="group.rows" :pool-names="poolNames" image-mode /></section><p v-if="!recordGroups.length" class="empty">暂无记录</p></template>
-        <WuwaDrawTable v-else :rows="list(archive.items)" :pool-names="poolNames" />
+        <summary>全部记录（当前页）</summary>
+        <WuwaDrawTable :rows="list(archive.items)" :pool-names="poolNames" />
       </details>
-      <nav v-if="!imageMode" class="wuwa-pager" aria-label="抽卡档案分页">
+      <nav class="wuwa-pager" aria-label="抽卡档案分页">
         <button
           type="button"
           class="ui-button small-button"
@@ -391,7 +377,7 @@ function rarities(pool) {
         </button>
       </nav></template
     ><button
-      v-else-if="!busy && !imageMode"
+      v-else-if="!busy"
       type="button"
       class="ui-button small-button"
       @click="load()"

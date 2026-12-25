@@ -1,5 +1,5 @@
 <script setup>
-import { computed,inject,unref } from 'vue'
+import { computed } from 'vue'
 import { fieldLabels, value } from '../wuwa-display.js'
 import { endLabel } from '../wuwa-charts.js'
 import { vReveal } from '../motion.js'
@@ -7,7 +7,6 @@ import WuwaFields from './WuwaFields.vue'
 import WuwaStatus from './WuwaStatus.vue'
 import WuwaModuleCard from './WuwaModuleCard.vue'
 import RingGauge from './RingGauge.vue'
-const imageMode = inject('wuwaImageMode',false)
 const props = defineProps({ snap: { default: null } })
 const sections = computed(() =>
   Object.entries(props.snap?.payload?.sections || {}).sort(
@@ -75,7 +74,7 @@ const tiles = computed(() => {
           </div>
           <div v-if="tile.pairs.length" class="activity-pairs">
             <div v-for="p in tile.pairs" :key="p.key" class="activity-pair">
-              <RingGauge v-if="p.pct != null" :value="p.cur" :max="p.cap" :label="p.label" :size="unref(imageMode) ? 104 : 72" :stroke="unref(imageMode) ? 10 : 8" color="var(--wuwa-vivid)">
+              <RingGauge v-if="p.pct != null" :value="p.cur" :max="p.cap" :label="p.label" :size="72" :stroke="8" color="var(--wuwa-vivid)">
                 <span class="ring-pct">{{ p.pct }}%</span>
               </RingGauge>
               <p class="activity-copy">
@@ -85,7 +84,7 @@ const tiles = computed(() => {
             </div>
           </div>
         </template>
-        <WuwaFields v-if="!unref(imageMode)" :data="tile.section" :exclude="['title']" />
+        <WuwaFields :data="tile.section" :exclude="['title']" />
         <WuwaStatus :snap="snap" />
       </WuwaModuleCard>
     </div>

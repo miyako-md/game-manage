@@ -7,7 +7,7 @@ export const NO_STARS = '还没有收藏的角色。点卡片右上角的星标�
 export const starredFirst = (rows, isStarred) => [...rows.filter(isStarred), ...rows.filter(row => !isStarred(row))]
 
 /**
- * The characters the reader starred, one list per user and character of a game. The current site and other tabs
+ * The characters the reader starred, one list per user and character of a game. Other tabs
  * write the same entry, so a change is applied to what is stored now. After a failed save the copy in
  * memory is the newer one and stays the base. `scope` may be a getter: another character has its own list.
  */

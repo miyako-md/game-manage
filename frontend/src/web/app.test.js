@@ -11,7 +11,7 @@ const { Dialogs } = await loadWeb(`
     h(DialogContent, null, () => [h(DialogTitle, null, () => '标题'), h(DialogDescription, null, () => '说明')])])
 `)
 
-test('the appearance choice is the one the current site already saves', async t => {
+test('the appearance choice is kept under the name it has always had', async t => {
   await openApp(t)
   const toggle = await until(() => document.querySelector('[aria-label^=外观]')), label = () => toggle.getAttribute('aria-label')
   assert.match(label(), /跟随系统/)

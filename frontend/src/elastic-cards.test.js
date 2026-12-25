@@ -144,17 +144,13 @@ test('a throwing matchMedia shell still mounts, gives feedback and disposes clea
   assert.equal(card.style.scale, '')
 })
 
-test('reduced motion disables feedback immediately and bot image roots stay excluded', t => {
-  const { root, card, pointer, media, frames } = setup(t)
+test('reduced motion disables feedback immediately', t => {
+  const { card, pointer, media, frames } = setup(t)
   pointer('pointerdown'); pointer('pointerup')
   media.matches = true
   media.dispatchEvent(new window.Event('change'))
   assert.equal(card.style.scale, '')
   assert.equal(frames.size, 0)
-  pointer('pointerdown')
-  assert.equal(card.style.scale, '')
-  media.matches = false
-  root.className = 'render-image'
   pointer('pointerdown')
   assert.equal(card.style.scale, '')
 })
