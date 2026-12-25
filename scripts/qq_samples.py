@@ -4,7 +4,7 @@
   python scripts/qq_samples.py --out DIR --events events.json  public events as /api/public/games/{game}/events answers,
                                                                {game: answer}; their official pictures are downloaded
   python scripts/qq_samples.py --out DIR 日历 异环日历          only these samples
-  python scripts/qq_samples.py --out DIR overview help          all samples of a kind (calendar, overview, help, summary, news, account, tip,
+  python scripts/qq_samples.py --out DIR overview help          all samples of a kind (calendar, overview, help, summary, news, account, tip, login,
                                                                role, roster, guide, pulls, plan, trial, and the kinds of qq/report_sheet.py)
   --news news.json takes public articles as {game: [article, …]}, like --events.
 
@@ -43,6 +43,7 @@ from game_assistant.identity.models import Principal  # noqa: E402
 from game_assistant.qq.assets import PublicAssetCache, sanitize_event_image  # noqa: E402
 from game_assistant.qq.bindings import QqBindingError  # noqa: E402
 from game_assistant.qq.browser_rendering import BrowserRenderer  # noqa: E402
+from game_assistant.qq import login, replies  # noqa: E402
 from game_assistant.qq.commands import parse_command  # noqa: E402
 from game_assistant.qq.query_routes import QqQueryService  # noqa: E402
 from game_assistant.qq.rendering import RenderQueue  # noqa: E402
@@ -286,6 +287,25 @@ def later_variants(events, news, now):
         '没有授权': ('我的', fresh, {}, articles, GROUP), '没有这款授权': ('异环 房产', fresh, {'kuro': person['kuro']}, articles, GROUP), '停用的指令': ('终末地 练度', fresh, None, articles, GROUP),
         '没有抽卡规划': ('异环 抽卡规划', fresh, everyone, articles, GROUP), '抽数不对': ('异环 试抽 武器 15', fresh, everyone, articles, GROUP), '攻略要写角色名': ('攻略', fresh, None, articles, GROUP),
         '没有这个攻略': ('终末地 攻略 示例干员', fresh, None, articles, GROUP),
+    }
+
+
+def login_variants(now):
+    """{sample name: (command, notice)} of signing in and binding. The scan identity is invented: its code leads nowhere."""
+    def pending(**more):
+        return login._Pending('sample', None, (now + timedelta(minutes=3)).timestamp(), 'SAMPLE', 'hypergryph://scan_login?scanId=SAMPLEsample0000SAMPLEsample0000', **more)
+    waiting = pending()
+    return {
+        '登录': ('登录', login.choices('none', True, True)), '登录已绑定': ('登录', login.choices('linked', True, True)), '登录只能在网站': ('登录', login.choices('none', False, True)),
+        '登录二维码新用户': ('登录 终末地', login.code(waiting, True)), '登录二维码已绑定': ('登录 终末地', login.code(waiting, False)),
+        '登录成功新用户': ('完成', login.success('示例管理员', 'official', 'connected', new=True, ready=False)), '登录成功已绑定': ('完成', login.success('示例管理员', 'bilibili', 'connecting', new=False, ready=False)),
+        '登录成功森空岛没连上': ('完成', login.success('示例管理员' * 6, 'official', 'failed', new=True, ready=False)),
+        '还没有扫码': ('完成', login.unfinished(waiting, 'waiting', now.timestamp() + 50)), '还没有确认': ('完成', login.unfinished(waiting, 'scanned', now.timestamp() + 140)),
+        '二维码过期': ('完成', login.expired()), '没有正在进行的登录': ('完成', login.nothing()), '没有终末地角色': ('完成', login.no_character(None)), '没有B服角色': ('完成', login.no_character('bilibili')),
+        '登录服务连不上': ('完成', login.trouble('完成')), '登录没有保存': ('完成', login.not_saved(True)), '自动账号满了': ('登录 终末地', login.full(30)), '没有开放自动账号': ('登录 终末地', login.full(0)),
+        '账号停用': ('登录 终末地', login.disabled()), '登录请求太多': ('登录 终末地', login.too_many()), '不要发手机号': ('登录', login.phone(True, 'group')), '私聊不要发手机号': ('登录', login.phone(False, 'c2c')),
+        '登录鸣潮没绑定': ('登录 鸣潮', login.website('wuthering_waves', False)), '登录异环已绑定': ('登录 异环', login.website('nte', True)), '私聊登录': ('登录 终末地', login.group_only()),
+        '绑定成功': ('绑定 绑定码', replies.binding_notice()), **{f'绑定失败{code}': ('绑定 绑定码', replies.binding_notice(code)) for code in replies.BINDING_ERRORS},
     }
 
 
@@ -962,6 +982,9 @@ async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font=
             for name, (text, person, rolls) in draw_variants(now).items():
                 samples[name] = (next(kind for kind, fits in DRAW_KINDS.items() if fits(text)), text, quiet, person, {}, GROUP)
                 luck[name] = rolls
+            notices = {}
+            for name, (text, card) in login_variants(now).items():
+                samples[name], notices[name] = ('login', text, quiet, None, {}, GROUP), card
             official = {}
             for name, (text, person, teams) in report_variants(now).items():
                 samples[name] = (REPORT_KINDS[text], text, {**quiet, 'endfield': PublicRow([{'name': '战争回响：第四赛季', 'category': '玩法更新', 'end_at': (now + timedelta(days=14)).replace(hour=4, minute=0).isoformat(), 'end_estimated': True, 'end_basis': '示例'}], now.isoformat(), 'ok', None)}, person, {}, GROUP)
@@ -976,7 +999,7 @@ async def draw(out, *, events=None, news=None, now=NOW, art=None, only=(), font=
                 for attempt in range(1 if invented else attempts):
                     renderer.cache.clear()
                     started = time.monotonic()
-                    reply = await service.query_reply(identity, command.command, command.game, image_requested=True, budget_seconds=10, role_name=command.role_name,
+                    reply = await service.notice_reply(identity, notices[name], text, image_requested=True, budget_seconds=10) if name in notices else await service.query_reply(identity, command.command, command.game, image_requested=True, budget_seconds=10, role_name=command.role_name,
                                                       retired=command.retired, pool=command.pool, pulls=command.pulls)
                     elapsed = round((time.monotonic() - started) * 1000)
                     timing = service.last_timing or {}

@@ -10,9 +10,9 @@ from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from .bindings import QqBindingError
-from .commands import command_matched, parse_command
+from .commands import SIGN_IN, command_matched, parse_command
 from .internal_routes import IdentityBody
-from .replies import BINDING_ERRORS, BINDING_SUCCESS, GROUP_POLICY_ERRORS
+from .replies import BINDING_ERRORS, GROUP_POLICY_ERRORS, binding_notice
 
 
 class MessageBody(BaseModel):
@@ -29,21 +29,26 @@ async def handle_message(app, service, body, *, app_id):
     identity=body.identity.identity()
     command=parse_command(body.content,lambda game,name:service.owns_role(identity,game,name))
     matched=command_matched(body.content,command)
+    groups=getattr(app.state,'qq_group_settings',None)
     if command.command=='binding':
+        images=groups.consume(identity,None,'binding',body.image_requested) if groups else body.image_requested
+        async def answer(code=None):
+            return {**await service.notice_reply(identity,binding_notice(code,identity.scene),'绑定',image_requested=images,budget_seconds=body.render_budget_seconds),'matched':True}
         try:
             result=app.state.qq_bindings.redeem_link_code(identity,command.code,body.message_id)
         except QqBindingError as error:
-            if error.code in BINDING_ERRORS:return {'text':BINDING_ERRORS[error.code],'matched':True}
+            if error.code in BINDING_ERRORS:return await answer(error.code)
             raise
         if not isinstance(result,dict) or result.get('status')!='linked':
             raise HTTPException(500,'qq_binding_response_invalid')
-        return {'text':BINDING_SUCCESS,'matched':True}
-    groups=getattr(app.state,'qq_group_settings',None)
+        return await answer()
     try:
         image_requested=groups.consume(identity,command.game,command.command,body.image_requested) if groups else body.image_requested
     except HTTPException as error:
         if error.detail in GROUP_POLICY_ERRORS:return {'text':GROUP_POLICY_ERRORS[error.detail],'matched':matched}
         raise
+    if command.command in SIGN_IN:
+        return {**await app.state.qq_login.answer(identity,command,body.message_id,image_requested=image_requested,budget_seconds=body.render_budget_seconds),'matched':matched}
     response=await service.query_reply(identity,command.command,command.game,image_requested=image_requested,
         budget_seconds=body.render_budget_seconds,role_name=command.role_name,page=command.page,retired=command.retired,
         **{k:v for k,v in dict(pool=command.pool,pulls=command.pulls).items() if v is not None})

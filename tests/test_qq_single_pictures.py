@@ -264,7 +264,8 @@ def test_steps_appear_only_when_something_must_be_renewed():
     _, context, text = shown('账号全部正常')
     assert data(context)['steps'] == [] and '4 个授权，都正常' in text and '在私聊里已经绑定' in text and '重新授权' not in text
     _, context, text = shown('账号全部过期')
-    assert '异环的塔吉多、终末地的森空岛、终末地的鹰角通行证' in data(context)['steps'][1] and data(context)['steps'][2].count('`') == 6
+    # One scan renews both sources of 终末地; the others are renewed on the website.
+    assert data(context)['steps'] == ['终末地：发 `登录 终末地`，用森空岛扫码', '发 `网站` 拿到网址，登录后在账号页重新登录鸣潮的库街区、异环的塔吉多', '回到这里发 `刷新 鸣潮`、`刷新 异环`']
     _, context, text = shown('账号混合')
     rows = data(context)['grants']
     assert [(row['source'], row['is_default'], row['status']) for row in rows] == [('库街区', True, '正常'), ('库街区', False, '正常'), ('塔吉多', False, '没有授权'), ('森空岛', False, '凭据不可用'), ('鹰角通行证', False, '正常')]
@@ -305,7 +306,7 @@ def test_words_come_from_real_capabilities_that_a_command_answers():
 
 def test_the_four_approved_notices():
     group, private = data(shown('没绑定')[1]), data(shown('私聊没绑定')[1])
-    assert group['title'] == '还没有绑定' and group['steps'][2] == '回到这个群发 `绑定 绑定码`' and private['steps'][2] == '回到这里发 `绑定 绑定码`'
+    assert group['title'] == '还没有绑定' and group['steps'][0] == '发 `登录 终末地`，用森空岛扫码' and '`绑定 绑定码`' in group['steps'][1] and len(group['steps']) == 2 and private['steps'][2] == '回到这里发 `绑定 绑定码`'
     assert [row['syntax'] for row in group['also']] == ['日历', '公告', '鸣潮 今汐 攻略', '鸣潮 试抽 60', '帮助']
     expired = data(shown('授权过期提示')[1])
     assert (expired['title'], expired['reason'], expired['steps'][1]) == ('授权过期', '数据停在 12月21日 08:12', '在账号页重新登录异环的塔吉多')
@@ -325,12 +326,40 @@ def test_nothing_sends_the_reader_to_an_address_that_is_not_given(site):
         assert validate_snapshot(context['render_snapshot']) == context['render_snapshot']
         before, after = data(open_), data(context)
         assert '`网站`' not in str(after) and '「网站」' not in text and '网站：' not in text and all(line['syntax'] != '网站' for line in after.get('lines', [])), name
-        assert [step.replace('发 `网站` 拿到网址', '打开网站') for step in before['steps']] == after['steps'], name
+        assert [step.replace('发 `网站` 拿到网址', '打开网站').replace('发 `网站` 登录', '打开网站登录') for step in before['steps']] == after['steps'], name
         if before['steps']:
             closed += 1
-            assert before['steps'][0].startswith('发 `网站` 拿到网址，登录') and '发「网站」拿到网址' in ask(*sample)[2] and '1：打开网站，登录' in text
+            assert any('发 `网站` ' in step for step in before['steps']) and '发「网站」' in ask(*sample)[2] and '打开网站' in text
     assert closed >= 7
-    assert data(ask(*SAMPLES['没绑定'], site=site)[1])['steps'][0] == '打开网站，登录后授权游戏'
+    assert data(ask(*SAMPLES['私聊没绑定'], site=site)[1])['steps'][0] == '打开网站，登录后授权游戏'
+    assert data(ask(*SAMPLES['没绑定'], site=site)[1])['steps'][1].startswith('已经有网站账号的，打开网站登录，在账号页')
+
+
+@pytest.mark.parametrize('command,change,first,private', [
+    ('终末地', lambda person: person.clear(), '终末地：', '在账号页授权'),
+    ('终末地 抽卡', lambda person: person.pop('hypergryph'), '', '在账号页授权终末地的鹰角通行证'), ('终末地 角色', lambda person: person.pop('skland'), '', '在账号页授权终末地的森空岛'),
+    ('终末地 挑战', lambda person: person.pop('skland'), '', '在账号页授权终末地的森空岛'), ('终末地 抽卡规划', lambda person: person.pop('hypergryph'), '', '在账号页授权终末地的鹰角通行证'),
+    ('刷新 终末地', lambda person: [person[name].update(state='auth_expired') for name in ('skland', 'hypergryph')], '', '在账号页重新登录终末地的森空岛、终末地的鹰角通行证'),
+    ('账号', lambda person: person['skland'].update(state='auth_expired'), '', '在账号页重新登录终末地的森空岛'), ('我的', lambda person: person.clear(), '终末地：', '在账号页授权'),
+])
+def test_the_code_is_the_first_way_in_the_group_and_unknown_in_private(command, change, first, private):
+    person = samples.fake_accounts()
+    change(person)
+    group = data(ask(command, person=person)[1])['steps']
+    assert group[0] in (first + '发 `登录 终末地`，用森空岛扫码', '发 `登录 终末地`，用森空岛扫码') and any('`网站`' in step for step in group)
+    alone = data(ask(command, person=person, identity=samples.IDENTITY)[1])['steps']
+    assert alone[0] == '发 `网站` 拿到网址，登录' and alone[1].startswith(private) and '登录 终末地' not in str(alone)
+
+
+def test_the_overview_and_the_accounts_offer_the_code_for_the_missing_game():
+    person = {'kuro': samples.fake_accounts()['kuro']}
+    _, context, text = ask('我的', person=person)
+    assert data(context)['missing'] == [{'game_id': 'nte', 'reason': 'none'}, {'game_id': 'endfield', 'reason': 'scan'}] and '发「登录 终末地」' in text
+    assert [row['reason'] for row in data(ask('我的', person=person, identity=samples.IDENTITY)[1])['missing']] == ['none', 'none']
+    whens = {row['game_id']: row['when'] for row in data(ask('账号', person=person)[1])['grants']}
+    assert whens['nte'] == '到网站的账号页授权' and whens['endfield'] == '发 登录 终末地'
+    # 鸣潮 and 异环 are signed in to on the website, in the group as well.
+    assert '登录 终末地' not in str(data(ask('异环', person=person)[1])['steps'])
 
 
 def test_a_refresh_says_what_really_happened():

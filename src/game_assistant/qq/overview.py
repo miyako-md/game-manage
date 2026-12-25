@@ -24,7 +24,8 @@ WAR, MONUMENT, CRISIS = '战争回响', '影拓丰碑', '危机合约'
 PERIODIC = re.compile(r'逆境深塔|冥歌海墟|终焉矩阵|电台等级|先约电台')
 ROGUE = '千道门扉的异想'  # weekly; only the picture of the game has room for it
 DRAW_STATES = frozenset(('exact', 'manual', 'lower_bound', 'unknown', 'none', 'no_access', 'failed'))
-MISSING_REASONS = frozenset(('none', 'inactive'))
+# Never authorized or no longer; ``scan`` where a QR code in the group signs in to that game.
+MISSING_REASONS = {'none': '还没有授权，请到网站授权', 'inactive': '已失效，请到网站重新授权', 'scan': '还没有授权，发「登录 终末地」', 'scan_again': '已失效，发「登录 终末地」重新登录'}
 MAX_ITEMS = 40
 NEAR = 6  # activities in the picture of one game
 OLDER = timedelta(hours=1)
@@ -400,7 +401,7 @@ def overview_document(cards, missing, events, picked, now):
         rows.append({'title': GAME_NAMES[card['game_id']], 'subtitle': who, 'fields': [view.field('体力', _stamina_text(card, now)), *_todo_text(card, now),
                      *([view.field('体力更新于', _when(late[card['game_id']], now))] if card['game_id'] in late else [])]})
     for row in missing:
-        rows.append({'title': GAME_NAMES[row['game_id']], 'fields': [view.field('授权', '已失效，请到网站重新授权' if row['reason'] == 'inactive' else '还没有授权，请到网站授权')]})
+        rows.append({'title': GAME_NAMES[row['game_id']], 'fields': [view.field('授权', MISSING_REASONS[row['reason']])]})
     sections = [{'title': '体力和待办', 'layout': 'rows', 'rows': rows}]
     if progress := _progress_text(cards, now):
         sections.append({'title': '本期进度', 'layout': 'rows', 'fields': progress})
