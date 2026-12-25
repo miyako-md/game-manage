@@ -18,9 +18,21 @@ async function establish(action, body) {
     }
     throw error
   }
-  invalidateSession()
-  await obtainCsrf()
+  await enterSession()
   return user
+}
+/** After the server has set the session: what belonged to the visitor before is dropped. */
+async function enterSession() { invalidateSession(); await obtainCsrf() }
+/** A code to send in the QQ group. Whoever sends it is signed in to in this browser. */
+export async function requestQqSignIn() {
+  await obtainCsrf(true)
+  return requestJson('/api/identity/qq-login', { method: 'POST', timeoutMs: 15000 })
+}
+export async function checkQqSignIn(signal) {
+  const answer = await requestJson('/api/identity/qq-login/check', { method: 'POST', timeoutMs: 15000, signal })
+  // The session stands already; a token that did not arrive is asked for again by the next write.
+  if (answer.state === 'signed_in') await enterSession().catch(() => {})
+  return answer
 }
 export const loginSite = ({ username, password }) => establish('login', { username, password })
 export const registerSite = async ({ username, password, invite }) => {
