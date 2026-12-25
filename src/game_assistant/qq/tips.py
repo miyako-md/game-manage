@@ -60,7 +60,8 @@ def tip(game, title, reason, *, look='', steps=(), lines=(), also=(), rows=(), f
     ``qr`` is only in the picture: the text of the card does not have what it says."""
     from .public_asset_catalog import CATALOG
     named = lambda pairs: [{'syntax': syntax, 'text': text} for syntax, text in pairs]
-    content = clean({'title': title, 'reason': reason, 'look': look, 'steps': list(steps), 'lines': named(lines), 'also': named(also),
+    content = clean({'title': title, 'reason': _plain(reason),  # drawn without the boxes of commands
+                     'look': look, 'steps': list(steps), 'lines': named(lines), 'also': named(also),
                      'rows': [dict(zip(('title', 'text', 'status', 'warn'), row)) for row in rows], 'footer': footer, 'qr': list(qr),
                      'portrait_url': None if game in GAME_NAMES else CATALOG['games']['endfield']['portrait'].get('洁尔佩塔')})
     return _card(game, content)

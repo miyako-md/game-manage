@@ -376,7 +376,7 @@ def how():
 
 
 def approved():
-    return tip(None, '已登录网站', '已在一个浏览器登录你的网站账号，不是你操作就发 `退出网站`', look='role', steps=('回到刚才的网页，等几秒就会进去',), footer=OTHERS_CODE)
+    return tip(None, '已登录网站', '已在一个浏览器登录你的网站账号', look='role', steps=('回到刚才的网页，等几秒就会进去', '不是你操作的，马上发 `退出网站`'), footer=OTHERS_CODE)
 
 
 def wrong_code():

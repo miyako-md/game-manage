@@ -446,7 +446,7 @@ def test_a_code_signs_in_the_browser_that_shows_it_once(web, caplog, tmp_path):
     assert page.check() == {'state': 'waiting', 'expires_in': 300} and other.check() == {'state': 'expired'}
     raw = web.raw('登录网站 ' + code.lower())
     shown = web.queue.drawn[-1]['display_data']
-    assert (shown['title'], shown['reason']) == ('已登录网站', '已在一个浏览器登录你的网站账号，不是你操作就发 `退出网站`') and '不是你操作就发「退出网站」' in raw['text']
+    assert (shown['title'], shown['reason']) == ('已登录网站', '已在一个浏览器登录你的网站账号') and shown['steps'][1] == '不是你操作的，马上发 `退出网站`' and '不是你操作的，马上发「退出网站」' in raw['text']
     assert code not in json.dumps([raw, web.queue.drawn[-1]], ensure_ascii=False).upper()
     assert other.check() == {'state': 'expired'} and not other.me()
     kept = page.http.cookies['__Host-ga_qq_login']
