@@ -144,6 +144,19 @@ python -c 'import os; f=os.open("/etc/game-manage-cloud/grants.key",os.O_WRONLY|
 
 鸣潮开始登录需要查询服务器的实际出口公网 IP。运营者可在云端 TOML 顶层设置 `wuwa_login_public_ip_url`，默认 `https://api.ipify.org`；当前允许 `https://api64.ipify.org`（IPv4/IPv6）及 `https://checkip.amazonaws.com`。值不带 query（包括 `?format=json`）、fragment 或用户凭据；仅选择服务器已实测可达且返回纯文本有效公网 IP 的来源。HTTPS 证书正常校验，单次超时 10 秒，无自动回退、重试或代入 SSH 地址；无效／私网结果会拒绝初始化。该选项只来自运营者配置，网站登录请求不能指定查询 URL，不改变手机号、极验或短信流程。普通 wheel 安装须在新 release 中重新安装包并核对实际导入版本，不能只改发布目录源码假设已生效。
 
+### QQ 自动建账号的上限
+
+`qq_register_limit` 写在云端 TOML 里，和其他 `qq_` 设置在一起，默认 30，范围 0 到 1000。它是群里 `登录 终末地` 能自动建出的网站账号数，只数没有停用的。填 0 时不自动建，已经绑定的人仍然可以扫码登录。改完要重启主服务。
+
+现在有几个，在服务器上只读查询：
+
+```sql
+SELECT COUNT(DISTINCT u.user_id) FROM users u JOIN qq_link_codes c ON c.user_id=u.user_id
+WHERE u.disabled_at IS NULL AND c.code_id LIKE 'qq-login:%';
+```
+
+解除绑定不会腾出名额，停用账号才会。
+
 ## 采集周期与手动刷新
 
 公共资讯、日历和异环配队由 `cloud_public_poll_seconds` 控制。[代码](../src/game_assistant/config.py)和[模板](../deploy/cloud/cloud.example.toml)默认 21600 秒，现有站点自 12 月 6 日起显式设为 3600 秒。私人数据默认 900 秒。终末地官网另有缓存。过期判断还考虑各来源间隔、最近成功时间和失败状态。不要用本机版的 10 分钟 B 站周期推算云端。
