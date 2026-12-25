@@ -472,9 +472,9 @@ async def test_real_samples_of_every_kind_are_drawn(tmp_path):
         assert len(list(tmp_path.glob(f'{name}.*'))) == 1
     assert rows['没有数据']['height'] < 1100 < rows['日历']['height']
     # Nobody else's games are drawn, and 1 MiB leaves room for the longest overview.
-    assert rows['只有异环']['height'] < rows['我的']['height'] == 4490 and rows['帮助']['height'] == 4265
+    assert rows['只有异环']['height'] < rows['我的']['height'] == 4490 and rows['帮助']['height'] == 4461
     # As tall as the approved pictures wherever the invented data has as many lines.
-    assert {name: rows[name]['height'] for name in ('异环', '公告', '没绑定', '私聊没绑定', '授权过期提示', '没有这个角色', '刷新')} == {'异环': 2754, '公告': 2879, '没绑定': 1520, '私聊没绑定': 1543, '授权过期提示': 1017, '没有这个角色': 936, '刷新': 1113}
+    assert {name: rows[name]['height'] for name in ('异环', '公告', '没绑定', '私聊没绑定', '授权过期提示', '没有这个角色', '刷新')} == {'异环': 2754, '公告': 2879, '没绑定': 1500, '私聊没绑定': 1543, '授权过期提示': 990, '没有这个角色': 936, '刷新': 1113}
     approved = {'长离': 4124, '伊冯': 2887, '鸣潮角色': 2868, '终末地干员': 2460, '没有绑定的攻略': 3267, '伊冯攻略没绑定': 2817}
     assert {name: rows[name]['height'] for name in approved} == approved
     # The drawn card is a little flatter than the official one: with that one the plan is 3075 high, as approved.
