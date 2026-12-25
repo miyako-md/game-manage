@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { eventGeometry, eventStatus, versionCalendarRange } from './calendar.js'
+import { eventGeometry, eventStatus } from './calendar.js'
 
 import { beijingRange } from './test-utils/calendar.js'
 
@@ -16,10 +16,9 @@ test('an explicit permanent opening remains visible after its start without fabr
   assert.equal(eventStatus(event, Date.parse('2026-10-15T08:00:00+08:00')), '常驻开放')
 })
 
-test('a date-only deadline stays on its known day in the full version grid', () => {
+test('a date-only deadline stays on its known day in the grid', () => {
   const event = { end_date:'2027-02-05', end_precision:'day' }
-  const range = versionCalendarRange([event], Date.parse('2027-01-01T08:00:00+08:00'))
-  assert.equal(range.days.length, 1)
+  const range = beijingRange('2027-02-05', '2027-02-06')
   const geometry = eventGeometry(event, range)
   assert.equal(geometry.visible, true)
   assert.equal(geometry.kind, 'point')

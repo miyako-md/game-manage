@@ -3,9 +3,6 @@
 // WuWa echo grades c…sss; NTE drive/cartridge grades d…ace.
 const GRADES = new Set(['c', 'b', 'a', 's', 'ss', 'sss', 'd', 'ace'])
 export const gradeLabel = grade => typeof grade === 'string' && GRADES.has(grade.toLowerCase()) ? grade.toUpperCase() : ''
-// One colour ladder for both games' grades (WuWa C…SSS, NTE D…ACE): 0 lowest … 7 highest.
-const TIERS = { d: 0, c: 1, b: 2, a: 3, s: 4, ss: 5, sss: 6, ace: 7 }
-export const gradeTier = grade => typeof grade === 'string' ? TIERS[grade.toLowerCase()] ?? null : null
 export const isDefaultScore = score => score?.origin === 'builtin_default'
 export const attributionLabel = score => !isDefaultScore(score) ? ''
   : score.attribution === 'xwuid_snapshot' ? '权重来自 XWUID（XutheringWavesUID）'
@@ -85,7 +82,7 @@ export function nteStatFlags(assessment, suit) {
 /** A stat row's colour class from its flag: effective, ineffective, or none while unknown. */
 export const statTone = flag => flag === true ? 'stat-effective' : flag === false ? 'stat-ineffective' : undefined
 
-/** The score card of a role image: the grade and total once the set is scored, else what is known.
+/** A score card: the grade and total once the set is scored, else what is known.
  * kind: scored | partial | none (no default weights) | unscorable | absent (no assessment at all). */
 export function scoreHero(score) {
   if (!score || typeof score !== 'object') return { kind: 'absent' }

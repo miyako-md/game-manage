@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { attributionLabel, echoBadges, echoStatFlags, gradeLabel, gradeTier, isDefaultScore, isNoDefault, nteBadges, nteStatFlags, scoreHero, scoreLine, statTone } from './assessment-display.js'
+import { attributionLabel, echoBadges, echoStatFlags, gradeLabel, isDefaultScore, isNoDefault, nteBadges, nteStatFlags, scoreHero, scoreLine, statTone } from './assessment-display.js'
 
 test('grades read upper case and only the six known grades are shown', () => {
   assert.deepEqual(['c', 'b', 'a', 's', 'ss', 'sss', 'SS'].map(gradeLabel), ['C', 'B', 'A', 'S', 'SS', 'SSS', 'SS'])
@@ -63,7 +63,7 @@ test('stat flags follow the scored item at each position; unknown or mismatched 
   assert.deepEqual([statTone(true), statTone(false), statTone(undefined)], ['stat-effective', 'stat-ineffective', undefined])
 })
 
-test('the score card reads scored, partial, no-default and unscorable assessments; grades share one ladder', () => {
+test('the score card reads scored, partial, no-default and unscorable assessments', () => {
   assert.deepEqual(scoreHero(null), { kind: 'absent' })
   assert.deepEqual(scoreHero({ status: 'scored', value: '146.82', max_value: 250, grade: 'b', origin: 'builtin_default', attribution: 'xwuid_snapshot' }),
     { kind: 'scored', grade: 'B', value: '146.82', max: '250', source: '非官方 · 权重来自 XWUID（XutheringWavesUID）' })
@@ -71,5 +71,4 @@ test('the score card reads scored, partial, no-default and unscorable assessment
     item_results: [{ status: 'scored' }, { status: 'unscorable' }, { status: 'scored' }] }), { kind: 'partial', value: '70.10', count: 2, source: '非官方 · 权重配置来自：异环工坊' })
   assert.equal(scoreHero({ status: 'unconfigured', model_version: 'unconfigured' }).kind, 'none')
   assert.equal(scoreHero({ status: 'unscorable', reason: 'NO_EQUIPMENT' }).kind, 'unscorable')
-  assert.deepEqual(['d', 'C', 'b', 'A', 's', 'SS', 'sss', 'ACE', 'x', null].map(gradeTier), [0, 1, 2, 3, 4, 5, 6, 7, null, null])
 })
