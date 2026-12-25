@@ -140,7 +140,7 @@ export const vGlide = {
 
 /* v-reveal is default-visible. Only an element that starts below the fold of a
    live page is hidden until it is scrolled to; anything already on screen,
-   rendered off-screen for a bot image, printed or under reduced motion shows
+   printed or under reduced motion shows
    at once, and no content waits on an observer that may never fire. */
 const REVEAL_SETTLE = 700
 let revealObserver = null
@@ -168,7 +168,7 @@ function settleReveal(el) {
 /** v-reveal: content below the fold rises in when it is scrolled to. */
 export const vReveal = {
   mounted(el) {
-    if (!domReady(el) || typeof IntersectionObserver !== 'function' || prefersReducedMotion() || el.closest('.render-image')) return
+    if (!domReady(el) || typeof IntersectionObserver !== 'function' || prefersReducedMotion()) return
     const box = el.getBoundingClientRect()
     const height = window.innerHeight
     if (!box.height || box.top < height * 0.9 || box.right <= 0 || box.left >= window.innerWidth) return
@@ -208,7 +208,7 @@ const scheduleParallax = () => { if (!parallaxFrame) parallaxFrame = requestAnim
 /** v-parallax: background layers drift slower than the page as it scrolls. */
 export const vParallax = {
   mounted(el) {
-    if (!domReady(el) || prefersReducedMotion() || el.closest('.render-image')) return
+    if (!domReady(el) || prefersReducedMotion()) return
     if (!parallaxItems.size) {
       window.addEventListener('scroll', scheduleParallax, { passive: true })
       window.addEventListener('resize', scheduleParallax)

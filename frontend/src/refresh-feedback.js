@@ -6,7 +6,7 @@ export function createRefreshFeedback(svg) {
   const body = svg?.querySelector?.('[data-icon-part="body"]')
   const button = svg?.closest?.('button')
   const view = svg?.ownerDocument?.defaultView
-  if (!body?.animate || !button || !view || svg.closest('.render-image')) {
+  if (!body?.animate || !button || !view) {
     return { setBusy() {}, destroy() {} }
   }
   const reduced = view.matchMedia('(prefers-reduced-motion: reduce)')
