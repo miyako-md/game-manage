@@ -74,6 +74,24 @@ def test_one_character_of_every_game_carries_its_reading_score_and_guide():
     assert all(echo['phantom_prop']['icon_url'] and echo['fetter_detail']['icon_url'] for echo in wuwa['detail']['phantom_data']['equip_phantom_list'])
 
 
+@pytest.mark.parametrize('kind', [int, str])
+def test_the_score_of_an_echo_keeps_the_nine_digits_it_is_found_by(kind):
+    """The number was hidden as a private one, and every echo was shown as not scored."""
+    person = samples.fake_characters()
+    for detail in person['kuro']['details'].values():
+        for echo in detail['phantom_data']['equip_phantom_list']:
+            echo['phantom_prop']['phantom_id'] = kind(echo['phantom_prop']['phantom_id'])
+    detail = data(ask('鸣潮 今汐', person)[1])['detail']
+    worn = [str(echo['phantom_prop']['phantom_id']) for echo in detail['phantom_data']['equip_phantom_list']]
+    assert len(worn) == 5 and all(len(number) == 9 for number in worn)
+    assert [item['item_id'] for item in detail['assessment']['item_results']] == [f'echo:{index}:{number}' for index, number in enumerate(worn)]
+
+
+def test_other_long_numbers_stay_hidden():
+    copied = role_sheet._copy({'assessment': {'reason': '用户 123456789', 'item_results': [{'item_id': '123456789'}, {'item_id': 'echo:0:123456789 987654321'}]}, 'name': '123456789'})
+    assert '123456789' not in json.dumps(copied, ensure_ascii=False)
+
+
 def test_a_guide_is_only_named_when_there_is_one():
     person = samples.fake_characters()
     assert data(ask('鸣潮 名字特别长的示例联动角色限定演出形态', SAMPLES['鸣潮长名'][1])[1])['guide'] == ''

@@ -5,7 +5,7 @@
 | 部分 | 状态 |
 | --- | --- |
 | 云端网页重做 | 已上线，首页已切到新界面 |
-| QQ 出图重做 | 六步里前五步和首测后的修复已上线（`f773128`，2026-12-25），真实 QQ 收图正常；第 6 步代码已写好，待审核 |
+| QQ 出图重做 | 六步里前五步和首测后的修复已上线（`f773128`，2026-12-25），真实 QQ 收图正常；第 6 步已合并（[#87](https://github.com/miyako-md/game-manage/pull/87)），待发布 |
 | 旧版网页清理 | 没开始，要等 QQ 出图换完 |
 
 ## 范围
@@ -58,7 +58,7 @@
 | 3. 角色 | 已上线，[#83](https://github.com/miyako-md/game-manage/pull/83) |
 | 4. 抽卡 | 已上线，[#84](https://github.com/miyako-md/game-manage/pull/84) |
 | 5. 其余图片 | 已上线，[#85](https://github.com/miyako-md/game-manage/pull/85) |
-| 6. 清理旧出图代码 | 代码已写好，待审核 |
+| 6. 清理旧出图代码 | 已合并，[#87](https://github.com/miyako-md/game-manage/pull/87)，待发布 |
 
 第一次发布（2026-12-24 15:48，从 `a5ab628` 到 `3e5fdbf`）：CI 全部通过，安装和健康检查正常，装完后日志没有错误。
 

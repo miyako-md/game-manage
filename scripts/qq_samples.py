@@ -305,7 +305,7 @@ def fake_detail(name='今汐', identity=1304, element='衍射', kind='长刃', w
             'weapon_data': {'level': 90, 'breach': 6, 'reson_level': 1, 'weapon': {'weapon_name': weapon, 'weapon_star_level': 5}, 'main_prop_list': rows(('攻击', '587'), ('暴击', '24.3%'))},
             'skill_list': [{'level': level, 'skill': {'name': '示例' + type_, 'type': type_}} for type_, level in (('常态攻击', 9), ('共鸣技能', 8), ('共鸣回路', 7), ('共鸣解放', 9), ('变奏技能', 8), ('固有技能', None))],
             'chain_list': [{'order': index, 'unlocked': index <= 2} for index in range(1, 7)],
-            'phantom_data': {'cost': 12, 'equip_phantom_list': [{'level': level, 'cost': cost, 'quality': 5, 'phantom_prop': {'phantom_id': 390080 + index, 'name': echo}, 'fetter_detail': {'name': '浮星祛暗', 'num': 5},
+            'phantom_data': {'cost': 12, 'equip_phantom_list': [{'level': level, 'cost': cost, 'quality': 5, 'phantom_prop': {'phantom_id': 390080005 + index, 'name': echo}, 'fetter_detail': {'name': '浮星祛暗', 'num': 5},
                                                                   'main_props': rows(*main), 'sub_props': None if index == 4 else minor} for index, (echo, cost, level, *main) in enumerate(worn)]},
             'equip_phantom_attribute_list': rows(('攻击', '680'), ('暴击', '56.8%')), 'equip_phantom_add_prop_list': rows((f'{element}伤害加成', '30%'))}
 
