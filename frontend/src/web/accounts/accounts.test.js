@@ -179,8 +179,17 @@ test('the QQ code shows its command and lifetime; ordinary users see no site adm
   ;(await until(() => button('生成绑定码'))).click()
   await until(() => /绑定 7K4M9Q/.test(text()))
   assert.match(text(), /2 分钟内有效，只能用一次/)
-  assert.doesNotMatch(text(), /站点管理/)
-  assert.deepEqual(asked(cloud, /admin/), [])
+  assert.doesNotMatch(text(), /站点管理|系统更新/)
+  assert.deepEqual(asked(cloud, /admin|system/), [])
+})
+
+test('the update of the site is asked about only once its window is open', async t => {
+  const { cloud } = await openApp(t, { hash: '#/accounts' })
+  const open = await until(() => button('检查更新')), system = () => asked(cloud, /system/)
+  await until(() => /站点管理/.test(text()))
+  assert.deepEqual(system(), [])
+  open.click(); await until(() => system().length)
+  assert.deepEqual(system(), ['GET /api/system/update'])
 })
 
 test('the administrator sees unknown counts as unknown and a cooldown blocks another check', async t => {
@@ -193,4 +202,25 @@ test('the administrator sees unknown counts as unknown and a cooldown blocks ano
   await until(() => button('正在检查')?.disabled)
   assert.equal(asked(same, /guides\/check/).length, 1)
   assert.match(text(), /等待下次更新/)
+})
+
+test('a grant that no longer works keeps its default character, but can still be revoked', async t => {
+  const cloud = createFakeCloud()
+  cloud.accounts[0].state = 'credential_unavailable'
+  await openApp(t, { cloud, hash: '#/accounts' })
+  const panel = await manage('鸣潮')
+  assert.match(text(panel), /授权凭据不可用/)
+  assert.equal(panel.querySelector('[aria-label=鸣潮库街区的默认角色]').disabled, true)
+  assert.equal(button('撤销鸣潮库街区的授权', panel).disabled, false)
+})
+
+test('the grants stay on the page when the list cannot be read again after connecting', async t => {
+  const cloud = createFakeCloud()
+  cloud.accounts = cloud.accounts.filter(row => row.provider !== 'skland')
+  await openApp(t, { cloud, hash: '#/accounts' })
+  const connect = await until(() => button('连接“示例管理员”的森空岛'))
+  cloud.routes['GET /api/accounts'] = 503
+  connect.click()
+  await until(() => /来源暂时不可用，保留已有数据/.test(text()))
+  assert.match(text(card('鸣潮')), /示例漂泊者/); assert.match(text(card('终末地')), /示例管理员/)
 })

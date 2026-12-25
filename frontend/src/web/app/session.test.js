@@ -84,8 +84,10 @@ test('a hidden tab does not check, and checks once when it is shown again', asyn
   await new Promise(resolve => setTimeout(resolve, 30))
   assert.equal(checks(), before)
   hidden = false
+  const tokens = asked(cloud, /csrf/).length
   document.dispatchEvent(new Event('visibilitychange'))
   await until(() => checks() === before + 1)
+  assert.equal(asked(cloud, /csrf/).length, tokens, 'a check writes nothing, so it needs no token')
   document.dispatchEvent(new Event('visibilitychange'))
   await new Promise(resolve => setTimeout(resolve, 30))
   assert.equal(checks(), before + 1)
@@ -100,4 +102,83 @@ test('revoking a session asks first, then checks who is still signed in', async 
   settleQuestion(true)
   await until(() => asked(cloud, /^DELETE/).length === 1)
   await until(() => cloud.requests.at(-1) !== undefined && cloud.requests.slice(cloud.requests.findIndex(request => request.startsWith('DELETE'))).some(request => request === 'GET /api/identity/me'))
+})
+
+test('a sign-out the server answers with 401 is one: the form comes back without a retry', async t => {
+  const cloud = createFakeCloud()
+  await openApp(t, { cloud })
+  await signedIn()
+  cloud.routes['POST /api/identity/logout'] = () => { cloud.user = null; return 401 }
+  const menu = document.querySelector('[data-slot=side-bar] [aria-label=我的]')
+  menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })); menu.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  ;(await until(() => [...document.querySelectorAll('[role=menuitem]')].find(element => text(element) === '退出登录'))).click()
+  await until(() => button('登录'))
+  assert.equal(button('重试退出'), undefined)
+})
+
+test('“更新显示” stays busy until the last read, and public news that fail do not condemn the games', async t => {
+  const cloud = createFakeCloud()
+  await openApp(t, { cloud })
+  await until(() => button('更新显示')?.disabled === false && /示例漂泊者/.test(text()))
+  let release
+  cloud.routes['GET /api/public/games/nte/events'] = () => new Promise(resolve => { release = () => resolve(503) })
+  cloud.routes['GET /api/public/games/nte/news'] = 502
+  button('更新显示').click()
+  const busy = await until(() => release && button('正在读取'))
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.deepEqual([busy.disabled, busy.getAttribute('aria-busy')], [true, 'true'])
+  const reads = cloud.requests.length
+  busy.disabled = false; busy.click(); await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal(cloud.requests.length, reads, 'a second click reads nothing')
+  release()
+  await until(() => button('更新显示')?.disabled === false)
+  assert.doesNotMatch(text(document.querySelector('[data-slot=side-bar]')), /失败|过期/)
+  assert.doesNotMatch(text(), /异环同步失败/)
+})
+
+test('the minute check waits for a running sync', async t => {
+  const cloud = createFakeCloud(), real = Date.now
+  let ahead = 0, release
+  t.mock.method(Date, 'now', () => real() + ahead)
+  await openApp(t, { cloud, hash: '#/game/endfield?tab=news' })
+  await until(() => button('同步') && !button('更新显示')?.disabled)
+  cloud.routes['POST /api/accounts/acc-hg/roles/end-1/refresh/account'] = () => new Promise(resolve => { release = () => resolve(503) })
+  const checks = () => asked(cloud, /GET \/api\/identity\/me/).length, before = checks()
+  button('同步').click(); await until(() => release)
+  ahead = 90000; document.dispatchEvent(new Event('visibilitychange'))
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.equal(checks(), before)
+  release()
+  await until(() => { document.dispatchEvent(new Event('visibilitychange')); return checks() === before + 1 })
+})
+
+test('the accounts page starts over with another user, down to a login that was under way', async t => {
+  const cloud = createFakeCloud(), real = Date.now
+  await openApp(t, { cloud, hash: '#/accounts?login=nte' })
+  const field = await until(() => /示例漂泊者/.test(text()) && document.getElementById('login-mobile'))
+  field.value = '13800138000'; field.dispatchEvent(new Event('input', { bubbles: true }))
+  button('查看会话').click(); await until(() => button('收起'))
+  cloud.user = { user_id: 'user-2', is_admin: false }; cloud.snapshots = {}
+  cloud.accounts = [{ ...cloud.accounts[1], roles: [{ role_id: 'other', display_name: '另一位用户', is_default: 1 }] }]
+  t.mock.method(Date, 'now', () => real() + 120000)
+  document.dispatchEvent(new Event('visibilitychange'))
+  await until(() => /另一位用户/.test(text()))
+  assert.doesNotMatch(text(), /示例漂泊者|站点管理/)
+  assert.ok(!field.isConnected)
+  assert.notEqual(document.getElementById('login-mobile')?.value, '13800138000')
+  assert.ok(button('查看会话'), 'what was opened is closed again')
+})
+
+for (const signIn of [false, true]) test(`#/sessions lists the sessions once ${signIn ? 'after signing in on it' : 'when it is opened directly'}`, async t => {
+  const cloud = createFakeCloud(signIn ? { user: null } : {})
+  cloud.sessions = [{ session_id: 's1', created_at: '2026-10-16T14:02:00Z', expires_at: '2026-10-23T14:02:00Z' }]
+  await openApp(t, { cloud, hash: '#/sessions' })
+  if (signIn) {
+    await until(() => button('登录'))
+    for (const [name, value] of [['username', 'demo'], ['password', 'demo-password']]) { const field = document.querySelector(`input[name=${name}]`); field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })) }
+    cloud.routes['POST /api/identity/login'] = () => cloud.user = { user_id: 'user-1', is_admin: false }
+    document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  }
+  await until(() => /10\/16 22:02 登录\s*10\/23 22:02 过期/.test(text()), 'the session, in Beijing time')
+  assert.equal(asked(cloud, /^GET \/api\/identity\/sessions$/).length, 1)
 })

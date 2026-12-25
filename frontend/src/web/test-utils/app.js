@@ -1,10 +1,12 @@
-import { loadWeb, mount } from './mount.js'
+import { button, loadWeb, mount, text } from './mount.js'
 import { createFakeCloud } from './fake-cloud.js'
 
 const { App, configureHttpClient } = await loadWeb(`
   export { default as App } from '@/App.vue'
   export { configureHttpClient } from '@/../http-client.js'
 `)
+
+export { button, text }
 
 const asking = () => document.querySelector('[role=alertdialog][data-state=open]')
 /** The question on screen, and the reader's click on one of its two buttons. */
@@ -20,9 +22,6 @@ export async function until(check, what = 'the expected state') {
   }
   throw new Error(`Timed out waiting for ${what}. The page says: ${document.body.textContent.replace(/\s+/g, ' ').slice(0, 600)}`)
 }
-/** Visible text of the page, without the parts kept for dialogs. */
-export const text = (node = document.body) => node.textContent.replace(/\s+/g, ' ').trim()
-export const button = (name, node = document.body) => [...node.querySelectorAll('button, a')].find(element => (element.getAttribute('aria-label') || element.textContent.replace(/\s+/g, ' ').trim()) === name)
 
 /** The whole site against an invented cloud (fake-cloud.js), opened at an address. */
 export async function openApp(t, { hash = '#/', cloud = createFakeCloud(), storage = {} } = {}) {

@@ -43,6 +43,7 @@ test('each game keeps its own character, and data of another character never app
   visit('#/game/nte?tab=news'); await until(() => /异环/.test(h1()))
   visit('#/game/wuthering_waves?tab=news'); await until(() => /鸣潮/.test(h1()))
   assert.match(text(document.querySelector('[aria-label=切换角色]')), /示例小号甲/)
+  assert.deepEqual(asked(cloud, /^PUT/), [], 'the default character stays what it was')
 })
 
 test('“更新显示” reads caches only; “同步” asks the game', async t => {
