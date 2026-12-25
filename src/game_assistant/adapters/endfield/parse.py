@@ -13,6 +13,10 @@ class RoleChangedError(ValueError):
     """登录后绑定角色变了：需要重新登录，不能把两个角色的数据混在一起。"""
 
 
+class NoRoleError(ValueError):
+    """这个通行证在所选渠道没有终末地角色（与响应格式异常区分）。"""
+
+
 def _text(value: Any) -> str | None:
     if isinstance(value, int) and not isinstance(value, bool):
         return str(value)
@@ -73,8 +77,8 @@ def select_role(data: Any, channel: str = "official", *, expected_uid: str = "",
         if pinned:
             raise RoleChangedError("终末地绑定角色已变化，请在「社区账号」重新登录")
         if channel == "bilibili":
-            raise ValueError("该鹰角通行证未绑定终末地B服角色，请先在鹰角账号中心选择bilibili服，填写游戏UID并完成游戏内邮件验证")
-        raise ValueError(NO_OFFICIAL_ROLE)
+            raise NoRoleError("该鹰角通行证未绑定终末地B服角色，请先在鹰角账号中心选择bilibili服，填写游戏UID并完成游戏内邮件验证")
+        raise NoRoleError(NO_OFFICIAL_ROLE)
     return min(candidates, key=lambda item: item[0])[1]
 
 

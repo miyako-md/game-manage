@@ -440,6 +440,13 @@ class ScopedLoginService:
             context._saved = _EphemeralStore().load()
             context._apply(game)
 
+    def save_passport(self, principal, credentials):
+        """Keep a passport that was verified without a website session, by a QR scan."""
+        try:
+            return self.accounts.save_verified(principal,'hypergryph',{**credentials,'_updated_at':self.clock()})
+        except CredentialStoreError:
+            raise LoginError('授权凭据保存失败，原授权已保留',500) from None
+
     def _invalidate(self, user_id, grant_id):
         row = self.accounts.connection.execute('SELECT provider FROM grants WHERE user_id=? AND grant_id=?',
                                                 (user_id,grant_id)).fetchone()

@@ -3,9 +3,7 @@ from __future__ import annotations
 
 import base64
 import io
-import logging
 import time
-from contextvars import ContextVar
 from dataclasses import dataclass, field
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -14,6 +12,8 @@ import httpx
 import qrcode
 from Crypto.PublicKey import RSA
 from Crypto.Cipher import PKCS1_v1_5
+
+from .private_requests import private_requests
 
 BASE = 'https://passport.bilibili.com'
 QR_GENERATE = BASE + '/x/passport-login/web/qrcode/generate?source=main-fe-header'
@@ -25,15 +25,6 @@ LIMITS = {'sessdata': 4096, 'bili_jct': 128, 'dedeuserid': 20,
           'buvid3': 256, 'buvid4': 256, 'ac_time_value': 4096}
 HEADERS = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
            'Referer': BASE + '/login'}
-
-# HTTPX INFO logs include the URL query (QR key/exchange ticket); httpcore DEBUG
-# logs may include Set-Cookie. Suppress only this task's login request records,
-# leaving concurrent collectors and other applications' logging unchanged.
-_private_request = ContextVar('bilibili_private_request', default=False)
-class _PrivateRequestFilter(logging.Filter):
-    def filter(self, record): return not _private_request.get()
-for _logger_name in ('httpx','httpcore.connection','httpcore.http11','httpcore.http2','httpcore.proxy','httpcore.socks'):
-    logging.getLogger(_logger_name).addFilter(_PrivateRequestFilter())
 
 
 class BilibiliProtocolError(Exception):
@@ -114,11 +105,8 @@ class BilibiliLoginProvider:
         if self._client is None:
             self._client = self._factory()
         try:
-            token = _private_request.set(True)
-            try:
+            with private_requests():
                 response = await self._client.request(method, url, **kwargs)
-            finally:
-                _private_request.reset(token)
         except httpx.HTTPError:
             raise BilibiliProtocolError('UPSTREAM_UNAVAILABLE') from None
         if response.status_code == 412:
