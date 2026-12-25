@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     qq_service_token: str = Field(default='', max_length=4096, repr=False)
     qq_dashboard_url: str = Field(default='', max_length=2048)
     qq_dashboard_urls_approved: bool = False
+    # Enabled website accounts that a QQ group member may create by signing in to a game; 0 turns this off.
+    qq_register_limit: int = Field(default=30, ge=0, le=1000)
     qq_images_enabled: bool = False
     qq_browser_render_enabled: bool = True
     qq_browser_render_dist_path: str = ''

@@ -5,6 +5,7 @@ import hashlib
 import json
 import secrets
 import time
+from uuid import uuid4
 from game_assistant.identity.models import Principal
 from .models import QqIdentity
 
@@ -24,6 +25,11 @@ def timestamp(value):
 
 def identity_of(row):
     return QqIdentity(*(row[key] for key in ('app_id','scene','group_openid','sender_openid')))
+
+# An account made by a sign-in in the group. Its first link needs a code like every other link (qq_links refers to
+# qq_link_attempts, which refers to qq_link_codes), and the identity of that code says so: a code from the
+# website is token_urlsafe, which never has a colon. The user name says nothing, anyone may register qq_….
+AUTOMATIC='qq-login:'
 
 class QqBindingService:
     def __init__(self,store,*,app_id,clock=time.time):
@@ -120,6 +126,58 @@ class QqBindingService:
                     (link_id,row['user_id'],attempt_id,identity.app_id,identity.scene,identity.group_openid,identity.sender_openid,timestamp(now)))
             db.execute('INSERT INTO qq_link_redemptions VALUES(?,?,?,?)',(message_key,code_hash,link_id,timestamp(now)))
         return {'status':'linked','link_id':link_id}
+
+    def link_state(self,identity):
+        """'none', 'linked' or 'disabled' (linked to an account that may not be used)."""
+        self._identity(identity)
+        with self.store.connect() as db:row=self._linked(db,identity)
+        return 'none' if row is None else 'disabled' if row['disabled_at'] is not None else 'linked'
+
+    @staticmethod
+    def _linked(db,identity):
+        return db.execute('''SELECT u.user_id,u.is_admin,u.disabled_at FROM qq_links q JOIN users u ON u.user_id=q.user_id
+            WHERE q.app_id=? AND q.scene=? AND q.group_openid IS ? AND q.sender_openid=? AND q.revoked_at IS NULL''',
+            (identity.app_id,identity.scene,identity.group_openid,identity.sender_openid)).fetchone()
+
+    @staticmethod
+    def _automatic(db):
+        return db.execute('''SELECT COUNT(DISTINCT u.user_id) FROM users u JOIN qq_link_codes c ON c.user_id=u.user_id
+            WHERE u.disabled_at IS NULL AND c.code_id LIKE ?''',(AUTOMATIC+'%',)).fetchone()[0]
+
+    def automatic_accounts(self):
+        """How many enabled accounts were made by a sign-in in a group."""
+        with self.store.connect() as db:return self._automatic(db)
+
+    def charge_login(self,identity):
+        """One of the five sign-ins a sender may start in ten minutes."""
+        self._identity(identity)
+        subject=json.dumps([identity.app_id,identity.sender_openid],separators=(',',':'))
+        with self.store.connect(write=True) as db:allowed=self._charge(db,'login',subject,self.clock())
+        if not allowed:raise QqBindingError('qq_rate_limited',429)
+
+    def linked_or_new(self,identity,password_hash,*,limit):
+        """(principal, whether it was made now) of a group member who has just signed in to a game.
+
+        Only trusted QQ ingress supplies the identity. The write lock is taken before the link is read, so
+        several requests or processes make one account, with its link or not at all."""
+        self._identity(identity)
+        now=timestamp(self.clock())
+        with self.store.connect(write=True) as db:
+            row=self._linked(db,identity)
+            if row is not None:
+                if row['disabled_at'] is not None:raise QqBindingError('qq_link_owner_unavailable',403)
+                return Principal(row['user_id'],bool(row['is_admin'])),False
+            if identity.scene!='group':raise QqBindingError('qq_register_group_only',403)
+            if self._automatic(db)>=limit:raise QqBindingError('qq_register_full',403)
+            user_id,code_id,attempt_id=str(uuid4()),AUTOMATIC+secrets.token_urlsafe(18),secrets.token_urlsafe(18)
+            db.execute('INSERT INTO users(user_id,username,password_hash) VALUES(?,?,?)',(user_id,'qq_'+secrets.token_hex(8),password_hash))
+            db.execute('INSERT INTO qq_link_codes(code_id,user_id,code_hash,created_at,expires_at,consumed_at) VALUES(?,?,?,?,?,?)',
+                (code_id,user_id,digest(secrets.token_urlsafe(24)),now,now,now))
+            db.execute('INSERT INTO qq_link_attempts VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                (attempt_id,code_id,user_id,identity.app_id,identity.scene,identity.group_openid,identity.sender_openid,digest(secrets.token_urlsafe(24)),now,now,'confirmed'))
+            db.execute('INSERT INTO qq_links(link_id,user_id,attempt_id,app_id,scene,group_openid,sender_openid,created_at) VALUES(?,?,?,?,?,?,?,?)',
+                (secrets.token_urlsafe(18),user_id,attempt_id,identity.app_id,identity.scene,identity.group_openid,identity.sender_openid,now))
+        return Principal(user_id,False),True
 
     def create_link_attempt(self,identity,code):
         raise QqBindingError('qq_confirmation_retired',410)
