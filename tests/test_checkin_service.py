@@ -245,6 +245,135 @@ async def test_derived_grant(cloud):
     assert not svc.settings(A)['accounts'] and not svc.history(A)['items']
 
 
+@pytest.mark.parametrize('case', ['manual', 'auto', 'wrong_parent', 'wrong_subject', 'unproven',
+                                  'bilibili', 'conflicting_role'])
+async def test_legacy_skland_scope(cloud, case):
+    db, store, accounts, login = cloud
+    initialize_cloud_schema(db)
+    svc = CheckinService(accounts, login, platform=Fake(), projects={'endfield.game': 0},
+                         clock=lambda: datetime(2026, 12, 26, 9))
+    sk = await connect(login, parent(accounts))
+    saved = store.load_grant('a', sk['grant_id'])
+    saved.pop('channel')
+    saved['_parent'].pop('channel')
+    for role in saved['_verified_roles'] + saved['roles']:
+        role.pop('channel', None)
+    if case == 'wrong_parent':
+        saved['_parent']['game_uid'] = 'other'
+    elif case == 'wrong_subject':
+        saved['user_id'] = 'other'
+    elif case == 'unproven':
+        saved.pop('_parent')
+    elif case == 'bilibili':
+        saved['_parent']['channel'] = 'bilibili'
+    elif case == 'conflicting_role':
+        saved['roles'][0]['channel'] = 'bilibili'
+    store.save_grant('a', sk['grant_id'], saved, sk['version'])
+    offered = svc.settings(A)['accounts']
+    if case in ('manual', 'auto'):
+        assert [(a['channel'], a['account_id']) for a in offered] == [('official', sk['account_id'])]
+    else:
+        assert not offered
+    if case != 'auto':
+        await svc.run(A)
+    svc.configure(A, dict(enabled=True, confirm=True, games={'endfield': {'game': True}}))
+    await svc.tick()
+    assert [t.game_uid for t in svc.platform.writes] == (['role'] if case in ('manual', 'auto') else [])
+    if case in ('manual', 'auto'):
+        assert 'channel' not in store.load_grant('a', sk['grant_id'])
+
+
+def delayed_kuro(svc):
+    row = svc.accounts.save_verified(A, 'kuro', dict(user_id='community', role_id='r', server_id='s'))
+    svc.projects = {'wuthering_waves.game': 0}
+
+    async def submit(target, cred):
+        assert cred['_checkin_guard']()
+        svc.platform.writes.append(target)
+        return SimpleNamespace(status='signed', rewards=('first',), rewards_pending=True)
+
+    svc.platform.submit = submit
+    return row
+
+
+async def test_delayed_reward_updates_original_receipt_and_daily_summary(svc):
+    delayed_kuro(svc)
+    bind(svc)
+    svc.configure(A, dict(enabled=True, confirm=True, notify='daily', games={'wuthering_waves': {'game': True}}))
+    await svc.tick()
+    first, = svc.history(A)['items']
+    assert first['rewards'] == ['first'] and not svc.notifications()
+    await svc.tick()
+    assert len(svc.platform.probes) == 1
+    repeated, = (await svc.run(A))['items']
+    assert repeated == dict(first, status='already', rewards=[])
+
+    async def finish(target, cred):
+        svc.platform.probes.append(target)
+        return SimpleNamespace(status='already', rewards=('second',), rewards_pending=False)
+
+    svc.platform.probe = finish
+    svc.clock = lambda: datetime(2026, 12, 26, 9, 1)
+    await asyncio.gather(svc.tick(), svc.tick())
+    expected = [dict(first, rewards=['first', 'second'])]
+    assert svc.history(A)['items'] == expected
+    notice, = svc.notifications()
+    assert notice['items'] == expected
+    svc.clock = lambda: datetime(2026, 12, 26, 9, 8)
+    await svc.tick()
+    assert svc.notifications() == [notice]
+    assert len(svc.platform.writes) == 1 and len(svc.platform.probes) == 2
+
+
+@pytest.mark.parametrize('unlink', [True, False])
+async def test_already_pending_rechecks_binding_after_probe(svc, unlink):
+    delayed_kuro(svc)
+    bind(svc)
+
+    async def probe(target, cred):
+        svc.platform.probes.append(target)
+        if len(svc.platform.probes) == 1:
+            return SimpleNamespace(status='already', rewards=('one',), rewards_pending=True)
+        if unlink:
+            with svc.db:
+                svc.db.execute("UPDATE qq_links SET revoked_at='now'")
+        return SimpleNamespace(status='already', rewards=('one', 'two'), rewards_pending=False)
+
+    svc.platform.probe = probe
+    await svc.run(A, link_id='qq')
+    svc.clock = lambda: datetime(2026, 12, 26, 9, 1)
+    await svc.tick()
+    history, = svc.history(A)['items']
+    assert history['status'] == 'already'
+    assert history['rewards'] == (['one'] if unlink else ['one', 'two'])
+    assert len(svc.platform.probes) == 2 and not svc.platform.writes
+
+
+@pytest.mark.parametrize('stop', ['midnight', 'refresh', 'unlink', 'revoke', 'exclude', 'unchanged'])
+async def test_manual_reward_recheck_is_read_only_and_bounded(svc, stop):
+    row = delayed_kuro(svc)
+    bind(svc)
+    if stop == 'refresh':
+        svc.projects['wuthering_waves.game'] = 541
+    await svc.run(A, link_id='qq')
+    if stop == 'unlink':
+        with svc.db:
+            svc.db.execute("UPDATE qq_links SET revoked_at='now'")
+    elif stop == 'revoke':
+        svc.accounts.revoke(A, row['account_id'])
+    elif stop == 'exclude':
+        svc.configure(A, {'excluded_roles': [row['role_id']]})
+    for m in range(1, 20):
+        svc.clock = lambda: datetime(2026, 12, 27 if stop == 'midnight' else 26, 9, m)
+        await svc.tick()
+    assert len(svc.platform.probes) == (4 if stop == 'unchanged' else 1)
+    assert len(svc.platform.writes) == 1
+    if stop == 'revoke':
+        assert not svc.history(A)['items']
+    else:
+        assert svc.history(A)['items'][0]['rewards'] == ['first']
+
+
 async def test_probe_renewal_and_refresh_boundary(svc):
     row = await authorize(svc.login)
     svc.configure(A, {**ENABLED, 'slot': 'night'})

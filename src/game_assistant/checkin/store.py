@@ -85,13 +85,22 @@ class Store:
                 continue
             if not has_verified_role(cred, role.uid, role.server, role.channel):
                 continue
-            if role.game == 'endfield' and 'channel' not in cred and not any(
-                    'channel' in r for r in cred.get('_verified_roles', [])):
-                continue
             parent = cred.get('_parent')
             if parent and (parent['game_uid'], parent['server'], parent.get('channel', 'official')) != (
                     role.uid, role.server, role.channel):
                 continue
+            if role.game == 'endfield' and 'channel' not in cred and not any(
+                    r.get('channel') == role.channel and str(r.get('role_id')) == role.uid
+                    and str(r.get('server_id')) == role.server for r in cred['_verified_roles']):
+                # load_grant validated the legacy parent against the actual
+                # passport role and DB channel. A manual grant has no such proof.
+                if not parent or role.channel != 'official':
+                    continue
+                raw = cred.get('roles', [])
+                if not isinstance(raw, list) or any(
+                        str(r.get('role_id')) == role.uid and str(r.get('server_id')) == role.server
+                        and r.get('channel', 'official') != 'official' for r in raw if isinstance(r, dict)):
+                    continue
             yield role, cred
 
     def recipient(self, user, pinned=None):

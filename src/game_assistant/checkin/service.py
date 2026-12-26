@@ -1,7 +1,7 @@
 """Cloud check-ins shared by the website, bot and periodic scheduler."""
 import asyncio
 from collections import Counter
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 import json
 import weakref
@@ -11,12 +11,25 @@ from game_assistant.auth.service import LoginError
 from game_assistant.identity.models import Principal
 
 from . import platforms
-from .platforms import Result
-from .store import Store, GAMES, KINDS, digest, item
+from .platforms import Result, Target
+from .store import Role, Store, GAMES, KINDS, digest, item
 
 SHANGHAI = timezone(timedelta(hours=8))
 SLOTS = {'night': 10, 'morning': 360, 'noon': 720, 'evening': 1080}
 SUCCESS = ('signed', 'already')
+REWARD_DELAYS = (1, 2, 5)
+
+
+@dataclass(frozen=True)
+class RewardCheck:
+    role: Role
+    target: Target
+    link: str | None
+    auto: bool
+    recipient: str | None
+    started: datetime
+    due: datetime
+    attempt: int = 0
 
 
 def minute(now):
@@ -46,6 +59,7 @@ class CheckinService:
         self._locks = weakref.WeakValueDictionary()
         self._active = Counter()
         self._checked = {}
+        self._reward_checks = {}
         self._cleaned = None
 
     def _now(self):
@@ -244,8 +258,12 @@ class CheckinService:
         try:
             action = self.platform.submit if write else self.platform.probe
             result = await action(target, cred)
-            if result.status in (*SUCCESS, 'unknown', 'verify', 'expired', 'retryable', 'unavailable'):
-                return Result(result.status, tuple(result.rewards) if result.status in SUCCESS else ())
+            if result.status in SUCCESS:
+                if getattr(result, 'rewards_pending', False) is True:
+                    return result
+                return Result(result.status, tuple(result.rewards))
+            if result.status in ('unknown', 'verify', 'expired', 'retryable', 'unavailable'):
+                return Result(result.status)
             if not write and result.status == 'unsigned':
                 return Result('unsigned')
         except Exception:
@@ -333,7 +351,57 @@ class CheckinService:
                 if not current():
                     return None
                 self.store.record(user, role, target, result, self._now(), attempts, recipient)
+        if (target.game == 'wuthering_waves' and target.kind == 'game' and result.status in SUCCESS
+                and getattr(result, 'rewards_pending', False) is True):
+            now = self._now()
+            self._reward_checks[user, key, day] = RewardCheck(
+                role, target, link, auto, recipient, now, now + timedelta(minutes=REWARD_DELAYS[0]))
         return item(self.store.previous(user, key, day))
+
+    def _reward_credentials(self, user, check):
+        now = self._now()
+        if now.date() != check.started.date() or now - check.started > timedelta(minutes=15):
+            return None
+        if check.recipient and not self.store.recipient(user, check.recipient):
+            return None
+        return self._current(user, check.role, check.target, check.link, check.auto)
+
+    async def _refresh_rewards(self, now):
+        # Best-effort enrichment only. Never retain credentials, resubmit a
+        # check-in, replace the original receipt or create another delivery.
+        for identity, check in list(self._reward_checks.items()):
+            if now < check.due:
+                continue
+            user, key, day = identity
+            lock = self._locks.setdefault(key, asyncio.Lock())
+            async with lock:
+                if self._reward_checks.get(identity) is not check:
+                    continue
+                cred = self._reward_credentials(user, check)
+                if not cred:
+                    del self._reward_checks[identity]
+                    continue
+                result = await self._call(check.target, cred)
+                with transaction(self.db):
+                    row = self.store.previous(user, key, day)
+                    if not row or not self._reward_credentials(user, check) or row[-1] != check.role.version:
+                        del self._reward_checks[identity]
+                        continue
+                    if result.status in SUCCESS:
+                        rewards = item(row)['rewards']
+                        extra = Counter(result.rewards) - Counter(rewards)
+                        if extra:
+                            rewards.extend(extra.elements())
+                            self.db.execute("""UPDATE checkin_results SET rewards=?
+                                WHERE user_id=? AND target=? AND day=? AND status IN ('signed','already')""",
+                                (json.dumps(rewards), user, key, day))
+                attempt = check.attempt + 1
+                complete = result.status in SUCCESS and not getattr(result, 'rewards_pending', False)
+                if complete or result.status in ('expired', 'verify', 'unavailable') or attempt >= len(REWARD_DELAYS):
+                    del self._reward_checks[identity]
+                else:
+                    due = self._now() + timedelta(minutes=REWARD_DELAYS[attempt])
+                    self._reward_checks[identity] = replace(check, due=due, attempt=attempt)
 
     @property
     def has_writable_projects(self):
@@ -341,6 +409,8 @@ class CheckinService:
 
     def cleanup(self):
         now = self._now()
+        if not self.has_writable_projects:
+            self._reward_checks.clear()
         if self._cleaned != now.date():
             self.store.cleanup(now)
             self._cleaned = now.date()
@@ -351,6 +421,7 @@ class CheckinService:
         now = self.cleanup()
         if not self.has_writable_projects:
             return
+        await self._refresh_rewards(now)
         users = self.db.execute("""SELECT user_id,origin FROM checkin_settings JOIN users USING(user_id)
             WHERE enabled=1 AND disabled_at IS NULL""").fetchall()
         for user, origin in users:
@@ -400,6 +471,9 @@ class CheckinService:
                             AND day=? AND recipient=?""", (user, key, day, link)).fetchone():
                         continue
                     entry = item(row)
+                    if (user, key, day) in self._reward_checks:
+                        pending = True
+                        continue
                     if entry['status'] == 'retryable' and row[-2] < 4 and retries(
                             prefs['slot'], datetime.fromisoformat(entry['executed_at'])):
                         pending = True
