@@ -13,10 +13,18 @@ class PrivateCheckinDelivery:
     def __init__(self, state, replies):
         self.state = state
         self.replies = replies
-        self.store = state.qq_bindings.store
+
+    @property
+    def store(self):
+        # Query-only installations can register QQ routes without a binding store.
+        bindings = getattr(self.state, 'qq_bindings', None)
+        return getattr(bindings, 'store', None)
 
     def ack(self, token, status):
-        with self.store.connect(write=True) as db:
+        store = self.store
+        if store is None:
+            return False
+        with store.connect(write=True) as db:
             db.execute("UPDATE checkin_delivery SET status=? WHERE token=? AND status='claimed'", (status, token))
             return db.execute('SELECT 1 FROM checkin_delivery WHERE token=? AND status=?',
                               (token, status)).fetchone() is not None
@@ -24,7 +32,8 @@ class PrivateCheckinDelivery:
     async def claim(self):
         service = getattr(self.state, 'checkin', None)
         rules = getattr(self.state, 'qq_draw_rules', None)
-        if service is None or rules is None:
+        store = self.store
+        if service is None or rules is None or store is None:
             return None
         for notice in service.notifications():
             user, link, key = notice['user_id'], notice['link_id'], notice['key']
@@ -35,7 +44,7 @@ class PrivateCheckinDelivery:
                      (daily or x['status'] not in ('signed', 'already'))]
             if not items:
                 continue
-            with self.store.connect() as db:
+            with store.connect() as db:
                 if db.execute('SELECT 1 FROM checkin_delivery WHERE key=?', (key,)).fetchone():
                     continue
                 row = db.execute('SELECT * FROM qq_links WHERE link_id=? AND user_id=? AND revoked_at IS NULL',
@@ -51,7 +60,7 @@ class PrivateCheckinDelivery:
                 continue
             stamp = int(time.time())
             token = uuid.uuid4().hex
-            with self.store.connect(write=True) as db:
+            with store.connect(write=True) as db:
                 if rules._recipient(user, link) != recipient:
                     continue
                 inserted = db.execute("""INSERT INTO checkin_delivery(key,user_id,link_id,token,attempted,status)

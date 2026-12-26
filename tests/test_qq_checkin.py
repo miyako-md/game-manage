@@ -193,6 +193,16 @@ def enqueue(qq, mode='errors'):
                          notify=mode, items=qq.svc.items)]
 
 
+def test_private_delivery_resolves_store_at_request_time(qq, monkeypatch):
+    enqueue(qq)
+    with monkeypatch.context() as patch:
+        patch.setattr(qq.state, 'qq_bindings', object())
+        assert qq.claim() is None
+        path = BASE + '/' + 'a' * 32 + '/ack'
+        assert qq.client.post(path, headers=AUTH, json={'status': 'sent'}).status_code == 404
+    assert qq.claim()['user_id'] == '30000'
+
+
 @pytest.mark.parametrize('status', ['unknown', 'sent', 'failed', None])
 def test_private_unknown(qq, status):
     enqueue(qq)
