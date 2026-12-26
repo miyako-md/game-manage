@@ -4,11 +4,11 @@
 
 **线上版本为 `81603dc`，账号库为 v5。** 12 月 26 日已完成 [QQ 登录提示图 #94](https://github.com/miyako-md/game-manage/pull/94) 和 [云端签到 #95](https://github.com/miyako-md/game-manage/pull/95)。[AstrBot 游戏管家插件 v0.4.0](https://github.com/miyako-md/qqbot-myk/pull/2) 已安装，签到私聊通道已连接。最近的正式标签仍是 `v0.2.0`。
 
-**下一步按以下顺序推进。**
+**CI 分组已通过三轮实测。** [PR #96](https://github.com/miyako-md/game-manage/pull/96) 的整轮中位数为 7 分 06 秒，比此前 10 次完整运行的中位数缩短 36.3%。[各轮结果和验收记录](ci-timing.md)
 
-1. 用已自愿开启自动签到和每日汇总的测试账号完成一次跨日验收。核对平台日期、奖励和真实 QQ 私聊送达，检查同一项目没有重复提交、日报没有重复发送。没有开通的账号不代开。[验收清单](cloud-operations.md#签到发布与回退)
-2. 单独验证 [CI 分组优化方案](ci-timing.md)。先保持检查项和并发数不变，只调整 Windows 用例分配。用真实 PR 计时后决定是否采用。
-3. 三款游戏的角色练度评分重做仍待讨论需求。
+**下一步讨论三款游戏的角色练度评分重做。** 先对照[现有个人装备评分](personal-assessment.md)，确认哪些装备分需要调整、是否纳入武器和技能等角色养成数据。鸣潮和异环已有个人装备评分，终末地尚未接入这套接口。
+
+**签到仍待跨日验收。** 检查首次 v5 夜间备份，用本人已开启自动签到和每日汇总的测试账号核对平台日期、奖励和真实 QQ 私聊送达，检查同一项目没有重复提交、日报没有重复发送。没有开通的账号不代开。[验收清单](cloud-operations.md#签到发布与回退)
 
 [签到指令和隐私范围](cloud-qq-interaction.md#签到和私聊回执) · [签到实施与验收记录](superpowers/plans/2026-12-26-auto-checkin.md) · [生产版本与回退](cloud-operations.md#签到发布与回退)
 
