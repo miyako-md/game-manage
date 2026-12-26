@@ -236,15 +236,30 @@ def _not_kept(error):
     return _refused(said + '。请再点一次登录，不用重新获取验证码', 502, 'not_saved')
 
 
-def link_text(game, address, until, new, scene):
-    """The reply with the link. Its first line becomes the title of the card that the bot draws."""
+@dataclass(frozen=True)
+class LoginLink:
+    address: str = field(repr=False)
+    text: str = field(repr=False)
+    instructions: dict
+
+
+def login_link(game, address, until, new, scene):
+    """Keep the ticket out of the card, including its text, render snapshot and cache key."""
     name, until = GAME_NAMES[game], datetime.fromtimestamp(until, view.BEIJING)
-    return '\n'.join((
-        f'登录{name}', f'1. 打开链接，{until:%H:%M} 前有效', address,
-        f"2. {'先过人机验证，再' if game == 'wuthering_waves' else ''}填手机号和短信验证码",
-        f"3. 登录好以后，{'回到群里 @ 机器人' if scene == 'group' else '回到这里'}，发「{name}」或「我的」",
+    title = f'登录{name}'
+    expires = f'{until:%H:%M} 前有效'
+    verify = ('先过人机验证，再' if game == 'wuthering_waves' else '') + '填手机号和短信验证码'
+    back = '回到群里 @ 机器人' if scene == 'group' else '回到这里'
+    footer = '登录后会自动建好账号，并绑定这个 QQ。已经有网站账号的先别登录，发「网站」登录后用绑定码绑定。' if new else ''
+    text = '\n'.join((
+        title, f'1. 打开链接，{expires}', address, f'2. {verify}',
+        f'3. 登录好以后，{back}，发「{name}」或「我的」',
         '只给发起人用。不要打开别人的链接，登录了会把你的资料登录到对方名下。',
-        *(('登录后会自动建好账号，并绑定这个 QQ。已经有网站账号的先别登录，发「网站」登录后用绑定码绑定。',) if new else ())))
+        *((footer,) if new else ())))
+    card = tip(game, title, f'仅限发起人使用，{expires}。用别人的链接登录，会把你的游戏资料绑定到对方名下。',
+               steps=('打开图片下方的链接', verify, f'登录后{back}，发 `{name}` 或 `我的`'),
+               footer='已有网站账号？先发 `网站`，登录后用绑定码绑定 QQ。没有账号的话，登录游戏后会自动建好账号并绑定这个 QQ。' if new else '')
+    return LoginLink(address, text, card)
 
 
 # --- signing in to the website with a code sent in QQ

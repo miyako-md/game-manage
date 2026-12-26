@@ -19,7 +19,7 @@ from . import presentation as view
 from .bindings import QqBindingError
 from .commands import GAME_NAMES
 from .tips import SITE, others, tip, unavailable, ways
-from .web_login import GameLinks, SiteCodes, disabled, link_text, site_base
+from .web_login import GameLinks, LoginLink, SiteCodes, disabled, login_link, site_base
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +95,7 @@ class QqLoginService:
         scan = group and replies.render_queue is not None and (settings is None or settings.image_preference)
         return tuple(game for game in GAME_NAMES if (settings is None or game in settings.allowed_games) and (scan if game == 'endfield' else replies._sends_address))
 
-    async def answer(self, identity, command, message_id, *, image_requested=False, budget_seconds=0):
+    async def answer(self, identity, command, message_id, *, image_requested=False, budget_seconds=0, supports_login_link=False):
         """The reply to 登录, 完成, 登录网站, 退出网站 or a phone number, in the shape of ``QqQueryService.query_reply``."""
         deadline = asyncio.get_running_loop().time() + WORK_SECONDS
         options = dict(image_requested=image_requested, budget_seconds=budget_seconds)
@@ -111,9 +111,14 @@ class QqLoginService:
             card = disabled() if state == 'disabled' else choices(state, self.offers(identity, new=state == 'none'), self.replies._sends_address)
         elif command.command == 'login' and command.game != 'endfield':
             card = self._link(identity, command.game, message_id)
-            if isinstance(card, str):
-                # Only text: the bot draws it itself and sends the link after it, where it can be tapped.
-                return {'text': card}
+            if isinstance(card, LoginLink):
+                # Older bots discard all text beside an image. Let them draw their own card.
+                if not supports_login_link:
+                    return {'text': card.text}
+                reply = {}
+                if image_requested and budget_seconds > 0:
+                    reply = await self.replies.notice_reply(identity, card.instructions, '登录 ' + GAME_NAMES[command.game], **options)
+                return {**reply, 'text': card.text, 'login_link': card.address}
         elif self.replies.query_service is None:
             card = unavailable('endfield', '暂时不能登录', '网站的账号服务没有开启')
         else:
@@ -172,7 +177,7 @@ class QqLoginService:
             return too_many(game)
 
     def _link(self, identity, game, message_id):
-        """The text with a link to the page that signs in to this game, or a notice."""
+        """The instructions and link to sign in to this game, or a notice."""
         state = self.bindings.link_state(identity)
         if state != 'disabled' and (self.replies.query_service is None or not self.replies._sends_address):
             return website(game, state == 'linked')
@@ -186,7 +191,7 @@ class QqLoginService:
             if refusal := self._charge(identity, game):
                 return refusal
             found = self.links.issue(identity, game, message_id)
-        return link_text(game, f'{site_base(self.replies.dashboard_url)}/#/qq-login/{found.secret}', found.offered, state == 'none', identity.scene)
+        return login_link(game, f'{site_base(self.replies.dashboard_url)}/#/qq-login/{found.secret}', found.offered, state == 'none', identity.scene)
 
     def keep(self, identity, provider, credentials, new=False):
         """(principal, saved, whether the account was made by this sign-in) of a game sign-in that has just succeeded.
