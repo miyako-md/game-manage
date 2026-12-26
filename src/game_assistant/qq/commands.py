@@ -80,6 +80,12 @@ REGISTRY = (
     Entry('binding',ACCOUNT,'绑定 [绑定码]','已经有网站账号的用',bare=True),
     Entry('status',ACCOUNT,'账号','授权了哪些游戏，是否过期',bare=True),
     Entry('refresh',ACCOUNT,'刷新 [鸣潮]','重新读取这款游戏的数据',ALL_GAMES),
+    Entry('checkin','签到','签到','本人全部可用项目，遵守网页排除设置',bare=True),
+    Entry('checkin','签到','[鸣潮] 签到','也可指定游戏签到或社区签到',ALL_GAMES),
+    Entry('checkin','签到','签到状态','只看今天',bare=True),
+    Entry('checkin','签到','签到记录','最近 30 天，后加页码翻页',bare=True),
+    Entry('checkin','签到','自动签到','查看设置，后加开启或关闭切换总开关',bare=True),
+    Entry('checkin','签到','[鸣潮] 自动签到 开启','也可分游戏签到、社区签到，开启可改为关闭',ALL_GAMES),
     # Still answered, not listed: help itself, and what later pictures take over.
     Entry('help',games=ALL_GAMES,bare=True),
     Entry('phone',bare=True),  # a phone number in the message: only answered with a warning
@@ -128,6 +134,9 @@ class Command:
     pool: str | None = None
     pulls: int | None = None
     channel: str | None = None  # of 终末地, for 登录
+    action: str | None = None
+    kind: str | None = None
+    enabled: bool | None = None
 
 
 @lru_cache(maxsize=None)
@@ -158,6 +167,27 @@ def _verb(word, game):
 
 # Signing in, in either order and with or without spaces. 登陆 is a common misspelling.
 _GAME_WORD = '|'.join(sorted(map(re.escape,GAMES),key=len,reverse=True))
+CHECKIN = re.compile(rf'(?:(?P<game>{_GAME_WORD})\s*)?(?P<verb>游戏签到|社区签到|自动签到|签到)(?:\s*(?P<switch>开启|关闭))?')
+
+
+def _checkin(raw):
+    if raw in ('确认自动签到', '自动签到 确认'):
+        return Command('checkin', action='confirm')
+    if raw in ('拒绝自动签到', '取消自动签到', '自动签到 拒绝', '自动签到 取消'):
+        return Command('checkin', action='reject')
+    if raw == '签到状态':
+        return Command('checkin', action='today')
+    if match := re.fullmatch(r'签到记录(?:\s+([1-9][0-9]*))?', raw):
+        return Command('checkin', action='history', page=int(match[1] or 1))
+    if match := CHECKIN.fullmatch(raw):
+        game, verb, switch = GAMES.get(match['game']), match['verb'], match['switch']
+        kind = {'游戏签到': 'game', '社区签到': 'community'}.get(verb)
+        if (kind and not game) or (switch and verb == '签到'):
+            return None
+        action = 'set' if switch else 'settings' if verb == '自动签到' else 'run'
+        return Command('checkin', game, action=action, kind=kind, enabled=switch == '开启' if switch else None)
+
+
 _CHANNEL_WORD = '官服|[bB]服'
 LOGIN = re.compile(rf'(?:(?:登录|登陆|注册)\s*(?P<after>{_GAME_WORD})?|(?P<before>{_GAME_WORD})\s*(?:登录|登陆|注册))\s*(?P<channel>{_CHANNEL_WORD})?')
 # The code as people copy it: small letters, spaces inside, the brackets of the help picture, or the word itself.
@@ -184,6 +214,12 @@ def parse_command(content, owned=None):
         return Command('help')
     if _has_phone(raw):
         return Command('phone')
+    if checkin := _checkin(raw):
+        # Only the leading bot mention is a wake word. Never interpret a
+        # trailing mention as an instruction to act for someone else.
+        if re.search(r'<@!?\d+>', re.sub(r'^\s*<@!?\d+>', '', content)):
+            return Command('help')
+        return checkin
     if found := LOGIN.fullmatch(raw):
         channel = {None:None,'官服':'official'}.get(found['channel'],'bilibili')
         # Only 终末地 has a second channel.

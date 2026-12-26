@@ -59,7 +59,7 @@ class FakeTransport:
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='Windows NTFS atomic publication')
-@pytest.mark.parametrize('version',[3,4])
+@pytest.mark.parametrize('version',[2,3,4,5])
 def test_verified_set_is_published_and_repeat_skips_download(tmp_path,version):
     source = sample(tmp_path / 'server' / NAME)
     manifest_path=source/'cloud/manifest.json'

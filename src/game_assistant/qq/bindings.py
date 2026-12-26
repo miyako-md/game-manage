@@ -199,10 +199,13 @@ class QqBindingService:
         return {'status':'revoked'}
 
     def resolve_qq_identity(self,identity):
+        return self.resolve_link(identity)[0]
+
+    def resolve_link(self,identity):
         self._identity(identity)
         with self.store.connect() as db:
-            row=db.execute('''SELECT u.user_id,u.is_admin FROM qq_links q JOIN users u ON u.user_id=q.user_id
+            row=db.execute('''SELECT u.user_id,u.is_admin,q.link_id FROM qq_links q JOIN users u ON u.user_id=q.user_id
                 WHERE q.app_id=? AND q.scene=? AND q.group_openid IS ? AND q.sender_openid=?
                 AND q.revoked_at IS NULL AND u.disabled_at IS NULL''',(identity.app_id,identity.scene,identity.group_openid,identity.sender_openid)).fetchone()
         if not row:raise QqBindingError('qq_link_required',403)
-        return Principal(row['user_id'],bool(row['is_admin']))
+        return Principal(row['user_id'],bool(row['is_admin'])),row['link_id']

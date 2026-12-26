@@ -71,13 +71,14 @@ def test_restore_requires_matching_key(tmp_path):
     assert identity.exists()
 
 
-@pytest.mark.parametrize('version',[2,3,4])
+@pytest.mark.parametrize('version',[2,3,4,5])
 def test_backup_restore_preserves_exact_identity_schema_version(tmp_path,version):
     from game_assistant.migrations.cloud_v2 import migrate_identity_schema
     from game_assistant.migrations.cloud_v3 import migrate_qq_schema
     from game_assistant.migrations.current import initialize_cloud_schema
     from game_assistant.snapshots import SnapshotStore
-    initializers={2:migrate_identity_schema,3:migrate_qq_schema,4:initialize_cloud_schema}
+    from game_assistant.migrations.cloud_v4 import migrate_qq_redemption_schema
+    initializers={2:migrate_identity_schema,3:migrate_qq_schema,4:migrate_qq_redemption_schema,5:initialize_cloud_schema}
     root=tmp_path/'live';root.mkdir()
     identity=root/'identity.db';key=tmp_path/'external.key'
     key.write_bytes(b'k'*32);key.chmod(0o600)

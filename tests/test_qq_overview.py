@@ -189,6 +189,18 @@ def test_only_pictures_that_are_shown_are_asked_for():
     assert validate_snapshot(help_) == help_
 
 
+def test_checkin_in_overview_picture_and_text():
+    _, events, person = SAMPLES['我的']
+    service, context, _ = ask(person, events)
+    game = context['render_snapshot']['display_data']['cards'][0]['game_id']
+    row = dict(day='2026-12-26', status='unknown', game=game, account_id='private-id', rewards=['private-reward'])
+    service.checkin_service = lambda: SimpleNamespace(history=lambda owner, days: dict(today=row['day'], items=[row]))
+    text = service.query(samples.IDENTITY, 'overview', image_context=context)['text']
+    snapshot = validate_snapshot(context['render_snapshot'])
+    assert '今日签到 0/1' in text and '今日签到 0/1' in str(snapshot)
+    assert 'private-id' not in str(snapshot) and 'private-reward' not in text
+
+
 def test_help_is_one_picture_for_every_game_and_reads_nothing():
     class Never:
         def __getattr__(self, name):
@@ -202,7 +214,8 @@ def test_help_is_one_picture_for_every_game_and_reads_nothing():
         assert not context['grants'] and not context['snapshots']
     assert all(picture == pictures[0] for picture in pictures) and len(texts) == 1
     lines = {section['title']: [line['syntax'] for line in section['lines']] for section in pictures[0]['display_data']['sections']}
-    assert list(lines) == ['三款游戏一起看', '看一款游戏', '各游戏专属', '绑定和账号'] and lines['绑定和账号'] == ['登录 [鸣潮]', '完成', '网站', '登录网站 [短码]', '退出网站', '绑定 [绑定码]', '账号', '刷新 [鸣潮]']
+    assert list(lines) == ['三款游戏一起看', '看一款游戏', '各游戏专属', '绑定和账号', '签到'] and lines['绑定和账号'] == ['登录 [鸣潮]', '完成', '网站', '登录网站 [短码]', '退出网站', '绑定 [绑定码]', '账号', '刷新 [鸣潮]']
+    assert '自动签到' in lines['签到'] and '签到记录' in lines['签到']
     assert '看板' not in str(lines) and lines['三款游戏一起看'] == ['我的', '日历', '公告'] and lines['看一款游戏'][-1] == '[鸣潮] 公告'
 
 

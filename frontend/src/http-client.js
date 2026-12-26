@@ -45,6 +45,9 @@ export async function obtainCsrf(force = false) {
   return csrfPending
 }
 function cloudPath(path, method) {
+  if ((['GET','POST'].includes(method) && path === '/api/checkin/settings') ||
+      (method === 'GET' && path === '/api/checkin/history?days=30') ||
+      (method === 'POST' && path === '/api/checkin/run')) return path
   if (method === 'GET' && ['/api/public/endfield/guides','/api/public/wuwa/guides/discovery'].includes(path)) return path
   if (method === 'POST' && path === '/api/admin/calendar-override') return path
   if (method === 'GET' && (path === '/api/admin/dashboard-status' ||

@@ -168,7 +168,8 @@ class _SchedulerLease:
 
 class AccountPollingScheduler:
     """One event-loop scheduler; queueing never waits for upstream requests."""
-    def __init__(self, accounts, query, settings, root, *, public=None, reminders=None, public_tools=None):
+    def __init__(self, accounts, query, settings, root, *, public=None, reminders=None, public_tools=None, checkin=None):
+        self.checkin = checkin
         import time
         self.accounts, self.query, self.settings, self.public = accounts, query, settings, public
         # CloudPublicTools: its GuideJob reuses the guide services behind the admin buttons.
@@ -176,6 +177,7 @@ class AccountPollingScheduler:
         self._daily = False
         self.reminders = reminders
         self._draw_check_due = 0
+        self._checkin_due = 0
         # Group bot notices read only collected public snapshots; OneBot bots only.
         from game_assistant import bot_notices
         store = getattr(reminders, 'store', None)
@@ -472,6 +474,12 @@ class AccountPollingScheduler:
         rows = self.accounts.connection.execute("SELECT a.user_id,a.account_id,r.role_id FROM accounts a "
             "JOIN grants g ON g.grant_id=a.grant_id JOIN roles r ON r.account_id=a.account_id "
             "JOIN users u ON u.user_id=a.user_id WHERE g.state='active' AND u.disabled_at IS NULL").fetchall()
+        if self.checkin and self.clock() >= self._checkin_due:
+            self._checkin_due = self.clock() + 60
+            if self.checkin.has_writable_projects:
+                self._queue(('checkin',), self.checkin.tick)
+            else:
+                self.checkin.cleanup()
         check_draws = self.reminders is not None and self.clock() >= self._draw_check_due
         if check_draws:
             self._draw_check_due = self.clock() + 60

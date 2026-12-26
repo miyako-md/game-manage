@@ -76,6 +76,7 @@ class QqQueryService:
         self.render_queue=render_queue
         self.asset_cache=asset_cache
         self.last_timing=None
+        self.checkin_service = lambda: None
         self.clock=clock or (lambda:datetime.now(view.BEIJING))
         # The games whose 登录 works in this conversation; ``new`` asks for somebody without an account. See login.py.
         self.offers=lambda identity,new=False:() if identity.scene!='group' else tuple(GAME_NAMES) if self._sends_address else ('endfield',)
@@ -586,6 +587,20 @@ class QqQueryService:
         if not games:return tips.no_grants('我的',lost=any(states.values()))
         cache={};events=self._read_events(games,context)
         cards=[self._overview_card(game,selected[game],events[game],context,cache) for game in games]
+        from .checkin import overview_labels
+        try:
+            labels = overview_labels(self.checkin_service(), principal)
+        except Exception:
+            labels = {}  # An unavailable check-in service must not hide the rest of 我的.
+        for card in cards:
+            label = labels.get(card['game_id'])
+            if label:
+                # The existing sheet uses this display-only subtitle for each game.
+                # Leave cached account snapshots untouched.
+                account = card.get('account') or shared_view.metadata(QueryResult(None, None, 'never', None), None)
+                payload = account['payload'] or {}
+                caption = ' · '.join(filter(None, (label, payload.get('nickname'))))
+                card['account'] = {**account, 'payload': {**payload, 'nickname': caption[:40]}}
         snapshot,picked=shared_view.overview_snapshot(cards,missing,events,self.clock(),page)
         if context is not None:context['render_snapshot']=snapshot
         return overview.overview_document(cards,missing,events,picked,self.clock())
@@ -826,10 +841,12 @@ class QqQueryService:
             return {'text':'完整内容超出 QQ 图片处理限制或暂时无法生成图片，未截断；请到网站查看。'}
         return await self._drawn(identity,context,response,command,page,started,deadline,timing)
 
-    async def notice_reply(self,identity,card,command,*,image_requested=False,budget_seconds=0):
-        """A notice that is no answer to a query, as a picture with its text. Nobody's stored data is in it."""
+    async def notice_reply(self,identity,card,command,*,image_requested=False,budget_seconds=0,cache_owner=None):
+        """A notice with text fallback. Callers recheck the recipient for owner-specific notices."""
         started=time.monotonic()
         context=dict(grants=[],grant_ids={},snapshots=[],fingerprints=[],user_id=None,page=1,next_command=command) if image_requested else None
+        if context is not None:
+            context['cache_owner'] = cache_owner
         response=self._reply(card,1,context)
         return await self._drawn(identity,context or {},response,'notice',1,started,started+max(0,min(10,budget_seconds)),{'command':'notice','game':card['game']})
 
@@ -839,7 +856,7 @@ class QqQueryService:
         if self.render_queue is None or deadline<=started or context.get('render_snapshot') is None:
             return self._text_fallback(context['card'])
         grants=context['grants'];user_id=context.get('user_id')
-        scope=grants[0][0] if grants else AccountScope(user_id or 'public','summary','summary')
+        scope=grants[0][0] if grants else AccountScope(user_id or context.get('cache_owner') or 'public','summary','summary')
         snapshots=context['snapshots'];snapshot=context['render_snapshot']
         payload={'card':context['card'],'scopes':[{'account_id':s.account_id,'role_id':s.role_id,'grant_version':version} for s,version in grants],
                  'snapshot_times':[s.fetched_at for s in snapshots], 'snapshot_fingerprints':context['fingerprints'],'render_snapshot':snapshot}

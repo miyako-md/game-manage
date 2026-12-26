@@ -63,8 +63,10 @@ QQ_TABLES = {'qq_link_codes','qq_link_attempts','qq_links','qq_rate_limits'}
 # Delete in FK dependency order; confirmed links are capabilities too and the
 # new instance must acquire an explicit fresh binding, never inherit one.
 INVALIDATE_QQ_TABLES = ('qq_links','qq_link_attempts','qq_link_codes','qq_rate_limits')
+CHECKIN_TABLES = ('checkin_settings','checkin_results','checkin_barriers','checkin_delivery','checkin_pauses')
 KNOWN_IDENTITY_SCHEMAS = {2: IDENTITY_TABLES, 3: IDENTITY_TABLES | QQ_TABLES,
-                          4: IDENTITY_TABLES | QQ_TABLES | {'qq_link_redemptions'}}
+                          4: IDENTITY_TABLES | QQ_TABLES | {'qq_link_redemptions'},
+                          5: IDENTITY_TABLES | QQ_TABLES | {'qq_link_redemptions'} | set(CHECKIN_TABLES)}
 
 
 def encode(value):
@@ -117,7 +119,8 @@ def identity_schema_valid(db, version):
     from .cloud_v2 import migrate_identity_schema
     from .cloud_v3 import migrate_qq_schema
     from .cloud_v4 import migrate_qq_redemption_schema
-    initializers={2:migrate_identity_schema,3:migrate_qq_schema,4:migrate_qq_redemption_schema}
+    from .cloud_v5 import migrate_checkin_schema
+    initializers={2:migrate_identity_schema,3:migrate_qq_schema,4:migrate_qq_redemption_schema,5:migrate_checkin_schema}
     if version not in initializers:return False
     expected = sqlite3.connect(':memory:')
     try:
@@ -188,8 +191,8 @@ def build_plan(source, mapping):
         if version not in KNOWN_IDENTITY_SCHEMAS or tables != KNOWN_IDENTITY_SCHEMAS[version] or identity.execute('SELECT version FROM schema_migrations ORDER BY version').fetchall() != [(v,) for v in range(1,version+1)] or identity.execute('PRAGMA foreign_key_check').fetchall() or not identity_schema_valid(identity,version):
             raise MigrationError('provisioned_identity_schema_invalid')
         report['identity_schema_version'] = version
-        qq_tables=(('qq_link_redemptions',) if version==4 else ()) + (INVALIDATE_QQ_TABLES if version>=3 else ())
-        invalidated_tables = INVALIDATE_IDENTITY_TABLES + qq_tables
+        qq_tables=(('qq_link_redemptions',) if version>=4 else ()) + (INVALIDATE_QQ_TABLES if version>=3 else ())
+        invalidated_tables = INVALIDATE_IDENTITY_TABLES + qq_tables + (CHECKIN_TABLES if version>=5 else ())
         report['identity_auth_artifacts_cleared'] = {
             table: identity.execute('SELECT COUNT(*) FROM '+table).fetchone()[0]
             for table in invalidated_tables}

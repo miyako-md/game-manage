@@ -10,6 +10,8 @@ from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from .bindings import QqBindingError
+from .checkin import CheckinCommands
+from .checkin_private import install_private_checkin_routes
 from .commands import SIGN_IN, command_matched, parse_command
 from .internal_routes import IdentityBody
 from .replies import BINDING_ERRORS, GROUP_POLICY_ERRORS, binding_notice
@@ -47,6 +49,9 @@ async def handle_message(app, service, body, *, app_id, supports_login_link=Fals
     except HTTPException as error:
         if error.detail in GROUP_POLICY_ERRORS:return {'text':GROUP_POLICY_ERRORS[error.detail],'matched':matched}
         raise
+    if command.command == 'checkin':
+        response = await app.state.qq_checkin.answer(app.state, service, identity, command, body, image_requested)
+        return {**response, 'matched': True}
     if command.command in SIGN_IN:
         reply = await app.state.qq_login.answer(identity, command, body.message_id, image_requested=image_requested,
                                                  budget_seconds=body.render_budget_seconds, supports_login_link=supports_login_link)
@@ -59,6 +64,9 @@ async def handle_message(app, service, body, *, app_id, supports_login_link=Fals
 
 def install_qq_message_routes(app, service, *, app_id):
     from game_assistant.cloud_app import allow_cloud_route
+    app.state.qq_checkin = CheckinCommands()
+    service.checkin_service = lambda: getattr(app.state, 'checkin', None)
+    install_private_checkin_routes(app, service)
 
     async def message(body:MessageBody,request:Request):
         if not getattr(request.state,'service_principal',False):raise HTTPException(401,'service_auth_required')
