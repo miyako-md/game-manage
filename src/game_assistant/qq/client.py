@@ -187,14 +187,14 @@ class InternalQqClient:
             if result.get('status')!='linked':
                 raise QqClientError('qq_binding_response_invalid')
             return binding_text(scene=message.identity.scene)
-        sign_in=command.command in SIGN_IN
+        sign_in=command.command in SIGN_IN or command.command == 'checkin'
         # Signing in needs the message itself: the cloud ties the code to it.
         body={'identity':identity,'message_id':message.message_id,'content':message.content} if sign_in else {'identity':identity,'command':command.command,'game':command.game}
         if getattr(command,'role_name',None) is not None:body['role_name']=command.role_name
         if command.command=='retired':body['retired']=command.retired
         if command.pool is not None:body['pool']=command.pool
         if command.pulls is not None:body['pulls']=command.pulls
-        if command.page!=1:body['page']=command.page
+        if command.page!=1 and not sign_in:body['page']=command.page
         if self.images_enabled:
             body.update(image_requested=True,render_budget_seconds=max(0,min(10,(instant(message.reply_deadline)-utcnow()).total_seconds()-15)))
         try:
