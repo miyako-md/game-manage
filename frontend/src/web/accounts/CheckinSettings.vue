@@ -12,6 +12,12 @@ import { checkinDays, kinds, notifications, slots } from './checkin.js'
 
 const { state } = useWorkspace()
 const prefs = ref(null), busy = ref(''), error = ref(''), expanded = ref(false)
+const stale = ref(false)
+const revision = computed(() => {
+  const value = prefs.value?.revision
+  return !stale.value && typeof value === 'string' && value.trim() ? value : null
+})
+const readOnly = computed(() => !!busy.value || !revision.value)
 const days = ref([]), picked = ref(null), result = ref(null)
 const groups = computed(() => GAMES.map(({ game_id: game, display_name: name }) => ({
   game, name, accounts: prefs.value.accounts.filter(account => account.game === game),
@@ -44,6 +50,7 @@ const confirmationRequired = new Error('confirmation_required')
 let generation = 0
 function clear() {
   generation++
+  stale.value = false
   prefs.value = result.value = picked.value = null
   days.value = []
   busy.value = error.value = ''
@@ -58,21 +65,26 @@ async function perform(task, action) {
   error.value = ''
   try { await action(current) }
   catch (failure) {
-    if (current() && failure.name !== 'AbortError') error.value = failure === confirmationRequired
-      ? '签到范围需要确认，请刷新后重新确认。' : failures[task]
+    if (!current() || failure.name === 'AbortError') return
+    if (failure === confirmationRequired) stale.value = true
+    else error.value = failures[task]
   } finally { if (current()) busy.value = '' }
 }
-const settings = body => requestJson('/api/checkin/settings', {
-  timeoutMs: 15000, ...(body && { method: 'POST', body }),
-  async readResponse(response) {
-    const data = await response.json()
-    if (response.status === 400 && data?.detail === 'confirmation_required') throw confirmationRequired
-    if (!response.ok || !Array.isArray(data?.accounts) || !data.games || !data.confirmed || !data.capabilities ||
-        !Array.isArray(data.excluded_accounts) || !Array.isArray(data.excluded_roles) ||
-        !data.accounts.every(account => Array.isArray(account.roles))) throw new Error('签到设置响应异常')
-    return data
-  },
-})
+async function readResponse(response) {
+  const data = await response.json()
+  if (response.status === 400 && data?.detail === 'confirmation_required') throw confirmationRequired
+  if (!response.ok) throw new Error('签到请求失败')
+  return data
+}
+async function settings(body) {
+  const data = await requestJson('/api/checkin/settings', {
+    timeoutMs: 15000, readResponse, ...(body && { method: 'POST', body }),
+  })
+  if (!Array.isArray(data?.accounts) || !data.games || !data.confirmed || !data.capabilities ||
+      !Array.isArray(data.excluded_accounts) || !Array.isArray(data.excluded_roles) ||
+      !data.accounts.every(account => Array.isArray(account.roles))) throw new Error('签到设置响应异常')
+  return data
+}
 function refresh() {
   clear()
   perform('load', async current => {
@@ -84,9 +96,11 @@ watch(() => JSON.stringify(state.accounts.map(a => [a.account_id, a.version, a.s
 defineExpose({ refresh })
 
 function save(body, question) {
+  const snapshot = revision.value
+  if (!snapshot) return
   return perform('save', async current => {
     if (question && (!await confirm(question) || !current())) return
-    const data = await settings(body)
+    const data = await settings({ ...body, if_revision: snapshot })
     if (current()) prefs.value = data
   })
 }
@@ -119,11 +133,13 @@ function change(event, key) {
   save({ [key]: value })
 }
 function run() {
+  const snapshot = revision.value
+  if (!snapshot) return
   perform('run', async current => {
     if (!await confirm({ title: '立即签到？', action: '立即签到',
       text: scope(available.value) + '。本次执行所有可用项目，跳过已排除的账号和角色，不改变自动设置。' + risk }) || !current()) return
     result.value = picked.value = null
-    const data = await requestJson('/api/checkin/run', { method: 'POST', body: {}, timeoutMs: 120000 })
+    const data = await requestJson('/api/checkin/run', { method: 'POST', body: { if_revision: snapshot }, timeoutMs: 120000, readResponse })
     if (!Array.isArray(data.items)) throw new Error('签到回执异常')
     if (current()) result.value = data.items
   })
@@ -144,11 +160,14 @@ function history() {
   <SettingsPanel title="自动签到" :note="prefs ? prefs.enabled ? '已开启 · ' + slots[prefs.slot] : previous ? '已暂停' : '未开启' : ''">
     <template #actions><Button variant="ghost" size="sm" aria-label="刷新签到设置" :disabled="!!busy" @click="refresh">刷新</Button></template>
     <p v-if="error" role="alert" class="text-destructive pb-3 text-sm">{{ error }}</p>
+    <p v-if="prefs && !revision" role="alert" class="text-destructive pb-3 text-sm">
+      {{ stale ? '签到范围已变' : '无法核实签到设置版本' }}，请先刷新并核对范围，再操作。
+    </p>
     <p v-if="busy === 'load'" role="status" class="pb-3 text-sm">正在读取签到设置…</p>
     <template v-if="prefs">
       <SettingRow :name="selected.length ? scope(selected) : timed.length ? '选择自动签到项目' : '自动签到暂未开放'"
         :note="available.length ? '手动签到会执行全部可用项目，保留排除设置。' : '暂无可手动签到的项目，请检查授权和开放范围。'">
-        <Button variant="outline" :disabled="!!busy || !available.length" @click="run">{{ busy === 'run' ? '签到中…' : '立即签到' }}</Button>
+        <Button variant="outline" :disabled="readOnly || !available.length" @click="run">{{ busy === 'run' ? '签到中…' : '立即签到' }}</Button>
         <Button variant="outline" :disabled="!!busy" :aria-expanded="!!picked" @click="history">{{ picked ? '收起记录' : '签到记录' }}</Button>
         <Button variant="secondary" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? '收起设置' : '签到设置' }}</Button>
       </SettingRow>
@@ -177,14 +196,14 @@ function history() {
       </div>
       <div v-if="expanded">
         <SettingRow name="每天自动签到" :note="first && timed.length ? '首次开启默认选择所有已开放项目，也可以先在下方勾选。' : '修改后自动保存。暂停时保留选择，新绑定沿用已选项目。'">
-          <Button :disabled="!!busy || (!prefs.enabled && !(first ? timed : selected).length)" @click="toggle">
+          <Button :disabled="readOnly || (!prefs.enabled && !(first ? timed : selected).length)" @click="toggle">
             {{ prefs.enabled ? '暂停' : previous ? '恢复' : '开启' }}自动签到
           </Button>
         </SettingRow>
         <div class="grid gap-3 border-t py-4 text-sm sm:grid-cols-2">
           <label v-for="(values, key) in { slot: slots, notify: notifications }" :key="key" class="flex min-w-0 flex-wrap items-center gap-2">
             {{ key === 'slot' ? '时段（北京时间）' : 'QQ 私聊通知' }}
-            <select class="bg-card min-h-11 max-w-full grow rounded-lg border px-2" :disabled="!!busy" :value="prefs[key]" @change="change($event, key)">
+            <select class="bg-card min-h-11 max-w-full grow rounded-lg border px-2" :disabled="readOnly" :value="prefs[key]" @change="change($event, key)">
               <option v-for="(value, id) in values" :key="id" :value="id">{{ value }}</option>
             </select>
           </label>
@@ -195,7 +214,7 @@ function history() {
             <h3 class="text-[15px] font-semibold">{{ group.name }}</h3>
             <div class="flex flex-wrap gap-x-4">
               <label v-for="item in group.options" :key="item.kind" class="flex min-h-11 items-center gap-2">
-                <input type="checkbox" :aria-label="item.title + '签到'" :disabled="!!busy || (!item.timed && !item.chosen)"
+                <input type="checkbox" :aria-label="item.title + '签到'" :disabled="readOnly || (!item.timed && !item.chosen)"
                   :checked="item.chosen" @click.prevent="choose(item)" />
                 {{ item.label }}<span v-if="!item.timed" class="text-muted-foreground text-xs">{{ item.readOnly ? '只读' : item.writable ? '仅手动' : '未开放' }}</span>
               </label>
@@ -207,13 +226,13 @@ function history() {
             <p v-if="!group.accounts.length" class="text-muted-foreground">暂无有效授权</p>
             <div v-for="(account, index) in group.accounts" :key="account.account_id" class="border-t border-dashed [overflow-wrap:anywhere]">
               <label class="flex min-h-11 items-center gap-2">
-                <input type="checkbox" :aria-label="'排除账号 ' + group.name + ' ' + (index + 1)" :disabled="!!busy"
+                <input type="checkbox" :aria-label="'排除账号 ' + group.name + ' ' + (index + 1)" :disabled="readOnly"
                   :checked="excluded(account)" @click.prevent="exclude('excluded_accounts', account.account_id)" />
                 排除账号 {{ index + 1 }} · {{ account.channel === 'bilibili' ? 'B 服' : account.channel === 'official' ? '官服' : account.channel }}
                 {{ account.server === 'cn' ? '国服' : account.server }}
               </label>
               <label v-for="role in account.roles" :key="role.role_id" class="flex min-h-11 items-center gap-2 pl-5">
-                <input type="checkbox" :aria-label="'排除角色 ' + role.display_name" :disabled="!!busy || excluded(account)"
+                <input type="checkbox" :aria-label="'排除角色 ' + role.display_name" :disabled="readOnly || excluded(account)"
                   :checked="prefs.excluded_roles.includes(role.role_id)" @click.prevent="exclude('excluded_roles', role.role_id)" />
                 排除 {{ role.display_name || '未命名角色' }}
               </label>

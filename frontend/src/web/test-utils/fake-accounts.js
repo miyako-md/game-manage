@@ -5,6 +5,7 @@ const ok = body => ({ status: 200, body })
 export function accountAnswers(cloud, beijing) {
   const { now } = cloud, HOUR = 3600000
   const open = { writable: true, refresh_minute: 0 }
+  let revision = 1
   const checkin = {
     enabled: false, slot: 'morning', notify: 'errors', excluded_accounts: [], excluded_roles: [],
     games: {}, confirmed: {}, capabilities: { nte: { game: open, community: open }, endfield: { game: open } },
@@ -20,14 +21,18 @@ export function accountAnswers(cloud, beijing) {
   let session = 0
   return (method, parts, body) => {
     const path = `${method} ${parts.join('/')}`
+    if ((path === 'POST checkin/settings' || path === 'POST checkin/run') && body?.if_revision !== `r${revision}`) {
+      return { status: 400, body: { detail: 'confirmation_required' } }
+    }
     if (path === 'POST checkin/settings' || path === 'GET checkin/settings') {
-      if (body) {
-        const { confirm, games, ...changes } = body
+      if (method === 'POST') {
+        const { confirm, games, if_revision, ...changes } = body
         for (const [game, choices] of Object.entries(games || {})) checkin.games[game] = { ...checkin.games[game], ...choices }
         if (confirm) checkin.confirmed = structuredClone(checkin.games)
         Object.assign(checkin, changes)
+        revision++
       }
-      return ok({ ...checkin, accounts: cloud.accounts.filter(row => row.state === 'active' && row.provider !== 'hypergryph') })
+      return ok({ ...checkin, revision: `r${revision}`, accounts: cloud.accounts.filter(row => row.state === 'active' && row.provider !== 'hypergryph') })
     }
     if (path === 'GET checkin/history' || path === 'POST checkin/run') {
       const items = cloud.accounts.some(row => row.account_id === 'acc-sk') ? [
