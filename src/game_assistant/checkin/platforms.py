@@ -20,6 +20,7 @@ class Target:
 class Result:
     status: str
     rewards: tuple[str, ...] = ()
+    rewards_pending: bool = False
 
 
 def state(flag) -> Result:
@@ -51,6 +52,14 @@ def authorized_role(target: Target, credentials: dict) -> bool:
         return False
     default_server = "official" if target.game == "nte" else ""
     channel = credentials.get("channel", None if target.game == "endfield" else "official")
+    if (target.game == "endfield" and "channel" not in credentials
+            and "_verified_roles" in credentials and target.channel == "official"
+            and consistent(credentials, channel_id="official", channel_master_id="1")
+            and all(isinstance(r, dict) and "channel" not in r
+                    and consistent(r, channel_id="official", channel_master_id="1") for r in roles)):
+        # Legacy grants were stored under official. The adapter also checks
+        # the live binding before using an identity without channel metadata.
+        channel = "official"
     return any(isinstance(role, dict)
                and str(role.get("role_id") or "") == target.game_uid
                and str(role.get("server_id", default_server)) == target.server

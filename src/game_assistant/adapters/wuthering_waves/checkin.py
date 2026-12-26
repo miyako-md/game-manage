@@ -68,6 +68,7 @@ async def operate(target: Target, credentials: dict, write: bool) -> Result:
         fields = {"roleId": target.game_uid, "serverId": target.server, "gameId": "3", "userId": user}
         web = {"devCode": credentials["dev_code"], "Referer": "https://web-static.kurobbs.com/"}
         base = BASE + "/encourage/signIn/"
+        confirmed = False
         if write:
             if not can_write(credentials):
                 return Result("unavailable")
@@ -75,18 +76,31 @@ async def operate(target: Target, credentials: dict, write: bool) -> Result:
                                   writing=True, headers=web)
             if isinstance(receipt, Result):
                 return receipt
-            if receipt is True or (isinstance(receipt, dict) and consistent(receipt, **fields)
-                                   and receipt.get("isSigIn") is True):
-                return Result("signed")
-            return Result("unknown")
-        info = await _form(client, base + "initSignInV2", fields, headers=web)
+            if receipt is True:
+                confirmed = True
+            elif isinstance(receipt, dict) and consistent(receipt, **fields):
+                if receipt.get("isSigIn", True) is not True:
+                    return Result("unknown")
+                confirmed = "isSigIn" in receipt
+            else:
+                return Result("unknown")
+        # One status lookup and at most one record lookup, never another v2.
+        fallback = Result("signed" if confirmed else "unknown")
+        try:
+            info = await _form(client, base + "initSignInV2", fields, headers=web)
+        except (httpx.HTTPError, ValueError):
+            if not write:
+                raise
+            return fallback
         if isinstance(info, Result):
-            return info
+            return fallback if write else info
         if not isinstance(info, dict) or not consistent(info, **fields):
             return Result("unknown")
         result = state(info.get("isSigIn"))
         if result.status != "already":
-            return result
+            return fallback if write else result
+        if write:
+            result = Result("signed")
         # Records only enrich a confirmed sign-in. A record lookup failure
         # must never cause a second attempt or discard the confirmed state.
         try:
@@ -96,13 +110,20 @@ async def operate(target: Target, credentials: dict, write: bool) -> Result:
         if not isinstance(records, list):
             return result
         rewards = []
+        pending = False
         for row in records:
-            if not isinstance(row, dict) or row.get("sendState") is not True or not consistent(row, **fields):
+            if not isinstance(row, dict) or not consistent(row, **fields):
+                continue
+            if "type" in row and (type(row["type"]) is not int or row["type"] not in (0, 3)):
                 continue
             try:
                 day = datetime.strptime(row.get("sigInDate"), "%Y-%m-%d %H:%M:%S").date()
             except (ValueError, TypeError):
                 continue
-            if day.isoformat() == target.day:
+            if day.isoformat() != target.day:
+                continue
+            if row.get("sendState") is False:
+                pending = True
+            elif row.get("sendState") is True:
                 rewards.extend(reward(row.get("goodsName"), row.get("goodsNum")))
-        return Result("already", tuple(rewards[:8]))
+        return Result(result.status, tuple(rewards[:8]), rewards_pending=pending)

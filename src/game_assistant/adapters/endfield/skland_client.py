@@ -156,6 +156,9 @@ class SklandClient:
                     raise SklandError("森空岛拒绝请求；请检查登录状态或原生设备标识", code=failure)
                 raise SklandError("森空岛暂时无法提供数据", code=failure)
             data = result.get("data")
+            if path == CHECKIN and "data" in result and data is None:
+                # A normal empty receipt requires a separate read of CHECKIN_STATE.
+                return {}
             if not isinstance(data, dict):
                 raise SklandError("森空岛响应异常，请稍后重试", code="parse:data")
             return data
