@@ -17,6 +17,10 @@ def shard(nodeid):
         return 'accounts'
     if path < 'tests/test_deadline':
         return 'cloud'
+    if path < 'tests/test_qq':
+        return 'accounts'
+    if path < 'tests/test_qq_web':
+        return 'cloud'
     return 'remaining'
 
 
