@@ -23,6 +23,100 @@ test('the calendar spans today in Beijing and 29 earlier days, preserving unconf
 
 const input = label => document.querySelector('input[aria-label="' + label + '"]')
 
+test('calendar uses the platform date including leap day and rejects invalid dates', () => {
+  const days = checkinDays([{ day: '2028-02-29', status: 'unavailable' }], '2028-03-29')
+  assert.equal(days[0].date, '2028-02-29')
+  assert.equal(days[0].label, '暂不可用')
+  assert.throws(() => checkinDays([], '2027-02-29'))
+})
+
+async function settingsPage(t, override) {
+  const cloud = createFakeCloud(), handle = cloud.handle, writes = []
+  cloud.handle = async (method, path, body) => {
+    if (method === 'POST' && path.startsWith('/api/checkin/')) writes.push(body)
+    return override(method, path, body, () => handle(method, path, body))
+  }
+  await openApp(t, { cloud, hash: '#/accounts' })
+  ;(await until(() => button('签到设置'))).click()
+  await until(() => input('异环游戏签到'))
+  return writes
+}
+
+test('first consent only includes scheduled projects and Kuro community stays read-only', async t => {
+  const writes = await settingsPage(t, async (_, path, body, next) => {
+    const response = await next()
+    if (path === '/api/checkin/settings') {
+      response.body.capabilities.wuthering_waves = { community: { writable: true, refresh_minute: 0 } }
+      response.body.capabilities.endfield.game = { writable: true, refresh_minute: null }
+    }
+    return response
+  })
+  assert.ok(input('鸣潮社区签到').disabled)
+  assert.ok(document.querySelector('a[href="https://www.kurobbs.com/"]'))
+  button('开启自动签到').click()
+  await until(() => question.open)
+  const scope = text(document.querySelector('[role=alertdialog]'))
+  assert.match(scope, /异环游戏、异环社区/)
+  assert.doesNotMatch(scope, /鸣潮|终末地/)
+  settleQuestion(true)
+  await until(() => button('暂停自动签到'))
+  assert.deepEqual(writes, [{ enabled: true, confirm: true, games: { nte: { game: true, community: true } } }])
+})
+
+test('adding a new project while active needs consent and unlink reloads server settings', async t => {
+  let linked = true
+  const writes = await settingsPage(t, async (method, path, body, next) => {
+    if (method === 'DELETE' && path.includes('/qq/links/')) linked = false
+    const response = await next()
+    if (!linked && path === '/api/checkin/settings') response.body.enabled = false
+    return response
+  })
+  input('异环游戏签到').click()
+  await until(() => input('异环游戏签到').checked)
+  assert.deepEqual(writes[0], { games: { nte: { game: true } } })
+  button('开启自动签到').click()
+  await until(() => question.open); settleQuestion(true)
+  await until(() => button('暂停自动签到'))
+  input('异环社区签到').click()
+  await until(() => question.open); settleQuestion(false)
+  await until(() => !input('异环社区签到').disabled)
+  assert.equal(input('异环社区签到').checked, false)
+  assert.equal(writes.length, 2)
+  input('异环社区签到').click()
+  await until(() => question.open); settleQuestion(true)
+  await until(() => input('异环社区签到').checked)
+  assert.deepEqual(writes[2], { games: { nte: { community: true } }, confirm: true })
+  button('解除群聊 1的绑定').click()
+  await until(() => question.open); settleQuestion(true)
+  await until(() => button('恢复自动签到'))
+  assert.equal(input('异环社区签到').checked, true)
+  assert.equal(writes.length, 3)
+})
+
+test('failed saves and lost receipts use safe feedback without replay, history can be retried', async t => {
+  let failHistory = true
+  const writes = await settingsPage(t, (method, path, body, next) => {
+    if (method === 'POST' && path === '/api/checkin/settings') return { status: 400, body: { detail: 'confirmation_required' } }
+    if (path === '/api/checkin/run' || (failHistory && path === '/api/checkin/history?days=30'))
+      return { status: 503, body: { detail: '模拟上游原文' } }
+    return next()
+  })
+  input('异环游戏签到').click()
+  await until(() => text().includes('请刷新后重新确认'))
+  assert.equal(input('异环游戏签到').checked, false)
+  button('立即签到').click()
+  await until(() => question.open); settleQuestion(true)
+  await until(() => text().includes('未收到完整回执'))
+  assert.doesNotMatch(text(), /模拟上游原文/)
+  button('签到记录').click()
+  await until(() => text().includes('暂时无法读取签到记录'))
+  failHistory = false
+  button('签到记录').click()
+  await until(() => text().includes('示例奖励'))
+  assert.equal(document.querySelectorAll('[aria-label="签到日历"] button[aria-pressed]').length, 30)
+  assert.equal(writes.length, 2)
+})
+
 test('manual checks respect exclusions independently of automatic choices, which survive a pause', async t => {
   const cloud = createFakeCloud(), writes = []
   const handle = cloud.handle

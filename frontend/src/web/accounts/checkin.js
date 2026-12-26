@@ -9,11 +9,14 @@ function summary(items) {
   if (!items.length) return '无记录'
   if (items.some(item => !Object.hasOwn(statuses, item.status) || item.status === 'unknown')) return '待确认'
   if (items.every(item => ['already', 'signed'].includes(item.status))) return '已签'
+  if (items.every(item => item.status === 'unavailable')) return '暂不可用'
+  if (items.some(item => ['verify', 'expired'].includes(item.status))) return '需处理'
   return '查看'
 }
 
 export function checkinDays(items, today) {
   const end = beijingDayStart(today)
+  if (today == null || end === null || !Array.isArray(items)) throw new Error('签到记录格式异常')
   return Array.from({ length: 30 }, (_, index) => {
     const date = formatBeijingDateTime(end - (29 - index) * DAY_MS).slice(0, 10)
     const rows = items.filter(item => item.day === date)

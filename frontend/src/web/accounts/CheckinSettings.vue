@@ -17,9 +17,11 @@ const groups = computed(() => GAMES.map(({ game_id: game, display_name: name }) 
   game, name, accounts: prefs.value.accounts.filter(account => account.game === game),
   options: Object.entries(kinds).map(([kind, label]) => {
     const cap = prefs.value.capabilities[game]?.[kind]
-    return { game, kind, label, title: name + label, writable: cap?.writable === true,
-      timed: cap?.writable === true && Number.isInteger(cap.refresh_minute),
-      chosen: !!prefs.value.games[game]?.[kind], confirmed: !!prefs.value.confirmed[game]?.[kind] }
+    const readOnly = game === 'wuthering_waves' && kind === 'community'
+    const writable = !readOnly && cap?.writable === true
+    return { game, kind, label, title: name + label, writable, readOnly,
+      timed: writable && Number.isInteger(cap.refresh_minute) && cap.refresh_minute >= 0 && cap.refresh_minute < 1440,
+      chosen: !readOnly && !!prefs.value.games[game]?.[kind], confirmed: !readOnly && !!prefs.value.confirmed[game]?.[kind] }
   }),
 })))
 const options = computed(() => groups.value.flatMap(group => group.options))
@@ -32,6 +34,13 @@ const available = computed(() => groups.value.flatMap(group => group.options.fil
 const excluded = account => prefs.value.excluded_accounts.includes(account.account_id)
 const scope = items => items.map(item => item.title).join('、')
 const risk = '平台可能要求本人验证或限制账号。'
+const failures = {
+  load: '暂时无法读取签到设置，请稍后刷新。',
+  save: '未确认设置是否保存，请刷新后核对。',
+  run: '未收到完整回执，请查看签到记录核对，避免重复操作。',
+  history: '暂时无法读取签到记录，请稍后重试。',
+}
+const confirmationRequired = new Error('confirmation_required')
 let generation = 0
 function clear() {
   generation++
@@ -49,12 +58,21 @@ async function perform(task, action) {
   error.value = ''
   try { await action(current) }
   catch (failure) {
-    if (current() && failure.name !== 'AbortError') error.value = task === 'run'
-      ? '未收到完整回执，请刷新签到记录核对。'
-      : task === 'save' ? '未确认设置是否保存，请刷新后核对。' : '暂时无法读取签到数据，请稍后刷新。'
+    if (current() && failure.name !== 'AbortError') error.value = failure === confirmationRequired
+      ? '签到范围需要确认，请刷新后重新确认。' : failures[task]
   } finally { if (current()) busy.value = '' }
 }
-const settings = body => requestJson('/api/checkin/settings', { timeoutMs: 15000, ...(body && { method: 'POST', body }) })
+const settings = body => requestJson('/api/checkin/settings', {
+  timeoutMs: 15000, ...(body && { method: 'POST', body }),
+  async readResponse(response) {
+    const data = await response.json()
+    if (response.status === 400 && data?.detail === 'confirmation_required') throw confirmationRequired
+    if (!response.ok || !Array.isArray(data?.accounts) || !data.games || !data.confirmed || !data.capabilities ||
+        !Array.isArray(data.excluded_accounts) || !Array.isArray(data.excluded_roles) ||
+        !data.accounts.every(account => Array.isArray(account.roles))) throw new Error('签到设置响应异常')
+    return data
+  },
+})
 function refresh() {
   clear()
   perform('load', async current => {
@@ -106,6 +124,7 @@ function run() {
       text: scope(available.value) + '。本次执行所有可用项目，跳过已排除的账号和角色，不改变自动设置。' + risk }) || !current()) return
     result.value = picked.value = null
     const data = await requestJson('/api/checkin/run', { method: 'POST', body: {}, timeoutMs: 120000 })
+    if (!Array.isArray(data.items)) throw new Error('签到回执异常')
     if (current()) result.value = data.items
   })
 }
@@ -140,8 +159,9 @@ function history() {
       <div v-if="picked" class="grid gap-4 border-t py-4 md:grid-cols-2 md:gap-8">
         <div>
           <h3 class="mb-2 text-sm font-semibold">最近 30 天 · 按平台签到日</h3>
-          <div class="grid grid-cols-5 gap-1 sm:grid-cols-6">
+          <div class="grid grid-cols-5 gap-1 sm:grid-cols-6" role="group" aria-label="签到日历">
             <button v-for="day in days" :key="day.date" class="min-h-12 rounded-lg text-xs tabular-nums"
+              :aria-label="day.date + ' ' + day.label"
               :aria-pressed="picked.date === day.date" :class="picked.date === day.date ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-accent'"
               @click="picked = day">
               {{ day.date.slice(5).replace('-', '/') }}
@@ -177,10 +197,10 @@ function history() {
               <label v-for="item in group.options" :key="item.kind" class="flex min-h-11 items-center gap-2">
                 <input type="checkbox" :aria-label="item.title + '签到'" :disabled="!!busy || (!item.timed && !item.chosen)"
                   :checked="item.chosen" @click.prevent="choose(item)" />
-                {{ item.label }}<span v-if="!item.timed" class="text-muted-foreground text-xs">{{ item.writable ? '仅手动' : '未开放' }}</span>
+                {{ item.label }}<span v-if="!item.timed" class="text-muted-foreground text-xs">{{ item.readOnly ? '只读' : item.writable ? '仅手动' : '未开放' }}</span>
               </label>
             </div>
-            <p v-if="group.game === 'wuthering_waves' && !group.options[1].writable" class="text-muted-foreground mb-2 text-[13px]">
+            <p v-if="group.game === 'wuthering_waves'" class="text-muted-foreground mb-2 text-[13px]">
               社区奖励请到<a class="underline underline-offset-4" href="https://www.kurobbs.com/" target="_blank" rel="noopener noreferrer">库街区</a>手动领取。
             </p>
             <p v-if="group.game === 'endfield'" class="text-muted-foreground mb-2 text-[13px]">仅限森空岛已授权角色，缺少角色请补充授权。</p>
@@ -189,7 +209,8 @@ function history() {
               <label class="flex min-h-11 items-center gap-2">
                 <input type="checkbox" :aria-label="'排除账号 ' + group.name + ' ' + (index + 1)" :disabled="!!busy"
                   :checked="excluded(account)" @click.prevent="exclude('excluded_accounts', account.account_id)" />
-                排除账号 {{ index + 1 }} {{ account.channel === 'bilibili' ? '· B 服' : '' }}
+                排除账号 {{ index + 1 }} · {{ account.channel === 'bilibili' ? 'B 服' : account.channel === 'official' ? '官服' : account.channel }}
+                {{ account.server === 'cn' ? '国服' : account.server }}
               </label>
               <label v-for="role in account.roles" :key="role.role_id" class="flex min-h-11 items-center gap-2 pl-5">
                 <input type="checkbox" :aria-label="'排除角色 ' + role.display_name" :disabled="!!busy || excluded(account)"
