@@ -1,5 +1,5 @@
 """Tajiduo check-ins. Account-wide sign state cannot resolve a role."""
-from game_assistant.checkin.platforms import Result, Target, can_write, present, reward, state
+from game_assistant.checkin.platforms import Result, Target, can_write, consistent, present, reward, state
 
 from .endpoints import BASE, COMMUNITY_ID, GAME_ID
 from .tajiduo_client import TajiduoClient
@@ -35,7 +35,7 @@ async def operate(target: Target, credentials: dict, write: bool) -> Result:
         return Result("unknown")
     if body["code"] in (401, 402, 403):
         return Result("expired" if body["code"] != 403 else "verify")
-    if body["code"] != 0 or body.get("success", True) is not True:
+    if body["code"] != 0 or body.get("success", True) is not True or body.get("ok", True) is not True:
         return Result("unknown")
     data = body.get("data")
     if community and not write:
@@ -43,13 +43,16 @@ async def operate(target: Target, credentials: dict, write: bool) -> Result:
     if not isinstance(data, dict):
         return Result("unknown")
     if community:
+        if not consistent(data, communityId=COMMUNITY_ID):
+            return Result("unknown")
+        amounts = [data[k] for k in ("goldCoin", "exp") if k in data]
+        if not amounts or any(type(n) is not int or n < 0 for n in amounts):
+            return Result("unknown")
         return Result("signed", reward("金币", data.get("goldCoin")) + reward("经验", data.get("exp")))
-    if str(data.get("gameId", GAME_ID)) != GAME_ID:
+    if "roleId" not in data or not consistent(data, gameId=GAME_ID, roleId=target.game_uid):
         return Result("unknown")
     if write:
-        return Result("signed" if str(data.get("roleId", target.game_uid)) == target.game_uid else "unknown")
+        return Result("signed" if data.get("todaySign", True) is True else "unknown")
     # The usual response, like reward_records, has no roleId. Never
     # infer a per-role result from that or from a list of possible rewards.
-    if str(data.get("roleId", "")) != target.game_uid:
-        return Result("unknown")
     return state(data.get("todaySign"))

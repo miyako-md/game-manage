@@ -37,20 +37,38 @@ def authorized_role(target: Target, credentials: dict) -> bool:
         return False
     if target.game != "endfield" and target.channel != "official":
         return False
+    if target.game == "nte" and target.server != "official":
+        return False
+    if "_parent" in credentials:
+        parent = credentials["_parent"]
+        if (target.game != "endfield" or not isinstance(parent, dict)
+                or parent.get("game_uid") != target.game_uid
+                or parent.get("server") != target.server
+                or parent.get("channel", "official") != target.channel):
+            return False
     roles = credentials.get("_verified_roles", credentials.get("roles", [credentials]))
     if not isinstance(roles, list):
         return False
     default_server = "official" if target.game == "nte" else ""
+    channel = credentials.get("channel", None if target.game == "endfield" else "official")
     return any(isinstance(role, dict)
                and str(role.get("role_id") or "") == target.game_uid
                and str(role.get("server_id", default_server)) == target.server
-               and role.get("channel", credentials.get("channel", "official")) == target.channel
+               and role.get("channel", channel) == target.channel
                for role in roles)
 
 
 def can_write(credentials: dict) -> bool:
-    guard = credentials.get("_checkin_guard")
-    return guard is None or guard() is True
+    if "_checkin_guard" not in credentials:
+        return True
+    guard = credentials["_checkin_guard"]
+    return callable(guard) and guard() is True
+
+
+def consistent(data: dict, **expected: str) -> bool:
+    """Reject any conflicting identity echoed by the platform."""
+    return all(key not in data or (type(data[key]) in (str, int) and str(data[key]) == value)
+               for key, value in expected.items())
 
 
 def reward(name, count) -> tuple[str, ...]:
@@ -76,6 +94,9 @@ async def _operate(target: Target, credentials: dict, write: bool) -> Result:
     try:
         if date.fromisoformat(target.day).isoformat() != target.day:
             return Result("unavailable")
+    except (TypeError, ValueError):
+        return Result("unavailable")
+    try:
         return await operate(target, credentials, write)
     except httpx.TransportError:
         return Result("unknown" if write else "retryable")

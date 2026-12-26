@@ -141,6 +141,10 @@ class SklandClient:
             if not isinstance(result, dict):
                 raise SklandError("森空岛响应异常，请稍后重试", code="parse:envelope")
             code = result.get("code", result.get("status"))
+            if (path in (REFRESH, CHECKIN, CHECKIN_STATE, ATTENDANCE)
+                    and (result.get("success", True) is not True or result.get("ok", True) is not True)
+                    and code == 0):
+                raise SklandError("森空岛响应异常，请稍后重试", code="parse:envelope")
             if type(code) is not int or code != 0:
                 failure = business_code(code)
                 if rejected:
