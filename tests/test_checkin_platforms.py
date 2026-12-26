@@ -9,7 +9,8 @@ from game_assistant.checkin.platforms import Target, probe, submit
 
 GAME = Target("endfield", "game", "official", "1", "22", "2026-12-26")
 COMMUNITY = replace(GAME, kind="community", game_uid="")
-SKLAND = dict(cred="test", user_id="9", role_id="22", server_id="1", channel="official", device_id="dev")
+SKLAND = dict(cred="test", user_id="9", role_id="22", server_id="1", channel="official", device_id="dev",
+              _checkin_guard=lambda: True)
 
 
 @pytest.fixture
@@ -48,12 +49,12 @@ async def test_strict_states(upstream):
 
 NTE = replace(GAME, game="nte", server="official")
 APP = replace(NTE, kind="community", game_uid="")
-TAJIDUO = dict(device_id="dev", access_token="test", center_uid="9",
+TAJIDUO = dict(device_id="dev", access_token="test", center_uid="9", _checkin_guard=lambda: True,
                _verified_roles=[dict(role_id=r, server_id="official") for r in ("22", "33")])
 WUWA = replace(GAME, game="wuthering_waves")
 BBS = replace(WUWA, kind="community", game_uid="")
 KURO = dict(user_id="9", token="test", token_source="ios", did="dev", dev_code="web",
-            role_id="22", server_id="1")
+            role_id="22", server_id="1", _checkin_guard=lambda: True)
 ROLE = dict(gameId=3, roleId=22, serverId=1, userId=9)
 
 
@@ -81,10 +82,20 @@ async def test_endfield_scope(upstream):
         replies.append(ok({"list": rows}))
         assert (await probe(COMMUNITY, SKLAND)).status == expected
         assert calls[-1].url.path == "/api/v1/score/ischeckin"
-    replies.append(ok(None))
+    replies.append(ok(dict(gameId=3, checked=True)))
     assert (await submit(COMMUNITY, SKLAND)).status == "signed"
     assert calls[-1].url.path == "/api/v1/score/checkin"
     assert calls[-1].content == b'{"gameId":3}'
+
+
+@pytest.mark.parametrize("data", [None, {}, {"gameId": 3}, {"checked": True},
+                                  {"gameId": 1, "checked": True}, {"gameId": 3, "checked": 1},
+                                  {"gameId": 3, "checked": False}])
+async def test_skland_unconfirmed_receipt(upstream, data):
+    calls, replies = upstream
+    replies.append(ok(data))
+    assert (await submit(COMMUNITY, SKLAND)).status == "unknown"
+    assert [r.method for r in calls] == ["GET", "POST"]
 
 
 async def test_endfield_game(upstream):
@@ -169,6 +180,29 @@ async def test_kuro_game(upstream):
         assert calls[-1].url.path == "/encourage/signIn/v2"
         assert form(calls[-1]) == {"roleId": ["22"], "serverId": ["1"], "gameId": ["3"],
                                    "userId": ["9"], "reqMonth": ["12"]}
+
+
+def failed_guard():
+    raise RuntimeError("private")
+
+
+@pytest.mark.parametrize("target,creds", [(GAME, SKLAND), (COMMUNITY, SKLAND), (APP, TAJIDUO),
+                                           (NTE, TAJIDUO), (WUWA, KURO)])
+@pytest.mark.parametrize("guard", [None, True, failed_guard, lambda: 1, lambda: None],
+                         ids=["missing", "noncallable", "exception", "truthy", "none"])
+async def test_guard_required(upstream, target, creds, guard):
+    calls, replies = upstream
+    credentials = creds.copy()
+    if guard is None:
+        del credentials["_checkin_guard"]
+    else:
+        credentials["_checkin_guard"] = guard
+    if target == WUWA:
+        replies.append(ok([ROLE], 200))
+    replies.append(ok({}))
+    result = await submit(target, credentials)
+    assert all(r.url.path in ("/api/v1/auth/refresh", "/gamer/role/list") for r in calls)
+    assert result.status == "unavailable"
 
 
 @pytest.mark.parametrize("target,creds", [(GAME, SKLAND), (COMMUNITY, SKLAND), (APP, TAJIDUO),

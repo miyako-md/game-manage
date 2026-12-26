@@ -59,10 +59,14 @@ def authorized_role(target: Target, credentials: dict) -> bool:
 
 
 def can_write(credentials: dict) -> bool:
-    if "_checkin_guard" not in credentials:
-        return True
-    guard = credentials["_checkin_guard"]
-    return callable(guard) and guard() is True
+    guard = credentials.get("_checkin_guard")
+    if not callable(guard):
+        return False
+    try:
+        return guard() is True
+    except Exception:
+        # An unavailable authorization check cannot grant permission to write.
+        return False
 
 
 def consistent(data: dict, **expected: str) -> bool:

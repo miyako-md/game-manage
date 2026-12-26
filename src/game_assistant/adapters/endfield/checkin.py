@@ -52,7 +52,8 @@ async def operate(target: Target, credentials: dict, write: bool) -> Result:
             if not consistent(data, gameId="3"):
                 return Result("unknown")
             if write:
-                if data.get("checked", True) is not True:
+                # An empty success envelope cannot confirm the Endfield check-in.
+                if "gameId" not in data or data.get("checked") is not True:
                     return Result("unknown")
                 return Result("signed")
             rows = data.get("list")
