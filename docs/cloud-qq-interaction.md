@@ -87,7 +87,7 @@ P3-C6 需配套插件 v0.2.0。先更新云端，再重载插件。插件在 One
 
 **提示**：结论、原因、最多三件能做的事，见 `src/game_assistant/qq/tips.py`。没有指定游戏时用三张斜切图。绑定结果也是提示图，群限制和网址仍是文字回复。
 
-**登录**（本地完成，还没合并和部署）：代码在 `src/game_assistant/qq/login.py`（群里的回复、终末地扫码、建账号）和 `qq/web_login.py`（一次性链接、网站短码和它们的接口），协议在 `auth/providers.py`。
+**登录**（2026-12-25 上线）：代码在 `src/game_assistant/qq/login.py`（群里的回复、终末地扫码、建账号）和 `qq/web_login.py`（一次性链接、网站短码和它们的接口），协议在 `auth/providers.py`。
 
 | 指令 | 结果 |
 | --- | --- |
