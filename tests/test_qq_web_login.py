@@ -126,6 +126,38 @@ def test_the_reply_is_text_with_steps_and_a_link_of_its_own_line(web):
     assert '自动建好账号' not in web.raw('登录 异环')['text']
 
 
+@pytest.mark.parametrize('game,linked', [('鸣潮', False), ('异环', True)])
+def test_login_image_has_instructions_but_only_the_message_contains_the_ticket(web, game, linked, caplog):
+    if linked:
+        web.link_admin()
+        web.queue.drawn.clear()
+    caplog.set_level(logging.DEBUG)
+    web.client.headers['X-GM-Login-Link'] = '1'
+    reply = web.raw(f'登录 {game}')
+    assert reply['image'] == 'ZHJhd24='
+    link = reply['login_link']
+    assert link == reply['text'].splitlines()[2]
+    ticket = link.split('/#/qq-login/')[1]
+    [snapshot] = web.queue.drawn
+    assert ticket not in repr(snapshot) and ticket not in caplog.text
+    card = snapshot['display_data']
+    assert game in card['title'] and '16:10' in card['reason'] and '别人' in card['reason']
+    assert ('人机验证' in card['steps'][1]) == (game == '鸣潮')
+    assert '短信验证码' in card['steps'][1] and '我的' in card['steps'][2]
+    assert ('绑定码' in card['footer']) == (not linked)
+    assert web.browser().ask('open', ticket).status_code == 200
+
+
+@pytest.mark.parametrize('images', [False, True])
+def test_login_without_a_picture_keeps_the_same_link_and_all_steps(web, images):
+    previous = web.raw('登录 鸣潮', message_id='same')
+    web.client.headers['X-GM-Login-Link'] = '1'
+    web.queue.works = False
+    reply = web.raw('登录 鸣潮', message_id='same', images=images)
+    assert reply == {**previous, 'login_link': previous['text'].splitlines()[2]}
+    assert len(web.queue.drawn) == int(images)
+
+
 @pytest.mark.parametrize('address', ['https://site.example/', 'https://site.example/#/today', 'https://site.example/?a=1#x', 'https://site.example'])
 def test_the_link_starts_with_the_address_of_the_site(address):
     assert web_login.site_base(address) == 'https://site.example'

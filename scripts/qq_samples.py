@@ -295,7 +295,10 @@ def login_variants(now):
     def pending(**more):
         return login._Pending('sample', None, (now + timedelta(minutes=3)).timestamp(), 'SAMPLE', 'hypergryph://scan_login?scanId=SAMPLEsample0000SAMPLEsample0000', **more)
     waiting = pending()
+    expires = (now + timedelta(seconds=web_login.LINK_SECONDS)).timestamp()
     return {
+        **{f'登录{name}链接{status}': (f'登录 {name}', web_login.login_link(game, 'https://example.invalid/#/qq-login/sample', expires, new, 'group').instructions)
+           for game, name in [('wuthering_waves', '鸣潮'), ('nte', '异环')] for new, status in [(True, '新用户'), (False, '已绑定')]},
         '登录': ('登录', login.choices('none', tuple(GAMES), True)), '登录已绑定': ('登录', login.choices('linked', tuple(GAMES), True)), '登录只能在网站': ('登录', login.choices('none', (), True)),
         '登录只有终末地': ('登录', login.choices('none', ('endfield',), True)),
         '登录二维码新用户': ('登录 终末地', login.code(waiting, True)), '登录二维码已绑定': ('登录 终末地', login.code(waiting, False)),

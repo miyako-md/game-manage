@@ -24,7 +24,7 @@ class MessageBody(BaseModel):
     render_budget_seconds: float = Field(default=0, ge=0, le=10, allow_inf_nan=False)
 
 
-async def handle_message(app, service, body, *, app_id):
+async def handle_message(app, service, body, *, app_id, supports_login_link=False):
     if body.identity.app_id!=app_id:raise HTTPException(400,'qq_app_mismatch')
     identity=body.identity.identity()
     command=parse_command(body.content,lambda game,name:service.owns_role(identity,game,name))
@@ -48,7 +48,9 @@ async def handle_message(app, service, body, *, app_id):
         if error.detail in GROUP_POLICY_ERRORS:return {'text':GROUP_POLICY_ERRORS[error.detail],'matched':matched}
         raise
     if command.command in SIGN_IN:
-        return {**await app.state.qq_login.answer(identity,command,body.message_id,image_requested=image_requested,budget_seconds=body.render_budget_seconds),'matched':matched}
+        reply = await app.state.qq_login.answer(identity, command, body.message_id, image_requested=image_requested,
+                                                 budget_seconds=body.render_budget_seconds, supports_login_link=supports_login_link)
+        return {**reply, 'matched': matched}
     response=await service.query_reply(identity,command.command,command.game,image_requested=image_requested,
         budget_seconds=body.render_budget_seconds,role_name=command.role_name,page=command.page,retired=command.retired,
         **{k:v for k,v in dict(pool=command.pool,pulls=command.pulls).items() if v is not None})
@@ -60,7 +62,9 @@ def install_qq_message_routes(app, service, *, app_id):
 
     async def message(body:MessageBody,request:Request):
         if not getattr(request.state,'service_principal',False):raise HTTPException(401,'service_auth_required')
-        return await handle_message(app,service,body,app_id=app_id)
+        # Old servers reject unknown JSON fields. A header lets the plugin upgrade first.
+        return await handle_message(app, service, body, app_id=app_id,
+                                    supports_login_link=request.headers.get('X-GM-Login-Link') == '1')
 
     app.add_api_route('/internal/qq/message',message,methods=['POST'])
     allow_cloud_route(app,'/internal/qq/message',{'POST'},access='service')
