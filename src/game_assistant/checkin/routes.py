@@ -16,7 +16,7 @@ def install_checkin_routes(app):
     @router.post('/settings')
     async def configure(changes: dict, principal=Depends(require_user)):
         try:
-            return service.configure(principal, changes)
+            return service.configure(principal, changes, web=True)
         except ValueError as error:
             raise HTTPException(400, str(error)) from None
 
@@ -26,11 +26,16 @@ def install_checkin_routes(app):
 
     @router.post('/run')
     async def run(body: dict, principal=Depends(require_user)):
+        revision = body.pop('if_revision', None)
+        if not isinstance(revision, str):
+            raise HTTPException(400, 'confirmation_required')
         if body.keys() - {'games', 'kind'} or any(value is None for value in body.values()):
             raise HTTPException(400, 'invalid_scope')
         try:
-            return await service.run(principal, **body)
-        except ValueError:
+            return await service.run(principal, **body, if_revision=revision)
+        except ValueError as error:
+            if str(error) == 'confirmation_required':
+                raise HTTPException(400, 'confirmation_required') from None
             raise HTTPException(400, 'invalid_scope') from None
 
     for route in router.routes:

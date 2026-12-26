@@ -274,6 +274,47 @@ async def test_operator_defaults_and_kuro_block(svc):
     assert not svc.platform.probes
 
 
+async def test_disabled_scheduler_cleanup_has_independent_clock(svc, tmp_path):
+    from game_assistant.config import Settings
+    from game_assistant.scheduler import AccountPollingScheduler
+
+    svc.projects = {}
+    scheduler = AccountPollingScheduler(svc.accounts, SimpleNamespace(), Settings(), tmp_path, checkin=svc)
+    with svc.db:
+        svc.db.execute("INSERT INTO checkin_barriers VALUES('expired','2026-11-26')")
+    try:
+        scheduler.clock = lambda: 100
+        await scheduler.tick()
+        assert not scheduler._pending and not scheduler._tasks
+        assert not svc.db.execute('SELECT 1 FROM checkin_barriers').fetchone()
+        assert scheduler._due == {} and scheduler._checkin_due == 160
+        scheduler.clock = lambda: 159
+        await scheduler.tick()
+        assert scheduler._checkin_due == 160
+    finally:
+        await scheduler.shutdown()
+
+
+async def test_revision_tracks_scope_but_not_credential_rotation(svc):
+    first = await authorize(svc.login)
+    original = svc.settings(A)['revision']
+    await svc.login.renew(A, first['grant_id'])
+    assert svc.settings(A)['revision'] == original
+    second = await authorize(svc.login, mobile='13800000001')
+    expanded = svc.settings(A)['revision']
+    assert expanded != original
+    excluded = svc.configure(A, {'excluded_roles': [second['role_id']]})['revision']
+    assert excluded != expanded
+    svc.projects['nte.game'] = 300
+    changed = svc.settings(A)['revision']
+    assert changed != excluded
+    preselected = svc.configure(A, {'games': ENABLED['games']})['revision']
+    confirmed = svc.configure(A, {'confirm': True})['revision']
+    assert len({changed, preselected, confirmed}) == 3
+    svc.accounts.revoke(A, first['account_id'])
+    assert svc.settings(A)['revision'] != confirmed
+
+
 async def test_renewal_does_not_drop_other_targets(svc):
     await authorize(svc.login)
     original = svc.platform.probe

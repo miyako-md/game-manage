@@ -3,6 +3,7 @@ import asyncio
 from collections import Counter
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+import json
 import weakref
 
 from game_assistant.accounts.service import transaction
@@ -57,31 +58,49 @@ class CheckinService:
             return None
         return value if type(value) is int and 0 <= value < 1440 else None
 
-    def settings(self, principal):
-        self.accounts._user(principal)
-        user = principal.user_id
-        prefs, _, _ = self.store.preferences(user)
-        accounts = {}
-        for role, _ in self.store.roles(user):
-            entry = accounts.setdefault(role.account_id, dict(account_id=role.account_id,
-                game=role.game, channel=role.channel, server=role.server, roles=[]))
-            entry['roles'].append(dict(role_id=role.role_id, display_name=role.name or ''))
-        valid_roles = {r['role_id'] for a in accounts.values() for r in a['roles']}
-        prefs['excluded_roles'] = [i for i in prefs['excluded_roles'] if i in valid_roles]
-        prefs['excluded_accounts'] = [i for i in prefs['excluded_accounts'] if i in accounts]
+    def _snapshot(self, user):
+        prefs, origin, recipient = self.store.preferences(user)
+        roles = [role for role, _ in self.store.roles(user)]
         caps = {}
         for game in GAMES:
             caps[game] = {}
             for kind in KINDS:
                 refresh = self._refresh(game, kind)
                 caps[game][kind] = dict(writable=refresh is not None, refresh_minute=refresh)
-        return dict(prefs, accounts=list(accounts.values()), capabilities=caps)
+        # Scope is a set. Neither token versions nor display names are consent
+        # inputs. Include the identities behind the opaque account/role IDs.
+        scope = sorted((r.account_id, r.role_id, r.grant, r.key('game')) for r in roles)
+        canonical = dict(prefs, excluded_accounts=sorted(prefs['excluded_accounts']),
+                         excluded_roles=sorted(prefs['excluded_roles']), capabilities=caps)
+        revision = digest(user, origin, recipient, scope, json.dumps(canonical, sort_keys=True))
+        return dict(prefs, capabilities=caps, revision=revision), roles, recipient
 
-    def configure(self, principal, changes, *, link_id=None):
+    def settings(self, principal):
+        self.accounts._user(principal)
+        prefs, roles, _ = self._snapshot(principal.user_id)
+        accounts = {}
+        for role in roles:
+            entry = accounts.setdefault(role.account_id, dict(account_id=role.account_id,
+                game=role.game, channel=role.channel, server=role.server, roles=[]))
+            entry['roles'].append(dict(role_id=role.role_id, display_name=role.name or ''))
+        valid_roles = {r['role_id'] for a in accounts.values() for r in a['roles']}
+        prefs['excluded_roles'] = [i for i in prefs['excluded_roles'] if i in valid_roles]
+        prefs['excluded_accounts'] = [i for i in prefs['excluded_accounts'] if i in accounts]
+        return dict(prefs, accounts=list(accounts.values()))
+
+    def configure(self, principal, changes, *, link_id=None, web=False):
         user = principal.user_id
         with transaction(self.db):
             self.accounts._user(principal)
             prefs, origin, recipient = self.store.preferences(user)
+            unchecked_active = (web and 'if_revision' not in changes and prefs['enabled']
+                                and changes.get('enabled', True) is True)
+            if web:
+                changes = changes.copy()
+                if 'if_revision' in changes or changes.get('enabled') is True or changes.get('confirm') is True:
+                    revision = changes.pop('if_revision', None)
+                    if not isinstance(revision, str) or revision != self._snapshot(user)[0]['revision']:
+                        raise ValueError('confirmation_required')
             if link_id is not None and not self.store.recipient(user, link_id):
                 raise ValueError('invalid_binding')
             if not isinstance(changes, dict) or changes.keys() - {
@@ -104,6 +123,8 @@ class CheckinService:
                         known = valid.union(prefs[key])
                         if not isinstance(ids, list) or any(not isinstance(i, str) or i not in known for i in ids):
                             raise ValueError('invalid_scope')
+                        if unchecked_active and (set(prefs[key]) & valid) - set(ids):
+                            raise ValueError('confirmation_required')
                         prefs[key] = list(dict.fromkeys(i for i in ids if i in valid))
             games = changes.get('games', {})
             if not isinstance(games, dict):
@@ -116,6 +137,8 @@ class CheckinService:
                         raise ValueError('invalid_games')
                     if value and self._refresh(game, kind) is None and not prefs['games'][game][kind]:
                         raise ValueError('unavailable')
+                    if unchecked_active and value and not prefs['games'][game][kind]:
+                        raise ValueError('confirmation_required')
                     prefs['games'][game][kind] = value
             enabled = changes.get('enabled', prefs['enabled'])
             chosen = [(g, k) for g in GAMES for k in KINDS if prefs['games'][g][k]]
@@ -143,7 +166,7 @@ class CheckinService:
         today = self._now().date()
         return dict(today=today.isoformat(), items=self.store.history(principal.user_id, today, days))
 
-    async def run(self, principal, *, games=None, kind=None, link_id=None):
+    async def run(self, principal, *, games=None, kind=None, link_id=None, if_revision=None):
         self.accounts._user(principal)
         if games is not None and (not isinstance(games, (list, tuple)) or not games or
                                   any(not isinstance(g, str) or g not in GAMES for g in games)):
@@ -152,32 +175,38 @@ class CheckinService:
             raise ValueError('invalid_kind')
         if link_id is not None and not self.store.recipient(principal.user_id, link_id):
             raise ValueError('invalid_binding')
-        return await self._batch(principal, games or GAMES, (kind,) if kind else KINDS, link_id, False)
+        return await self._batch(principal, games or GAMES, (kind,) if kind else KINDS, link_id, False,
+                                 if_revision=if_revision)
 
     def _due(self, user, prefs, now):
         start = SLOTS[prefs['slot']]
         spread = 120 if start != 10 else 110
         return minute(now) >= start + int(digest(user, str(now.date()))[:8], 16) % spread
 
-    async def _batch(self, principal, games, kinds, link, auto):
+    async def _batch(self, principal, games, kinds, link, auto, *, if_revision=None):
         # Private delivery shares this service on the cloud event loop. Hide
         # the entire batch, including gaps between targets and manual rechecks.
         user = principal.user_id
         self._active[user] += 1
         try:
-            return await self._execute(principal, games, kinds, link, auto)
+            return await self._execute(principal, games, kinds, link, auto, if_revision)
         finally:
             self._active[user] -= 1
             if not self._active[user]:
                 del self._active[user]
 
-    async def _execute(self, principal, games, kinds, link, auto):
+    async def _execute(self, principal, games, kinds, link, auto, if_revision):
         user = principal.user_id
         now = self._now()
-        prefs, _, recipient = self.store.preferences(user)
+        # Use exactly the checked selection, even if another client adds a
+        # role while this request is waiting on a target lock or upstream.
+        prefs, roles, recipient = self._snapshot(user)
+        if if_revision is not None and if_revision != prefs['revision']:
+            raise ValueError('confirmation_required')
         seen, results, renewed = set(), [], {}
-        roles = [r for r, _ in self.store.roles(user) if r.game in games]
         for role in roles:
+            if role.game not in games:
+                continue
             for kind in kinds:
                 key = role.key(kind)
                 refresh = self._refresh(role.game, kind)
@@ -306,13 +335,21 @@ class CheckinService:
                 self.store.record(user, role, target, result, self._now(), attempts, recipient)
         return item(self.store.previous(user, key, day))
 
-    async def tick(self):
+    @property
+    def has_writable_projects(self):
+        return any(self._refresh(g, k) is not None for g in GAMES for k in KINDS)
+
+    def cleanup(self):
         now = self._now()
         if self._cleaned != now.date():
             self.store.cleanup(now)
             self._cleaned = now.date()
             self._checked.clear()
-        if not self.projects:
+        return now
+
+    async def tick(self):
+        now = self.cleanup()
+        if not self.has_writable_projects:
             return
         users = self.db.execute("""SELECT user_id,origin FROM checkin_settings JOIN users USING(user_id)
             WHERE enabled=1 AND disabled_at IS NULL""").fetchall()
