@@ -77,7 +77,7 @@ def identity_version(path):
     with closing(connect_readonly(path)) as db:
         rows=db.execute('SELECT version FROM schema_migrations ORDER BY version').fetchall()
         version=rows[-1][0] if rows else 0
-        if (version not in (2,3,4) or rows!=[(number,) for number in range(1,version+1)]
+        if (version not in (2,3,4,5) or rows!=[(number,) for number in range(1,version+1)]
                 or db.execute('PRAGMA user_version').fetchone()[0]!=version
                 or db.execute('PRAGMA foreign_key_check').fetchall()
                 or not identity_schema_valid(db,version)):

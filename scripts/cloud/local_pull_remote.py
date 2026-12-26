@@ -58,7 +58,7 @@ def inspect_set(root, *, verify_hashes=False):
     mark = metadata(root / 'complete.json')
     manifest = metadata(root / 'cloud/manifest.json')
     if (mark.get('format') != FORMAT or manifest.get('format_version') != 1 or
-            manifest.get('identity_schema_version') not in (2, 3, 4) or
+            manifest.get('identity_schema_version') not in (2, 3, 4, 5) or
             any(doc.get('key_included') is not False or
                 doc.get('whole_system_snapshot') is not False or
                 doc.get('consistency') != 'per_file_online' for doc in (mark, manifest))):

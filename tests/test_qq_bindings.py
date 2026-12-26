@@ -210,16 +210,18 @@ def test_current_schema_dispatch_preserves_data_and_rejects_future(tmp_path,star
         migrate_cloud_schema(db);db.execute("INSERT INTO users(user_id,username,password_hash) VALUES('old','old','hash')");db.commit()
     if start>=2:migrate_identity_schema(db)
     if start>=3:migrate_qq_schema(db)
-    if start>=4:initialize_cloud_schema(db)
-    assert initialize_cloud_schema(db)==4
-    assert initialize_cloud_schema(db)==4
+    if start>=4:
+        from game_assistant.migrations.cloud_v4 import migrate_qq_redemption_schema
+        migrate_qq_redemption_schema(db)
+    assert initialize_cloud_schema(db)==5
+    assert initialize_cloud_schema(db)==5
     if start>=1:assert db.execute('SELECT user_id FROM users').fetchone()[0]=='old'
-    assert list(db.execute('SELECT version FROM schema_migrations ORDER BY version'))==[(1,),(2,),(3,),(4,)]
+    assert list(db.execute('SELECT version FROM schema_migrations ORDER BY version'))==[(1,),(2,),(3,),(4,),(5,)]
     for old_initializer in (migrate_identity_schema,migrate_qq_schema):
         with pytest.raises(RuntimeError):old_initializer(db)
-    db.execute('PRAGMA user_version=5')
+    db.execute('PRAGMA user_version=6')
     with pytest.raises(RuntimeError):initialize_cloud_schema(db)
-    assert db.execute('PRAGMA user_version').fetchone()[0]==5
+    assert db.execute('PRAGMA user_version').fetchone()[0]==6
     db.close()
 
 def test_v3_upgrade_preserves_confirmed_links_rejects_pending_and_revokes_old_codes(tmp_path):

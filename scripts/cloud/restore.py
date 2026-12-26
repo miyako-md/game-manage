@@ -20,7 +20,7 @@ def validate(source, key):
     manifest = json.loads((source / 'manifest.json').read_text(encoding='utf-8'))
     if manifest.get('format_version') != 1:
         raise OperationError('unsupported_backup_version')
-    if manifest.get('identity_schema_version') not in (2, 3, 4):
+    if manifest.get('identity_schema_version') not in (2, 3, 4, 5):
         raise OperationError('unsupported_identity_version')
     if key_digest(key) != manifest.get('key_sha256'):
         raise OperationError('key_mismatch')

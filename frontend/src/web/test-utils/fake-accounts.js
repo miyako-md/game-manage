@@ -4,6 +4,12 @@ const ok = body => ({ status: 200, body })
 
 export function accountAnswers(cloud, beijing) {
   const { now } = cloud, HOUR = 3600000
+  const open = { writable: true, refresh_minute: 0 }
+  const checkin = {
+    enabled: false, slot: 'morning', notify: 'errors', excluded_accounts: [], excluded_roles: [],
+    games: {}, confirmed: {}, capabilities: { nte: { game: open, community: open }, endfield: { game: open } },
+  }
+  const today = beijing(now).slice(0, 10)
   const links = [{ link_id: 'l1', identity: { scene: 'group', group_openid: 'GROUP-SAMPLE', sender_openid: 'SENDER-SAMPLE' } }]
   const sources = Object.values(PROVIDERS).map((game_id, index) => ({ game_id, uid: 1000 + index, queue_state: index ? 'idle' : 'cooldown', next_retry: now / 1000 + 900, status: index === 2 ? 'error' : 'ok', article_count: 40 + index, total: 90, pages: 6, failures: index === 2 ? 3 : 0, history_complete: index !== 1, last_success: beijing(now - HOUR), last_attempt: beijing(now - HOUR / 2) }))
   const guides = { job: { state: 'idle', last_run: { started_at: beijing(now - 20 * HOUR), finished_at: beijing(now - 19 * HOUR), outcome: 'partial' }, next_run_at: beijing(now + 4 * HOUR), retry_after: 0 },
@@ -14,6 +20,21 @@ export function accountAnswers(cloud, beijing) {
   let session = 0
   return (method, parts, body) => {
     const path = `${method} ${parts.join('/')}`
+    if (path === 'POST checkin/settings' || path === 'GET checkin/settings') {
+      if (body) {
+        const { confirm, games, ...changes } = body
+        for (const [game, choices] of Object.entries(games || {})) checkin.games[game] = { ...checkin.games[game], ...choices }
+        if (confirm) checkin.confirmed = structuredClone(checkin.games)
+        Object.assign(checkin, changes)
+      }
+      return ok({ ...checkin, accounts: cloud.accounts.filter(row => row.state === 'active' && row.provider !== 'hypergryph') })
+    }
+    if (path === 'GET checkin/history' || path === 'POST checkin/run') {
+      const items = cloud.accounts.some(row => row.account_id === 'acc-sk') ? [
+        { day: today, game: 'endfield', kind: 'game', account_id: 'acc-sk', role_id: 'sk-1', status: 'signed', rewards: ['示例奖励 × 1'], executed_at: beijing(now) },
+      ] : []
+      return ok({ today, items })
+    }
     if (parts[0] === 'accounts' && parts[1] === 'auth') {
       const [, , provider, action] = parts
       if (action === 'sessions') return ok({ session_id: `login-${++session}`, expires_in: 300, ...(provider === 'kuro' && { captcha_id: 'captcha-sample' }) })

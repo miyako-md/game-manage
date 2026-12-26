@@ -22,6 +22,8 @@ CARD = "/api/v1/game/endfield/card/detail"
 OPERATOR = "/api/v1/game/endfield/card/char"
 ATTENDANCE = "/web/v1/game/endfield/attendance"
 ATTENDANCE_RECORD = "/web/v1/game/endfield/attendance/record"
+CHECKIN_STATE = "/api/v1/score/ischeckin"
+CHECKIN = "/api/v1/score/checkin"
 CHALLENGES = {
     "war": ("/api/v1/game/endfield/card/war-echoes", "warEchoes"),
     "monument": ("/api/v1/game/endfield/card/indie-hard", "indieHard"),
@@ -99,7 +101,7 @@ class SklandClient:
                        rejected: str | None = None):
         """rejected：设置时，任何拒绝（HTTP 401/403 或非 0 业务码）都报这一条，不判为登录失效。"""
         if path not in {CRED_BY_CODE, REFRESH, BINDING, USER, CARD, OPERATOR, ATTENDANCE, ATTENDANCE_RECORD,
-                        CRISIS_RECORD, *TOOLS.values(),
+                        CRISIS_RECORD, CHECKIN_STATE, CHECKIN, *TOOLS.values(),
                         *(item[0] for item in CHALLENGES.values())}:
             raise SklandError("接口不受支持", code="unsupported")
         query = urlencode(params or {})
@@ -139,7 +141,7 @@ class SklandClient:
             if not isinstance(result, dict):
                 raise SklandError("森空岛响应异常，请稍后重试", code="parse:envelope")
             code = result.get("code", result.get("status"))
-            if code != 0:
+            if type(code) is not int or code != 0:
                 failure = business_code(code)
                 if rejected:
                     raise SklandError(rejected, code=failure)
@@ -150,6 +152,8 @@ class SklandClient:
                     raise SklandError("森空岛拒绝请求；请检查登录状态或原生设备标识", code=failure)
                 raise SklandError("森空岛暂时无法提供数据", code=failure)
             data = result.get("data")
+            if path == CHECKIN and "data" in result and data is None:
+                return {}
             if not isinstance(data, dict):
                 raise SklandError("森空岛响应异常，请稍后重试", code="parse:data")
             return data
@@ -157,6 +161,11 @@ class SklandClient:
             raise SklandError("森空岛响应异常，请稍后重试", code=f"transport:{type(error).__name__}") from None
         except (ValueError, TypeError) as error:
             raise SklandError("森空岛响应异常，请稍后重试", code=f"parse:{type(error).__name__}") from None
+
+    async def community_checkin(self, cred: str, token: str, device_id: str, *, write: bool) -> dict:
+        if write:
+            return await self._request("POST", CHECKIN, cred, token, device_id=device_id, body={"gameId": 3})
+        return await self._request("GET", CHECKIN_STATE, cred, token, device_id=device_id)
 
     async def cred_by_code(self, code: str) -> str:
         """鹰角授权码 → 森空岛会话 cred。不签名，不带 cred 与设备标识。"""

@@ -72,7 +72,7 @@ async def run(config_path, sessdata):
     with closing(sqlite3.connect(Path(runtime.settings.cloud_db_path).as_uri()+'?mode=rw',uri=True,timeout=10)) as db:
         db.execute('PRAGMA foreign_keys=ON')
         version=db.execute('PRAGMA user_version').fetchone()[0]
-        if version not in (2,3,4) or not identity_schema_valid(db,version):
+        if version not in (2,3,4,5) or not identity_schema_valid(db,version):
             raise MigrationError('configuration_unavailable')
         store=CredentialStore('unused',connection=db,key_path=runtime.settings.cloud_credentials_key_path)
         store._grant_key()  # external owner-only key; never creates or replaces it

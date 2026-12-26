@@ -1,6 +1,6 @@
 # 自动签到 Implementation Plan
 
-> For agentic workers: Use superpowers:executing-plans for your assigned tasks. Steps use checkbox syntax. 主控负责计划、审核和本地集成，Opus 5.6 medium 负责编码和修复。无须另起子任务。
+> 主控会话负责计划、审核、本地集成和验收。由本会话的 Codex 子代理以 medium 思考强度负责编码和修复，不再分派下级任务。
 
 **Goal** 让本人用现有游戏授权，在账号页和 QQ 选择签到范围，手动或定时领取签到奖励，保留最近 30 天结果。
 
