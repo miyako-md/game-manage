@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 from pydantic_settings import BaseSettings
-from pydantic import Field
+from pydantic import Field, StrictInt
 
 
 WuwaPublicIpUrl = Literal['https://api.ipify.org', 'https://api64.ipify.org', 'https://checkip.amazonaws.com']
@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     qq_asset_dns_resolver: Literal['system', 'cloudflare'] = 'system'
     # Account mode is an explicit operator opt-in; missing keys never regenerate.
     cloud_accounts_enabled: bool = False
+    # Only explicitly listed game.kind projects may write. Values are verified
+    # Shanghai refresh minutes since midnight. Kuro community is always blocked.
+    cloud_checkin_projects: dict[str, StrictInt] = Field(default_factory=dict)
     cloud_credentials_key_path: str = ''
     cloud_data_root: str = 'data/cloud'
     cloud_private_poll_seconds: int = Field(default=900, ge=60, le=86400)

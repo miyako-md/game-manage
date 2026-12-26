@@ -530,14 +530,20 @@ def populate_v3(identity):
         db.execute("INSERT INTO qq_rate_limits VALUES('synthetic-bucket',1,2)")
 
 
-@pytest.mark.parametrize('version',[3,4])
+@pytest.mark.parametrize('version',[3,4,5])
 def test_identity_migration_clears_qq_binding_capabilities(case,version):
     source, identity, mapping, destination = case
     populate_v3(identity)
-    if version==4:
+    if version>=4:
+        from game_assistant.migrations.cloud_v4 import migrate_qq_redemption_schema
         from game_assistant.migrations.current import initialize_cloud_schema
         with sqlite3.connect(identity) as db:
-            initialize_cloud_schema(db)
+            migrate_qq_redemption_schema(db)
+            if version == 5:
+                initialize_cloud_schema(db)
+                db.execute("INSERT INTO checkin_settings VALUES('u','{}',1,'link','link')")
+                db.execute("INSERT INTO checkin_barriers VALUES('synthetic-target','2026-01-01')")
+                db.execute("INSERT INTO checkin_delivery VALUES('k','u','link','t',1,'unknown')")
             db.execute("INSERT INTO qq_link_redemptions VALUES('message-hash','code-hash','link','2026-01-01')")
     before_source, before_identity = hashes(source), identity.read_bytes()
     preview = cli.preview(source,mapping)
@@ -547,7 +553,11 @@ def test_identity_migration_clears_qq_binding_capabilities(case,version):
     assert report['qq_rebinding_required'] and report['qq_bindings_removed'] == 1
     with sqlite3.connect(destination/'cloud.db') as db:
         assert db.execute('PRAGMA user_version').fetchone()[0] == version
-        if version==4:assert db.execute('SELECT COUNT(*) FROM qq_link_redemptions').fetchone()[0]==0
+        if version>=4:assert db.execute('SELECT COUNT(*) FROM qq_link_redemptions').fetchone()[0]==0
+        if version == 5:
+            from game_assistant.migrations.offline import CHECKIN_TABLES
+            for table in CHECKIN_TABLES:
+                assert not db.execute(f'SELECT 1 FROM {table}').fetchone()
         for table in ('qq_links','qq_link_attempts','qq_link_codes','qq_rate_limits',
                       'sessions','invites','preauth_sessions','recoveries'):
             assert db.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0] == 0

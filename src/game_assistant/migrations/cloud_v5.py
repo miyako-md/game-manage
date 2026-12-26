@@ -11,18 +11,31 @@ STATEMENTS = (
         account_id TEXT NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
         role_id TEXT REFERENCES roles(role_id) ON DELETE CASCADE,
         game TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, rewards TEXT NOT NULL,
-        executed_at TEXT NOT NULL, attempts INTEGER NOT NULL, version INTEGER NOT NULL,
+        executed_at TEXT NOT NULL, attempts INTEGER NOT NULL, version INTEGER, recipient TEXT,
         PRIMARY KEY(user_id, target, day))""",
     """CREATE TABLE checkin_barriers (
         target TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY(target,day))""",
+    """CREATE TABLE checkin_pauses (
+        grant_id TEXT NOT NULL REFERENCES grants(grant_id) ON DELETE CASCADE,
+        target TEXT NOT NULL, PRIMARY KEY(grant_id,target))""",
+    """CREATE TRIGGER checkin_clear_pause AFTER UPDATE OF state ON grants
+        WHEN NEW.state!='active'
+        BEGIN
+          DELETE FROM checkin_pauses WHERE grant_id=NEW.grant_id;
+        END""",
     """CREATE TABLE checkin_delivery (
         key TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
         link_id TEXT NOT NULL, token TEXT NOT NULL UNIQUE, attempted INTEGER NOT NULL, status TEXT NOT NULL)""",
     """CREATE TRIGGER checkin_revoke AFTER UPDATE OF state ON grants
-        WHEN NEW.state LIKE 'revoked%'
+        WHEN NEW.state NOT IN ('active','pending')
         BEGIN
-          DELETE FROM checkin_delivery WHERE user_id=NEW.user_id;
           DELETE FROM checkin_results WHERE account_id IN
+            (SELECT account_id FROM accounts WHERE grant_id=NEW.grant_id);
+        END""",
+    """CREATE TRIGGER checkin_reauthorize AFTER UPDATE OF state ON grants
+        WHEN NEW.state='pending'
+        BEGIN
+          UPDATE checkin_results SET recipient=NULL,version=NULL WHERE account_id IN
             (SELECT account_id FROM accounts WHERE grant_id=NEW.grant_id);
         END""",
     """CREATE TRIGGER checkin_unlink AFTER UPDATE OF revoked_at ON qq_links

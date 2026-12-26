@@ -11,6 +11,7 @@ from game_assistant.migrations.cloud_v4 import migrate_qq_redemption_schema
 from game_assistant.migrations.current import initialize_cloud_schema
 from game_assistant.migrations.offline import identity_schema_valid
 from tests.test_account_auth import setup, authorize
+from tests.test_cloud_skland_passport import cloud, parent, connect
 
 A, B = Principal('a', False), Principal('b', False)
 ENABLED = dict(enabled=True, confirm=True, games={'nte': {'game': True}})
@@ -135,3 +136,233 @@ async def test_due(svc, slot, hour):
     svc.clock = lambda: datetime(2027, 1, 25, 0)
     await svc.tick()
     assert not svc.accounts.connection.execute('SELECT 1 FROM checkin_results').fetchall()
+
+
+def bind(svc, link='qq', sender='12345', scene='group'):
+    svc.store.app_id = 'onebot:test'
+    group = 'g' if scene == 'group' else None
+    with svc.db:
+        svc.db.execute("INSERT INTO qq_link_codes VALUES(?,'a',?,'a','b',NULL,NULL)", (link, link))
+        svc.db.execute("""INSERT INTO qq_link_attempts VALUES(?,?,'a','onebot:test',?,?,?,
+                       'hash','a','b','confirmed')""", (link, link, scene, group, sender))
+        svc.db.execute("""INSERT INTO qq_links VALUES(?,'a',?,'onebot:test',?,?,?,'a',NULL)""",
+                       (link, link, scene, group, sender))
+
+
+@pytest.mark.parametrize('mode', ['errors', 'daily'])
+async def test_no_partial_delivery_during_submit(svc, mode):
+    await authorize(svc.login)
+    bind(svc)
+    svc.configure(A, dict(enabled=True, confirm=True, notify=mode,
+                          games={'nte': {'game': True, 'community': True}}))
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def blocked(target, credentials):
+        assert credentials['_checkin_guard']()
+        if target.kind == 'community':
+            entered.set()
+            await release.wait()
+        return SimpleNamespace(status='unknown', rewards=())
+
+    svc.platform.submit = blocked
+    task = asyncio.create_task(svc.tick())
+    await asyncio.wait_for(entered.wait(), 3)
+    try:
+        assert svc.notifications() == []
+    finally:
+        release.set()
+        await task
+    notice, = svc.notifications()
+    assert len(notice['items']) == 2 and notice['link_id'] == 'qq'
+    assert notice['key'] == svc.notifications()[0]['key']
+
+
+async def test_stale_exclusions(svc):
+    first = await authorize(svc.login)
+    second = await authorize(svc.login, mobile='13800000001')
+    svc.configure(A, dict(excluded_accounts=[first['account_id']], excluded_roles=[second['role_id']]))
+    svc.accounts.revoke(A, first['account_id'])
+    new = svc.accounts.save_verified(A, 'tajiduo', dict(center_uid='13800000001', role_id='other'))
+    settings = svc.settings(A)
+    assert settings['excluded_roles'] == settings['excluded_accounts'] == []
+    settings = svc.configure(A, dict(excluded_accounts=[first['account_id']],
+                                     excluded_roles=[second['role_id'], new['role_id']]))
+    assert settings['excluded_roles'] == [new['role_id']] and not settings['excluded_accounts']
+
+
+async def test_qq_binding_is_pinned_and_revoke_preserves_other_receipts(svc):
+    first = await authorize(svc.login)
+    await authorize(svc.login, mobile='13800000001')
+    bind(svc, scene='c2c')
+    svc.configure(A, {**ENABLED, 'notify': 'daily'})
+    await svc.tick()
+    notice, = svc.notifications()
+    assert len(notice['items']) == 2
+    with svc.db:
+        svc.db.execute("INSERT INTO checkin_delivery VALUES(?,'a','qq','token',1,'sent')", (notice['key'],))
+    svc.accounts.revoke(A, first['account_id'])
+    assert svc.db.execute('SELECT key FROM checkin_delivery').fetchone() == (notice['key'],)
+    assert len(svc.history(A)['items']) == 1
+    with svc.db:
+        svc.db.execute("UPDATE qq_links SET revoked_at='now'")
+    bind(svc, 'other')
+    assert svc.settings(A)['enabled'] and not svc.notifications()
+    svc.configure(A, {'enabled': False})
+    svc.configure(A, {'enabled': True}, link_id='other')
+    with svc.db:
+        svc.db.execute("UPDATE qq_links SET revoked_at='now' WHERE link_id='other'")
+    assert not svc.settings(A)['enabled']
+    with pytest.raises(ValueError):
+        await svc.run(A, link_id='other')
+
+
+async def test_guard_prevents_write_after_disable(svc):
+    await authorize(svc.login)
+    svc.configure(A, ENABLED)
+    checked = []
+
+    async def submit(target, credentials):
+        svc.configure(A, {'enabled': False})
+        checked.append(credentials['_checkin_guard']())
+        return SimpleNamespace(status='unavailable', rewards=())
+
+    svc.platform.submit = submit
+    await svc.tick()
+    assert checked == [False] and not svc.history(A)['items']
+    assert not svc.db.execute('SELECT * FROM checkin_barriers').fetchall()
+
+
+async def test_derived_grant(cloud):
+    db, store, accounts, login = cloud
+    initialize_cloud_schema(db)
+    svc = CheckinService(accounts, login, platform=Fake(), projects={'endfield.game': 0})
+    hg = parent(accounts)
+    assert not svc.settings(A)['accounts']
+    await connect(login, hg)
+    await svc.run(A)
+    assert [t.game_uid for t in svc.platform.writes] == ['role']
+    accounts.revoke(A, hg['account_id'])
+    assert not svc.settings(A)['accounts'] and not svc.history(A)['items']
+
+
+async def test_probe_renewal_and_refresh_boundary(svc):
+    row = await authorize(svc.login)
+    svc.configure(A, {**ENABLED, 'slot': 'night'})
+    svc.projects['nte.game'] = 300
+    svc.clock = lambda: datetime(2026, 12, 26, 4, 59)
+    await svc.tick()
+    assert not svc.platform.probes
+    svc.clock = lambda: datetime(2026, 12, 26, 5)
+    original = svc.platform.probe
+
+    async def expired(target, credentials):
+        svc.platform.state = 'unsigned' if credentials['access_token'] == 'renewed' else 'expired'
+        return await original(target, credentials)
+
+    svc.platform.probe = expired
+    await svc.tick()
+    assert len(svc.platform.probes) == 2 and len(svc.platform.writes) == 1
+    assert svc.accounts.grant_versions(A, 'tajiduo')[row['grant_id']] == 2
+    assert (await svc.run(A, kind='community'))['items'][0]['status'] == 'signed'
+
+
+async def test_operator_defaults_and_kuro_block(svc):
+    await authorize(svc.login)
+    svc.projects = {'wuthering_waves.community': 0}
+    assert not any(cap['writable'] for kinds in svc.settings(A)['capabilities'].values() for cap in kinds.values())
+    await svc.run(A)
+    assert not svc.platform.probes
+
+
+async def test_renewal_does_not_drop_other_targets(svc):
+    await authorize(svc.login)
+    original = svc.platform.probe
+
+    async def probe(target, credentials):
+        svc.platform.state = 'unsigned' if credentials['access_token'] == 'renewed' else 'expired'
+        return await original(target, credentials)
+
+    svc.platform.probe = probe
+    assert [i['status'] for i in (await svc.run(A))['items']] == ['signed', 'signed']
+    assert len(svc.platform.probes) == 3
+
+
+async def test_verified_safe_submit_retry(svc):
+    await authorize(svc.login)
+    svc.configure(A, ENABLED)
+    original = svc.platform.submit
+
+    async def safe(target, credentials):
+        svc.platform.submit = original
+        return SimpleNamespace(status='retryable', rewards=())
+
+    svc.platform.submit = safe
+    await svc.tick()
+    assert svc.history(A)['items'][0]['status'] == 'retryable'
+    svc.clock = lambda: datetime(2026, 12, 26, 10)
+    await svc.tick()
+    assert len(svc.platform.writes) == 1 and svc.history(A)['items'][0]['status'] == 'signed'
+
+
+async def test_pause_survives_cleanup_until_reauthorization(svc):
+    row = await authorize(svc.login)
+    svc.configure(A, ENABLED)
+    svc.platform.state = 'verify'
+    await svc.tick()
+    await svc.login.renew(A, row['grant_id'])
+    await svc.tick()
+    assert len(svc.platform.probes) == 1
+    svc.clock = lambda: datetime(2027, 1, 25, 9)
+    await svc.tick()
+    assert len(svc.platform.probes) == 1 and not svc.history(A)['items']
+    svc.accounts.save_verified(A, 'tajiduo', dict(center_uid='13800000000', role_id='77'))
+    svc.platform.state = 'unsigned'
+    await svc.tick()
+    assert len(svc.platform.writes) == 1
+
+
+async def test_repeated_manual_does_not_claim_previous_reward(svc):
+    await authorize(svc.login)
+    bind(svc)
+    svc.configure(A, {**ENABLED, 'notify': 'daily'})
+    await svc.tick()
+    original, = svc.history(A)['items']
+    assert original['status'] == 'signed' and original['rewards'] == ['bonus']
+    repeated, = (await svc.run(A, kind='game'))['items']
+    assert repeated == dict(original, status='already', rewards=[])
+    assert svc.history(A)['items'] == svc.notifications()[0]['items'] == [original]
+    assert len(svc.platform.writes) == 1
+
+
+async def test_renewal_does_not_reset_attempts(svc):
+    row = await authorize(svc.login)
+    svc.configure(A, ENABLED)
+    svc.platform.state = 'retryable'
+    for hour in (9, 10, 14, 20):
+        svc.clock = lambda: datetime(2026, 12, 26, hour)
+        await svc.tick()
+        await svc.login.renew(A, row['grant_id'])
+        await svc.tick()
+    assert len(svc.platform.probes) == 4
+    assert svc.db.execute('SELECT attempts FROM checkin_results').fetchone()[0] == 4
+
+
+async def test_ambiguous_sender_and_late_unlink(svc):
+    await authorize(svc.login)
+    bind(svc)
+    bind(svc, 'second', '23456')
+    with pytest.raises(ValueError, match='invalid_binding'):
+        svc.configure(A, ENABLED, link_id='qq')
+    with svc.db:
+        svc.db.execute("UPDATE qq_links SET revoked_at='now' WHERE link_id='second'")
+    svc.configure(A, ENABLED, link_id='qq')
+    original = svc.platform.probe
+
+    async def unlink(target, cred):
+        with svc.db:
+            svc.db.execute("UPDATE qq_links SET revoked_at='now' WHERE link_id='qq'")
+        return await original(target, cred)
+
+    svc.platform.probe = unlink
+    await svc.tick()
+    assert not svc.platform.writes and not svc.settings(A)['enabled']

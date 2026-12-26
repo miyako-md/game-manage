@@ -472,7 +472,7 @@ class ScopedLoginService:
             if context:
                 context._sessions.clear()
 
-    async def renew(self, principal, grant_id, *, role_id=None, server_id=None):
+    async def renew(self, principal, grant_id, *, role_id=None, server_id=None, expected_version=None):
         from game_assistant.accounts.service import transaction
         self.accounts._user(principal)
         lock = self._grant_locks.setdefault((principal.user_id,grant_id),asyncio.Lock())
@@ -482,6 +482,8 @@ class ScopedLoginService:
             if row is None:
                 raise LoginError('授权已失效，请重新授权',404,'auth_expired')
             provider,version = row
+            if expected_version is not None and version != expected_version:
+                raise LoginError('授权已改变，旧续期已丢弃',409,'auth_expired')
             if provider not in self.providers:
                 raise LoginError('该社区不支持续期',400,'auth_expired')
             try:

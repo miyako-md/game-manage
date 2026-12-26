@@ -221,6 +221,11 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             app.state.qq_group_settings = groups
             install_reminder_routes(app, reminders, groups)
             login = ScopedLoginService(accounts, public_ip_url=settings.wuwa_login_public_ip_url)
+            from .checkin.service import CheckinService
+            from .checkin.routes import install_checkin_routes
+            app.state.checkin = CheckinService(accounts, login, projects=settings.cloud_checkin_projects,
+                                               app_id=settings.qq_app_id)
+            install_checkin_routes(app)
             private_root = root / 'private'
             runtime = AccountRuntime(accounts, settings, private_root, login=login)
             private = install_cloud_private_routes(app, accounts, runtime, private_root, snapshots=snapshots)
@@ -254,7 +259,7 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             install_cloud_bilibili_routes(app, bili_login)
             public = CloudPublicQuery(registry, snapshots, bilibili=bili, settings=public_settings)
             scheduler = AccountPollingScheduler(accounts, query, settings, root, public=public, reminders=reminders,
-                                                public_tools=public_tools)
+                                                public_tools=public_tools, checkin=app.state.checkin)
             public_tools.scheduler = scheduler
             from .sources.cloud_bilibili_routes import install_cloud_bilibili_collection_routes
             install_cloud_bilibili_collection_routes(app, bili, scheduler)

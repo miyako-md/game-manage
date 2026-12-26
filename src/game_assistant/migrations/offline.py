@@ -63,7 +63,7 @@ QQ_TABLES = {'qq_link_codes','qq_link_attempts','qq_links','qq_rate_limits'}
 # Delete in FK dependency order; confirmed links are capabilities too and the
 # new instance must acquire an explicit fresh binding, never inherit one.
 INVALIDATE_QQ_TABLES = ('qq_links','qq_link_attempts','qq_link_codes','qq_rate_limits')
-CHECKIN_TABLES = ('checkin_settings','checkin_results','checkin_barriers','checkin_delivery')
+CHECKIN_TABLES = ('checkin_settings','checkin_results','checkin_barriers','checkin_delivery','checkin_pauses')
 KNOWN_IDENTITY_SCHEMAS = {2: IDENTITY_TABLES, 3: IDENTITY_TABLES | QQ_TABLES,
                           4: IDENTITY_TABLES | QQ_TABLES | {'qq_link_redemptions'},
                           5: IDENTITY_TABLES | QQ_TABLES | {'qq_link_redemptions'} | set(CHECKIN_TABLES)}
