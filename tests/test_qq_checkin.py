@@ -58,8 +58,9 @@ class Checkin:
 
     async def run(self, principal, *, games=None, kind=None, link_id=None):
         assert link_id == self.link
+        assert principal.user_id == self.owner.user_id
         self.calls.append((games, kind))
-        return self.history(principal, days=1)
+        return dict(today=DAY, items=self.items)
 
     def notifications(self):
         return deepcopy(self.queue)
@@ -99,6 +100,43 @@ def test_manual(qq):
     for bad in ('签到 123456', '异环 签到 张三', '代签', '自动签到 开启 小明', '签到 <@12345>'):
         assert parse_command(bad).command == 'help'
     assert '签到' in qq.send('帮助')['text']
+
+
+def test_manual_platform_day(qq):
+    qq.state.qq_group_settings.save(APP, '20000', GroupSettings(allowed_games=['nte']))
+    yesterday = '2026-12-25'
+    qq.svc.items = [dict(item(day=yesterday), executed_at=DAY+'T01:00:00+08:00'),
+                    dict(item(status='already'), kind='community'), item('endfield', 'verify', yesterday)]
+    text = qq.send('签到')['text']
+    assert all(x in text for x in ('平台签到日', yesterday, DAY, '本次签到成功', '社区', '已签'))
+    assert all(x not in text for x in ('终末地', '验证', '星石', 'private', '库街区'))
+    game = qq.send('异环 游戏签到')['text']
+    assert yesterday in game and '社区' not in game and '暂无签到记录' not in game
+    assert '本次签到成功' not in qq.send('签到状态')['text']
+    assert yesterday in qq.send('签到记录')['text']
+
+
+def test_manual_empty_and_read_only(qq):
+    qq.svc.items = []
+    community = qq.send('鸣潮 社区签到')['text']
+    assert '库街区' in community and '手动领取' in community and '暂无签到记录' not in community
+    assert '未开放' in qq.send('终末地 签到')['text']
+    qq.svc.prefs['excluded_roles'] = ['private-role']
+    text = qq.send('异环 游戏签到')['text']
+    assert '排除' in text and 'private' not in text and '暂无签到记录' not in text
+    qq.svc.items = [dict(item('wuthering_waves', 'unavailable'), kind='community')]
+    assert '库街区' in qq.send('鸣潮 社区签到')['text']
+    qq.svc.items = [item('endfield', 'unavailable')]
+    assert '开放情况' in qq.send('终末地 签到')['text']
+
+
+def test_large_history_page_never_runs(qq, monkeypatch):
+    reads = []
+    monkeypatch.setattr(qq.svc, 'history', lambda *args, **kwargs: reads.append(kwargs))
+    for page in ('99', '100', '9' * 480):
+        reply = qq.send('签到记录 ' + page)
+        assert reply['matched'] and '页码' in reply['text']
+    assert not reads and not qq.svc.calls and not qq.svc.edits
 
 
 def test_restricted_group(qq):

@@ -177,7 +177,7 @@ def _checkin(raw):
         return Command('checkin', action='reject')
     if raw == '签到状态':
         return Command('checkin', action='today')
-    if match := re.fullmatch(r'签到记录(?:\s+([1-9][0-9]?))?', raw):
+    if match := re.fullmatch(r'签到记录(?:\s+([1-9][0-9]*))?', raw):
         return Command('checkin', action='history', page=int(match[1] or 1))
     if match := CHECKIN.fullmatch(raw):
         game, verb, switch = GAMES.get(match['game']), match['verb'], match['switch']

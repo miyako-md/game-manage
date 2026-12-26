@@ -17,6 +17,8 @@ STATUS = {'signed': '本次签到成功', 'already': '已签', 'unsigned': '未�
           'expired': '授权过期', 'unavailable': '暂不可用', 'retryable': '稍后重试', 'unknown': '待确认'}
 RUN_SECONDS = 5
 CONFIRM_SECONDS = 120
+PAGE_SIZE = 10
+KURO_HINT = '鸣潮社区仅支持查询，请到库街区手动领取。'
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,7 @@ def overview_labels(service, principal):
     return labels
 
 
-def results(title, items, *, history=False, page=1, private=False):
+def result_rows(items, *, show_day, show_rewards):
     rows = []
     for day in sorted({x['day'] for x in items}, reverse=True):
         for game, name in GAME_NAMES.items():
@@ -57,20 +59,40 @@ def results(title, items, *, history=False, page=1, private=False):
                 if not matches:
                     continue
                 text = summary(matches)
-                if private and not history:
+                if show_rewards:
                     rewards = [safe_text(r).replace('\n', ' ') for x in matches if x['status'] == 'signed'
                                for r in x['rewards'] if isinstance(r, str) and '[' not in r and ']' not in r]
                     if rewards:
                         text += ' · ' + '、'.join(rewards)
-                rows.append(((day + ' ' if history else '') + name + ' ' + label, text))
-    pages = max(1, (len(rows) + 9) // 10)
+                rows.append(((day + ' ' if show_day else '') + name + ' ' + label, text))
+    return rows
+
+
+def results(title, items, *, history=False, page=1, private=False):
+    rows = result_rows(items, show_day=history, show_rewards=private and not history)
+    pages = max(1, (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE)
     if page > pages:
         return tip(None, title, f'共 {pages} 页，请重新选择页码。')
     reason = '暂无签到记录，不代表漏签。' if not rows else '只统计已返回的结果，待确认不算漏签。'
     if history:
         reason = f'最近 30 天 · 第 {page}/{pages} 页。' + reason
-    return tip(None, title, reason, lines=rows[(page-1)*10:page*10],
+    return tip(None, title, reason, lines=rows[(page-1)*PAGE_SIZE:page*PAGE_SIZE],
                footer=f'下一页发「签到记录 {page+1}」' if page < pages else '')
+
+
+def manual_receipt(items, games, kind, private):
+    kuro = 'wuthering_waves' in games and kind != 'game' and (
+        len(games) == 1 or any(x['game'] == 'wuthering_waves' and x['kind'] == 'community' for x in items))
+    if not items:
+        if kuro and kind == 'community':
+            return tip(None, '鸣潮社区签到', KURO_HINT)
+        return tip(None, '本次没有可执行的签到项目', '项目可能尚未开放，请到网站账号页核对授权和账号、角色排除设置。',
+                   footer=KURO_HINT if kuro else '')
+    footer = KURO_HINT if kuro else ''
+    if not footer and all(x['status'] == 'unavailable' for x in items):
+        footer = '请在网站账号页核对项目开放情况和游戏授权。'
+    return tip(None, '本次签到', '日期为平台签到日，刷新前可能仍是前一天。',
+               lines=result_rows(items, show_day=True, show_rewards=private), footer=footer)
 
 
 def selected(prefs, games):
@@ -176,6 +198,9 @@ class CheckinCommands:
         if cmd.action in ('set', 'confirm', 'reject'):
             return self.configure(service, owner, link, cmd, games, allowed)
         history = cmd.action == 'history'
+        # At most one summary row per platform day, game and kind.
+        if history and (cmd.page - 1) * PAGE_SIZE >= 30 * len(games) * len(KINDS):
+            return tip(None, '签到记录', '页码超出最近 30 天的范围，请发「签到记录」从第一页查看。')
         if cmd.action == 'run':
             task = asyncio.create_task(service.run(owner, games=games, kind=cmd.kind, link_id=link))
             self.running.add(task)
@@ -186,10 +211,12 @@ class CheckinCommands:
             data = task.result()
         else:
             data = service.history(owner, days=30 if history else 1)
+        items = [x for x in data['items'] if x['game'] in games and (not cmd.kind or x['kind'] == cmd.kind)]
+        if cmd.action == 'run':
+            return manual_receipt(items, games, cmd.kind, private)
         today = date.fromisoformat(data['today'])
         oldest = today - timedelta(days=29 if history else 0)
-        items = [x for x in data['items'] if x['game'] in games and (not cmd.kind or x['kind'] == cmd.kind)
-                 and oldest.isoformat() <= x['day'] <= data['today']]
+        items = [x for x in items if oldest.isoformat() <= x['day'] <= data['today']]
         return results('签到记录' if history else '今日签到', items, history=history, page=cmd.page,
                        private=private)
 
