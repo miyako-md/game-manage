@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { lazyPage } from '@/app/lazy-page.js'
+import { linkedGameOf } from '@/app/games.js'
 import { useWorkspace } from '@/app/workspace.js'
 import GameCards from './GameCards.vue'
 import CheckinSettings from './CheckinSettings.vue'
@@ -11,7 +12,8 @@ import SklandConnect from './SklandConnect.vue'
 const SiteAdmin = lazyPage(() => import('./admin/SiteAdmin.vue'))
 const { isAdmin, route, replaceQuery } = useWorkspace()
 // #/accounts?login=<game> opens the form and ?focus=skland leads to the Skland panel, so that other pages can link to them.
-const wanted = computed(() => route.value.query.get('login') || ''), adding = computed(() => route.value.query.has('login'))
+const wanted = computed(() => route.value.query.get('login') || '')
+const adding = computed(() => route.value.query.has('login') && (!wanted.value || !!linkedGameOf(wanted.value)))
 const form = ref(null), skland = ref(null), checkin = ref(null)
 const show = async part => { await nextTick(); const place = part.value?.$el; place?.scrollIntoView({ block: 'start' }); place?.focus({ preventScroll: true }) }
 function login(game) { replaceQuery({ login: game, focus: '' }); show(form) }

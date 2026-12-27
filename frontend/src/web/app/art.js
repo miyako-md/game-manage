@@ -1,11 +1,15 @@
 import manifest from '../../../../src/game_assistant/web_art.json' with { type: 'json' }
 import { eventArtwork } from '../../event-artwork.js'
+import { ARCHIVES, archiveOf } from './games.js'
+import { archiveIcons } from '../../archive-games.js'
 
 /**
  * Names of the official pictures the server keeps (src/game_assistant/web_art.py). Each function returns
  * '' when there is none, so the caller lists a smaller official picture behind it and the text behind that.
  */
 export const ART = '/api/art/'
+const bundled = new Set(ARCHIVES.map(game => game.icon))
+export const isLocalArt = value => typeof value === 'string' && (value.startsWith(ART) || bundled.has(value))
 const address = name => `${ART}${name}.webp`
 const wuwa = manifest.wuwa.roles
 const nte = Object.fromEntries(Object.entries(manifest.nte.roles).flatMap(([name, role]) => [name, ...(role.aliases || [])].map(key => [key, role])))
@@ -27,8 +31,13 @@ export const newest = manifest.wuwa.newest
 export const newestFull = address(`wuwa-full-${wuwa[newest].id}`)
 /** The face that stands for each game in lists and in the side bar. */
 export const faceArt = game => sceneArt(`face-${game}`)
+export function faceCandidates(game) {
+  const archive = archiveOf(game)
+  return [faceArt(game), archive && archiveIcons[game], archive?.icon].filter(Boolean)
+}
 /** The wide picture at the top of a game's page. */
-export const heroArt = game => sceneArt({ wuthering_waves: 'wuwa', nte: 'nte', endfield: 'endfield' }[game])
+export const heroArt = game => sceneArt(archiveOf(game)?.game_id || { wuthering_waves: 'wuwa', nte: 'nte', endfield: 'endfield' }[game])
+export const heroCandidates = game => [heroArt(game), archiveOf(game)?.cover].filter(Boolean)
 /** Before signing in the server shows nothing, so these come from the publishers directly. */
 export const signInArt = { wuthering_waves: manifest.scenes.wuwa.url, nte: manifest.scenes.nte.url, endfield: manifest.scenes['endfield-duo'].url }
 /** One character for a page that is about one game, from the publishers as well. */

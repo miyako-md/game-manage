@@ -1,5 +1,6 @@
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { friendlyDataError } from '../../../cloud-display.js'
+export { saveJson } from '../../../gacha-file.js'
 
 const UNREACHABLE = '暂时无法连接服务，请稍后重试。'
 /** An error in words for the reader; the server's own codes are never shown. */
@@ -30,11 +31,4 @@ export function useRequest(run, { words = readable } = {}) {
   function reset() { stop(); data.value = null; error.value = '' }
   onBeforeUnmount(stop)
   return { data, busy, error, load, reset }
-}
-
-export function saveJson(name, data, space) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, space)], { type: 'application/json' }))
-  const link = document.createElement('a')
-  link.href = url; link.download = name; link.click()
-  URL.revokeObjectURL(url)
 }

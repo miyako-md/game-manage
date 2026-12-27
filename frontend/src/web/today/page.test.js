@@ -41,6 +41,8 @@ test('later groups wait behind their count, and a day without a published hour l
 })
 
 test('an event on the line names itself and opens; the start of the games’ day is marked', async t => {
+  // A Wednesday keeps the daily reset separate from the weekly reset on Monday.
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-23T11:00:00+08:00'))
   await openApp(t); await ready()
   const chip = await until(() => [...block('未来 24 小时').querySelectorAll('button')].find(element => /^鸣潮，\d\d:\d\d主题签到活动截止$/.test(text(element))))
   assert.match(text(block('未来 24 小时')), /4:00 刷新/)
@@ -60,6 +62,21 @@ test('an event on the line names itself and opens; the start of the games’ day
   await until(() => /^04:00.*活跃度/.test(text(document.activeElement)), 'the row of the progress to take the focus')
   chip.click()
   assert.match(text(await until(() => document.querySelector('[role=dialog]'))), /主题签到活动.*联觉等级达到 8 级/)
+})
+
+test('on Sunday the daily and weekly resets share a stop and both stay accessible', async t => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-27T11:00:00+08:00'))
+  await openApp(t); await ready()
+  const trigger = button('鸣潮，这里有 2 项，展开', block('未来 24 小时'))
+  assert.ok(trigger)
+  trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+  trigger.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await until(() => document.querySelector('[role=menuitem]'))
+  const choices = [...document.querySelectorAll('[role=menuitem]')]
+  assert.deepEqual(choices.map(item => text(item)), ['活跃度重置，明天 04:00', '战歌重奏重置，明天 04:00'])
+  choices[1].dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+  choices[1].click()
+  await until(() => /^04:00.*战歌重奏/.test(text(document.activeElement)), 'the weekly row to take the focus')
 })
 
 test('a deadline without a published hour gets no countdown on its poster', async t => {

@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue'
 import { confirm } from './confirm.js'
-import { gameOf } from './games.js'
+import { gameOf, linkedGameOf } from './games.js'
 
 // The addresses, kept from the former interface so that bookmarks still open: #/, #/calendar?game=&event=, #/game/<id>?tab=, #/accounts, #/sessions.
 // #/qq-login/<ticket> is the link the bot sends: its own page, for anyone who has it.
@@ -11,7 +11,7 @@ export function parseRoute(hash) {
     const url = new URL((hash || '').replace(/^#/, '') || '/', 'http://local'), query = url.searchParams
     const [page, id] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
     if (page === 'game') return gameOf(id) ? { page, game: id, query } : HOME
-    if (page === 'calendar') return { page, game: gameOf(query.get('game')) ? query.get('game') : '', query }
+    if (page === 'calendar') return { page, game: linkedGameOf(query.get('game'))?.game_id || '', query }
     if (page === 'accounts') return { page, game: '', query }
     if (page === 'qq-login') return { page, game: '', ticket: /^[\w-]{1,256}$/.test(id || '') ? id : '', query }
     if (page === 'sessions') return { page: 'accounts', section: 'sessions', game: '', query }

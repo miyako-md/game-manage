@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CalendarDaysIcon, CircleUserRoundIcon, Clock3Icon, DownloadIcon, EllipsisIcon, LogOutIcon, MonitorIcon, MonitorSmartphoneIcon, MoonIcon, RefreshCwIcon, SearchIcon, SunIcon } from '@lucide/vue'
+import { BookOpenIcon, CalendarDaysIcon, CircleUserRoundIcon, Clock3Icon, DownloadIcon, EllipsisIcon, LogOutIcon, MonitorIcon, MonitorSmartphoneIcon, MoonIcon, RefreshCwIcon, SearchIcon, SunIcon } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { nextThemeMode, setThemeMode, themeMode } from '../../theme.js'
 import { subscribeSessionInvalidation } from '../../http-client.js'
@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { lazyPage } from '@/app/lazy-page.js'
 import { gameAddress } from '@/app/router.js'
-import { GAMES } from '@/app/games.js'
+import { ARCHIVES, archiveOf, GAMES } from '@/app/games.js'
 import { useWorkspace } from '@/app/workspace.js'
 import LineBadge from '@/components/LineBadge.vue'
 import Notice from '@/components/Notice.vue'
@@ -30,10 +30,12 @@ const games = computed(() => GAMES.map(game => {
   return { ...game, card, known, value: known ? stamina.value : null, max: known ? stamina.maximum : null, old: stamina?.state === 'old', full: stamina?.state === 'full', bad: !!card && (card.expired || !!card.error), words }
 }))
 const inGame = game => route.value.page === 'game' && route.value.game === game ? 'page' : undefined
+const activeArchive = computed(() => route.value.page === 'game' && archiveOf(route.value.game))
 
 async function refresh() {
+  const archive = activeArchive.value
   await refreshPage()
-  if (state.user && !state.error) toast.success('已读取最新的缓存', { description: '没有重新采集。需要最新数据时，在游戏页点“同步”。' })
+  if (!archive && state.user && !state.error) toast.success('已读取最新的缓存', { description: '没有重新采集。需要最新数据时，在游戏页点“同步”。' })
 }
 const keydown = event => {
   if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key?.toLowerCase() === 'k') { event.preventDefault(); searching.value = !searching.value }
@@ -62,6 +64,11 @@ const LINK = 'group/link text-muted-foreground hover:text-foreground aria-[curre
           <a v-for="game in games" :key="game.game_id" :href="gameAddress(game.game_id)" :aria-current="inGame(game.game_id)" :class="[LINK, 'line-' + game.game_id]" class="py-1.5"><i class="absolute inset-y-3 -left-2 hidden w-[3px] rounded-r-full bg-(--line) group-aria-[current=page]/link:block" />
             <span class="relative"><Ring :value="game.value" :max="game.max" :muted="game.old"><LineBadge :game="game.game_id" size="lg" /></Ring><i v-if="game.bad || game.full" class="border-sidebar absolute top-0 right-0 size-3 rounded-full border-2" :class="game.bad ? 'bg-destructive' : 'bg-(--line)'" /></span>
             {{ game.display_name }}<span class="sr-only">，{{ game.words }}</span></a>
+          <hr class="mx-auto my-1.5 w-8" />
+          <a v-for="game in ARCHIVES" :key="game.game_id" :href="gameAddress(game.game_id)" :aria-label="game.display_name" :title="game.display_name + ' · 抽卡档案'" :aria-current="inGame(game.game_id)" :class="[LINK, 'line-' + game.game_id]" class="py-1.5">
+            <i class="absolute inset-y-3 -left-2 hidden w-[3px] rounded-r-full bg-(--line) group-aria-[current=page]/link:block" />
+            <LineBadge :game="game.game_id" size="lg" />{{ game.short || game.display_name }}
+          </a>
         </nav>
         <div class="mt-auto flex w-full flex-col items-center gap-1 pt-3">
           <div class="grid grid-cols-2 gap-0.5">
@@ -106,9 +113,22 @@ const LINK = 'group/link text-muted-foreground hover:text-foreground aria-[curre
         <slot />
       </main>
 
-      <nav aria-label="主导航" class="bg-sidebar fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="主导航" class="bg-sidebar fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-t pb-[env(safe-area-inset-bottom)] md:hidden">
         <a v-for="item in PAGES" :key="item.page" :href="item.href" :aria-current="current(item.page)" :class="LINK" class="aria-[current=page]:border-foreground h-[4.25rem] rounded-none border-t-[3px] border-transparent"><component :is="item.icon" class="size-5" aria-hidden="true" />{{ item.short || item.label }}</a>
         <a v-for="game in games" :key="game.game_id" :href="gameAddress(game.game_id)" :aria-current="inGame(game.game_id)" :class="[LINK, 'line-' + game.game_id]" class="h-[4.25rem] gap-0.5 rounded-none border-t-[3px] border-transparent aria-[current=page]:border-(--line)"><span class="relative"><Ring :value="game.value" :max="game.max" :muted="game.old" :size="36" :stroke="3"><LineBadge :game="game.game_id" /></Ring><i v-if="game.bad || game.full" class="border-sidebar absolute top-0 right-0 size-2.5 rounded-full border-2" :class="game.bad ? 'bg-destructive' : 'bg-(--line)'" /></span>{{ game.display_name }}<span class="sr-only">，{{ game.words }}</span></a>
+        <DropdownMenu>
+          <DropdownMenuTrigger as-child>
+            <button type="button" :aria-current="activeArchive ? 'page' : undefined" :class="[LINK, activeArchive && 'line-' + activeArchive.game_id]" class="h-[4.25rem] rounded-none border-t-[3px] border-transparent aria-[current=page]:border-(--line)">
+              <LineBadge v-if="activeArchive" :game="activeArchive.game_id" /><BookOpenIcon v-else class="size-5" aria-hidden="true" />档案
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="end" class="w-52">
+            <DropdownMenuLabel>抽卡档案</DropdownMenuLabel>
+            <DropdownMenuItem v-for="game in ARCHIVES" :key="game.game_id" class="min-h-11 gap-3 aria-[current=page]:bg-muted" :aria-current="inGame(game.game_id)" @select="go(gameAddress(game.game_id))">
+              <LineBadge :game="game.game_id" />{{ game.display_name }}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <a href="#/accounts" :aria-current="current('accounts')" :class="LINK" class="aria-[current=page]:border-foreground h-[4.25rem] rounded-none border-t-[3px] border-transparent"><CircleUserRoundIcon class="size-5" aria-hidden="true" />账号</a>
       </nav>
       <SearchPalette v-model:open="searching" />

@@ -8,7 +8,7 @@ import Fold from './Fold.vue'
 
 /** Statistics of one pool, all time or one month. `data` is the server's analytics object: { pools, timezone, updated_at }. */
 const props = defineProps({ data: Object, rarity: { type: String, required: true }, hint: String })
-const chosen = ref(''), month = ref('all'), limit = ref(10)
+const chosen = defineModel('chosen', { type: String, default: '' }), month = ref('all'), limit = ref(10)
 const pools = computed(() => props.data?.pools || []), pool = computed(() => pools.value.find(row => row.id === chosen.value) || pools.value[0])
 const months = computed(() => [...new Set([...Object.keys(pool.value.months), ...pool.value.events.map(event => event.time?.slice(0, 7) || 'unknown')])].sort().reverse())
 watch(pool, (now, before) => { if (!now || before?.id !== now.id || (month.value !== 'all' && !months.value.includes(month.value))) month.value = 'all' })
@@ -28,7 +28,7 @@ const facts = computed(() => [[month.value === 'all' ? '累计抽数' : '当月�
 <template>
   <Fold v-if="pool" title="分池统计" note="按卡池和月份看间隔、最短和最长">
     <div class="mb-4 flex flex-wrap gap-2">
-      <Select :model-value="pool.id" @update:model-value="value => chosen = value"><SelectTrigger size="sm" aria-label="统计的卡池"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="row in pools" :key="row.id" :value="row.id">{{ row.label }}</SelectItem></SelectGroup></SelectContent></Select>
+      <Select :model-value="pool.id" @update:model-value="value => chosen = value"><SelectTrigger size="sm" class="max-w-full" aria-label="统计的卡池"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem v-for="row in pools" :key="row.id" :value="row.id">{{ row.label }}</SelectItem></SelectGroup></SelectContent></Select>
       <Select v-model="month"><SelectTrigger size="sm" aria-label="统计的月份"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">全部月份</SelectItem><SelectItem v-for="value in months" :key="value" :value="value">{{ value === 'unknown' ? '月份未知' : value }}</SelectItem></SelectGroup></SelectContent></Select>
     </div>
     <dl class="flex flex-wrap gap-x-8 gap-y-3 border-b pb-3"><div v-for="[label, value] in facts" :key="label"><dt class="text-muted-foreground text-[13px]">{{ label }}</dt><dd class="text-xl font-semibold">{{ value }}</dd></div></dl>
