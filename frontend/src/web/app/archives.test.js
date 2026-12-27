@@ -132,7 +132,8 @@ test('refresh from the phone toolbar keeps a manual entry in progress', async t 
   await settle()
   assert.match(text(main), /已保留编辑中的内容/)
   assert.equal(main.querySelector('[aria-label="逐抽记录"]').value, '2026-01-02 19:00:00 6 银灰')
-  assert.deepEqual(cloud.requests.filter(request => request.includes('/api/draw-archive/')), ['GET /api/draw-archive/arknights/profiles'])
+  // The second request only verifies the owner. No draft is sent or replaced.
+  assert.deepEqual(cloud.requests.filter(request => request.includes('/api/draw-archive/')), Array(2).fill('GET /api/draw-archive/arknights/profiles'))
 })
 
 test('one phone menu opens both archives and tracks the active one', async t => {

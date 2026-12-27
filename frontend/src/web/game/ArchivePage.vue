@@ -53,10 +53,9 @@ async function choose(uid) {
   if (vm.profile?.uid !== uid) pickerRevision.value++
 }
 function refresh() {
-  if (vm.demo || vm.busy) return
-  if (dirty.value || vm.preview || vm.filename) vm.note = '已保留编辑中的内容，完成后可再次更新显示。'
-  else if (vm.tab === 'gacha' && connection.value) connection.value.refresh()
-  else vm.reload()
+  // Same contract as the rest of the site. Only the explicit game buttons
+  // may contact the publisher, import rows or switch to the connected UID.
+  if (!vm.demo && !vm.busy && !vm.passport.state.open) vm.reload()
 }
 if (archiveRevision) watch(archiveRevision, refresh)
 onMounted(() => { navigate(vm.tab); vm.reload() })
@@ -93,14 +92,14 @@ onMounted(() => { navigate(vm.tab); vm.reload() })
             {{ !vm.ak ? '查看官方统计' : vm.passport.state.saved && !vm.passport.state.stale ? '同步寻访' : '连接鹰角账号' }}
           </Button>
           <Button v-else-if="vm.tab !== 'import'" class="bg-(--line) text-(--line-on) hover:bg-(--line)/85" @click="vm.select('import')"><FileUpIcon data-icon="inline-start" />导入记录</Button>
-          <Button v-if="!dirty && !vm.preview && !vm.filename" variant="outline" class="border-white/30 bg-black/35 text-white hover:bg-black/55 hover:text-white" @click="vm.showDemo">查看演示<ArrowRightIcon data-icon="inline-end" /></Button>
+          <Button v-if="!vm.hasDraft" variant="outline" class="border-white/30 bg-black/35 text-white hover:bg-black/55 hover:text-white" @click="vm.showDemo">查看演示<ArrowRightIcon data-icon="inline-end" /></Button>
         </div>
       </template>
       <p v-else class="flex items-center gap-2"><Spinner />{{ vm.busy }}</p>
     </GameHeader>
     <div class="wrap flex min-w-0 flex-col gap-5 pt-5 md:gap-6 md:pt-7">
       <Notice v-if="vm.error" ref="errorNotice" tone="error" :title="vm.error">
-        <template v-if="!vm.profile && !vm.busy && vm.tab !== 'import'" #action><Button variant="outline" size="sm" @click="vm.reload">重试</Button></template>
+        <template v-if="!vm.profile && !vm.busy && !vm.hasDraft && !vm.passport.state.open && vm.tab !== 'import'" #action><Button variant="outline" size="sm" @click="vm.reload">重试</Button></template>
       </Notice>
       <Notice v-if="vm.note" :title="vm.note" />
       <div v-if="vm.busy" role="status" class="text-muted-foreground flex items-center gap-2 text-sm">

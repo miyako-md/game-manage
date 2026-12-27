@@ -76,7 +76,7 @@ test('official Warp page only opens by choice, reloads in place and never sends 
   const third = frame()
   button('更新显示', main()).click()
   await settle()
-  assert.notEqual(frame(), third)
+  assert.ok(frame() === third, 'cache reload leaves the official frame alone')
   button('收起', main()).click()
   await settle()
   assert.equal(frame(), null)
@@ -126,12 +126,34 @@ test('an active website passport can be chosen explicitly and only an approved r
   assert.doesNotMatch(JSON.stringify(writes), /acc-hg|select-one|900001|rev-a/)
   button('更新显示', main()).click()
   await settle()
-  assert.equal(calls[4].action, 'refresh')
+  assert.equal(calls.length, 4, 'updating the display only reloads the saved profile')
+  button('刷新寻访记录', main()).click()
+  await settle()
+  assert.deepEqual(calls[4], { action: 'refresh', revision: 'rev-a' })
   button('导入与备份', main()).click()
   await settle()
   button('重新核对近 90 天', main()).click()
   await settle()
   assert.deepEqual(calls.at(-1), { action: 'rescan', revision: 'rev-a' })
+})
+
+test('refreshing the website display never switches or syncs a different connected UID', async t => {
+  const base = '/api/draw-archive/arknights/'
+  const archived = { ...profile, records: [{ ...record, name: '山', rank: 6, pool: 'normal' }] }
+  const { cloud, writes } = await start(t, ark, 'gacha', [archived, { ...archived, uid: '456' }])
+  cloud.routes['GET ' + base + 'profiles'] = {
+    profiles: [{ uid: '123' }, { uid: '456' }],
+    passport: { connection: { uid: '123', revision: 'rev-a', channel: 'official', display_name: '授权角色' } },
+  }
+  await input('切换 UID', '456')
+  for (let i = 0; i < 2; i++) {
+    button('更新显示', main()).click()
+    await settle()
+    assert.equal(field('切换 UID').value, '456')
+    assert.match(text(main()), /当前 UID 的档案会保留/)
+  }
+  assert.equal(cloud.requests.filter(path => path.endsWith('/connection')).length, 0)
+  assert.deepEqual(writes, [])
 })
 
 test('a disconnected website user never sees a local or other owner’s passport', async t => {
@@ -329,6 +351,32 @@ test('manual input for unrecognized limited pools requires a name and previews t
   settleQuestion(false)
   await settle()
   assert.equal(field('卡池名称').value, '本期限定')
+})
+
+test('a preview error cannot offer to reload over an unfinished first import or trial plan', async t => {
+  const { cloud } = await start(t, rail, 'plan')
+  await input('目标抽数', 155)
+  button('去导入', main()).click()
+  await settle()
+  button('截图与补录', main()).click()
+  await settle()
+  await input('补录 UID', '123')
+  const draft = '2026-06-03 10:30:00 6 希儿'
+  await input('逐抽记录', draft)
+  button('预览记录', main()).click()
+  await settle()
+  assert.ok(main().querySelector('[role=alert]'))
+  button('攒抽规划', main()).click()
+  await settle()
+  assert.ok(!button('重试', main()), 'no destructive retry with a draft')
+  button('更新显示', main()).click()
+  await settle()
+  assert.equal(field('目标抽数').value, '155')
+  button('导入与备份', main()).click()
+  await settle()
+  assert.equal(field('逐抽记录').value, draft)
+  assert.deepEqual(cloud.requests.filter(path => path.includes('/api/draw-archive/')),
+    Array(2).fill('GET /api/draw-archive/star_rail/profiles'))
 })
 
 test('a trial plan survives the first import and is only saved on request', async t => {

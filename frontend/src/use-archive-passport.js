@@ -122,13 +122,26 @@ export function useArchivePassport({ enabled, request, run, canChange, sync, pro
   }
   function bind(role) {
     if (!enabled || stopped || !canChange() || !state.roles.includes(role)) return
-    const attempt=state.attempt, version=epoch
+    const attempt=state.attempt
     return run('正在保存角色授权',async signal=>{
-      const {connection}=await post('bind',{attempt,uid:role.uid,channel:role.channel})
-      if (version!==epoch || stopped) return
-      if (connection?.uid!==role.uid || connection?.channel!==role.channel)
-        throw Error('角色确认失败，请重新授权')
-      reset(); state.saved=connection; state.stale=false
+      // Once submitted, the selection can already be committed. A tab change
+      // must no longer cancel the QR attempt or discard the bind response.
+      reset()
+      try {
+        const {connection}=await post('bind',{attempt,uid:role.uid,channel:role.channel})
+        if (stopped || signal.aborted) return
+        if (connection?.uid!==role.uid || connection?.channel!==role.channel)
+          throw Error('角色确认失败，请重新授权')
+        state.saved=connection
+        state.stale=false
+      } catch (error) {
+        if (!stopped && !signal.aborted) {
+          // The confirmation may have been lost after the server saved it.
+          // Reconcile the displayed role, but never import an unconfirmed UID.
+          try { hydrate(await post('status')) } catch { hydrate(null) }
+        }
+        throw error
+      }
       await refreshSaved(signal)
     })
   }

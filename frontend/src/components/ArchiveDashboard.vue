@@ -72,7 +72,7 @@ else onMounted(vm.reload)
       <button v-if="vm.busy.includes('逐池') || vm.busy.includes('识别')" class="text-link" @click="vm.cancel">取消</button>
     </div>
     <div v-else-if="vm.error" role="alert" class="db-message db-error">{{ vm.error }}
-      <button v-if="vm.tab!=='import'" class="text-link" @click="vm.reload">重新读取</button>
+      <button v-if="vm.tab!=='import' && !vm.hasDraft && !vm.passport.state.open" class="text-link" @click="vm.reload">重新读取</button>
       <button v-else class="text-link" @click="vm.error=''">关闭</button>
     </div>
     <div v-else-if="vm.note" role="status" class="db-message">{{ vm.note }}<button class="text-link" @click="vm.note=''">知道了</button></div>

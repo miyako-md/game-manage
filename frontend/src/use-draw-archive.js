@@ -47,6 +47,7 @@ export function useDrawArchive(game, {owner='',initial='',changed=()=>{},navigat
     const saved=profile.value?.plan || newPlan(game)
     return !demo.value && Object.keys(saved).some(key => plan.value[key] !== saved[key])
   })
+  const hasDraft = computed(() => planEdited.value || !!manual.value.trim() || !!preview.value || !!filename.value || !!link.value)
   const months = computed(() => [...new Set((profile.value?.records || []).map(r=>r.time.slice(0,7)))].reverse())
   const filtered = computed(() => {
     const q=filters.query.trim().toLowerCase()
@@ -186,6 +187,14 @@ export function useDrawArchive(game, {owner='',initial='',changed=()=>{},navigat
   }
   function reload() {
     return run('正在读取档案',async signal=>{
+      if (hasDraft.value) {
+        // Still check X-Archive-User on a cloud refresh. A rejected session
+        // must clear local drafts, but a successful read must not replace them.
+        if (cloud) await request('profiles')
+        signal.throwIfAborted()
+        note.value='已保留编辑中的内容，完成后可再次更新显示。'
+        return
+      }
       if (canLink) {
         try { handle.value=await linkedFile(key,'get') } catch { handle.value=null }
         signal.throwIfAborted()
@@ -334,7 +343,7 @@ export function useDrawArchive(game, {owner='',initial='',changed=()=>{},navigat
     } catch(e) {error.value=safeDetail(e.message,'导出失败，请重试')}
   }
   return reactive({game,ak,meta,cloud,passport,portal,officialStats,official,canLink,handle,tab,tabs:archiveTabs,profile,profiles,stats,pool,poolId,confirmed,rule,limit,
-    filters,pages,filtered,rows,months,choices,uid,category,manual,manualPool,banner,zone,link,filename,preview,plan,estimate,planEdited,
+    filters,pages,filtered,rows,months,choices,uid,category,manual,manualPool,banner,zone,link,filename,preview,plan,estimate,planEdited,hasDraft,
     busy,error,note,demo,mode,select,reload,choose,showDemo,openFile,previewFile,associate,previewRows,recognize,pasteScreenshots,readLink,
     confirmImport,previewSample,skipConflicts,conflictTimes,skipCount,savePlan,remove,download,resetInput,cancel:()=>operation?.abort()})
 }

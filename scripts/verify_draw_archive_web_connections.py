@@ -402,7 +402,11 @@ def website_passport(desktop, phone, client, owner, remote, provider):
     phone.page.reload(wait_until='domcontentloaded')
     phone.connected(ROLE)
     expect(phone.ark).to_contain_text('沿用本站终末地授权')
-    button(phone.main, '更新显示').click()
+    with phone.page.expect_response(lambda r: r.url == ORIGIN + ARK + 'profiles/' + UID):
+        button(phone.main, '更新显示').click()
+    expect(button(phone.ark, '刷新寻访记录')).to_be_enabled()
+    assert remote.await_count == before
+    button(phone.ark, '刷新寻访记录').click()
     phone.note('已是最新')
     assert remote.await_count == before + 1 and provider.scan_start.await_count == 3
     phone.snap('arknights-endfield-phone')

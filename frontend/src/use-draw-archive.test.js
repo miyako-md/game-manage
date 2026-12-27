@@ -38,6 +38,27 @@ test('preview selects one UID and transmits no other games, then invalidates sta
   await vm.confirmImport()
   assert.equal(calls.filter(([url])=>url.endsWith('/import')).length,0)
 })
+test('reloading during an unfinished import preserves the unsaved budget, input and preview', async t => {
+  const { vm, calls } = setup(t, true)
+  await vm.reload()
+  vm.plan.goal = 155
+  vm.manual = '2026-01-02 19:00:05 5 希儿'
+  await vm.reload()
+  assert.equal(vm.plan.goal, 155)
+  assert.match(vm.manual, /希儿/)
+  vm.manual = ''
+  vm.plan.goal = 90
+  await vm.openFile(new File([JSON.stringify(doc)],'test.json'))
+  vm.uid = '3000'
+  await vm.previewFile()
+  const original = vm.preview
+  await vm.reload()
+  assert.ok(original)
+  assert.equal(vm.preview, original)
+  assert.equal(calls.filter(([path]) => path.endsWith('/profiles')).length, 3)
+  assert.equal(calls.filter(([path]) => path.endsWith('/import')).length, 0)
+})
+
 test('demo never persists and cloud cannot submit a link',async t=>{
   const {vm,calls}=setup(t,true)
   vm.showDemo()

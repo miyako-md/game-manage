@@ -89,6 +89,52 @@ for (const cloud of [false,true]) test((cloud?'cloud':'local')+' role choice syn
   assert.equal(vm.stats.total,10)
 })
 
+for (const cloud of [true, false]) test((cloud ? 'cloud' : 'local') + ' switching tabs while role binding completes does not cancel the first sync', async t => {
+  const { vm, tools, calls } = app(t, { cloud })
+  const pass = vm.passport
+  await vm.reload()
+  pass.open()
+  if (cloud) { await pass.sources(); await pass.useSource(pass.state.sources[0]) }
+  else await pass.begin(true)
+  const save = tools.bind
+  let finish, started
+  const pending = new Promise(resolve => { started = resolve })
+  tools.bind = () => new Promise(resolve => {
+    const response = save()
+    finish = () => resolve(response)
+    started()
+  })
+  const result = pass.bind(pass.state.roles[0])
+  await pending
+  vm.select('records')
+  vm.select('gacha')
+  finish()
+  await result
+  assert.equal(pass.state.saved?.uid, role.uid)
+  assert.equal(vm.profile?.uid, role.uid)
+  assert.equal(pass.state.open, false)
+  assert.equal(calls.some(([, b]) => b.action === 'cancel'), false)
+  assert.equal(calls.filter(([, b]) => b.action === 'refresh').length, 1)
+  assert.equal(calls.filter(([path]) => path === 'import').length, 1)
+})
+
+test('a lost bind response rechecks the saved role but never imports from an unacknowledged selection', async t => {
+  const { vm, tools, calls } = app(t, { cloud: true })
+  const pass = vm.passport
+  await vm.reload()
+  pass.open()
+  await pass.sources()
+  await pass.useSource(pass.state.sources[0])
+  tools.bind = () => { throw Error('响应中断') }
+  tools.status = () => ({ connection, reuse: false })
+  await pass.bind(pass.state.roles[0])
+  assert.equal(pass.state.saved?.uid, role.uid)
+  assert.equal(pass.state.open, false)
+  assert.ok(vm.error)
+  assert.equal(calls.at(-1)[1].action, 'status')
+  assert.equal(calls.some(([, b]) => b.action === 'refresh'), false)
+})
+
 test('late or invalid session cannot resurrect a QR or merge a different UID',async t=>{
   const {vm,calls,tools}=app(t,{connected:true})
   await vm.reload()

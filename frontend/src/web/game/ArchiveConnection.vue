@@ -18,11 +18,6 @@ const channel = role => role.channel === 'official' ? '官服' : 'B 服'
 const primary = 'bg-(--line) text-(--line-on) hover:bg-(--line)/85'
 watch(() => auth.saved, () => { confirming.value = false })
 
-function refresh() {
-  if (vm.ak && auth.saved && !auth.open && !auth.stale && !auth.unavailable) return pass.refresh()
-  if (!vm.ak && opened.value) return show()
-  if (!auth.open) return vm.reload()
-}
 async function activate() {
   if (!vm.ak) show()
   else if (!auth.open && !auth.unavailable) {
@@ -32,7 +27,7 @@ async function activate() {
   await nextTick()
   panel.value?.scrollIntoView?.({ block: 'start', behavior: 'instant' })
 }
-defineExpose({ activate, refresh })
+defineExpose({ activate })
 </script>
 
 <template>
