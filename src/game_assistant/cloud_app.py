@@ -235,6 +235,8 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             assessment_store = install_assessment_routes(app, accounts, private_root, snapshots)
             query = AccountQuery(accounts, runtime, snapshots, private=private)
             query.assessments = assessment_store
+            from .role_scoring.catalog import build_lookup
+            query.role_progress = build_lookup(settings.role_scoring_profiles, preferences=assessment_store)
 
             # Public sources never inherit local/community game credentials.
             public_settings = settings.model_copy(deep=True)

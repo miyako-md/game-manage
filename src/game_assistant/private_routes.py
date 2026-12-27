@@ -394,7 +394,12 @@ def _install_wuwa_details(bundle,app):
         if method=='fetch_role_detail':
             bundle.ledger(scope,'wuwa_history').capture(scope,'role_detail',payload)
         from datetime import datetime,timezone
-        return {'payload':payload,'fetched_at':datetime.now(timezone.utc).isoformat()}
+        response={'payload':payload,'fetched_at':datetime.now(timezone.utc).isoformat()}
+        if method=='fetch_role_detail':
+            from .role_scoring.web import with_progress
+            lookup=getattr(getattr(app.state,'account_query',None),'role_progress',None)
+            return with_progress(response,lookup,game='wuthering_waves',scope=scope,info=info,character=args[0])
+        return response
 
     @router.get('/roles/{character_id}')
     async def role_detail(character_id:str,scope=Depends(owner)):
@@ -421,8 +426,13 @@ def _install_skland(bundle,app):
             result=await getattr(service,method)(scope,*args,**kwargs)
         except SklandError:
             raise HTTPException(502,'skland_query_failed') from None
-        if bundle.accounts.describe(scope)['version']!=service.grant_version:
+        info=bundle.accounts.describe(scope)
+        if info['version']!=service.grant_version:
             raise HTTPException(409,'authorization_changed')
+        if method=='read_operator':
+            from .role_scoring.web import with_progress
+            lookup=getattr(getattr(app.state,'account_query',None),'role_progress',None)
+            return with_progress(result,lookup,game='endfield',scope=scope,info=info,character=args[0])
         return result
 
     @router.get('/card')
@@ -484,7 +494,8 @@ _declare('private_modify','POST','/api/wuwa/draw-plan','/api/nte/draw-plan','/ap
 _declare('disabled','GET','/openapi.json','/docs','/docs/oauth2-redirect','/redoc',policy='disabled')
 _declare('disabled','HEAD','/openapi.json','/docs','/docs/oauth2-redirect','/redoc',policy='disabled')
 _declare('private_query','GET','/api/assessment/{game}/{character}','/api/assessment/{game}/{character}/equipped')
-_declare('private_modify','PUT','/api/assessment/{game}/{character}/model')
+_declare('private_modify','PUT','/api/assessment/{game}/{character}/model',
+    '/api/assessment/{game}/{character}/play')
 _declare('private_modify','POST','/api/assessment/{game}/{character}/configurations',
     '/api/assessment/{game}/{character}/score','/api/assessment/{game}/{character}/compare')
 _declare('private_modify','DELETE','/api/assessment/{game}/{character}/model',

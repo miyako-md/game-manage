@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { useWuwaRequest } from '../wuwa-api.js'
 import { list, starCount, value } from '../wuwa-display.js'
 import WuwaRoleDetail from './WuwaRoleDetail.vue'
+import RoleProgressPanel from '../RoleProgressPanel.vue'
+import { marksForPlay } from '../role-plays.js'
 import WuwaStatus from './WuwaStatus.vue'
 import { vGlide, vReveal } from '../motion.js'
 import { attributeSplit, levelBands, rosterSummary } from '../wuwa-charts.js'
@@ -98,13 +100,13 @@ async function open(role) {
   error.value = ''
   loading.value = true
   try {
-    const result = await request.run(
-      `roles/${encodeURIComponent(role.role_id)}`,
-    )
-    if (!result) return
+    const pending = request.run(`roles/${encodeURIComponent(role.role_id)}`)
+    const progressKey = request.key
+    const result = await pending
+    if (!result || request.key !== progressKey) return
     if (String(result.payload?.character_id) !== String(role.role_id))
       throw new Error('角色数据不匹配，请重试')
-    detail.value = result
+    detail.value = { ...result, progressKey, progressAttribute: role.attribute || role.attribute_name }
     loading.value = false
   } catch (e) {
     error.value = e.message
@@ -249,10 +251,12 @@ function close() {
       <p v-if="error" class="wuwa-error" role="alert">
         {{ error }} <button type="button" class="ui-button small-button" @click="open(selected)">重试</button>
       </p>
-      <template v-if="detail"
-        ><WuwaRoleDetail :data="detail.payload.data" live-assessment /><WuwaStatus
-          :snap="detail"
-      /></template>
+      <template v-if="detail">
+        <RoleProgressPanel game="wuthering_waves" :response="detail" :character="selected.role_id" :request-key="request.key" />
+        <WuwaRoleDetail :key="detail.progressKey" :data="detail.payload.data" live-assessment
+                        :marks="marksForPlay('wuthering_waves', detail, selected.role_id, request.key)" />
+        <WuwaStatus :snap="detail" />
+      </template>
       </template>
     </WuwaRoleDialog>
   </section>

@@ -4,6 +4,25 @@ Outer role_id is an account UID. Only character_id and inner role.role_id identi
 the game character. This helper never unwraps arbitrary payload/data recursion.
 """
 
+# Exact forms from the public guide catalogue. A shared display name does not
+# identify the element, and character ID prefixes are not an element mapping.
+ROVER_ATTRIBUTES = {
+    "1309": "导电", "1310": "导电", "1406": "气动", "1408": "气动",
+    "1501": "衍射", "1502": "衍射", "1604": "湮灭", "1605": "湮灭",
+}
+
+
+def matches_rover_attribute(character, role):
+    expected = ROVER_ATTRIBUTES.get(str(character))
+    if not expected:
+        return True
+    for field in ("attribute_name", "attribute"):
+        value = role.get(field)
+        if isinstance(value, str) and value.strip() in ("冷凝", "热熔", "导电", "气动", "衍射", "湮灭"):
+            if value.strip() != expected:
+                return False
+    return True
+
 
 def _identity(value):
     if type(value) not in (str,int):return None

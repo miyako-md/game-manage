@@ -143,6 +143,14 @@ def training_document(snapshot, asset_cache=None):
         subtitle='森空岛档案 · 等级、精英阶段与潜能固定展示', footer=_footer(snapshot, report))
 
 
+def matches_operator(item, cached):
+    """Old details may lack a definition. Explicit conflicts never join."""
+    return (bool(item.get("id")) and cached.get("id") == item["id"]
+            and not item.get("identity_conflict") and not cached.get("identity_conflict")
+            and all(not item.get(k) or not cached.get(k) or item[k] == cached[k]
+                    for k in ("char_id", "name")))
+
+
 def operator_document(snapshot, name, asset_cache=None, *, detail=None, now=None):
     report = build_endfield_report(view.obj(snapshot.payload), fetched_at=snapshot.fetched_at)
     matches = [item for item in report['training']['items'] if item.get('name') == name]
@@ -160,8 +168,7 @@ def operator_document(snapshot, name, asset_cache=None, *, detail=None, now=None
     detail_notice='未找到独立详情缓存，当前配装取自档案快照。'
     if detail is not None:
         cached=view.obj(detail.payload)
-        same_id=bool(item.get('id')) and cached.get('id')==item['id']
-        if same_id:
+        if matches_operator(item, cached):
             # Basic stats and acquisition time stay anchored to the account observation.
             # Only equipment fields come from this separately-timed detail.
             equipment_source={**item,**{key:cached[key] for key in ('weapon','equipment','skills','tactical_item') if key in cached}}

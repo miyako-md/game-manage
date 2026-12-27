@@ -5,10 +5,12 @@ import { list, starCount, value } from '../wuwa-display.js'
 import WuwaFields from './WuwaFields.vue'
 import WuwaIcon from './WuwaIcon.vue'
 import RoleAssessment from './RoleAssessment.vue'
+import EquipmentMode from './EquipmentMode.vue'
+import { equipmentMarks } from '../equipment-marks.js'
 import { echoBadges, echoStatFlags, isNoDefault, scoreLine, statTone } from '../assessment-display.js'
 // liveAssessment: the detail on screen is the account's current one, so the page reads its equipped score.
 // The score lives in the echo section (header total and source, a badge per echo), never as a block of its own.
-const props = defineProps({ data: { type: Object, default: () => ({}) }, liveAssessment:{type:Boolean,default:false} })
+const props = defineProps({ data: { type: Object, default: () => ({}) }, liveAssessment:{type:Boolean,default:false}, marks:Array })
 const attributes = computed(() => Array.isArray(props.data.role_attribute_list)
   ? list(props.data.role_attribute_list) : list(props.data.role?.role_attribute_list))
 const chains = computed(() => list(props.data.chain_list))
@@ -16,10 +18,14 @@ const unlockedChains = computed(
   () => chains.value.filter((c) => c.unlocked === true).length,
 )
 const echoes = computed(() => list(props.data.phantom_data?.equip_phantom_list))
-// Per-echo badges (R1 slot) come from the assessment RoleAssessment read.
+// Keep the legacy badges and the reviewed reading mutually exclusive.
 const liveScore = ref(null), editor = ref(null), editorState = ref({ loading: false, error: '', opened: false })
-const score = computed(() => props.liveAssessment ? liveScore.value : null)
-const badges = computed(() => echoBadges(score.value, props.data.phantom_data?.equip_phantom_list))
+const original = ref(false)
+const recommended = computed(() => props.liveAssessment ? equipmentMarks('wuthering_waves', props.marks, props.data.phantom_data?.equip_phantom_list) : null)
+const reviewed = computed(() => original.value || editorState.value.opened ? null : recommended.value)
+const score = computed(() => props.liveAssessment && !reviewed.value ? liveScore.value : null)
+const badges = computed(() => reviewed.value ?? echoBadges(score.value, props.data.phantom_data?.equip_phantom_list))
+const symbol = (echo, index) => ({ high: '★ ', low: '◆ ' })[reviewed.value?.get(echo)?.tones[index]]
 const line = computed(() => scoreLine(score.value))
 // Effective stats take the accent.
 const flags = computed(() => echoStatFlags(score.value, props.data.phantom_data?.equip_phantom_list))
@@ -199,13 +205,14 @@ const isAttributeList = (v) =>
         ><b v-if="line.total" class="wuwa-echo-total">{{ line.total }}</b
         ><span v-if="(line.total || badges.size) && line.source" class="wuwa-meta wuwa-echo-source"
           >{{ line.source }}</span
-        ><template v-if="liveAssessment"
+        ><template v-if="liveAssessment && !reviewed"
           ><span v-if="editorState.loading" class="wuwa-meta wuwa-echo-status" role="status">正在读取评分…</span
           ><span v-else-if="editorState.error" class="wuwa-meta wuwa-echo-status wuwa-warning" role="alert">评分读取失败：{{ editorState.error }}</span
           ><span v-else-if="isNoDefault(score)" class="wuwa-meta wuwa-echo-status">暂无默认权重</span
           ><button type="button" class="ui-button small-button wuwa-echo-weights" :aria-expanded="editorState.opened" :disabled="!data.role?.role_id" @click="toggleEditor">{{ editorState.opened ? '收起权重设置' : '权重设置' }}</button></template
         >
       </h3>
+      <EquipmentMode v-if="recommended" v-model="original" :editing="editorState.opened" />
       <div v-if="echoes.length" class="wuwa-tiles wuwa-echoes">
         <article v-for="(echo, i) in echoes" :key="i" class="wuwa-tile">
           <header class="wuwa-echo-head">
@@ -218,11 +225,12 @@ const isAttributeList = (v) =>
                 ><span><span class="k">品质</span> <b>{{ value(echo.quality) }}</b></span>
               </p>
             </div>
-            <p v-if="badges.get(echo)" class="wuwa-echo-score" :aria-label="`单件评分 ${badges.get(echo).value} / 50${badges.get(echo).grade ? ' 等级 ' + badges.get(echo).grade : ''}`">
+            <p v-if="badges.get(echo)?.value != null" class="wuwa-echo-score" :aria-label="`单件评分 ${badges.get(echo).value} / 50${badges.get(echo).grade ? ' 等级 ' + badges.get(echo).grade : ''}`">
               <b>{{ badges.get(echo).value }}</b><span v-if="badges.get(echo).grade">{{ badges.get(echo).grade }}</span>
             </p>
           </header>
           <div class="wuwa-props">
+            <p v-if="reviewed?.get(echo)?.advice">{{ reviewed.get(echo).advice }}</p>
             <h5>主词条</h5>
             <p v-if="!list(echo.main_props).length" class="wuwa-muted">未提供</p>
             <dl v-else class="wuwa-kv">
@@ -235,8 +243,8 @@ const isAttributeList = (v) =>
             <p v-if="!list(echo.sub_props).length" class="wuwa-muted">未提供</p>
             <dl v-else class="wuwa-kv">
               <div v-for="(p, j) in echo.sub_props" :key="j" :class="tone(echo, 'sub_props', j)">
-                <dt>{{ p.attribute_name }}</dt>
-                <dd>{{ value(p.attribute_value) }}</dd>
+                <dt>{{ symbol(echo, j) }}{{ p?.attribute_name }}</dt>
+                <dd>{{ value(p?.attribute_value) }}</dd>
               </div>
             </dl>
           </div>
@@ -250,7 +258,7 @@ const isAttributeList = (v) =>
         </article>
       </div>
       <p v-else class="wuwa-muted">暂无装备声骸数据</p>
-      <RoleAssessment v-if="liveAssessment" ref="editor" class="wuwa-echo-editor" embedded auto-load game="wuthering_waves" :character-id="String(data.role?.role_id || '')" @assessment="liveScore = $event" @state="editorState = $event" />
+      <RoleAssessment v-if="liveAssessment && !reviewed" ref="editor" class="wuwa-echo-editor" embedded auto-load game="wuthering_waves" :character-id="String(data.role?.role_id || '')" @assessment="liveScore = $event" @state="editorState = $event" />
       <WuwaFields
         :data="data.phantom_data"
         :exclude="['cost', 'equip_phantom_list']"

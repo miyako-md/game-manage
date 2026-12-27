@@ -12,10 +12,12 @@ import SummaryMetrics from './SummaryMetrics.vue'
 import EndfieldArtwork from './EndfieldArtwork.vue'
 import EndfieldShipResident from './EndfieldShipResident.vue'
 import EndfieldLoadout from './EndfieldLoadout.vue'
+import RoleProgressPanel from '../RoleProgressPanel.vue'
+import { matchesOperator } from '../role-progress.js'
 import { skinOf } from '../game-themes.js'
 import { ENDFIELD_GUIDE_LINKS, ENDFIELD_GUIDE_NOTE } from '../endfield-guide-links.js'
 const props = defineProps({ payload: Object, view: { type: String, default: 'overview' }, fetchedAt: String, stale: Boolean,
-  operatorDetail: Object, operatorDetailId: String, operatorBusy: Boolean, operatorError: String, operatorStale: Boolean, operatorFetchedAt: String })
+  operatorDetail: Object, operatorResponse: Object, operatorDetailId: String, operatorBusy: Boolean, operatorError: String, operatorStale: Boolean, operatorFetchedAt: String })
 const emit = defineEmits(['inspect', 'navigate', 'close-detail'])
 const report = computed(() => profileReport(props.payload))
 const overview = computed(() => report.value.overview || {})
@@ -105,8 +107,10 @@ const honorMetrics = computed(() => [
 const recent = computed(() => recentMedals(filteredMedals.value, 8))
 const dayOf = value => { const text = time(value); return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : text }
 
-const detail = computed(() => props.operatorDetail)
-const detailName = computed(() => detail.value?.name || operators.value.find(item => String(item.id) === props.operatorDetailId)?.name || '干员配装')
+const selectedOperator = computed(() => operators.value.find(item => String(item.id) === props.operatorDetailId))
+const detail = computed(() => matchesOperator(selectedOperator.value || { id: props.operatorDetailId }, props.operatorDetail)
+  ? props.operatorDetail : null)
+const detailName = computed(() => detail.value?.name || selectedOperator.value?.name || '干员配装')
 </script>
 
 <template>
@@ -185,6 +189,8 @@ const detailName = computed(() => detail.value?.name || operators.value.find(ite
       <section v-if="operatorDetailId" ref="detailPanel" class="ef-detail" tabindex="-1" aria-label="干员配装详情"><div class="ef-detail-toolbar"><button type="button" class="text-link" @click="emit('close-detail')">← 返回全员练度</button><span v-if="operatorStale" class="badge badge-stale">配装待更新</span></div><header><div><h2>干员配装<span v-if="!detail"> · {{ detailName }}</span></h2></div><button type="button" class="ui-button" :disabled="operatorBusy" @click="emit('inspect',operatorDetailId)">重新读取配装</button></header>
         <p v-if="operatorBusy" class="ef-empty" role="status">正在读取干员配装…</p><p v-if="operatorError" class="ef-error" role="alert">{{ operatorError }}</p>
         <p class="ef-detail-time">配装同步于 {{ time(operatorFetchedAt) }}<span v-if="operatorStale"> · 正在显示上次成功读取的配装</span><span v-else-if="!operatorFetchedAt"> · 来源未提供独立更新时间</span></p>
+        <p v-if="operatorDetail && !detail && !operatorBusy && !operatorError" class="ef-error" role="alert">配装与这名干员不匹配，请重新读取。</p>
+        <RoleProgressPanel v-if="detail && !operatorBusy && !operatorError && !operatorStale && matchesOperator(detail, operatorResponse?.operator)" game="endfield" :response="operatorResponse" :character="operatorDetailId" />
         <EndfieldLoadout v-if="detail" :operator="detail" />
       </section>
     </template>

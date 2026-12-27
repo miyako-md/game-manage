@@ -66,13 +66,18 @@ def install_account_routes(app, service, login=None, *, query=None):
         async def snapshot(account_id:str,role_id:str,capability:str,principal=Depends(require_user)):
             scope=service.require_scope(principal,account_id,role_id)
             result=query.read(scope,capability)
-            interval=app.state.settings.private_poll_seconds(service.describe(scope)['game'],capability)
+            info=service.describe(scope)
+            interval=app.state.settings.private_poll_seconds(info['game'],capability)
             old=bool(result.fetched_at and (datetime.now(timezone.utc)-datetime.fromisoformat(
                 result.fetched_at)).total_seconds()>interval*2)
-            return {**asdict(result),'account_id':account_id,'role_id':role_id,
-                    'game_id':service.describe(scope)['game'],'capability':capability,
+            response={**asdict(result),'account_id':account_id,'role_id':role_id,
+                    'game_id':info['game'],'capability':capability,
                     'stale':bool(result.payload is not None and (old or result.state in ('error','auth_expired','never'))),
                     'poll_status':query.status(scope,capability)}
+            if info['game']=='nte' and capability=='roles':
+                from ..role_scoring.web import with_progress
+                return with_progress(response,getattr(query,'role_progress',None),game='nte',scope=scope,info=info)
+            return response
 
         @router.post('/{account_id}/roles/{role_id}/refresh/{capability}',status_code=202)
         async def refresh(account_id:str,role_id:str,capability:str,principal=Depends(require_user)):

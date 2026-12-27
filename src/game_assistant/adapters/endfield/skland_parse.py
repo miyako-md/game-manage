@@ -173,10 +173,18 @@ def parse_operator(char: dict) -> dict:
     skills = []
     for skill in rows(info.get("skills")):
         skill_id = str(skill.get("id") or "")
+        user_skill = obj(user_skills.get(skill_id))
+        matches = skill_id and user_skill.get("skillId") in (None, "", skill_id)
         skills.append({"id": skill_id, "name": skill.get("name"),
-                       "level": number(obj(user_skills.get(skill_id)).get("level")),
+                       "level": number(user_skill.get("level")) if matches else None,
                        "icon_url": skill.get("iconUrl")})
-    return {"id": str(char.get("id") or info.get("id") or ""),
+    # Some responses repeat the instance ID in charId, others the definition.
+    # Preserve a third, conflicting identity as a flag, never as a second ID.
+    alternate = char.get("charId")
+    conflict = (alternate not in (None, "") and info.get("id") and
+                str(alternate) not in (str(char.get("id") or ""), str(info["id"])))
+    return {**({"identity_conflict": True} if conflict else {}),
+            "id": str(char.get("id") or info.get("id") or ""),
             "char_id": str(info.get("id") or char.get("charId") or char.get("id") or ""), "name": info.get("name"),
             "obtained_at": _optional_utc_ts(char.get("ownTs")),
             "level": number(char.get("level")), "rarity": value(info.get("rarity")),

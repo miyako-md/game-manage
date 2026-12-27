@@ -65,7 +65,9 @@ def create_app(registry=None, store=None, scheduler=None, notifier=None,
     from game_assistant.wuwa_archive_routes import install_wuwa_archive_routes
     install_wuwa_archive_routes(app)
     from game_assistant.assessment_routes import install_assessment_routes
-    install_assessment_routes(app)
+    assessments = install_assessment_routes(app)
+    from .role_scoring.catalog import build_lookup
+    app.state.role_progress = build_lookup(settings.role_scoring_profiles, preferences=assessments)
     from .draw_plans import install_local_draw_plans
     install_local_draw_plans(app)
     from game_assistant.sources.bilibili_service import BilibiliService
@@ -156,7 +158,14 @@ def create_app(registry=None, store=None, scheduler=None, notifier=None,
 
     @app.get("/api/games/{game_id}/snapshot/{capability}")
     async def snapshot(game_id: str, capability: str) -> dict:
-        return read_snapshot(game_id, capability)
+        response = read_snapshot(game_id, capability)
+        lookup = getattr(app.state, 'role_progress', None)
+        if game_id == 'nte' and capability == 'roles' and callable(lookup):
+            from .role_scoring.web import local_progress
+            adapter = app.state.registry.get(game_id)
+            if adapter.credentials_configured:
+                return local_progress(response, lookup, game_id, adapter._settings.nte_role_id, 'official')
+        return response
 
     @app.get("/api/status")
     async def status() -> dict:

@@ -1,12 +1,14 @@
 # 游戏管家开发导航
 
-## 当前状态（2026-12-26）
+## 当前状态（2026-12-27）
 
-**线上版本为 `81603dc`，账号库为 v5。** 12 月 26 日已完成 [QQ 登录提示图 #94](https://github.com/miyako-md/game-manage/pull/94) 和 [云端签到 #95](https://github.com/miyako-md/game-manage/pull/95)。[AstrBot 游戏管家插件 v0.4.0](https://github.com/miyako-md/qqbot-myk/pull/2) 已安装，签到私聊通道已连接。最近的正式标签仍是 `v0.2.0`。
+**[角色评分上线清单](role-scoring-release.md)**　已逐项核对[鸣潮 66 个形态](role-scoring-wuwa-screening.md)、[异环 28 个编号](role-scoring-nte-screening.md)及[终末地 37 个干员定义](role-scoring-endfield-screening.md)。共 162 套玩法，网页可选，QQ 沿用已保存的选择。可用内容取决于[服务选定的版本](role-scoring-release.md#版本与启用)与当次资料。[开发与验收](role-scoring-development.md)记录每一批的范围。
+
+**12 月 26 日记录的线上版本为 `81603dc`，账号库为 v5。** 12 月 26 日已完成 [QQ 登录提示图 #94](https://github.com/miyako-md/game-manage/pull/94) 和 [云端签到 #95](https://github.com/miyako-md/game-manage/pull/95)。[AstrBot 游戏管家插件 v0.4.0](https://github.com/miyako-md/qqbot-myk/pull/2) 已安装，签到私聊通道已连接。最近的正式标签仍是 `v0.2.0`。
 
 **CI 分组已通过三轮实测。** [PR #96](https://github.com/miyako-md/game-manage/pull/96) 的整轮中位数为 7 分 06 秒，比此前 10 次完整运行的中位数缩短 36.3%。[各轮结果和验收记录](ci-timing.md)
 
-**下一步讨论三款游戏的角色练度评分重做。** 先对照[现有个人装备评分](personal-assessment.md)，确认哪些装备分需要调整、是否纳入武器和技能等角色养成数据。鸣潮和异环已有个人装备评分，终末地尚未接入这套接口。
+**[角色评分总方案](role-scoring.md)已补齐三款游戏的评审稿。** 先看[终末地三张合成卡](role-scoring-endfield.md#第-107-轮--网页和-qq-的三张合成卡)、[异环浔与早雾](role-scoring-nte.md#第-91-轮--玩家会看到什么)和[鸣潮长离与穗穗](role-scoring-wuwa-training.md#两张合成卡)。终末地另列[技能、装备、基质和待核证据](role-scoring-endfield.md#方案速览)，提升建议只讨论培养。鸣潮的[综合练度](role-scoring.md#鸣潮方案速览)与[声骸评分](role-scoring-wuwa-echo-spec.md)分开。另见[声骸讨论记录](role-scoring-wuwa-echo.md)、[开源调研](role-scoring-research-2026-12-26.md)、[角色玩法候选](role-scoring-wuwa-templates.md)和[新角色更新方式](role-scoring-wuwa-updates.md)。可单独切回[原有装备评分](personal-assessment.md)，不会修改个人权重。
 
 **签到仍待跨日验收。** 检查首次 v5 夜间备份，用本人已开启自动签到和每日汇总的测试账号核对平台日期、奖励和真实 QQ 私聊送达，检查同一项目没有重复提交、日报没有重复发送。没有开通的账号不代开。[验收清单](cloud-operations.md#签到发布与回退)
 
@@ -85,7 +87,7 @@
 - **鸣潮**（`wuthering_waves`）　[数据来源](wuwa-data.md) · [抽卡归档](wuwa-gacha-archive.md) · [攻略](wuwa-guides.md) · [扩展能力](wuwa-expansion.md)
 - **异环**（`nte`，适配器目录 `neverness`）　[数据来源](nte-data.md) · [社区抽卡](nte-community-gacha-ui.md) · [逐抽账本](nte-gacha.md) · [攻略](nte-guides.md)
 - **终末地**（`endfield`）　[数据来源](endfield-data.md) · [B 服关联](endfield-bilibili-server.md) · [森空岛与工具箱](endfield-toolbox.md)
-- **共用展示**　[个人评估](personal-assessment.md) · [抽卡素材](gacha-artwork.md) · [前端动效](frontend-motion.md)
+- **共用展示**　[个人评估](personal-assessment.md) · [练度评分讨论记录](role-scoring.md) · [鸣潮声骸评审稿](role-scoring-wuwa-echo-spec.md) · [鸣潮培养建议](role-scoring-wuwa-training.md) · [抽卡素材](gacha-artwork.md) · [前端动效](frontend-motion.md)
 
 ## 开发与验证
 

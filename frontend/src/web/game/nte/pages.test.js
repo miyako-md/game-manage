@@ -101,6 +101,28 @@ test('the public guides stay in reach when the roster could not be read', async 
   button('角色攻略').click(); await until(() => block('角色攻略')); assert.equal(location.hash, '#/game/nte?tab=guides')
 })
 
+test('the reviewed list keeps the cartridge and drives separate from the original scoring tool', async t => {
+  await open(t, 'characters', cloud => {
+    cloud.overrides['nte-1:roles'] = { role_progress: { 1003: {
+      title: '早雾', lines: ['空幕词条潜力小计 76.47'], marks: [
+        { position: 1, limit: 100, score: '76.47', grade: 'SSS', main: 'ok', tip: '', tones: ['high', 'none', 'low'] },
+      ],
+    } } }
+  })
+  ;(await until(() => button('查看 早雾 的面板'))).click()
+  const gear = await until(() => sheet()?.querySelector('section[aria-label="卡带与驱动"]'))
+  assert.match(text(gear), /76\.47 \/ 100 分SSS/)
+  assert.doesNotMatch(text(gear), /116\.05/)
+  assert.equal(gear.querySelectorAll('li [data-weight="high"]').length, 1)
+  assert.equal(gear.querySelectorAll('li [data-weight="low"]').length, 1)
+  button('原有评分', gear).click()
+  await until(() => /116\.05/.test(text(gear)))
+  assert.doesNotMatch(text(gear), /76\.47/)
+  button('管家推荐', gear).click()
+  await until(() => /76\.47/.test(text(gear)))
+  assert.doesNotMatch(text(gear), /116\.05/)
+})
+
 test('a character opens beside the list, credits the unofficial weights and follows a new reading', async t => {
   const { cloud } = await open(t, 'characters')
   ;(await until(() => button('查看 早雾 的面板'))).click()
@@ -343,4 +365,38 @@ test('the page with everything follows the order of the tabs and leaves out what
   assert.equal(location.hash, '#/game/nte?tab=all')
   button('我的角色').click(); await until(() => block('角色练度'))
   assert.equal(location.hash, '#/game/nte?tab=all')
+})
+
+test('changing a saved play never borrows grades from a different setup', async t => {
+  const path = `PUT ${OWN}assessment/nte/1003/play`
+  let fake
+  await open(t, 'characters', cloud => {
+    fake = cloud
+    cloud.overrides['nte-1:roles'] = { role_progress: { 1003: {
+      title: '异环 · 早雾 · 兼顾输出', lines: ['空幕词条潜力小计 76.47'],
+      marks: [{ position: 1, limit: 100, score: '76.47', grade: 'SSS', main: 'ok', tip: '', tones: ['high', 'none', 'low'] }],
+      play: '兼顾输出', plays: [{ play: '兼顾输出' }, { play: '纯辅助',
+        report: { title: '异环 · 早雾 · 纯辅助', lines: ['角色 70 级，等级小计 17.47 / 20'] } }],
+    } } }
+    cloud.routes[path] = 409
+  })
+  ;(await until(() => button('查看 早雾 的面板'))).click()
+  const group = await until(() => sheet()?.querySelector('[aria-label="评分玩法"]'), 'play options')
+  const gear = sheet().querySelector('section[aria-label="卡带与驱动"]')
+  assert.equal(button('兼顾输出', group).getAttribute('aria-pressed'), 'true')
+  button('纯辅助', group).click()
+  await until(() => text(sheet()).includes('玩法没能保存'), 'unchanged after failed write')
+  assert.match(text(gear), /76\.47/)
+  fake.routes[path] = body => { assert.deepEqual(body, { play: '纯辅助' }); return body }
+  button('纯辅助', group).click()
+  await until(() => text(sheet()).includes('17.47'), 'switch to support')
+  assert.doesNotMatch(text(gear), /76\.47|116\.05|SSS/)
+  assert.equal(gear.querySelectorAll('[data-weight="high"]').length, 0)
+  assert.equal(button('纯辅助', group).getAttribute('aria-pressed'), 'true')
+  assert.equal(fake.requests.filter(x => x === path).length, 2)
+  assert.equal(asked(fake, /PUT .*\/model$/).length, 0)
+  fake.routes[path] = body => body
+  button('兼顾输出', group).click()
+  await until(() => text(gear).includes('76.47'), 'restore marks')
+  assert.doesNotMatch(text(sheet()), /17\.47|玩法没能保存/)
 })

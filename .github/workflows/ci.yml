@@ -225,4 +225,5 @@ jobs:
           tests/test_qq_complete_parity.py
           tests/test_qq_nte_role_rendering.py
           tests/test_qq_endfield_shared_rendering.py
+          tests/test_role_scoring_render.py
           -q --durations=30
