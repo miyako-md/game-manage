@@ -31,6 +31,7 @@ def build_app(sandbox_dir: Path | None = None, project_root: Path | None = None)
     values.update(db_path=str(sandbox_dir / "assistant.db"),
                   auth_store_path=str(sandbox_dir / "credentials.json"),
                   wuwa_enabled=False, nte_enabled=False, endfield_enabled=False,
+                  arknights_enabled=False, star_rail_enabled=False,
                   notify_send_key="")
     return create_app(settings=Settings(**values), start_scheduler=False)
 

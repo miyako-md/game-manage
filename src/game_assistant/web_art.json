@@ -1541,6 +1541,16 @@
    "url": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/01.aae95e75.png",
    "width": 1600
   },
+  "arknights": {
+   "url": "https://web.hycdn.cn/arknights/official/pic/20210401/cd5d7b09e0ed9271cda2b66e1c9c74b3.png",
+   "width": 1600,
+   "prewarm": false
+  },
+  "star_rail": {
+   "url": "https://upload-os-bbs.hoyolab.com/upload/2023/04/26/3ecce5eb55ca6366beb92889d1767022_8192434772537792411.png",
+   "width": 1600,
+   "prewarm": false
+  },
   "endfield-figure": {
    "url": "https://web.hycdn.cn/upload/image/20261104/eb96a78d617b8ccf185913a8593eb61d.png",
    "box": [
@@ -1604,6 +1614,16 @@
   "face-endfield": {
    "url": "https://web.hycdn.cn/endfield/official-v4/_next/static/media/perlica.871dcf57.png",
    "width": 160
+  },
+  "face-arknights": {
+   "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c7/05/61/c705618e-f3b5-ccfc-9373-80d2bdf9a48b/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+   "width": 160,
+   "prewarm": false
+  },
+  "face-star_rail": {
+   "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/30/f3/ef/30f3ef58-5d14-ee27-ccfa-afa20ff6f1d5/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+   "width": 160,
+   "prewarm": false
   },
   "endfield-duo": {
    "url": "https://web.hycdn.cn/upload/image/20261125/7750658a37b704ad947546709eb427fc.jpg",

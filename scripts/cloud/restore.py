@@ -61,7 +61,7 @@ def validate(source, key):
     inventory(source / 'data', source / 'identity.db')
     if identity_version(source/'identity.db')!=manifest['identity_schema_version']:
         raise OperationError('identity_version_mismatch')
-    manifest['credential_readability'] = credential_check(source / 'identity.db', key)
+    manifest['credential_readability'] = credential_check(source / 'identity.db', key, data_root=source / 'data')
     return manifest
 
 
@@ -84,7 +84,7 @@ def restore(source, destination, key, *, live_root=None):
             raise OperationError('backup_changed_during_restore')
     result = {'status':'restored', 'format_version':1,
         'identity_schema_version':manifest['identity_schema_version'],
-        'credential_readability':credential_check(stage / 'identity.db', key),
+        'credential_readability':credential_check(stage / 'identity.db', key, data_root=stage / 'data'),
         'whole_system_snapshot':manifest.get('whole_system_snapshot') is True}
     (stage / 'restore-report.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     publish(stage, destination)

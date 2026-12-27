@@ -587,32 +587,21 @@ class ScopedLoginService:
 
     async def connect_skland_passport(self, principal, account_id, role_id):
         from game_assistant.accounts.store import AccountNotFoundError
-        scope = self.accounts.require_scope(principal,account_id,role_id)
-        info = self.accounts.describe(scope)
-        if info['provider'] != 'hypergryph':
+        parent, credentials = self.accounts.credentials.passport_source(principal.user_id, account_id, role_id)
+        if not credentials.get('hg_token'):
             raise AccountNotFoundError()
-        key = (principal.user_id,'skland-passport:'+info['grant_id'])
+        key = (principal.user_id,'skland-passport:'+parent['grant_id'])
         lock = self._grant_locks.setdefault(key,asyncio.Lock())
         if lock.locked():
             raise LoginError('正在连接森空岛，请稍后重试',429)
         try:
             async with lock:
-                return await self._connect_skland_passport(principal,account_id,role_id)
+                return await self._connect_skland_passport(principal, parent, credentials)
         finally:
             self._grant_locks.pop(key,None)
 
-    async def _connect_skland_passport(self, principal, account_id, role_id):
+    async def _connect_skland_passport(self, principal, parent, credentials):
         from game_assistant.accounts.store import AccountNotFoundError
-        scope = self.accounts.require_scope(principal,account_id,role_id)
-        info = self.accounts.describe(scope)
-        if info['provider'] != 'hypergryph':
-            raise AccountNotFoundError()
-        credentials = self.accounts.credentials.load_grant(principal.user_id,info['grant_id'])
-        from game_assistant.accounts.identities import has_verified_role
-        subject = str(credentials.get('uid') or '')
-        if not subject or not credentials.get('hg_token') or not has_verified_role(
-                credentials, info['game_uid'], info['server'], info['channel']):
-            raise AccountNotFoundError()
         # Website-user budget is bounded and shared across source grants.
         now = self.clock()
         self._skland_attempts = {user:times for user,times in self._skland_attempts.items()
@@ -621,17 +610,12 @@ class ScopedLoginService:
         if len(attempts) >= 10:
             raise LoginError('操作过于频繁，请一分钟后重试',429)
         self._skland_attempts[principal.user_id] = [*attempts,now]
-        parent = dict(grant_id=info['grant_id'],account_id=account_id,role_id=role_id,
-                      subject=subject,game_uid=info['game_uid'],server=info['server'],
-                      channel=info['channel'],
-                      authorization_id=credentials.get('_authorization_id') or 'legacy:'+info['grant_id'])
         versions = self.accounts.grant_versions(principal,'skland')
-        updated = await self._exchange_skland(credentials,info['game_uid'],info['server'])
+        updated = await self._exchange_skland(credentials, parent['game_uid'], parent['server'])
         try:
-            # Synchronous validation and save occur in one SQLite transaction; no await between them.
-            self.accounts.credentials.validate_parent(principal.user_id,parent)
+            # save_verified revalidates _parent inside the same transaction as the write.
             return self.accounts.save_verified(principal,'skland',{**updated,'_parent':parent},expected_versions=versions)
-        except CredentialStoreError:
+        except (CredentialStoreError, AccountNotFoundError):
             raise LoginError('来源授权已改变或不可用，请重新连接森空岛',409,'authorization_changed') from None
 
     async def renew_skland(self, principal, grant_id, *, expected_version, role_id, server_id):

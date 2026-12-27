@@ -250,7 +250,7 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
             public_settings.db_path = str(root / 'public.db')
             from .cloud_public_tools import install_cloud_public_tools
             public_tools = install_cloud_public_tools(app, public_settings)
-            registry = build_default_registry(public_settings)
+            registry = build_default_registry(public_settings, local_archives=False)
             sources = {game:str(uid) for game,uid in settings.bilibili_sources.items()
                        if game in {a.game_id for a in registry.all()} and str(uid).isdigit()}
             from .auth.cloud_bilibili import CloudBilibiliCredentialStore, CloudBilibiliLoginService, install_cloud_bilibili_routes
@@ -360,6 +360,8 @@ def create_cloud_app(settings: Settings, start_scheduler: bool = True) -> FastAP
     # Starlette captures exception handlers when it first builds middleware,
     # before lifespan starts. Register composition errors now, not in lifespan.
     if settings.cloud_accounts_enabled:
+        from .draw_archive_routes import install_draw_archive
+        install_draw_archive(app, Path(settings.cloud_data_root) / 'snapshots.db', cloud=True)
         from .accounts.store import AccountNotFoundError
         from .auth.store import CredentialStoreError
         from .auth.service import LoginError

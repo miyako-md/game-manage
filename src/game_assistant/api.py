@@ -43,6 +43,8 @@ def create_app(registry=None, store=None, scheduler=None, notifier=None,
     install_auth_routes(app, auth_service)
     from game_assistant.nte_gacha_routes import install_nte_gacha_routes
     install_nte_gacha_routes(app, settings)
+    from .draw_archive_routes import install_draw_archive
+    install_draw_archive(app, settings.db_path)
     from game_assistant.endfield_gacha_routes import install_endfield_gacha_routes
     install_endfield_gacha_routes(app, settings)
     from game_assistant.endfield_blueprint_routes import install_endfield_blueprint_routes
@@ -158,6 +160,18 @@ def create_app(registry=None, store=None, scheduler=None, notifier=None,
 
     @app.get("/api/games/{game_id}/snapshot/{capability}")
     async def snapshot(game_id: str, capability: str) -> dict:
+        # An archive is already durable. Derive the latest summary on demand,
+        # without duplicating private state in the automated polling tables.
+        if capability == "gacha":
+            from .draw_archive import ArchiveAdapter
+            try:
+                adapter = app.state.registry.get(game_id)
+            except KeyError:
+                raise HTTPException(status_code=404, detail="未注册的游戏") from None
+            if isinstance(adapter, ArchiveAdapter):
+                summary = (await adapter.fetch_gacha()).payload
+                return {"game_id": game_id, "capability": capability, "payload": summary,
+                        "fetched_at": summary["updated_at"], "stale": False, "poll_status": None}
         response = read_snapshot(game_id, capability)
         lookup = getattr(app.state, 'role_progress', None)
         if game_id == 'nte' and capability == 'roles' and callable(lookup):
@@ -174,6 +188,8 @@ def create_app(registry=None, store=None, scheduler=None, notifier=None,
         provider = None if notifier is None else notifier.provider
         collection = []
         for adapter in app.state.registry.all():
+            if getattr(adapter, 'manual_only', False):
+                continue
             caps = [cap.value for cap in adapter.capabilities]
             public = bool(bili and adapter.game_id in sources and adapter.game_id in MOBILE_GAMES)
             if public:

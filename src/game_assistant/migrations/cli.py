@@ -2,7 +2,9 @@
 
 Mapping v1: {identity_database: path, version: 1, datasets:
  [{database: relative_sqlite_path, kind: ledger_kind_or_snapshots,
-   user_id: provisioned_id, account_id: provisioned_id, role_id: provisioned_id}],
+   user_id: provisioned_id, account_id: provisioned_id, role_id: provisioned_id},
+  {database: relative_sqlite_path, kind: draw_archive, owner: local,
+   game: game_id, uid: game_uid_string, user_id: provisioned_id}],
  exclude_tables: [{database: relative_path, table: known_public_table, reason: text}]}.
 Unknown private tables/files always block. Use consistent offline source backups.
 """
@@ -18,6 +20,7 @@ from pathlib import Path
 
 from .offline import (MigrationError, build_plan, content_digest, file_digest,
                       load_mapping, overlap, quote, snapshot, validate_scope)
+from .archive_rows import ARCHIVE
 
 
 def preview(source, mapping):
@@ -66,6 +69,7 @@ def _promote(stage, destination):
 
 
 def _initialize_ledgers(stage,plan):
+    from game_assistant.draw_archive import DrawArchive
     from game_assistant.wuwa_history import WuwaHistory
     from game_assistant.wuwa_gacha import GachaStore as WuwaGacha
     from game_assistant.nte_gacha import GachaStore as NteGacha
@@ -78,6 +82,11 @@ def _initialize_ledgers(stage,plan):
     for d in plan['datasets']:
         key = (d['scope'],d['kind'])
         if d['kind']=='snapshots' or key in paths: continue
+        if d['kind'] == ARCHIVE:
+            paths[key] = stage / 'snapshots.db'
+            with DrawArchive(paths[key]).connection(write=True):
+                pass
+            continue
         directory = scope_directory(stage/'private',d['scope'])/d['kind']
         directory.mkdir(parents=True,exist_ok=True)
         path = directory/('ledger.endfield-blueprints.sqlite3' if d['kind']=='blueprints' else 'ledger.sqlite3')
@@ -136,7 +145,9 @@ def _write_stage(stage,plan):
             expected_hash, actual_hash = content_digest(rows), content_digest(actual)
             if len(actual)!=len(rows) or expected_hash!=actual_hash or db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:
                 raise MigrationError('target_content_reconciliation_failed')
-        report['reconciliation'].append(dict(scope=dict(zip(('user_id','account_id','role_id'),validate_scope(d['scope']))),
+        # Archive reconciliation covers the entire shared table, without listing any UID.
+        scope = {} if d['kind'] == ARCHIVE else dict(zip(('user_id','account_id','role_id'),validate_scope(d['scope'])))
+        report['reconciliation'].append(dict(scope=scope,
             kind=d['kind'],table=table,source_count=group['received'],duplicates=group['duplicates'],
             target_count=len(actual),expected_sha256=expected_hash,target_sha256=actual_hash,
             source_tables=[dict(database=a,table=b) for a,b in sorted(group['origins'])],verified=True))

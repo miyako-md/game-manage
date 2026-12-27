@@ -12,6 +12,9 @@ import uuid
 from functools import lru_cache
 
 
+DRAW_CREDENTIALS = 'draw-credentials.db'
+
+
 class OperationError(ValueError):
     pass
 
@@ -58,7 +61,7 @@ def database_version(path):
         return db.execute('PRAGMA user_version').fetchone()[0]
 
 
-def credential_check(identity, key):
+def credential_check(identity, key, *, data_root=None):
     from game_assistant.auth.store import CredentialStore, CredentialStoreError
     with closing(connect_readonly(identity)) as db:
         credentials = CredentialStore('unused', connection=db, key_path=key)
@@ -67,9 +70,12 @@ def credential_check(identity, key):
         try:
             for owner, grant in rows:
                 credentials.load_grant(owner, grant)
+            # Recheck the copied vault against the copied identity, never the
+            # live users. A site may have passports but no ordinary grants.
+            passports = data_root is not None and passport_check(data_root / DRAW_CREDENTIALS, db, credentials)
         except CredentialStoreError:
             raise OperationError('credential_readability_failed') from None
-    return 'verified' if rows else 'no_active_grants'
+    return 'verified' if rows or passports else 'no_active_grants'
 
 
 def identity_version(path):
@@ -94,10 +100,15 @@ def schema_signature(db):
     return tuple(objects), tables, db.execute('PRAGMA user_version').fetchone()[0]
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=4)
 def auxiliary_schema(kind):
     # Derive the accepted schema from actual runtime constructors in memory,
     # rather than allowing a filename or duplicating an obsolete SQL layout.
+    if kind == 'passports':
+        from game_assistant.archive_passport import _PASSPORT_SCHEMA
+        with closing(sqlite3.connect(':memory:')) as db:
+            db.execute(_PASSPORT_SCHEMA)
+            return schema_signature(db)
     if kind in ('reminders', 'reminders_before_private_draw'):
         from game_assistant.scoped_reminders import ReminderStore
         store = ReminderStore(':memory:')
@@ -113,6 +124,28 @@ def auxiliary_schema(kind):
         return schema_signature(store.db)
     finally:
         store.close()
+
+
+def passport_check(path, owners, credentials=None):
+    """A draw passport belongs directly to a website user, not an Endfield role."""
+    if not path.exists():
+        return False
+    from game_assistant.archive_passport import _BINDING
+    active = False
+    with closing(connect_readonly(safe_path(path))) as db:
+        signature = schema_signature(db)
+        if signature == ((), (), 0):  # Interrupted before the first table was created.
+            return False
+        if signature != auxiliary_schema('passports'):
+            raise OperationError('unsupported_auxiliary_schema')
+        for owner, scope, version, sealed in db.execute('SELECT owner,scope,version,sealed FROM passports'):
+            user = owners.execute('SELECT disabled_at FROM users WHERE user_id=?', (owner,)).fetchone()
+            if not user or scope != _BINDING:
+                raise OperationError('auxiliary_scope_not_found')
+            if credentials is not None:
+                credentials.open_envelope(owner, scope, version, sealed)
+            active |= user[0] is None
+    return active
 
 
 def auxiliary_check(path, identity, kind):
@@ -150,6 +183,11 @@ def inventory(root, identity):
         candidate = root / name
         if candidate.exists():
             known[candidate] = 'data/' + name
+    candidate = root / DRAW_CREDENTIALS
+    if candidate.exists():
+        with closing(connect_readonly(identity)) as owners:
+            passport_check(candidate, owners)
+        known[safe_path(candidate)] = 'data/' + DRAW_CREDENTIALS
     for name,kind in (('reminders.db','reminders'), ('private/personal-assessments.db','assessments')):
         candidate = root / name
         if candidate.exists():
@@ -220,7 +258,7 @@ def backup(source, identity, destination, key):
         if copied.exists():
             auxiliary_check(copied,stage / 'identity.db',kind)
     schema = identity_version(stage / 'identity.db')
-    readability = credential_check(stage / 'identity.db', key)
+    readability = credential_check(stage / 'identity.db', key, data_root=stage / 'data')
     manifest = {'format_version':1, 'identity_schema_version':schema,
         'created_at':datetime.now(timezone.utc).isoformat(), 'consistency':'per_file_online',
         'whole_system_snapshot':False, 'key_included':False, 'key_sha256':fingerprint,

@@ -271,7 +271,8 @@ def test_every_character_of_the_three_games_has_its_large_picture_and_a_place_fo
             (left, top, right, bottom), (x, y) = role['box'], role['head']
             assert left < x < right and top < y < bottom and role['facts'][2] in (4, 5, 6), name
             assert web_art.NAMES['endfield-full-' + role['id']][1]['width'] <= 1500
-    assert sum(name.startswith('wuwa-full-') for name in web_art.NAMES) == 60 and len(web_art.NAMES) == 353
+    assert sum(name.startswith('wuwa-full-') for name in web_art.NAMES) == 60
+    assert len(web_art.NAMES.keys() - web_art.ON_DEMAND) == 353
 
 
 async def test_the_site_gets_its_pictures_before_those_only_qq_shows(tmp_path, monkeypatch):
@@ -282,6 +283,7 @@ async def test_the_site_gets_its_pictures_before_those_only_qq_shows(tmp_path, m
     art = web_art.WebArt(tmp_path / 'web-art')
     art.start_prewarm(delay=0, pause=0)
     await art._prewarm
+    assert set(made) == web_art.NAMES.keys() - web_art.ON_DEMAND
     newest = 'wuwa-full-' + web_art.MANIFEST['wuwa']['roles'][web_art.MANIFEST['wuwa']['newest']]['id']
     only = [name for name in made if '-full-' in name and name != newest]
     assert made[-len(only):] == only and len(only) == 93 and made.index(newest) < made.index('nte-card-an')

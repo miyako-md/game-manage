@@ -488,6 +488,12 @@ def _declare(category, method, *paths, policy='disabled_legacy'):
         LOCAL_ROUTE_POLICY[(method,path)] = (category,policy)
 
 
+_declare('private_query','GET','/api/draw-archive/{game}/profiles','/api/draw-archive/{game}/profiles/{uid}',
+         policy='authenticated_user')
+_declare('private_modify','POST','/api/draw-archive/arknights/connection',
+         '/api/draw-archive/{game}/preview','/api/draw-archive/{game}/import',
+         '/api/draw-archive/{game}/delete','/api/draw-archive/{game}/plan',policy='authenticated_user')
+_declare('private_modify','POST','/api/draw-archive/star_rail/link','/api/draw-archive/star_rail/portal',policy='disabled')
 _declare('private_query','GET','/api/wuwa/draw-plan','/api/nte/draw-plan','/api/endfield/draw-plan')
 _declare('private_modify','PUT','/api/wuwa/draw-plan','/api/nte/draw-plan','/api/endfield/draw-plan')
 _declare('private_modify','POST','/api/wuwa/draw-plan','/api/nte/draw-plan','/api/endfield/draw-plan')

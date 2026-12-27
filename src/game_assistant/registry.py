@@ -23,7 +23,7 @@ class GameRegistry:
         return list(self._adapters.values())
 
 
-def build_default_registry(settings: Settings) -> GameRegistry:
+def build_default_registry(settings: Settings, *, local_archives=True) -> GameRegistry:
     registry = GameRegistry()
     if settings.wuwa_enabled:
         registry.register(WutheringWavesAdapter(settings))
@@ -31,6 +31,11 @@ def build_default_registry(settings: Settings) -> GameRegistry:
         registry.register(NteAdapter(settings))
     if settings.endfield_enabled:
         registry.register(EndfieldAdapter(settings))
+    if local_archives:
+        from .draw_archive import ArchiveAdapter, GAMES
+        for game in GAMES:
+            if getattr(settings, game + '_enabled'):
+                registry.register(ArchiveAdapter(game, settings.db_path))
     return registry
 
 
