@@ -71,6 +71,7 @@ const fallbackNote = computed(() => {
 })
 const status = ref(null), statusBusy = ref(false), statusError = ref('')
 const card = ref(null), cardBusy = ref(false), cardError = ref('')
+const operatorResponse = ref(null)
 const operatorDetail = ref(null), operatorDetailId = ref(''), operatorBusy = ref(false), operatorError = ref(''), operatorStale = ref(false)
 const guidesOpen = ref(false)
 const operatorFetchedAt = ref(null)
@@ -180,16 +181,17 @@ function clearPrivate() {
   cardBusy.value = false; operatorBusy.value = false; challengeBusy.value = false; toolBusy.value = false
   ++toolSeq; toolData.value = null; toolError.value = ''
   card.value = null; cardError.value = ''; attendance.value = null; attendanceError.value = ''
-  operatorDetail.value = null; operatorDetailId.value = ''; operatorError.value = ''; operatorStale.value = false; operatorFetchedAt.value = null
+  operatorResponse.value = null; operatorDetail.value = null; operatorDetailId.value = ''; operatorError.value = ''; operatorStale.value = false; operatorFetchedAt.value = null
   challenge.value = null; challengeError.value = ''
 }
 async function loadOperator(id) {
   if (!id || !roleKey.value) return
   const seq = ++operatorSeq, owner = roleKey.value
-  operatorDetailId.value = String(id); operatorDetail.value = null; operatorError.value = ''; operatorStale.value = false; operatorFetchedAt.value = null; operatorBusy.value = true
+  operatorDetailId.value = String(id); operatorResponse.value = null; operatorDetail.value = null; operatorError.value = ''; operatorStale.value = false; operatorFetchedAt.value = null; operatorBusy.value = true
   try {
     const data = await getSklandOperator(id)
     if (destroyed || seq !== operatorSeq || owner !== roleKey.value) return
+    operatorResponse.value = data
     operatorDetail.value = data.operator || data.payload || null; operatorStale.value = !!data.stale; operatorFetchedAt.value = data.fetched_at || null; operatorError.value = humanError(data.error)
     if (!operatorDetail.value && !operatorError.value) operatorError.value = '暂时无法读取这名干员的配装。'
   } catch (error) { if (seq === operatorSeq) operatorError.value = humanError(error.message) }
@@ -197,7 +199,7 @@ async function loadOperator(id) {
 }
 function closeOperator() {
   ++operatorSeq
-  operatorDetailId.value = ''; operatorDetail.value = null; operatorBusy.value = false
+  operatorDetailId.value = ''; operatorResponse.value = null; operatorDetail.value = null; operatorBusy.value = false
   operatorError.value = ''; operatorStale.value = false; operatorFetchedAt.value = null
 }
 function selectSection(id) { section.value = id; moreOpen.value = false }
@@ -472,7 +474,7 @@ const DrawPlanner = lazyPage(() => import('./DrawPlanner.vue'))
 
       <template v-if="['operators','regions','ship','honor'].includes(section) && roleKey">
         <p v-if="cardBusy" class="hint" role="status">正在读取档案…</p><p v-if="cardError" class="error" role="alert">{{ cardError }}</p>
-        <EndfieldReports v-if="cardPayload" :key="roleKey" :payload="cardPayload" :view="section" :fetched-at="card?.fetched_at" :stale="card?.stale" :operator-detail="operatorDetail" :operator-detail-id="operatorDetailId" :operator-busy="operatorBusy" :operator-error="operatorError" :operator-stale="operatorStale" :operator-fetched-at="operatorFetchedAt" @inspect="loadOperator" @close-detail="closeOperator" />
+        <EndfieldReports v-if="cardPayload" :key="roleKey" :payload="cardPayload" :view="section" :fetched-at="card?.fetched_at" :stale="card?.stale" :operator-detail="operatorDetail" :operator-response="operatorResponse" :operator-detail-id="operatorDetailId" :operator-busy="operatorBusy" :operator-error="operatorError" :operator-stale="operatorStale" :operator-fetched-at="operatorFetchedAt" @inspect="loadOperator" @close-detail="closeOperator" />
         <p v-else-if="!cardBusy && !cardError" class="empty cap-card">暂无档案数据，请手动刷新。</p>
       </template>
 

@@ -258,6 +258,16 @@ test('profile preserves zero, unknown world level and independent collection cou
   assert.match(content(root), /活跃天数 0/)
   assert.match(content(root), /简易奇藏箱 0/)
 })
+test('a live reviewed echo uses its own badges and roll tones in the desktop detail', async t => {
+  const marks = [{ position: 1, score: '39.21', grade: 'SS', limit: 50, main: 'ok', tones: ['high', 'low'] }]
+  const echo = { cost: 4, sub_props: [{ attribute_name: '暴击' }, { attribute_name: '攻击' }] }
+  const root = mount(t, await component('WuwaRoleDetail'), { marks, liveAssessment: true,
+    data: { role: { role_id: 1205 }, phantom_data: { equip_phantom_list: [echo] } } })
+  assert.match(content(root), /管家推荐.*原有评分/)
+  assert.match(content(root), /39\.21.*SS.*★.*暴击.*◆.*攻击/)
+  assert.doesNotMatch(content(root), /权重设置/)
+})
+
 test('role detail uses actual weapon and nested echo set, never copies aggregate substats', async (t) => {
   const root = mount(t, await component('WuwaRoleDetail'), {
     data: {

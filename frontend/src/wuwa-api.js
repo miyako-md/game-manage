@@ -54,6 +54,7 @@ export function useWuwaRequest(accountKey, reset = () => {}) {
   onBeforeUnmount(() => { cancel(); reset() })
   return {
     cancel,
+    get key() { return String(generation) },
     async run(path, body) {
       cancel()
       const version = generation,

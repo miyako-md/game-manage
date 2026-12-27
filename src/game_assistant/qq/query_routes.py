@@ -20,7 +20,7 @@ from .bindings import QqBindingError
 from .commands import DRAW_COMMANDS, DRAW_POOLS, GAME_NAMES, PAGED_COMMANDS, MAX_PAGE, accepts, retired_reply, safe_text
 from .internal_routes import IdentityBody
 from .rendering import RENDER_TIMING, RenderQueue, RenderingPageUnavailable, RenderingUnavailable, elapsed_ms
-from .cards import card_to_text
+from .cards import card_to_text, has_role_progress
 from . import presentation as view
 from . import role_sheet
 from . import tips
@@ -305,7 +305,7 @@ class QqQueryService:
         complete=data.get('complete') if type(data.get('complete')) is bool else coverage.get('complete')
         return QueryResult(payload,fetched,'ok',complete if type(complete) is bool else None)
 
-    def _role_detail_snapshot(self, scope, character_id):
+    def _role_detail_snapshot(self, scope, character_id, *, envelope=False):
         private=getattr(self.query_service,'private',None)
         if private is None or character_id is None:return None
         root=getattr(private,'private_root',None)
@@ -319,8 +319,27 @@ class QqQueryService:
         if found is None:return None
         payload=view.obj(found.get('payload'))
         if str(payload.get('character_id'))!=str(character_id):return None
-        return QueryResult(view.obj(payload.get('data')),found.get('observed_at') or found.get('source_at') or found.get('archived_at'),
-                           'ok',False)
+        observed=found.get('observed_at') or found.get('source_at')
+        detail=QueryResult(view.obj(payload.get('data')),observed or found.get('archived_at'),'ok',False)
+        # The legacy view can date an archive. Only the observation can date a score.
+        return (detail,QueryResult(payload,observed,'ok',False)) if envelope else detail
+
+    def _role_progress(self, context, scope, game, character, snapshot):
+        lookup = getattr(self.query_service, 'role_progress', None)
+        if not callable(lookup) or snapshot is None or snapshot.state not in ('ok', 'success'):
+            return None
+        from ..role_scoring.projection import progress_for
+        from ..role_scoring.web import unique_roles
+        data = snapshot.payload
+        if game == 'nte':
+            data = unique_roles(data).get(str(character))
+        result = progress_for(lookup, game=game, scope=scope, info=self.query_service.accounts.describe(scope),
+                              character=character, data=data, observed_at=snapshot.fetched_at)
+        if result is not None and result.qq:
+            self._capture_snapshot(context, scope, 'role_progress',
+                                   QueryResult(result.qq, snapshot.fetched_at, 'ok', None))
+            return result.qq
+        return None
 
     def _endfield_operator_snapshot(self,scope,char_id):
         private=getattr(self.query_service,'private',None)
@@ -635,17 +654,25 @@ class QqQueryService:
         if command=='roles' and role_name is not None:
             matches=[entry for entry in view.role_entries('endfield',snapshot.payload,'skland') if entry.get('name')==role_name]
             detail=None
+            progress=None
             if len(matches)==1:
                 basic=matches[0]
                 detail=self._endfield_operator_snapshot(scope,basic.get('id'))
+                if detail is not None and detail.payload is not None and not endfield.matches_operator(basic, detail.payload):
+                    detail = None
                 if detail is not None:self._capture_snapshot(context,scope,'operator_detail',detail)
+                if detail and basic.get('char_id') == view.obj(detail.payload).get('char_id'):
+                    progress=self._role_progress(context,scope,'endfield',basic.get('id'),detail)
                 if context is not None:
                     operator={**view.obj(detail.payload if detail is not None else basic)}
                     for key in ('id','name','char_id','level','rarity','potential','evolve_phase','profession','property','avatar_url','obtained_at'):
                         if key in basic:operator[key]=basic[key]
+                    if progress:
+                        operator.update(role_sheet.training_levels('endfield',detail.payload))
                     seen=detail is not None and detail.payload is not None
-                    self._character(context,'endfield',operator,role_sheet.meta(snapshot),page,observed=role_sheet.meta(detail) if seen else None)
-            return endfield.operator_document(snapshot,role_name,self.asset_cache,detail=detail,now=self.clock())
+                    self._character(context,'endfield',operator,role_sheet.meta(snapshot),page,observed=role_sheet.meta(detail) if seen else None,progress=progress)
+            card=endfield.operator_document(snapshot,role_name,self.asset_cache,detail=detail,now=self.clock())
+            return role_sheet.with_progress(card,progress,detail=detail.payload if detail else None)
         if command=='roles':
             if context is not None:self._roster(context,'endfield',view.role_entries('endfield',snapshot.payload,'skland'),snapshot,page)
             return endfield.training_document(snapshot,self.asset_cache)
@@ -657,10 +684,10 @@ class QqQueryService:
         if content is None:return self._no_data('endfield',what)
         return self._report(context,'endfield',kind,content,tell)
 
-    def _character(self,context,game,entry,source,page,*,detail=None,observed=None):
+    def _character(self,context,game,entry,source,page,*,detail=None,observed=None,progress=None):
         """Put the picture of one character into the context; its last line names the guide there is, if any."""
         from .guides import guide_name
-        content=role_sheet.role_content(game,entry,source,detail=detail,observed=observed,guide=guide_name(game,entry,self.guides))
+        content=role_sheet.role_content(game,entry,source,detail=detail,observed=observed,guide=guide_name(game,entry,self.guides),progress=progress)
         context['render_snapshot']=shared_view.character_snapshot(game,content,self.clock(),page,command=context['next_command'])
 
     def _roster(self,context,game,entries,snapshot,page):
@@ -773,9 +800,18 @@ class QqQueryService:
                 resolution=view.resolve_role(game,row['provider'],snapshot,role_name) if role_name is not None else None
                 card=view.role_card(game,row['provider'],snapshot,role_name,self.asset_cache,resolution=resolution,now=self.clock())
                 detail=None
+                progress=None
+                if game=='nte' and resolution is not None and resolution['status']=='resolved':
+                    progress=self._role_progress(context,scope,game,resolution['entry'].get('id'),snapshot)
                 if game=='wuthering_waves' and role_name is not None and card['kind']=='detail':
                     entry=resolution['entry']
-                    detail=self._role_detail_snapshot(scope,entry.get('role_id'))
+                    if callable(getattr(self.query_service,'role_progress',None)):
+                        pair=self._role_detail_snapshot(scope,entry.get('role_id'),envelope=True)
+                        if pair is not None:
+                            detail,retained=pair
+                            progress=self._role_progress(context,scope,game,entry.get('role_id'),retained)
+                    else:
+                        detail=self._role_detail_snapshot(scope,entry.get('role_id'))
                     if detail is not None:
                         self._capture_snapshot(context,scope,'role_detail',detail)
                         card['sections']+=view.wuwa_detail_sections(detail.payload,self.asset_cache)
@@ -792,8 +828,11 @@ class QqQueryService:
                     if resolution is None or resolution['status']=='resolved':
                         from ..assessment_projection import with_assessment
                         assessment_store=getattr(self.query_service,'assessments',None)
-                        projected=with_assessment(projected,assessment_store,scope,game) if game=='nte' and resolution is not None else projected
-                        detail=with_assessment(detail,assessment_store,scope,game) if game=='wuthering_waves' else detail
+                        if not progress:
+                            if game=='nte' and resolution is not None:
+                                projected=with_assessment(projected,assessment_store,scope,game)
+                            if game=='wuthering_waves':
+                                detail=with_assessment(detail,assessment_store,scope,game)
                         self._capture_snapshot(context,scope,'assessment',detail if detail is not None else projected)
                         if resolution is None:self._roster(context,game,view.role_entries(game,projected.payload),projected,page)
                         else:
@@ -801,8 +840,8 @@ class QqQueryService:
                             from ..wuwa_role_detail import role_detail_data
                             reading=role_detail_data(detail.payload,character_id(resolution['entry']),allow_flat_missing_identity=True) if game=='wuthering_waves' and detail is not None else None
                             self._character(context,game,resolution['entry'] if game=='wuthering_waves' else projected.payload['entries'][0],role_sheet.meta(projected),page,
-                                detail=reading,observed=role_sheet.meta(detail) if reading is not None else None)
-                return reply(card)
+                                detail=reading,observed=role_sheet.meta(detail) if reading is not None else None,progress=progress)
+                return reply(role_sheet.with_progress(card,progress,detail=detail.payload if detail else None))
             from . import nte_sheet, wuwa_sheet
             found={('wuthering_waves','exploration'):('lands',wuwa_sheet.land_content,wuwa_sheet.land_document),
                    ('wuthering_waves','combat'):('combat',wuwa_sheet.combat_content,wuwa_sheet.combat_document),
@@ -925,7 +964,8 @@ class QqQueryService:
     def _text_fallback(self,card):
         # A timed-out renderer may still read the original document in its worker.
         card=dict(card)
-        card['notices']=card.get('notices',[])[:5]+['图片暂不可用，改发文字版；完整内容请到网站查看。']
+        notice = '图片暂不可用。' if has_role_progress(card) else '图片暂不可用，改发文字版；完整内容请到网站查看。'
+        card['notices']=card.get('notices',[])[:5]+[notice]
         return {'text':card_to_text(card)}
 
 

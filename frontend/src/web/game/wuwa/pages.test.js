@@ -61,6 +61,30 @@ test('the roster is filtered and searched, and says so when nothing is left', as
   button('清除筛选').click(); await later(); assert.equal(names().length, 14)
 })
 
+test('the reviewed list uses only the new echo scores until the original score is requested', async t => {
+  const { cloud } = await open(t, 'roles')
+  const data = fakeDetail([1304, '今汐', '衍射', '长刃', 5, 90, 2, 6])
+  const heading = '声骸品质 161.72 / 250（A）'
+  cloud.routes[`GET ${ROLE}wuwa/roles/1304`] = {
+    fetched_at: new Date(NOW).toISOString(), payload: { role_id: '100000001', server_id: SERVER, character_id: '1304', data },
+    role_progress: { schema: 'wuwa-progress-v1', title: '今汐', lines: [heading], notes: [],
+      sections: [{ heading: '培养', summary: [], details: [] }, { heading: '声骸', summary: [heading], details: [] }],
+      marks: [{ position: 1, limit: 50, score: '32.25', grade: 'A', main: 'change', tip: '保留双暴', tones: ['high', 'low', 'none', 'none', 'none'] }] },
+  }
+  button('今汐').click()
+  const gear = await until(() => sheet()?.querySelector('section[aria-label="声骸"] .group\\/echo')?.closest('section'), 'echoes')
+  assert.match(text(gear), /32\.25.*保留双暴/)
+  assert.doesNotMatch(text(gear), /38\.52|评分设置/)
+  assert.equal(gear.querySelectorAll('li [data-weight="high"]').length, 1)
+  assert.equal(gear.querySelectorAll('li [data-weight="low"]').length, 1)
+  button('原有评分', gear).click()
+  await until(() => text(gear).includes('38.52'), 'original score')
+  assert.doesNotMatch(text(gear), /32\.25/)
+  button('管家推荐', gear).click()
+  await until(() => text(gear).includes('32.25'), 'reviewed score')
+  assert.doesNotMatch(text(gear), /38\.52/)
+})
+
 test('a panel shows its character only: a late answer to the one closed before is dropped, a failure can be retried', async t => {
   const { cloud } = await open(t, 'roles')
   const first = held(cloud, `GET ${ROLE}wuwa/roles/1304`, { payload: { role_id: '100000001', server_id: SERVER, character_id: '1304', data: fakeDetail([1304, '迟到的今汐', '衍射', '长刃', 5, 90, 2, 6]) } })
@@ -316,4 +340,34 @@ test('the tower history of one account never reaches the next one', async t => {
   assert.ok(slow); await until(() => /上期/.test(main()))
   const other = cloud.snapshots['wuwa-1'].account; cloud.snapshots['wuwa-1'].account = { ...other, extra: { ...other.extra, role_id: '100000009' } }
   button('更新显示').click(); await until(() => !/上期/.test(main())); slow.answer?.(); await later(); assert.doesNotMatch(main(), /上期/)
+})
+
+test('play buttons switch the entire WuWa report and weighted rows without a new reading', async t => {
+  const { cloud } = await open(t, 'roles')
+  const data = fakeDetail([1304, '今汐', '衍射', '长刃', 5, 90, 2, 6])
+  const profile = (play, score, tip, tone) => ({
+    schema: 'wuwa-progress-v1', title: '今汐 · ' + play, lines: [tip], notes: [],
+    sections: [{ heading: '培养', summary: [tip], details: [] }, { heading: '声骸', summary: [], details: [] }],
+    marks: [{ position: 1, limit: 50, score, grade: 'A', main: 'ok', tip: '', tones: [tone, 'none', 'none', 'none', 'none'] }],
+  })
+  cloud.routes[`GET ${ROLE}wuwa/roles/1304`] = {
+    fetched_at: new Date(NOW).toISOString(), payload: { role_id: '100000001', server_id: SERVER, character_id: '1304', data },
+    role_progress: { ...profile('站场', '32.25', '共鸣技能 6 → 9', 'high'), play: '站场',
+      plays: [{ play: '站场' }, { play: '速切', report: profile('速切', '30.11', '共鸣回路 8 → 10', 'low') }] },
+  }
+  cloud.routes[`PUT ${ROLE}assessment/wuthering_waves/1304/play`] = body => {
+    assert.deepEqual(body, { play: '速切' })
+    return body
+  }
+  button('今汐').click()
+  const group = await until(() => sheet()?.querySelector('[aria-label="评分玩法"]'), 'WuWa play options')
+  const gear = sheet().querySelector('section[aria-label="声骸"] .group\\/echo').closest('section')
+  assert.match(text(gear), /32\.25/)
+  button('速切', group).click()
+  await until(() => text(sheet()).includes('共鸣回路 8 → 10'), 'second play')
+  assert.doesNotMatch(text(sheet()), /共鸣技能 6 → 9|32\.25/)
+  assert.match(text(gear), /30\.11/)
+  assert.equal(gear.querySelectorAll('li [data-weight="low"]').length, 1)
+  assert.equal(gear.querySelectorAll('li [data-weight="high"]').length, 0)
+  assert.equal(asked(cloud, /GET .*\/wuwa\/roles\/1304$/).length, 1)
 })

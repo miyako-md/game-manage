@@ -29,6 +29,21 @@ class AssessmentStore:
             rows=self.db.execute('SELECT id,payload,revision,updated_at FROM personal_assessment WHERE user_id=? AND account_id=? AND role_id=? AND game=? AND character=? AND kind=? ORDER BY updated_at,id',key).fetchall()
         return [dict(id=r[0],data=json.loads(r[1]),revision=r[2],updated_at=r[3]) for r in rows]
 
+    def preferred_play(self, scope, game, character):
+        rows = self.read(scope, game, character, 'role_play')
+        return rows[0]['data'].get('play') if rows else None
+
+    def save_play(self, scope, game, character, play):
+        # Never create or replace a personal model while switching guide recommendations.
+        key = self._key(scope, game, character, 'role_play')
+        payload = json.dumps({'play': play}, ensure_ascii=False)
+        with self.lock, self.db:
+            self.db.execute(
+                'INSERT INTO personal_assessment VALUES (?,?,?,?,?,?,?,?,?,?) '
+                'ON CONFLICT(user_id,account_id,role_id,game,character,kind,id) DO UPDATE SET '
+                'payload=excluded.payload,revision=revision+1,updated_at=excluded.updated_at',
+                (*key, 'selected', payload, 1, datetime.now(timezone.utc).isoformat()))
+
     def save(self,scope,value,kind,identity=None):
         if kind not in ('model','configuration'): raise ValueError('unknown kind')
         expected=AssessmentModel if kind=='model' else Configuration

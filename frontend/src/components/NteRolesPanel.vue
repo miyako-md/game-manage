@@ -144,7 +144,7 @@ function imageFailed(event) { const url = safeUrl(event.currentTarget?.src); if 
         </li>
       </ul>
     </template>
-    <NteRoleDialog v-if="openedRole || browseGuides" :role="openedRole" :roles="roles" :account-id="accountId" :initial-tab="detailTab" :character-id="guideCharacterId" :can-maintain="canMaintain" @close="openedKey=null;browseGuides=false" @role="openOwned" />
+    <NteRoleDialog v-if="openedRole || browseGuides" :role="openedRole" :roles="roles" :reading="snap" :account-id="accountId" :initial-tab="detailTab" :character-id="guideCharacterId" :can-maintain="canMaintain" @close="openedKey=null;browseGuides=false" @role="openOwned" />
   </section>
 </template>
 

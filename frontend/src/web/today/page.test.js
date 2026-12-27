@@ -45,7 +45,18 @@ test('an event on the line names itself and opens; the start of the games’ day
   const chip = await until(() => [...block('未来 24 小时').querySelectorAll('button')].find(element => /^鸣潮，\d\d:\d\d主题签到活动截止$/.test(text(element))))
   assert.match(text(block('未来 24 小时')), /4:00 刷新/)
   assert.match(text(block('未来 24 小时')), /已满不再恢复/)
-  button('鸣潮，活跃度重置，' + (/鸣潮，活跃度重置，(.{2} 04:00)/.exec([...block('未来 24 小时').querySelectorAll('button')].map(element => element.getAttribute('aria-label')).join())[1])).click()
+  const stops = [...block('未来 24 小时').querySelectorAll('button')]
+  const daily = stops.find(item => /^鸣潮，活跃度重置，.{2} 04:00$/.test(item.getAttribute('aria-label')))
+  if (daily) daily.click()
+  else {
+    // On Sunday the daily and weekly resets share Monday's 04:00 stop.
+    const group = stops.find(item => /^鸣潮，这里有 \d+ 项，展开$/.test(item.getAttribute('aria-label')))
+    assert.ok(group)
+    group.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
+    group.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const reset = await until(() => [...document.querySelectorAll('[role=menuitem]')].find(item => /^活跃度重置，.{2} 04:00$/.test(text(item))))
+    reset.click()
+  }
   await until(() => /^04:00.*活跃度/.test(text(document.activeElement)), 'the row of the progress to take the focus')
   chip.click()
   assert.match(text(await until(() => document.querySelector('[role=dialog]'))), /主题签到活动.*联觉等级达到 8 级/)

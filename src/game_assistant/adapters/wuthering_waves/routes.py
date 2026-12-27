@@ -35,8 +35,13 @@ def install_wuwa_routes(app):
         if method == 'fetch_role_detail' and store is not None:
             store.wuwa_history.capture('role_detail', jsonable_encoder(result.payload),
                 expected=(str(original_identity[1]), str(original_identity[2])))
-        return {'payload': jsonable_encoder(result.payload),
-                'fetched_at': datetime.now(timezone.utc).isoformat()}
+        response = {'payload': jsonable_encoder(result.payload),
+                    'fetched_at': datetime.now(timezone.utc).isoformat()}
+        if method == 'fetch_role_detail':
+            from game_assistant.role_scoring.web import local_progress
+            return local_progress(response, getattr(app.state, 'role_progress', None), game,
+                                  original_identity[1], original_identity[2], args[0])
+        return response
 
     @app.get('/api/wuwa/roles/{role_id}')
     async def role_detail(role_id: Annotated[str, Path(pattern=r'^\d{1,12}$')]):

@@ -103,7 +103,15 @@ def install_endfield_skland_routes(app, settings):
     @router.get('/operators/{char_id}')
     async def operator_detail(char_id: str):
         try:
-            return await service.read_operator(char_id)
+            result = await service.read_operator(char_id)
+            lookup = getattr(app.state, 'role_progress', None)
+            if callable(lookup):
+                from .role_scoring.web import local_progress
+                session = service.status()
+                if session.get('connected'):
+                    return local_progress(result, lookup, 'endfield', session.get('selected_role_id'),
+                                          session.get('selected_server_id'), char_id)
+            return result
         except SklandError as exc:
             raise _http_error(exc) from None
 

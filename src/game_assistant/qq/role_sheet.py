@@ -4,8 +4,10 @@ Only public game facts and this person's readings, copied by name from the field
 the score with the website's own functions (assessment-display.js), so the assessment travels along.
 """
 import re
+from decimal import Decimal
 
 from game_assistant.role_order import overview_roles
+from game_assistant.role_scoring.display import MARK_FIELDS, PICTURE_FIELDS, clean_report
 from game_assistant.web_art import MANIFEST
 from . import presentation as view
 
@@ -18,6 +20,7 @@ role_attribute_list equip_phantom_attribute_list equip_phantom_add_prop_list equ
 assessment status reason origin unofficial attribution partial partial_known_total max_value grade model_version item_results item_id contributions contribution_id observation_id effective'''.split())
 ROW = ('name', 'form', 'art', 'level', 'grade', 'rank', 'phase', 'icon_url', 'big_url')
 FIELDS = CHARACTER | frozenset(('id', 'entry', 'detail', 'source', 'observed', 'guide', 'art', 'form', 'fallback_url', 'entries', 'command', *ROW, *META))
+FIELDS |= PICTURE_FIELDS | MARK_FIELDS | frozenset(('role_progress', 'title', 'lines', 'picture', 'marks', 'skill_notes'))
 LARGE = 6  # characters the list shows as a large tile
 # The basic skills of 鸣潮, by the name of their icon.
 ROVERS = {'1309': '男', '1501': '男', '1604': '男', '1406': '男', '1310': '女', '1502': '女', '1605': '女', '1408': '女'}
@@ -102,8 +105,11 @@ def _word(value, limit):
 def clean(content):
     """Cleaning a clean content changes nothing, which is how a snapshot is checked."""
     from .assets import safe_public_url
-    return {'entry': _copy(content['entry']), 'detail': _copy(content['detail']), 'source': _meta(content['source']), 'observed': _meta(content['observed']),
+    data = {'entry': _copy(content['entry']), 'detail': _copy(content['detail']), 'source': _meta(content['source']), 'observed': _meta(content['observed']),
             'form': _word(content['form'], 24), 'art': _word(content['art'], 40), 'guide': _word(content['guide'], 64), 'fallback_url': safe_public_url(content['fallback_url'])}
+    if report := clean_report(content.get('role_progress')):
+        data['role_progress'] = report
+    return data
 
 
 def _number(value):
@@ -161,17 +167,104 @@ def form_of(game, entry):
     return str(entry.get('attribute') or entry.get('attribute_name') or '') if game == 'wuthering_waves' and entry.get('name') == '漂泊者' else ''
 
 
-def role_content(game, entry, source, *, detail=None, observed=None, guide=''):
+def training_levels(game, detail):
+    """Only the authorized detail can supply the level beside a training score."""
+    data = view.obj(detail)
+    if game not in ("wuthering_waves", "endfield"):
+        return {}
+    values = [data.get("level")]
+    if game == "wuthering_waves":
+        values.append(view.obj(data.get("role")).get("level"))
+    values = [value for value in values if value is not None]
+    valid = values and all(type(v) is int and 1 <= v <= 90 and v == values[0] for v in values)
+    result = {"level": values[0] if valid else None}
+    if game == "endfield":
+        phase = data.get("evolve_phase")
+        result["evolve_phase"] = phase if type(phase) is int and 0 <= phase <= 4 else None
+    return result
+
+
+def _echo_units(detail):
+    """Keep an explicit percent unit on the display copy before raw metadata is removed."""
+    slots = view.obj(view.obj(detail).get("phantom_data")).get("equip_phantom_list")
+    for slot in slots if isinstance(slots, list) else ():
+        for key in ("main_props", "sub_props"):
+            stats = view.obj(slot).get(key)
+            for row in stats if isinstance(stats, list) else ():
+                unit = view.obj(row).get("unit")
+                if unit not in ("ratio", "percent_points"):
+                    continue
+                for field in ("attribute_value", "value"):
+                    raw = str(row.get(field)).strip()
+                    if len(raw) <= 25 and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", raw):
+                        value = Decimal(raw) * (100 if unit == "ratio" else 1)
+                        row[field] = f"{value.normalize():f}%"
+
+
+def role_content(game, entry, source, *, detail=None, observed=None, guide='', progress=None):
     """``entry`` is the row of the list (for 终末地 with the operator's own reading over it), ``detail`` the separate reading of 鸣潮."""
     from copy import deepcopy
     from ..character_search import character_id
     identity = character_id(entry)
     entry, detail = deepcopy(entry), deepcopy(detail)
+    if game == "wuthering_waves" and (clean_report(progress) or {}).get("picture"):
+        entry.update(training_levels(game, detail))
+        _echo_units(detail)
     _with_icons(game, entry, detail, identity)
     role = view.obj(view.obj(detail).get('role'))
     portrait = _icon(game, 'portrait', entry.get('name')) if game == 'endfield' else None
-    return clean({'entry': entry, 'detail': detail, 'source': source, 'observed': observed, 'form': form_of(game, entry), 'art': art_name(game, entry.get('name'), identity), 'guide': guide,
+    return clean({'entry': entry, 'detail': detail, 'source': source, 'observed': observed, 'form': form_of(game, entry), 'art': art_name(game, entry.get('name'), identity), 'guide': guide, 'role_progress': progress,
                   'fallback_url': portrait or face(game, entry.get('name'), identity, entry.get('icon_url'), entry.get('avatar_url'), role.get('role_icon_url'))})
+
+
+def with_progress(card, report, *, detail=None):
+    """One complete section for text-only replies and renderer fallbacks."""
+    safe = clean_report(report)
+    if not safe or "picture" not in safe or not isinstance(card, dict) or card.get("kind") != "detail":
+        return card
+    plan = safe["picture"]
+    training = plan["score"] is not None or plan["summary"] or plan["required"] or plan["optional"] or safe.get("skill_notes")
+    title = plan["play"] or ("培养进度" if training else "配装建议")
+    fields = []
+    if plan["score"] is not None:
+        rating = plan["score"] + " / 100"
+        if plan["state"] in ("已达推荐", "已练满"):
+            rating += "　" + plan["state"]
+        fields.append({"label": "当前练度", "value": rating})
+    if plan["summary"]:
+        fields.append({"label": "目标" if plan["score"] is not None else "当前练度", "value": plan["summary"]})
+    levels = training_levels(card.get("game"), detail)
+    if training and levels.get("level"):
+        basis = f"详情 {levels['level']} 级"
+        if levels.get("evolve_phase") is not None:
+            basis += f"，精英阶段 {levels['evolve_phase']}"
+        title += f"（{basis}）"
+    for key, label in (("required", "优先"), ("skill_notes", "技能"), ("optional", "可选"),
+                       ("gear", "装备"), ("equipment", "配装")):
+        lines = safe.get(key, []) if key == "skill_notes" else [plan[key]] if key == "gear" else plan[key]
+        fields.extend({"label": label, "value": line} for line in lines if line)
+        if key == "gear" and card.get("game") in ("wuthering_waves", "nte"):
+            grades = [f"第 {m['position']} 件 {m['grade']}" for m in safe.get("marks", []) if "grade" in m]
+            if grades:
+                fields.append({"label": "单件评级", "value": "　".join(grades)})
+    if not fields:
+        return card
+    if len(fields) > 48:
+        fields = [{"label": "提醒", "value": "完整培养和配装建议见角色详情页。"}]
+    section = {"title": title, "fields": fields, "rows": [], "category": "role_progress"}
+    # A roster reading and the observed detail can have different timestamps.
+    # Show the scored reading once. Keep the original, unscored card untouched.
+    sections = [section]
+    for existing in card.get("sections", []):
+        if training and levels.get("level") and existing.get("title") in ("角色资料", "干员资料"):
+            omit = {"等级"}
+            if levels.get("evolve_phase") is not None:
+                omit.add("精英阶段")
+            existing = {**existing, "fields": [f for f in existing["fields"] if f["label"] not in omit]}
+            if not existing["fields"] and not existing.get("rows"):
+                continue
+        sections.append(existing)
+    return {**card, "sections": sections}
 
 
 def roster_content(game, entries, source):

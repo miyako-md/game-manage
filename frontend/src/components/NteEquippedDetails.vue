@@ -5,8 +5,9 @@ import { displayNteText } from '../nte-display.js'
 import { nteNamedIcon } from '../nte-icons.js'
 import NteIcon from './NteIcon.vue'
 // assessment: the score of these pieces (the one RoleAssessment read).
-const props = defineProps({ role:{type:Object,required:true}, assessment:{type:Object,default:null} })
-const badges = computed(() => nteBadges(props.assessment, props.role?.suit))
+const props = defineProps({ role:{type:Object,required:true}, assessment:{type:Object,default:null}, reviewed:Map })
+const badges = computed(() => props.reviewed ?? nteBadges(props.assessment, props.role?.suit))
+const symbol = (item, key, index) => key === 'properties' ? ({ high: '★ ', low: '◆ ' })[props.reviewed?.get(item)?.tones[index]] : ''
 const show = value => value == null || value === '' ? '未提供' : typeof value === 'object' ? JSON.stringify(value) : String(value)
 const rows = value => Array.isArray(value) ? value : []
 // The source has no awakening name field: keep a short leading title when the
@@ -29,9 +30,10 @@ const pieces = suit => GROUPS.reduce((n, g) => n + parts(suit, g.key).length, 0)
         <template v-for="group in GROUPS" :key="group.key"><div v-if="parts(role.suit, group.key).length" class="nte-drive-group"><h5 class="nte-drive-group-title">{{ group.label }}<span>{{ parts(role.suit, group.key).length }} 件</span></h5>
           <div class="nte-drives"><article v-for="(item,i) in parts(role.suit, group.key)" :key="i" class="nte-drive">
             <h6 class="nte-drive-name">{{ show(item.name) }} · Lv{{ show(item.level) }}</h6>
-            <template v-for="kind in [{ key:'main_properties', label:'主属性' }, { key:'properties', label:'副属性' }]" :key="kind.key"><p class="nte-drive-kind">{{ kind.label }}</p><dl v-if="rows(item[kind.key]).length"><div v-for="(p,j) in rows(item[kind.key])" :key="j"><dt>{{ show(p.name) }}</dt><dd>{{ show(p.value) }}</dd></div></dl><p v-else class="nte-drive-empty">未提供</p></template>
+            <p v-if="reviewed?.get(item)?.advice">{{ reviewed.get(item).advice }}</p>
+            <template v-for="kind in [{ key:'main_properties', label:'主属性' }, { key:'properties', label:'副属性' }]" :key="kind.key"><p class="nte-drive-kind">{{ kind.label }}</p><dl v-if="rows(item[kind.key]).length"><div v-for="(p,j) in rows(item[kind.key])" :key="j"><dt>{{ symbol(item, kind.key, j) }}{{ show(p?.name) }}</dt><dd>{{ show(p?.value) }}</dd></div></dl><p v-else class="nte-drive-empty">未提供</p></template>
             <!-- An unscorable piece has no badge; the set's reason is in the assessment block. -->
-            <p v-if="badges.get(item)" class="nte-drive-score" :aria-label="`单件评分 ${badges.get(item).value} / ${badges.get(item).max}${badges.get(item).grade ? ' 等级 ' + badges.get(item).grade : ''}`">
+            <p v-if="badges.get(item)?.value != null" class="nte-drive-score" :aria-label="`单件评分 ${badges.get(item).value} / ${badges.get(item).max}${badges.get(item).grade ? ' 等级 ' + badges.get(item).grade : ''}`">
               <b>{{ badges.get(item).value }}</b><small>/ {{ badges.get(item).max }}</small><span v-if="badges.get(item).grade">{{ badges.get(item).grade }}</span>
             </p>
           </article></div></div></template>

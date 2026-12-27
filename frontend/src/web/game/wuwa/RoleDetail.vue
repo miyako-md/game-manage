@@ -1,6 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { CheckIcon, ChevronDownIcon, LockIcon, SlidersHorizontalIcon } from '@lucide/vue'
+import { equipmentMarks } from '../../../equipment-marks.js'
+import EquipmentScoring from '@/components/EquipmentScoring.vue'
+import StatWeight from '@/components/StatWeight.vue'
+import EquipmentSummary from '@/components/EquipmentSummary.vue'
+import { CheckIcon, LockIcon, SlidersHorizontalIcon } from '@lucide/vue'
 import { safeUrl } from '../../../calendar.js'
 import { echoBadges, echoStatFlags, gradeLabel, isNoDefault } from '../../../assessment-display.js'
 import { list, value } from '../../../wuwa-display.js'
@@ -19,7 +23,7 @@ import { fieldsOf } from './fields.js'
 import { attributePairs, starsText, statRows } from './roles.js'
 
 /** A character's panel. `live`: it is the current one, so its echoes are scored at once and RoleSheet.vue shows its name and first figures; a record from the past shows them here and only offers the tool. */
-const props = defineProps({ data: { type: Object, required: true }, scopeKey: { type: String, default: '' }, live: Boolean })
+const props = defineProps({ data: { type: Object, required: true }, scopeKey: { type: String, default: '' }, live: Boolean, marks: Array })
 const emit = defineEmits(['editing'])
 const role = computed(() => props.data.role || {}), skin = computed(() => props.data.role_skin || {}), roleId = computed(() => String(role.value.role_id || ''))
 const pictures = computed(() => [role.value.role_pic_url, skin.value.skin_icon, role.value.role_icon_url].map(safeUrl).concat(characterIcon(roleId.value)).filter(Boolean))
@@ -28,10 +32,25 @@ const weapon = computed(() => props.data.weapon_data || null), skills = computed
 const rings = computed(() => skills.value.map(entry => ({ label: entry.skill?.type || entry.skill?.name || '未知技能', level: entry.level })))
 const equipped = computed(() => props.data.phantom_data?.equip_phantom_list), echoes = computed(() => list(equipped.value).filter(echo => typeof echo === 'object'))
 const score = ref(null), editor = ref(null), state = ref({ loading: false, error: '', opened: false }), unfolded = ref(false)
-const badges = computed(() => echoBadges(score.value, equipped.value)), flags = computed(() => echoStatFlags(score.value, equipped.value))
+const original = ref(false)
+const recommended = computed(() => props.live ? equipmentMarks('wuthering_waves', props.marks, equipped.value) : null)
+const reviewed = computed(() => original.value ? null : recommended.value)
+const badges = computed(() => reviewed.value ?? echoBadges(score.value, equipped.value))
+const flags = computed(() => reviewed.value ? new Map() : echoStatFlags(score.value, equipped.value))
+const toneOf = (echo, group, row) => group === 'sub_props' ? reviewed.value?.get(echo)?.tones[row.index] : ''
+function echoFacts(echo) {
+  return [echo.fetter_detail?.name,
+    echo.fetter_detail?.num != null && `已装备 ${value(echo.fetter_detail.num)} 件`,
+    echo.level != null && `等级 ${value(echo.level)}`,
+    echo.quality != null && `品质 ${value(echo.quality)}`].filter(Boolean).join('，')
+}
 const flagOf = (echo, group, row) => flags.value.get(echo)?.get(`${group}:${row.index}`)
 const toggle = () => state.value.opened ? editor.value?.close() : editor.value?.open()
-const follow = next => { if (next.opened !== state.value.opened) emit('editing', next.opened); state.value = next }
+const follow = next => {
+  if (next.opened) original.value = true
+  if (next.opened !== state.value.opened) emit('editing', next.opened)
+  state.value = next
+}
 const lockText = chain => chain.unlocked === true ? '已解锁' : chain.unlocked === false ? '未解锁' : '解锁状态未知'
 const totals = computed(() => [['声骸汇总属性', props.data.equip_phantom_attribute_list], ['声骸附加属性汇总', props.data.equip_phantom_add_prop_list]].filter(([, rows]) => rows != null))
 const SHOWN = ['level', 'role', 'active_branch_id', 'role_attribute_list', 'weapon_data', 'skill_list', 'chain_list', 'phantom_data', 'equip_phantom_attribute_list', 'equip_phantom_add_prop_list', 'role_skin']
@@ -47,22 +66,29 @@ const has = (data, exclude) => { const parts = fieldsOf(data, exclude); return p
     <RolePart title="技能"><RoleSkills v-if="rings.length" :skills="rings" /><p v-else class="text-muted-foreground">来源没有提供技能。</p></RolePart>
 
     <RolePart title="声骸" :note="`总 COST ${value(data.phantom_data?.cost)}`">
-      <template #actions><Button v-if="echoes.length" size="sm" variant="ghost" :aria-expanded="unfolded" @click="unfolded = !unfolded">{{ unfolded ? '收起词条' : '展开词条' }}</Button><Button v-if="live" size="sm" variant="ghost" :aria-expanded="state.opened" :disabled="!roleId" @click="toggle"><SlidersHorizontalIcon data-icon="inline-start" />{{ state.opened ? '收起评分设置' : '评分设置' }}</Button></template>
-      <template v-if="live">
+      <template #actions><Button v-if="echoes.length" size="sm" variant="ghost" :aria-expanded="unfolded" @click="unfolded = !unfolded">{{ unfolded ? '收起词条' : '展开词条' }}</Button><Button v-if="live && !reviewed" size="sm" variant="ghost" :aria-expanded="state.opened" :disabled="!roleId" @click="toggle"><SlidersHorizontalIcon data-icon="inline-start" />{{ state.opened ? '收起评分设置' : '评分设置' }}</Button></template>
+      <EquipmentScoring v-if="recommended" v-model="original" :marks="recommended" :editing="state.opened" />
+      <template v-if="live && !reviewed">
         <p v-if="state.loading" role="status" class="text-muted-foreground text-[13px]">正在读取评分</p>
         <p v-else-if="state.error" role="alert" class="text-destructive">评分读取失败：{{ state.error }}</p>
         <p v-else-if="isNoDefault(score)" class="text-muted-foreground text-[13px]">这个角色没有默认权重，填写自己的权重后显示评分。</p>
         <p v-else-if="score?.status === 'scored'" class="flex flex-wrap items-baseline gap-x-2 pb-1">整套评分 <b class="num text-2xl leading-none text-(--line-text)">{{ score.value }}</b><span class="text-muted-foreground">{{ score.max_value == null ? '分' : `/ ${score.max_value} 分` }}</span><b v-if="gradeLabel(score.grade)">{{ gradeLabel(score.grade) }} 级</b></p>
         <p v-else-if="score" class="text-muted-foreground pb-1 text-[13px]">整套声骸还不能评分<template v-if="badges.size">，下面是单件的分数</template>。</p>
       </template>
-      <RoleAssessment v-if="live" ref="editor" class="bg-muted/50 my-3 rounded-md border px-3.5 py-3" embedded auto-load game="wuthering_waves" :character-id="roleId" :scope-key="scopeKey" @assessment="next => score = next" @state="follow" />
+      <RoleAssessment v-if="live && !reviewed" ref="editor" class="bg-muted/50 my-3 rounded-md border px-3.5 py-3" embedded auto-load game="wuthering_waves" :character-id="roleId" :scope-key="scopeKey" @assessment="next => score = next" @state="follow" />
       <ul v-if="echoes.length" class="border-t"><li v-for="(echo, index) in echoes" :key="index" class="border-b"><details class="group/echo" :open="unfolded">
-        <summary class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-sm outline-none focus-visible:ring-3 [&::-webkit-details-marker]:hidden"><GameIcon size="sm" :src="echo.phantom_prop?.icon_url" :name="echo.phantom_prop?.name || '声骸'" /><span class="min-w-0 flex-1 py-1 leading-tight [overflow-wrap:anywhere]">{{ echo.phantom_prop?.name || '未知声骸' }} <span class="text-muted-foreground ml-1 inline-block text-[13px]">COST {{ value(echo.cost ?? echo.phantom_prop?.cost) }}</span></span><b v-if="statRows(echo.main_props).length" class="font-bold">{{ statRows(echo.main_props)[0].name }} {{ statRows(echo.main_props)[0].value }}</b><span v-if="badges.get(echo)" class="w-17 shrink-0 text-right"><b class="num text-lg">{{ badges.get(echo).value }}</b><span class="sr-only"> / 50 分</span><b v-if="badges.get(echo).grade" class="ml-1 text-[13px] text-(--line-text)">{{ badges.get(echo).grade }}</b></span><ChevronDownIcon class="text-muted-foreground size-4 shrink-0 transition-transform group-open/echo:rotate-180" aria-hidden="true" /></summary>
-        <div class="pb-3 sm:pl-8.5"><div class="grid gap-x-8 gap-y-2 sm:grid-cols-2"><div v-for="[group, title] in [['main_props', '主词条'], ['sub_props', '副词条']]" :key="group"><p class="text-muted-foreground text-[13px]">{{ title }}</p><dl v-if="statRows(echo[group]).length"><div v-for="row in statRows(echo[group])" :key="row.index" class="flex justify-between gap-3 py-0.5" :class="{ true: 'font-bold text-(--line-text)', false: 'text-muted-foreground' }[flagOf(echo, group, row)]"><dt>{{ row.name }}<span v-if="flagOf(echo, group, row) != null" class="sr-only">（{{ flagOf(echo, group, row) ? '计入评分' : '不计入评分' }}）</span></dt><dd>{{ row.value }}</dd></div></dl><p v-else class="text-muted-foreground">未提供</p></div></div>
-          <p class="text-muted-foreground mt-1.5 flex items-center gap-2 text-[13px]"><GameIcon size="sm" :src="echo.fetter_detail?.icon_url" :name="echo.fetter_detail?.name || '套装'" />{{ echo.fetter_detail?.name || '套装未知' }}，已装备 {{ value(echo.fetter_detail?.num) }} 件。等级 {{ value(echo.level) }}，品质 {{ value(echo.quality) }}</p></div>
+        <EquipmentSummary :badge="badges.get(echo)" echo>
+          <template #icon><GameIcon size="sm" :src="echo.phantom_prop?.icon_url" :name="echo.phantom_prop?.name || '声骸'" /></template>
+          {{ echo.phantom_prop?.name || '声骸' }} <span class="ml-1 inline-block text-[13px] whitespace-nowrap">COST {{ value(echo.cost ?? echo.phantom_prop?.cost) }}</span>
+          <template v-if="statRows(echo.main_props).length" #main>{{ statRows(echo.main_props)[0].name }} {{ statRows(echo.main_props)[0].value }}</template>
+        </EquipmentSummary>
+        <div class="pb-3 sm:pl-8.5">
+          <p v-if="reviewed?.get(echo)?.advice" class="text-(--line-text) mb-1 text-[13px]">{{ reviewed.get(echo).advice }}</p>
+          <div class="grid gap-x-8 gap-y-2 sm:grid-cols-2"><div v-for="[group, title] in [['main_props', '主词条'], ['sub_props', '副词条']]" :key="group"><p class="text-muted-foreground text-[13px]">{{ title }}</p><dl v-if="statRows(echo[group]).length"><div v-for="row in statRows(echo[group])" :key="row.index" class="flex justify-between gap-3 py-0.5" :class="{ true: 'font-bold text-(--line-text)', false: 'text-muted-foreground' }[flagOf(echo, group, row)]"><dt><StatWeight :tone="toneOf(echo, group, row)" />{{ row.name }}<span v-if="flagOf(echo, group, row) != null" class="sr-only">（{{ flagOf(echo, group, row) ? '计入评分' : '不计入评分' }}）</span></dt><dd>{{ row.value }}</dd></div></dl><p v-else class="text-muted-foreground">未提供</p></div></div>
+          <p v-if="echoFacts(echo)" class="text-muted-foreground mt-1.5 flex items-center gap-2 text-[13px]"><GameIcon v-if="echo.fetter_detail?.name" size="sm" :src="echo.fetter_detail?.icon_url" :name="echo.fetter_detail.name" />{{ echoFacts(echo) }}</p></div>
       </details></li></ul>
       <p v-else class="text-muted-foreground border-y py-2">来源没有提供装备的声骸。</p>
-      <p v-if="live && score && !isNoDefault(score) && weightSource(score)" class="text-muted-foreground mt-2 text-[13px]">{{ weightSource(score) }}。<template v-if="flags.size">展开后，加粗的词条计入评分。</template></p>
+      <p v-if="live && !reviewed && score && !isNoDefault(score) && weightSource(score)" class="text-muted-foreground mt-2 text-[13px]">{{ weightSource(score) }}。<template v-if="flags.size">展开后，加粗的词条计入评分。</template></p>
       <RoleAssessment v-if="!live" class="mt-4" game="wuthering_waves" :character-id="roleId" :scope-key="scopeKey" />
     </RolePart>
 

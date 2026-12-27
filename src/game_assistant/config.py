@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     qq_asset_dns_resolver: Literal['system', 'cloudflare'] = 'system'
     # Account mode is an explicit operator opt-in; missing keys never regenerate.
     cloud_accounts_enabled: bool = False
+    # Operator selection of exact reviewed sections. Empty keeps the legacy views.
+    role_scoring_profiles: str = ""
     # Only explicitly listed game.kind projects may write. Values are verified
     # Shanghai refresh minutes since midnight. Kuro community is always blocked.
     cloud_checkin_projects: dict[str, StrictInt] = Field(default_factory=dict)

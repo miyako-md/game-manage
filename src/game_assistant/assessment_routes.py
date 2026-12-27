@@ -82,6 +82,21 @@ def install_assessment_routes(app,accounts=None,private_root=None,snapshots=None
         scope,_=authorization
         return dict(model=selected(scope,game,character).model_dump(mode='json'),configurations=store.read(scope,game,character,'configuration'))
 
+    @router.put('/{game}/{character}/play')
+    async def select_play(request: Request, game: Literal['nte','wuthering_waves'], character: Character,
+                          authorization=Depends(owner)):
+        body = await read_body(request, authorization, game)
+        source = getattr(app.state, 'account_query', None) if cloud else app.state
+        lookup = getattr(source, 'role_progress', None)
+        plays = lookup.plays(game, character) if callable(getattr(lookup, 'plays', None)) else ()
+        saved = store.preferred_play(authorization[0], game, character)
+        if not plays or (len(plays) == 1 and saved in (None, *plays)):
+            raise HTTPException(404, 'no_play_choice')
+        if set(body) != {'play'} or body['play'] not in plays:
+            raise HTTPException(422, 'invalid_play')
+        store.save_play(authorization[0], game, character, body['play'])
+        return {'play': body['play']}
+
     @router.put('/{game}/{character}/model')
     async def model(request:Request,game:Literal['nte','wuthering_waves'],character:Character,authorization=Depends(owner)):
         value=validate(AssessmentModel,await read_body(request,authorization,game),game,character)

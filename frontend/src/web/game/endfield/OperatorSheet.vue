@@ -12,6 +12,8 @@ import RoleStar from '@/components/RoleStar.vue'
 import { readAt } from '@/app/format.js'
 import { artOf } from './art.js'
 import Loadout from './Loadout.vue'
+import RoleProgressPanel from '@/components/RoleProgressPanel.vue'
+import { matchesOperator } from '../../../role-progress.js'
 import { nameOf, shown } from './profile.js'
 import { rarityTint } from './rarity.js'
 import { readable, useRequest } from './requests.js'
@@ -27,7 +29,10 @@ watch(() => props.operator?.id, id => {
   reset(); view.value = 'panel'
   if (id) { shownOperator.value = props.operator; load(id) }
 })
-const detail = computed(() => data.value?.operator || data.value?.payload || null)
+const detail = computed(() => {
+  const item = data.value?.operator || data.value?.payload
+  return matchesOperator(shownOperator.value, item) ? item : null
+})
 const problem = computed(() => error.value || readable(data.value?.error) || (data.value && !detail.value && !busy.value ? '暂时无法读取这名干员的配装。' : ''))
 const name = computed(() => detail.value?.name || shownOperator.value?.name || '干员')
 const tags = computed(() => [shownOperator.value.rarity == null ? '稀有度未知' : `${shownOperator.value.rarity} 星`, ...[shownOperator.value.profession, shownOperator.value.property].map(nameOf).filter(value => value !== '未知')])
@@ -51,6 +56,7 @@ const roster = computed(() => detail.value?.weapon ? props.operators.map(role =>
       <RoleHead :numbers="numbers" :gear="gear" />
       <Notice v-if="problem || data?.stale" class="mt-4" :title="detail ? '配装没有更新' : '配装读取失败'">{{ problem }}{{ detail ? '正在显示上次读取的配装。' : '' }}</Notice>
       <p v-if="busy && !detail" role="status" class="text-muted-foreground flex items-center gap-2 py-6"><Spinner />正在读取配装</p>
+      <RoleProgressPanel v-if="detail && !busy && !error" game="endfield" :response="data" :character="shownOperator.id" />
       <Loadout v-if="detail" :operator="detail" />
     </template>
     <template #actions>

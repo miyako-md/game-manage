@@ -84,6 +84,13 @@ test('a missing group or malformed pieces are skipped; no pieces at all stays �
   assert.doesNotMatch(content(none), /0 件/)
 })
 
+test('a reviewed roster supplies the badges and high or low weights to the desktop card', t => {
+  const marks = [{ position: 1, score: '76.47', grade: 'SSS', main: 'ok', limit: 100, tones: ['high'] }]
+  const root = mount(t, RoleDetail, { role: completeRole(), marks })
+  assert.match(content(root), /管家推荐.*原有评分/)
+  assert.match(content(root), /★.*暴击率.*76\.47.*SSS/)
+})
+
 test('the full role detail shows skill names and levels only', t => {
   const root = mount(t, RoleDetail, { role: completeRole() })
   assert.match(content(root), /战技名称.*Lv0.*城区技能名称.*未提供/)

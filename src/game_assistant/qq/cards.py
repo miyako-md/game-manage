@@ -105,6 +105,26 @@ def _fields(value, maximum, version=1):
     return fields
 
 
+def _section_fields(section):
+    """Use the same grouping for a complete reply and a length-limited one."""
+    if section.get('category') != 'role_progress':
+        for field in section['fields']:
+            yield f"{field['label']}：{field['value']}"
+        return
+    previous = None
+    for field in section['fields']:
+        label, value = field['label'], field['value']
+        if label in ('目标', '装备', '提醒'):
+            # The projected score and the equipment metric are self-contained.
+            yield value
+        elif label == '配装':
+            yield '• ' + value
+        else:
+            heading = label if label != previous else '　' * len(label)
+            yield heading + '　' + value
+        previous = label
+
+
 def _serialize(card):
     lines = [card['title']]
     if card['subtitle']:
@@ -114,7 +134,7 @@ def _serialize(card):
     for section in card['sections']:
         if section['title']:
             lines.append('\n' + section['title'])
-        lines.extend(f"{field['label']}：{field['value']}" for field in section['fields'])
+        lines.extend(_section_fields(section))
         for row in section['rows']:
             lines.append(row['title'] + (' · ' + row['subtitle'] if row['subtitle'] else ''))
             lines.extend(f"{field['label']}：{field['value']}" for field in row['fields'])
@@ -223,6 +243,10 @@ def validate_card_document(card):
     return normalized
 
 
+def has_role_progress(card):
+    return any(section.get('category') == 'role_progress' for section in card.get('sections', []))
+
+
 def card_to_text(card):
     card = validate_card_document(card)
     full = _serialize(card)
@@ -230,17 +254,23 @@ def card_to_text(card):
         return full
     # The long image is complete; fallback is explicitly a summary. Preserve
     # every source notice and timestamp, and shorten only whole display lines.
-    head=[card['title'],card['subtitle'],'文字摘要 · 完整内容见图片或网站']
+    progress = has_role_progress(card)
+    head=[card['title'],card['subtitle'],'角色摘要' if progress else '文字摘要 · 完整内容见图片或网站']
     tail=card['notices']+([card['footer']] if card['footer'] else [])
     if 'page' in card:tail.append(f"第 {card['page']['current']} / {card['page']['total']} 页")
-    row_count=sum(len(section['rows']) for section in card['sections'])
-    tail.insert(0,f'图片包含 {row_count} 个缓存条目；文字已省略部分内容。')
+    if progress:
+        tail.insert(0,'完整资料见角色详情页。')
+    else:
+        row_count=sum(len(section['rows']) for section in card['sections'])
+        tail.insert(0,f'图片包含 {row_count} 个缓存条目；文字已省略部分内容。')
     remaining=MAX_TEXT-len('\n'.join(head+tail))-1
     body=[]
     for section in card['sections']:
-        lines=[section['title']]+[f"{f['label']}：{f['value']}" for f in section['fields']]
+        lines=[section['title'], *_section_fields(section)]
         for row in section['rows']:
             lines.append(row['title']+' · '+' / '.join(f"{f['label']} {f['value']}" for f in row['fields']))
+        if section.get('category') == 'role_progress' and sum(len(line)+1 for line in lines) > remaining:
+            lines = ['培养和配装建议未展开。']
         for line in lines:
             if len(line)+1>remaining:
                 return '\n'.join(head+body+tail)
