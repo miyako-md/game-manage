@@ -7,7 +7,7 @@ export function readView(owner, page) {
 export function saveView(owner, page, value) {
   try {
     localStorage.setItem(key(owner,page), JSON.stringify(value))
-    if (['nte','endfield','wuthering_waves'].includes(page))
+    if (['nte','endfield','wuthering_waves','arknights','star_rail'].includes(page))
       localStorage.setItem(key(owner,'last'),JSON.stringify(page))
   } catch { /* Private browsing can deny storage. */ }
 }

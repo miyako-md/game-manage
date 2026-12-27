@@ -5,16 +5,33 @@ const fields = {
   nte: new Set((common + ' user_uid account_region banner scan skipped_records pages_seen pool_group_id timestamp timestamp_group_ordinal reward_id reward_name reward_type reward_rank result_type quantity source_type roll_result pool_id record_uids latest_record_at confirmed_at s_hard_pity reset_reward_type source_note').split(' ')),
 }
 
+const invalidFile = limit => Error('请选择不超过 ' + limit + ' MiB 的抽卡 JSON 文件')
+
+export async function readJsonFile(file, limitMiB, reviver) {
+  if (!file || !/\.json$/i.test(file.name) || file.size > limitMiB * 1024 * 1024) throw invalidFile(limitMiB)
+  try { return JSON.parse((await file.text()).replace(/^\uFEFF/, ''), reviver) }
+  catch { throw Error('无法解析文件，请重新选择有效的 JSON 记录') }
+}
+
+export function saveJson(name, data, space) {
+  const link = document.createElement('a')
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, space)], { type: 'application/json' }))
+  try {
+    link.href = url
+    link.download = name
+    link.click()
+  } finally {
+    // Let the browser start the download before releasing the file.
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+  }
+}
+
 export async function readLinkedFile(file, game, account) {
   const limit = game === 'wuwa' ? 2 : 8
-  if (!account || !/\.json$/i.test(file.name) || file.size > limit * 1024 * 1024)
-    throw Error('请选择不超过 ' + limit + ' MiB 的抽卡 JSON 文件')
-  let data
-  try {
-    data = JSON.parse(await file.text(), function (key, value) {
-      if (key === '' || Array.isArray(this) || fields[game].has(key)) return value
-    })
-  } catch { throw Error('无法解析文件，请重新选择有效的 JSON 记录') }
+  if (!account) throw invalidFile(limit)
+  const data = await readJsonFile(file, limit, function (key, value) {
+    if (key === '' || Array.isArray(this) || fields[game].has(key)) return value
+  })
   if (game === 'wuwa') {
     const [uid, server] = account.split(':')
     const rows = data?.list ?? data?.records

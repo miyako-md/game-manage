@@ -37,7 +37,7 @@ export function parseCells(cells, game) {
   return { pool, page, total, rows }
 }
 
-export async function browserReader(game, signal) {
+export async function browserReader(game, signal, convert = parseCells) {
   const {createWorker} = await import('tesseract.js')
   const root = location.origin+'/ocr/v6/'
   signal.throwIfAborted()
@@ -76,7 +76,7 @@ export async function browserReader(game, signal) {
       const lines=(data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines))
       const cells=lines.map(({text,bbox:b,confidence})=>({text:compact(text),
         x:(b.x0+b.x1)/2/canvas.width,y:(b.y0+b.y1)/2/canvas.height,score:confidence/100}))
-      return parseCells(cells,game)
+      return convert(cells,game)
     },
   }
 }

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <defs><linearGradient id="sea" x2=".9" y2="1"><stop stop-color="#228995"/><stop offset="1" stop-color="#0b2639"/></linearGradient></defs>
+  <rect width="80" height="80" rx="18" fill="url(#sea)"/>
+  <path d="M10 17v-6h12m48 52v6H58M26 69H10V52" stroke="#94e3e8" stroke-width="2" fill="none"/>
+  <g stroke="#fff" stroke-width="6" fill="none"><path d="M40 15l5 8M16 28h48M33 29c-1 21-8 26-16 32M32 40h24l-3 17q-1 7-14 3"/></g>
+  <path fill="#ffbd59" d="M59 10h6l-4 9h-6zm9 0h5l-4 9h-5z"/>
+</svg>

@@ -46,6 +46,7 @@ const clock = ref('')
 function tickClock() { clock.value = clockFormatter.format(Date.now()) }
 const accountRevisions = ref({})
 const selectedGame = computed(() => state.games.find(game => game.game_id === route.value.game))
+const calendarGames = computed(() => state.games.filter(game => !gameStyle(game.game_id).archive))
 const today = computed(() => todayFormatter.format(now.value))
 const refreshing = computed(() => Object.values(state.refreshing).some(Boolean))
 const calendarErrors = computed(() => Object.fromEntries(state.games.map(g => {
@@ -121,7 +122,13 @@ onBeforeUnmount(() => { clearInterval(timer); clearInterval(clockTimer); stopFol
         <a href="#/accounts" :class="{ active: route.page === 'accounts' }" :aria-current="route.page === 'accounts' ? 'page' : undefined"><AppIcon name="user" /><span>社区账号</span></a>
       </nav>
       <div class="sidebar-label"><span>我的游戏</span></div>
-      <nav v-glide.hover class="game-nav" :class="{ 'game-theme': route.page === 'game' }" :style="gameVars(route.game)" aria-label="游戏档案" @click="sidebarNavigate"><a v-for="game in state.games" :key="game.game_id" :href="`#/game/${encodeURIComponent(game.game_id)}`" :class="{ active: route.page === 'game' && route.game === game.game_id }" :aria-current="route.page === 'game' && route.game === game.game_id ? 'page' : undefined"><GameIcon class="nav-game-mark" :game-id="game.game_id" :name="game.display_name" :style="{ '--mark-tone': gameStyle(game.game_id).tone }" /><span>{{ game.display_name }}</span><AppIcon class="nav-arrow" name="arrow" :size="14" /></a></nav>
+      <nav v-glide.hover class="game-nav" :class="{ 'game-theme': route.page === 'game' }" :style="gameVars(route.game)" aria-label="游戏档案" @click="sidebarNavigate">
+        <a v-for="game in state.games" :key="game.game_id" :href="`#/game/${encodeURIComponent(game.game_id)}`" :aria-label="game.display_name"
+           :class="{ active: route.page === 'game' && route.game === game.game_id }" :aria-current="route.page === 'game' && route.game === game.game_id ? 'page' : undefined">
+          <GameIcon aria-hidden="true" class="nav-game-mark" :game-id="game.game_id" :name="game.display_name" :style="{ '--mark-tone': gameStyle(game.game_id).tone }" />
+          <span>{{ game.display_name }}</span><AppIcon class="nav-arrow" name="arrow" :size="14" />
+        </a>
+      </nav>
       <div v-if="state.loadError || state.serviceError || state.notify?.enabled" class="sidebar-bottom"><p v-if="state.loadError || state.serviceError" class="local-status"><i class="offline" aria-hidden="true"></i>本地服务连接异常</p><p v-if="state.notify?.enabled">微信提醒已开启</p></div>
     </aside>
     <nav class="mobile-tabbar" aria-label="常用页面">
@@ -145,10 +152,17 @@ onBeforeUnmount(() => { clearInterval(timer); clearInterval(clockTimer); stopFol
       <main id="main-content" ref="mainContent" tabindex="-1" class="workspace-main">
         <div v-if="state.loadError" class="service-error" role="alert"><div><strong>暂时无法读取游戏数据</strong></div><button class="ui-button" :disabled="state.loading" @click="dashboard.load">重试连接</button></div>
         <OverviewPage v-if="route.page === 'overview'" class="t-page" :games="state.games" :snapshots="state.snapshots" :accounts="state.accounts" :collection="state.collection" :read-errors="state.readErrors" :refresh-errors="state.refreshErrors" :refreshing="state.refreshing" :now="now" :loading="state.loading" @navigate="navigate" @refresh="refreshAll" />
-        <CalendarPage :initial-event-key="route.eventKey" v-else-if="route.page === 'calendar'" class="t-page" :games="state.games" :snapshots="state.snapshots" :loading="state.loading" :initial-game-id="route.game" :read-errors="calendarErrors" />
-        <template v-else-if="route.page === 'game'"><GameCard v-if="selectedGame" class="t-page" :key="`${selectedGame.game_id}:${accountRevisions[selectedGame.game_id] || 0}:${route.tab || ''}:${jumps}`" :game="selectedGame" :auth-account="state.accounts[selectedGame.game_id]" :initial-section="route.tab || ''" :collection-status="state.collection" :external-snapshots="state.snapshots[selectedGame.game_id] || {}" :external-refreshing="!!state.refreshing[selectedGame.game_id]" :external-error="state.refreshErrors[selectedGame.game_id] || state.readErrors[selectedGame.game_id] || ''" @refresh="dashboard.refresh(selectedGame.game_id)" @calendar="navigate('calendar', selectedGame.game_id)" /><div v-else class="empty-page"><p>{{ state.loading ? '加载中…' : '这个游戏尚未启用。' }}</p><button class="ui-button" @click="navigate('overview')">返回总览</button></div></template>
+        <CalendarPage :initial-event-key="route.eventKey" v-else-if="route.page === 'calendar'" class="t-page" :games="calendarGames" :snapshots="state.snapshots" :loading="state.loading" :initial-game-id="route.game" :read-errors="calendarErrors" />
+        <template v-else-if="route.page === 'game'">
+          <GameCard v-if="selectedGame" class="t-page" :key="`${selectedGame.game_id}:${accountRevisions[selectedGame.game_id] || 0}:${route.tab || ''}:${jumps}`"
+            :game="selectedGame" :auth-account="state.accounts[selectedGame.game_id]" :initial-section="route.tab || ''" :collection-status="state.collection"
+            :external-snapshots="state.snapshots[selectedGame.game_id] || {}" :external-refreshing="!!state.refreshing[selectedGame.game_id]"
+            :external-error="state.refreshErrors[selectedGame.game_id] || state.readErrors[selectedGame.game_id] || ''"
+            @refresh="dashboard.refresh(selectedGame.game_id)" @changed="dashboard.loadSnapshots" @calendar="navigate('calendar', selectedGame.game_id)" />
+          <div v-else class="empty-page"><p>{{ state.loading ? '加载中…' : '这个游戏尚未启用。' }}</p><button class="ui-button" @click="navigate('overview')">返回总览</button></div>
+        </template>
         <div v-show="route.page === 'accounts'" class="accounts-page"><header class="page-heading"><div class="page-heading-copy"><h1>社区账号</h1></div></header><LoginPanel ref="loginPanel" @account-changed="onAccountChanged" /><section class="connection-note"><AppIcon name="shield" :size="16" /><p>凭据在本机加密保存。</p></section></div>
-        <BilibiliSourcePanel v-if="route.page === 'overview' || route.page === 'game'" :game-id="route.page === 'game' ? route.game : ''" @collected="dashboard.loadSnapshots()" />
+        <BilibiliSourcePanel v-if="route.page === 'overview' || (route.page === 'game' && !gameStyle(route.game).archive)" :game-id="route.page === 'game' ? route.game : ''" @collected="dashboard.loadSnapshots()" />
       </main>
     </div>
 

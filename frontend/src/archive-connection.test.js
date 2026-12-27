@@ -1,0 +1,235 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { effectScope } from 'vue'
+import { configureHttpClient, invalidateSession } from './http-client.js'
+import { useDrawArchive } from './use-draw-archive.js'
+import { archiveCovers } from './archive-games.js'
+import { archivePortrait } from './archive-art.js'
+import { exampleProfile } from './draw-archive.js'
+import ark from './archive-ark-art.json' with {type:'json'}
+import rail from './archive-rail-art.json' with {type:'json'}
+
+const role = {uid:'12345678',display_name:'博士',channel:'official'}
+const connection = {...role,revision:'revision-1',source:'scan'}
+const history = {uid:role.uid,list:Array.from({length:10},(_,pos)=>({
+  pos,gachaTs:'1768000000001',category:'normal',poolName:'标准寻访',
+  charName:pos===3?'能天使':'芬',rarity:pos===3?5:2,
+}))}
+
+function app(t,{game='arknights',cloud=false,connected=false}={}) {
+  const calls=[], scope=effectScope()
+  configureHttpClient({mode:cloud?'cloud':'local'})
+  const tools={
+    sources:()=>({sources:[{account_id:'end-a',role_id:'end-r',game_uid:'321',display_name:'测试管理员',channel:'official'}]}),
+    start:()=>({attempt:'attempt-1',state:'waiting',qr:'data:image/png;base64,iVBORw0KGgo='}),
+    roles:()=>({attempt:'attempt-1',state:'roles',roles:[role]}),
+    bind:()=>{ connected=true;return {connection} },
+    refresh:()=>({history}),forget:()=>{connected=false;return {ok:true}},
+    preview:()=>({added:10,duplicates:0,conflicts:0,preview_id:'ticket'}),
+    import:body=>{tools.saved=body;return {added:10,duplicates:0}},
+  }
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    const path=url.split('/').at(-1), body=options.body ? JSON.parse(options.body) : {}
+    if (path==='csrf') return Response.json({csrf_token:'csrf'})
+    if (cloud) {
+      assert.equal(options.headers['X-Archive-User'],'alice')
+      if (options.body) assert.equal(options.headers['X-CSRF-Token'],'csrf')
+    }
+    calls.push([path,body])
+    if (path==='profiles') return Response.json({
+      profiles:tools.saved?[{uid:role.uid}]:[],passport:{reuse:!cloud,connection:connected?connection:null},
+    })
+    if (path===role.uid) return Response.json(tools.saved)
+    const action=body.action || path
+    const result=await (tools[action] || (['poll','reuse','endfield'].includes(action)?tools.roles:()=>({})))(body,options.signal)
+    return result instanceof Response ? result : Response.json(result)
+  })
+  const vm=scope.run(()=>useDrawArchive(game,{owner:'alice'}))
+  t.after(()=>{scope.stop();configureHttpClient()})
+  return {vm,calls,tools,scope}
+}
+
+for (const cloud of [false,true]) test((cloud?'cloud':'local')+' role choice syncs once, deduplicates on refresh and keeps records on disconnect',async t=>{
+  const {vm,calls,tools}=app(t,{cloud})
+  await vm.reload()
+  const pass=vm.passport
+  assert.equal(pass.state.reuse,!cloud)
+  pass.open()
+  if (cloud) {
+    await pass.begin(true)
+    assert.equal(calls.length,1)
+    await pass.sources()
+    const item=pass.state.sources[0]
+    assert.equal(item.game_uid,'321')
+    await pass.useSource({...item,role_id:'wrong'})
+    assert.equal(pass.state.stage,'sources')
+    await pass.useSource(item)
+    assert.deepEqual(calls[2][1],{action:'endfield',account_id:'end-a',role_id:'end-r'})
+    assert.equal(pass.state.sources.length,0)
+  } else await pass.begin(true)
+  assert.equal(pass.state.stage,'roles')
+  await pass.bind({...role,uid:'1111'})
+  assert.equal(calls.some(([,b])=>b.action==='bind'),false)
+  await pass.bind(pass.state.roles[0])
+  assert.equal(vm.error,'')
+  assert.equal(vm.profile.uid,role.uid)
+  assert.equal(vm.stats.high,1)
+  assert.equal(vm.stats.total,10)
+  assert.equal(vm.profile.records[3].name,'能天使')
+  assert.deepEqual(calls.slice(cloud?2:1,cloud?7:6).map(([p,b])=>b.action||p),[cloud?'endfield':'reuse','bind','refresh','preview','import'])
+  assert.equal(pass.state.attempt,'')
+  assert.deepEqual(calls.find(([p])=>p==='preview')[1].records,vm.profile.records)
+  assert.doesNotMatch(JSON.stringify(tools.saved),/revision-1|attempt-1|display_name|credentials|authkey|passport/)
+  tools.preview=()=>({added:0,conflicts:0,duplicates:10,preview_id:'other'})
+  await pass.refresh()
+  assert.match(vm.note,/最新.*10/)
+  assert.equal(calls.filter(([p])=>p==='import').length,1)
+  await pass.forget()
+  assert.equal(pass.state.saved,null)
+  assert.equal(vm.stats.total,10)
+})
+
+test('late or invalid session cannot resurrect a QR or merge a different UID',async t=>{
+  const {vm,calls,tools}=app(t,{connected:true})
+  await vm.reload()
+  tools.refresh=()=>({history:{...history,uid:'777'}})
+  await vm.passport.refresh()
+  assert.match(vm.error,/角色/)
+  assert.equal(calls.some(([p])=>p==='preview'),false)
+  vm.passport.open()
+  await vm.passport.begin()
+  assert.match(vm.passport.state.qr,/^data:image\/png/)
+  invalidateSession()
+  assert.equal(vm.passport.state.saved,null)
+  assert.equal(vm.passport.state.qr,'')
+  assert.equal(vm.passport.state.attempt,'')
+  await vm.passport.refresh()
+  assert.equal(calls.filter(([,b])=>b.action==='refresh').length,1)
+})
+
+test('expired QR and user cancellation drop the attempt without changing the saved role',async t=>{
+  const {vm,calls}=app(t,{connected:true})
+  await vm.reload()
+  vm.passport.open()
+  await vm.passport.begin()
+  vm.passport.close()
+  assert.equal(vm.passport.state.qr,'')
+  assert.equal(vm.passport.state.saved.uid,role.uid)
+  assert.ok(calls.some(([,b])=>b.action==='cancel' && b.attempt==='attempt-1'))
+})
+
+test('conflicting rows stop direct refresh and keep a reviewable preview',async t=>{
+  const {vm,calls,tools}=app(t,{connected:true})
+  tools.preview=()=>({added:9,conflicts:1,duplicates:0,conflict_rows:[1],preview_id:'ticket'})
+  await vm.reload()
+  vm.mode='manual'
+  await vm.passport.refresh()
+  assert.equal(vm.mode,'file')
+  assert.equal(vm.tab,'import')
+  assert.equal(vm.preview.conflicts,1)
+  assert.equal(vm.skipCount,10)
+  await vm.confirmImport()
+  assert.ok(!calls.some(([p])=>p==='import'))
+})
+
+test('a budget tried before the first scan can be saved after connecting',async t=>{
+  const {vm}=app(t)
+  await vm.reload()
+  vm.plan.currency=12000
+  vm.passport.open()
+  await vm.passport.begin(true)
+  await vm.passport.bind(vm.passport.state.roles[0])
+  assert.equal(vm.profile.uid,role.uid)
+  assert.equal(vm.plan.currency,12000)
+  assert.match(vm.note,/已保留规划草稿/)
+})
+
+test('busy drafts, banners and demos are not silently overwritten',async t=>{
+  const {vm,calls}=app(t,{connected:true})
+  await vm.reload()
+  vm.manual='未保存的记录'
+  await vm.passport.refresh()
+  assert.match(vm.error,/未完成/)
+  assert.equal(vm.manual,'未保存的记录')
+  vm.resetInput();vm.showDemo()
+  await vm.passport.refresh()
+  assert.equal(calls.length,1)
+})
+
+test('server expiry clears the stale badge without signing out of the website',async t=>{
+  const {vm,tools}=app(t,{connected:true,cloud:true})
+  tools.refresh=()=>Response.json({detail:'授权过期，请重试'},{status:409})
+  tools.status=()=>({connection:null,reuse:false})
+  await vm.reload()
+  await vm.passport.refresh()
+  assert.match(vm.error,/过期/)
+  assert.equal(vm.passport.state.saved,null)
+  vm.passport.open()
+  assert.equal(vm.passport.state.stage,'choose')
+})
+
+test('official rail summary is a separate view and never reaches archive writes',async t=>{
+  const {vm,calls,tools}=app(t,{game:'star_rail'})
+  const regions={cn:{bound:true,uid:'100001111',saved:true},os:{bound:false,uid:'',saved:false}}
+  tools.status=()=>({available:true,regions})
+  tools.refresh=()=>({region:'cn',available:true,regions,summary:{uid:'100001111',recent:[],pools:[{label:'角色活动跃迁',pity:0,records:[]}]}})
+  await vm.reload(); await vm.official('status','cn'); await vm.official('refresh','cn')
+  assert.equal(vm.officialStats.pools[0].pity,0)
+  assert.equal(vm.profile,null)
+  assert.deepEqual(calls.at(-1)[1],{action:'refresh',region:'cn',expected_uid:'100001111'})
+  tools.refresh=()=>({region:'cn',available:true,regions,summary:{uid:'111111112'}})
+  await vm.official('refresh','cn')
+  assert.match(vm.error,/不一致/)
+  assert.equal(vm.officialStats,null)
+  assert.ok(calls.every(([p])=>['portal','profiles'].includes(p)))
+})
+
+for (const [change,replacement] of [
+  ['replaced',{bound:true,saved:true,uid:'100002222'}],
+  ['forgotten',{bound:false,saved:false,uid:''}],
+  ['unbound',{bound:false,saved:true,uid:'100001111'}],
+]) test('portal status clears a summary when another tab has '+change+' the role',async t=>{
+  const {vm,calls,tools}=app(t,{game:'star_rail'})
+  const initial={bound:true,saved:true,uid:'100001111'}
+  let cn=initial
+  tools.status=()=>({available:true,regions:{cn,os:{bound:false,saved:false,uid:''}}})
+  tools.login=()=>({...tools.status(),region:'cn',summary:{uid:initial.uid,recent:[],pools:[]}})
+  await vm.official('login','cn')
+  await vm.official('status','cn')
+  assert.equal(vm.officialStats.uid,initial.uid)
+  cn=replacement
+  await vm.official('status','cn')
+  assert.deepEqual(vm.portal.regions.cn,replacement)
+  assert.equal(vm.officialStats,null)
+  cn=initial
+  await vm.official('status','cn')
+  assert.equal(vm.officialStats,null,'restoring an ID must not restore outdated statistics')
+  assert.deepEqual(calls.map(([,body])=>body.action),['login','status','status','status'])
+})
+
+test('portal is never available via cloud, preview or other games',async t=>{
+  const {vm,calls}=app(t,{game:'star_rail',cloud:true})
+  for (const action of ['login','refresh','forget','status']) await vm.official(action,'cn')
+  assert.equal(calls.length,0)
+  vm.passport.open()
+  assert.equal(vm.passport.state.open,false)
+})
+
+test('publisher-only covers and portraits, exact lookup, alternate units and dotted names',()=>{
+  assert.match(archiveCovers.arknights,/^https:\/\/web\.hycdn\.cn\//)
+  assert.match(archiveCovers.star_rail,/^https:\/\/upload-os-bbs\.hoyolab\.com\//)
+  assert.ok(Object.keys(ark.avatars).length>=400 && Object.keys(rail.avatars).length>=260)
+  for (const [game,items,host] of [['arknights',ark,'web.hycdn.cn'],['star_rail',rail,'act-upload.mihoyo.com']]) {
+    for (const url of Object.values(items.avatars)) {
+      const link=new URL(url)
+      assert.equal(link.origin,'https://'+host)
+      assert.equal(link.search,'')
+    }
+    for (const row of exampleProfile(game).records) assert.ok(archivePortrait(game,row),row.name)
+    for (const name of ['constructor','__proto__','https://example.com/a','未知干员']) assert.equal(archivePortrait(game,{name}),'')
+  }
+  assert.equal(archivePortrait('arknights',{itemId:'char_103_angel',name:'Exusiai'}),ark.avatars['能天使'])
+  assert.equal(archivePortrait('arknights',{itemId:'char_103_angel',name:'银灰'}),'')
+  assert.equal(archivePortrait('star_rail',{name:'阮·梅'}),rail.avatars['阮•梅'])
+  assert.notEqual(ark.avatars['德克萨斯'],ark.avatars['缄默德克萨斯'])
+})

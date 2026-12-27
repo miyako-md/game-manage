@@ -90,5 +90,63 @@
       "license": "All rights reserved by the respective owner; not covered by the project GPL-3.0-only license",
       "evidence": "No suitable general landscape artwork selected; website share image is square."
     }
+  },
+  {
+    "game_id": "arknights",
+    "file": "arknights-mark.svg",
+    "creator": "game-manage contributors",
+    "license": "GPL-3.0-only",
+    "kind": "original text identifier; not official game artwork",
+    "official_icon": {
+      "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c7/05/61/c705618e-f3b5-ccfc-9373-80d2bdf9a48b/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+      "owner": "Shanghai Hypergryph Network Technology Co., Ltd.",
+      "website": "https://ak.hypergryph.com/",
+      "verified_at": "2026-12-27",
+      "license": "All rights reserved by the respective owner; not covered by the project GPL-3.0-only license",
+      "store_listing": "https://apps.apple.com/cn/app/id1454663939",
+      "evidence": "Publisher-supplied artworkUrl512 from the Apple lookup API for China.",
+      "kind": "official app icon",
+      "fallback_urls": []
+    },
+    "official_banners": {
+      "urls": [
+        "https://web.hycdn.cn/arknights/official/pic/20210401/cd5d7b09e0ed9271cda2b66e1c9c74b3.png"
+      ],
+      "kind": "general game illustration; not a current-version or event assertion",
+      "owner": "Shanghai Hypergryph Network Technology Co., Ltd.",
+      "website": "https://ak.hypergryph.com/",
+      "verified_at": "2026-12-27",
+      "license": "All rights reserved by the respective owner; not covered by the project GPL-3.0-only license",
+      "evidence": "Arknights official website gallery. 整装出发, April 2021."
+    }
+  },
+  {
+    "game_id": "star_rail",
+    "file": "star_rail-mark.svg",
+    "creator": "game-manage contributors",
+    "license": "GPL-3.0-only",
+    "kind": "original text identifier; not official game artwork",
+    "official_icon": {
+      "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/30/f3/ef/30f3ef58-5d14-ee27-ccfa-afa20ff6f1d5/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg",
+      "owner": "Shanghai miHoYo YingTie Technology Co., Ltd.",
+      "website": "https://sr.mihoyo.com/",
+      "verified_at": "2026-12-27",
+      "license": "All rights reserved by the respective owner; not covered by the project GPL-3.0-only license",
+      "store_listing": "https://apps.apple.com/cn/app/id1523037824",
+      "evidence": "Publisher-supplied artworkUrl512 from the Apple lookup API for China.",
+      "kind": "official app icon",
+      "fallback_urls": []
+    },
+    "official_banners": {
+      "urls": [
+        "https://upload-os-bbs.hoyolab.com/upload/2023/04/26/3ecce5eb55ca6366beb92889d1767022_8192434772537792411.png"
+      ],
+      "kind": "general game illustration; not a current-version or event assertion",
+      "owner": "Shanghai miHoYo YingTie Technology Co., Ltd.",
+      "website": "https://sr.mihoyo.com/",
+      "verified_at": "2026-12-27",
+      "license": "All rights reserved by the respective owner; not covered by the project GPL-3.0-only license",
+      "evidence": "Verified HonkaiSR Official account, https://www.hoyolab.com/article/17972159."
+    }
   }
 ]

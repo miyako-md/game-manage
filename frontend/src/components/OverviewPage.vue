@@ -36,7 +36,7 @@ const collecting = computed(() => collect.state.busy)
 onBeforeUnmount(() => collect.dispose())
 const newsFilter = ref('')
 const sourceFilter = ref('')
-const newsGameOptions = computed(() => [{ value: '', label: '全部游戏' }, ...props.games.map(g => ({ value: g.game_id, label: g.display_name }))])
+const newsGameOptions = computed(() => [{ value: '', label: '全部游戏' }, ...props.games.filter(g => !gameStyle(g.game_id).archive).map(g => ({ value: g.game_id, label: g.display_name }))])
 const newsSourceOptions = [{ value: '', label: '全部来源' }, { value: 'bilibili', label: 'B站官方动态' }]
 const prefs = ref(loadPreferences(props.userScope))
 const settingsOpen = ref(false)
@@ -125,20 +125,31 @@ function status(card) {
   if (card.expired) return '登录已失效'
   if (card.source?.state === 'error') return '同步失败'
   if (props.readErrors[card.game_id]) return '读取异常'
+  if (card.style.archive) return card.summary.value ? '本机账本' : '待导入'
   if (card.summary.stale) return '待更新'
   return ({ connected: '已登录', configured: '已登录', unconfigured: '未登录' })[card.auth?.state] || (card.credentials_configured ? '已登录' : '未登录')
 }
 const warned = card => !!(card.summary.stale || card.expired || props.readErrors[card.game_id] || card.source?.tone === 'danger')
-const METRIC_UNITS = { gacha: '抽' }
+const METRIC_UNITS = { gacha: '抽', archive: '抽' }
 const PLATFORMS = { endfield: '官服 / 鹰角通行证' }
-const identity = card => card.summary.nickname ? `${card.summary.nickname}${card.summary.level != null ? ` · Lv.${card.summary.level}` : ''}` : card.platform || PLATFORMS[card.game_id] || '手游 / 社区数据'
+function identity(card) {
+  if (card.style.archive) return `本机${card.style.archive.action}记录` + (card.summary.profiles > 1 ? ` · ${card.summary.profiles} 个账号` : '')
+  return card.summary.nickname ? `${card.summary.nickname}${card.summary.level != null ? ` · Lv.${card.summary.level}` : ''}` : card.platform || PLATFORMS[card.game_id] || '手游 / 社区数据'
+}
 function metricLabel(card) {
+  if (card.style.archive) return `已归档${card.style.archive.action}`
   return ({ stamina: card.style.resource, gacha: '距上次 6★' })[card.summary.metric]
 }
 const metricValue = card => `${card.summary.metric === 'gacha' && card.summary.pityStatus === 'lower_bound' && card.summary.value != null ? '≥' : ''}${card.summary.value ?? '—'}`
 const metricUnit = card => card.summary.hasStamina ? `/ ${card.summary.maximum ?? '—'}` : METRIC_UNITS[card.summary.metric]
 function resourceNote(card) {
   const s = card.summary
+  if (card.style.archive) {
+    if (!s.value) return `导入${card.style.archive.action}记录后查看分池统计`
+    const high = `${card.style.archive.rarity} · ${s.high ?? '—'} 次`
+    if (s.profiles > 1) return `${high} · 最近更新的账号`
+    return s.latest ? `${high} · 最近一抽 ${s.latest.slice(5, 10)}` : high
+  }
   if (s.metric === 'gacha') return `特许寻访 · ${s.value == null ? '等待更新' : s.pityStatus === 'exact' ? '按连续记录计算' : '含缺口或免费寻访，为下限'}`
   if (s.percent >= 100) return warned(card) ? '上次记录：体力已满' : '体力已满'
   if (warned(card)) return '上次记录 · 待更新'
@@ -166,6 +177,11 @@ const featured = computed(() => cards.value.find(card => card.game_id === featur
   || cards.value[0] || null)
 const heroArt = computed(() => featured.value ? roster(featured.value).shown.slice(0, 3) : [])
 const heroBanner = computed(() => featured.value ? gameBanner(featured.value.game_id, props.snapshots[featured.value.game_id], props.now) : [])
+const unavailableCovers = ref(new Set())
+const archiveCover = computed(() => {
+  const cover = featured.value?.style.archive?.cover
+  return cover && !unavailableCovers.value.has(cover) ? cover : ''
+})
 
 // Manual completion never overwrites source progress.
 const tasks = computed(() => {
@@ -207,7 +223,7 @@ const digest = computed(() => digests.value.find(item => item.gameId === gachaId
 const shortDate = time => time == null ? '' : formatTime(time, { hour: undefined, minute: undefined })
 
 // Two tabs of each game page, by the names those tabs carry, then its calendar.
-const QUICK_TABS = { wuthering_waves: ['roles', 'gacha'], nte: ['characters', 'gacha'], endfield: ['operators', 'gacha'] }
+const QUICK_TABS = { wuthering_waves: ['roles', 'gacha'], nte: ['characters', 'gacha'], endfield: ['operators', 'gacha'], arknights: ['gacha', 'import'], star_rail: ['gacha', 'import'] }
 function quickLinks(card) {
   const tabs = sectionsFor(card).filter(([id]) => (QUICK_TABS[card.game_id] || []).includes(id)).map(([id, label]) => ({ label, href: gameHref(card.game_id, id) }))
   return card.capabilities.includes('events') ? [...tabs, { label: '活动日历', href: `#/calendar?game=${encodeURIComponent(card.game_id)}` }] : tabs
@@ -277,15 +293,17 @@ function quickLinks(card) {
     <div v-if="shown('hero') || shown('tasks')" class="ov-top">
       <section v-if="featured && shown('hero')" v-parallax class="ov-hero" :style="gameVars(featured.game_id)" aria-labelledby="ov-hero-title">
         <div class="hero-inner">
-          <ArtworkImage :key="`banner:${featured.game_id}`" class="hero-backdrop" :candidates="heroBanner" decorative loading="eager" />
+          <img referrerpolicy="no-referrer" v-if="archiveCover" :key="archiveCover" class="hero-backdrop" :style="{objectPosition:featured.game_id==='arknights'?'64% 12%':'54% 45%'}" :src="archiveCover" alt="" decoding="async" @error="unavailableCovers.add(archiveCover)" />
+          <ArtworkImage v-else :key="`banner:${featured.game_id}`" class="hero-backdrop" :candidates="heroBanner" decorative loading="eager" />
           <div :key="featured.game_id" class="hero-copy t-panel">
             <p class="hero-eyebrow"><GameIcon class="hero-mark" :game-id="featured.game_id" :name="featured.display_name" />{{ featured.display_name }}<span>· {{ status(featured) }}</span></p>
             <h2 id="ov-hero-title" class="hero-title"><span>{{ metricLabel(featured) }}</span><b>{{ metricValue(featured) }}<small>{{ metricUnit(featured) }}</small></b></h2>
             <p class="hero-note">{{ resourceNote(featured) }}<template v-if="featured.summary.nickname"> · {{ identity(featured) }}</template></p>
-            <button class="hero-cta" @click="emit('navigate', 'game', featured.game_id)">打开{{ featured.display_name }}<span><AppIcon name="arrow" :size="16" /></span></button>
+            <a v-if="featured.style.archive" class="hero-cta" :href="gameHref(featured.game_id, featured.summary.value ? 'gacha' : 'import')">{{ featured.summary.value ? '查看抽卡统计' : '导入记录' }}<span><AppIcon name="arrow" :size="16" /></span></a>
+            <button v-else class="hero-cta" @click="emit('navigate', 'game', featured.game_id)">打开{{ featured.display_name }}<span><AppIcon name="arrow" :size="16" /></span></button>
           </div>
           <div v-if="heroArt.length" :key="`art:${featured.game_id}`" class="hero-art plx-layer" aria-hidden="true">
-            <img v-for="(role, index) in heroArt" :key="role.key" :class="`hero-face face-${index}`" :src="role.src" alt="" decoding="async" referrerpolicy="no-referrer" @error="avatarFailed(role.src)" />
+            <img referrerpolicy="no-referrer" v-for="(role, index) in heroArt" :key="role.key" :class="`hero-face face-${index}`" :src="role.src" alt="" decoding="async" @error="avatarFailed(role.src)" />
           </div>
           <div v-else :key="`mark:${featured.game_id}`" class="hero-art is-mark plx-layer" aria-hidden="true"><GameIcon class="hero-big-mark" :game-id="featured.game_id" /><span class="hero-en">{{ featured.style.english }}</span></div>
           <div v-if="cards.length > 1" v-glide class="hero-index" role="group" aria-label="主卡显示的游戏">
@@ -348,9 +366,9 @@ function quickLinks(card) {
             <span class="ov-arrow" aria-hidden="true"><AppIcon name="arrow" :size="13" /></span>
           </button>
           <p class="ov-energy"><strong v-pop>{{ metricValue(card) }}</strong><span class="total">{{ metricUnit(card) }}</span><span class="resource">{{ metricLabel(card) }}</span></p>
-          <span class="meter ov-meter" :class="{ unknown: card.summary.percent == null }" aria-hidden="true"><i :style="{ '--pct': `${card.summary.percent ?? 0}%` }"></i></span>
+          <span v-if="!card.style.archive" class="meter ov-meter" :class="{ unknown: card.summary.percent == null }" aria-hidden="true"><i :style="{ '--pct': `${card.summary.percent ?? 0}%` }"></i></span>
           <p class="ov-note">{{ resourceNote(card) }}</p>
-          <div v-if="roster(card).shown.length" class="summary-roster"><span class="roster-faces"><img v-for="role in roster(card).shown" :key="role.key" :src="role.src" :alt="role.name" decoding="async" referrerpolicy="no-referrer" @error="avatarFailed(role.src)" /></span><span>{{ roster(card).total }} 名角色</span></div>
+          <div v-if="roster(card).shown.length" class="summary-roster"><span class="roster-faces"><img referrerpolicy="no-referrer" v-for="role in roster(card).shown" :key="role.key" :src="role.src" :alt="role.name" decoding="async" @error="avatarFailed(role.src)" /></span><span>{{ roster(card).total }} 名角色</span></div>
           <p class="ov-game-foot"><span class="summary-state" :class="{ warn: warned(card) }"><i aria-hidden="true"></i>{{ status(card) }}</span><span class="summary-updated">{{ card.summary.fetchedAt ? `更新于 ${formatTime(card.summary.fetchedAt)}` : '尚未更新' }}</span></p>
           <nav v-if="quickLinks(card).length" class="ov-quick" :aria-label="`${card.display_name}的常用页面`"><a v-for="link in quickLinks(card)" :key="link.href" :href="link.href">{{ link.label }}</a></nav>
         </article>
@@ -442,7 +460,7 @@ function quickLinks(card) {
 /* Hero: a white frame around the featured game's pale tone (mockup .hero-card). */
 .ov-hero { display:flex; flex-direction:column; min-width:0; min-height:300px; padding:6px; overflow:hidden; border:1px solid var(--card-border); border-radius:26px; background:var(--card-bg); box-shadow:var(--card-shadow); }
 .hero-inner { position:relative; isolation:isolate; flex:1; overflow:hidden; padding:24px 28px 62px; border-radius:20px; background:var(--game-tone, var(--control-track)); container-type:inline-size; }
-.hero-backdrop { position:absolute; inset:0 0 0 auto; width:88%; height:100%; object-position:65% center; z-index:-2; }
+.hero-backdrop { position:absolute; inset:0 0 0 auto; width:88%; height:100%; object-fit:cover; object-position:65% center; z-index:-2; }
 .hero-inner:has(.hero-backdrop)::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,var(--game-tone) 6%,color-mix(in srgb,var(--game-tone) 94%,transparent) 30%,color-mix(in srgb,var(--game-tone) 18%,transparent) 75%),linear-gradient(0deg,var(--game-tone),transparent 26%); }
 .hero-inner:has(.hero-backdrop) .hero-art { display:none; }
 .ov-hero.is-empty .hero-inner { display:grid; place-items:center; color:var(--text-muted); padding:24px; }
@@ -459,6 +477,7 @@ function quickLinks(card) {
 .hero-cta span { display:grid; place-items:center; width:32px; height:32px; border-radius:8px; background:rgba(255, 255, 255, .14); transition:transform var(--duration-fast) var(--ease-smooth-out); }
 @media(hover:hover) and (pointer:fine) { .hero-cta:hover span { transform:translateX(2px); } .hero-cta:hover { filter:brightness(1.06); } }
 .hero-cta:active { transform:translateY(1px); }
+a.hero-cta { text-decoration:none; background:var(--game-accent); color:var(--bg); border-color:var(--game-accent); }
 /* Art: the top roles' pictures fanned at the right, or the game's mark when there are none. It drifts a little against the scroll. */
 .hero-art { --plx-range:-14px; position:absolute; right:6%; bottom:30px; z-index:1; width:250px; height:210px; pointer-events:none; transform-origin:100% 100%; }
 /* The art steps down as the hero narrows, so it never runs into the text. `scale` composes with the parallax transform. */
@@ -530,6 +549,7 @@ function quickLinks(card) {
 .ov-meter > i { background:var(--game-vivid); }
 .ov-meter.unknown { opacity:.6; }
 .ov-note { color:var(--text-muted); font-size:12px; line-height:18px; }
+.ov-energy + .ov-note { margin:12px 0 6px; }
 /* Overlapping avatars of the highest-level roles: the pictures bring the game's colour. */
 .summary-roster { display:flex; align-items:center; gap:10px; margin-top:12px; color:var(--text-muted); font-size:12px; }
 .roster-faces { display:flex; padding-left:8px; }
@@ -569,7 +589,9 @@ function quickLinks(card) {
 /* Pulls: the one lavender card on the page (mockup .gacha-summary-card), in the game's tone when it has one. */
 .ov-gacha { position:relative; display:flex; flex-direction:column; min-width:0; padding:22px 23px; border:1px solid var(--card-border); border-radius:var(--radius-card); background:color-mix(in srgb, var(--game-tone, #e9edf7) 55%, var(--card-bg)); box-shadow:var(--card-shadow); }
 .ov-gacha.is-empty { background:var(--card-bg); }
-.ov-gacha .segmented { background:color-mix(in srgb, var(--card-bg) 55%, transparent); }
+.ov-gacha .card-heading { flex-wrap:wrap; }
+.ov-gacha .segmented { max-width:100%; overflow-x:auto; background:color-mix(in srgb, var(--card-bg) 55%, transparent); }
+.ov-gacha .segmented button { flex:none; }
 .gacha-number { display:flex; align-items:baseline; gap:7px; margin-top:20px; }
 .gacha-number b { font-size:44px; line-height:1.1; font-weight:500; letter-spacing:-.06em; font-variant-numeric:tabular-nums; }
 .gacha-number small { color:var(--text-muted); font-size:12px; }

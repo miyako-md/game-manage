@@ -6,6 +6,30 @@ import { loadVue, mount, nodes, content, flushAsyncComponents } from '../test-ut
 const Card = await loadVue(new URL('./GameCard.vue', import.meta.url))
 const game = (game_id, capabilities) => ({game_id,display_name:game_id,capabilities,credentials_configured:false})
 
+test('direct archive sections take precedence over the saved page and resume independently per game', async t => {
+  const data = new Map()
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: k => data.get(k), setItem: (k,v) => data.set(k,v) } })
+  t.after(() => prior ? Object.defineProperty(globalThis,'localStorage',prior) : delete globalThis.localStorage)
+  t.mock.method(globalThis,'fetch', async () => new Response(JSON.stringify({ profiles: [] })))
+  const open = async (id, initialSection = '') => {
+    const root = mount(t, Card, { game: { ...game(id, ['gacha']), credentials_configured: true }, initialSection, externalSnapshots: {} })
+    await flushAsyncComponents()
+    return root
+  }
+  const active = root => nodes(root, 'button').filter(n => n.props['aria-pressed'] === true).map(content)
+  const first = await open('arknights')
+  assert.ok(active(first).includes('抽卡统计'))
+  assert.doesNotMatch(content(first), /刷新数据|未登录/)
+  const plan = nodes(first, 'button').find(n => content(n) === '攒抽规划')
+  assert.ok(plan)
+  plan.props.onClick()
+  await flushAsyncComponents()
+  assert.ok(active(await open('star_rail')).includes('抽卡统计'))
+  assert.ok(active(await open('arknights')).includes('攒抽规划'))
+  assert.ok(active(await open('arknights', 'records')).includes('逐抽明细'))
+})
+
 test('integrated NTE keeps inline resources and guides inside the role module', async t => {
   const root=mount(t,Card,{game:game('nte',['stamina','roles']),externalSnapshots:{stamina:{payload:{schema_version:1,current:0,maximum:320}}}})
   await flushAsyncComponents()

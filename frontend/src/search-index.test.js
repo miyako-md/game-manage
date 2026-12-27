@@ -11,12 +11,29 @@ const pairs = text => [...text.matchAll(/\[\s*'([a-z]+)',\s*'([^']+)'\s*\]/g)].m
 const tabsIn = name => { const text = source(name); return pairs(text.slice(text.indexOf('const tabs = ['), text.indexOf(']\n', text.indexOf('const tabs = [')) + 2)) }
 
 test('search tabs repeat the game pages tab lists, in order', () => {
-  assert.deepEqual(Object.keys(GAME_SECTIONS), ['wuthering_waves', 'nte', 'endfield'])
+  assert.deepEqual(Object.keys(GAME_SECTIONS), ['wuthering_waves', 'nte', 'endfield', 'arknights', 'star_rail'])
   assert.deepEqual(GAME_SECTIONS.wuthering_waves, tabsIn('WuwaDashboard.vue'))
   assert.deepEqual(GAME_SECTIONS.endfield, tabsIn('EndfieldDashboard.vue'))
   const card = source('GameCard.vue'), groups = card.slice(card.indexOf('const groups = computed'), card.indexOf('].filter(group =>'))
   const nte = [...groups.matchAll(/\{ id: '([a-z]+)', label: '([^']+)', caps: (\[[^\]]*\]|props\.game\.capabilities)/g)].filter(([, id]) => id !== 'all')
   assert.deepEqual(GAME_SECTIONS.nte.map(([id, label, caps]) => [id, label, JSON.stringify(caps)]), nte.map(([, id, label, caps]) => [id, label, JSON.stringify(JSON.parse(caps.replaceAll("'", '"')))]))
+})
+
+test('the two local archives expose only their four sections through search', () => {
+  const games = [
+    { game_id: 'arknights', display_name: '明日方舟', capabilities: ['gacha'] },
+    { game_id: 'star_rail', display_name: '崩坏：星穹铁道', capabilities: ['gacha'] },
+  ]
+  const items = buildSearchIndex({ games })
+  const tabs = [['gacha', '抽卡统计'], ['records', '逐抽明细'], ['plan', '攒抽规划'], ['import', '导入与备份']]
+  for (const { game_id, display_name } of games) {
+    assert.deepEqual(items.filter(item => item.kind === 'section' && item.gameId === game_id).map(item => item.title), tabs.map(([, label]) => label))
+    for (const [id, label] of tabs) {
+      const [match] = searchItems(items, display_name + label)
+      assert.equal(match?.href, `#/game/${game_id}?tab=${id}`)
+    }
+  }
+  assert.equal(searchItems(items, '星铁攒抽')[0]?.href, '#/game/star_rail?tab=plan')
 })
 
 const now = Date.parse('2026-10-17T12:00:00+08:00')

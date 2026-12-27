@@ -258,6 +258,25 @@ test('the Endfield pool row and the record list clear the menu as whole rows, si
   assert.equal(page.querySelector('.pool-tile').style.width, '', 'a tile follows its row once')
 })
 
+test('archive cover, tabs and stats clear either dock without moving nested controls twice', t => {
+  const { root, controller, flush } = setup(t)
+  const page = window.document.createElement('section')
+  page.className = 'game-card draw-book'
+  page.innerHTML = '<header class="db-cover"></header><nav class="detail-navigation"></nav><div class="db-stack"><button class="pool-card">标准寻访</button></div>'
+  for (const el of page.querySelectorAll('*')) el.getBoundingClientRect = () => box(24, 100, 1392)
+  root.append(page)
+  for (const [x, side] of [[16,'Left'], [1204,'Right']]) {
+    controller.update(menuAt(x), true); flush()
+    for (const el of page.children) {
+      assert.ok(parseFloat(el.style['margin'+side]) > 0, el.className)
+      assert.equal(el.dataset.menuAvoidance, 'clear', el.className)
+    }
+    assert.equal(page.querySelector('button').style.width, '')
+  }
+  controller.update(null, false)
+  for (const el of page.children) assert.equal(el.style.width, '')
+})
+
 test('scroll approach grows continuously before the card border reaches the menu', () => {
   const menu = menuAt(16)
   const losses = [1, 12, 32, 64, 96].map(depth => cardAvoidance(box(24, menu.bottom+64-depth, 900), menu, viewport).loss)
