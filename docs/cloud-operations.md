@@ -7,6 +7,14 @@
 3. 检查 `frontend/dist/build-info.json` 的 commit 和 mode。Windows 单用户使用 local，生产使用 cloud。跨平台比对资源时用同一提交、换行格式、依赖锁和构建模式，单独核对额外保留的历史缓存。云端使用 [正式构建脚本](../scripts/cloud/build_frontend.py)，它会在 index.html 添加云端模式标记。2026-12-20 用 LF 源文件构建并统一入口换行，135 个产物的 SHA-256 均与线上对应文件一致。
 4. 在项目虚拟环境执行 `node scripts/export_qq_guides.mjs --check`，检查三款攻略快照。生产内部接口仅通过受控服务调用，渲染和消息送达分别记录。
 
+## 角色评分发布与撤回
+
+北京时间 2026-12-27 17:23:27 由 `81603dc` 切换到 [#98](https://github.com/miyako-md/game-manage/pull/98) 的 `2439f65`。主分支和部署分支检查成功，安装和状态查询均为 `completed`。公网前后端、实际目录、构建信息及发布包的 593 个网页文件一致。首页、`/next.html`、`/classic.html` 均提供新版入口，未登录访问鸣潮和异环的评分接口返回 401。
+
+本站只在 API 单元 `game-manage-cloud-trial.service` 的 `role-scoring.conf` 中设置 `GA_ROLE_SCORING_PROFILES=batch:all:88f43c627fad31b8`。没有改通用默认值。网页和 QQ 共用这项设置。实际 API 进程已核对该值，在已安装的代码上用合成资料独立核对 131 个定义、162 套玩法、284 个项目。另用正式浏览器、字体和公开立绘在隔离网络中生成三张 1080 像素宽的 QQ 图，未发送到 QQ。更多记录见[开发与验收](role-scoring-development.md)第 143 轮。
+
+如需暂停，按[分游戏与分项目选择](role-scoring-release.md#版本与启用)替换该单元的全量键，或撤下该配置文件恢复原关闭状态。核对云端 TOML 顶层没有显式覆盖后执行 `systemctl daemon-reload`，按运维窗口重启 API。确认新查询不再带有已撤回项目。不要清空个人评分库或账号档案。应用版本回退另按[发布和回退](#发布和回退)处理。
+
 ## 签到发布与回退
 
 2026-12-26 15:02（北京时间）切换到 [#95](https://github.com/miyako-md/game-manage/pull/95) 的 `81603dc`。前后端提交一致，账号库已从 v4 升级到 v5，完整性快检和外键检查通过。未登录访问签到设置和历史均返回 401。配套插件 v0.4.0 的签到私聊通道已连接，尚待验证真实日报。
