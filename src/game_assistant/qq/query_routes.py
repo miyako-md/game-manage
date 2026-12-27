@@ -809,7 +809,9 @@ class QqQueryService:
                         pair=self._role_detail_snapshot(scope,entry.get('role_id'),envelope=True)
                         if pair is not None:
                             detail,retained=pair
-                            progress=self._role_progress(context,scope,game,entry.get('role_id'),retained)
+                            from ..wuwa_role_detail import matches_rover_attribute
+                            if matches_rover_attribute(entry.get('role_id'), entry):
+                                progress=self._role_progress(context,scope,game,entry.get('role_id'),retained)
                     else:
                         detail=self._role_detail_snapshot(scope,entry.get('role_id'))
                     if detail is not None:

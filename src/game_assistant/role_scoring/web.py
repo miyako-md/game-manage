@@ -2,6 +2,7 @@
 from collections import Counter
 
 from ..accounts.models import AccountScope
+from ..wuwa_role_detail import ROVER_ATTRIBUTES
 from .projection import _id, progress_for
 
 
@@ -35,6 +36,8 @@ def with_progress(response, lookup, *, game, scope, info, character=None):
                    if (report := project(key, data))}
         return {**response, "role_progress": reports} if reports else response
     report = project(character, response.get("operator" if game == "endfield" else "payload"))
+    if report and game == "wuthering_waves" and str(character) in ROVER_ATTRIBUTES:
+        report.web["form_attribute"] = ROVER_ATTRIBUTES[str(character)]
     return {**response, "role_progress": report.web} if report else response
 
 

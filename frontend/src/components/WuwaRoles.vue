@@ -106,7 +106,7 @@ async function open(role) {
     if (!result || request.key !== progressKey) return
     if (String(result.payload?.character_id) !== String(role.role_id))
       throw new Error('角色数据不匹配，请重试')
-    detail.value = { ...result, progressKey }
+    detail.value = { ...result, progressKey, progressAttribute: role.attribute || role.attribute_name }
     loading.value = false
   } catch (e) {
     error.value = e.message

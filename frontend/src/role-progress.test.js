@@ -16,6 +16,15 @@ test('a WuWa result is for the live request and the exact character, never a raw
   assert.equal(read({ ...answer, role_progress: null, payload: { ...answer.payload, role_progress: report } }), null)
 })
 
+test('a Rover form must agree with the selected roster element', () => {
+  const answer = { ...received, role_progress: { ...report, form_attribute: '导电' },
+    payload: { character_id: '1309', data: { role: { role_id: 1309 } } }, progressKey: 'q1' }
+  const read = progressAttribute => progressFor('wuthering_waves', { ...answer, progressAttribute }, '1309', 'q1')
+  assert.equal(read('导电'), answer.role_progress)
+  assert.equal(read(''), answer.role_progress)
+  assert.equal(read('气动'), null)
+})
+
 test('NTE uses one matching roster entry and a separately projected result', () => {
   const answer = { ...received, role_progress: { 1052: report }, payload: { entries: [{ id: '1052' }] } }
   assert.equal(progressFor('nte', answer, '1052'), report)

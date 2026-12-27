@@ -1,11 +1,11 @@
 """Pinned review package, independent of the generated candidate tables."""
 from copy import deepcopy
 
+from ...wuwa_role_detail import ROVER_ATTRIBUTES
 from ._screened import PROFILES
 from .rules import STATS
 
 DEFINITIONS: tuple[str, ...] = tuple(sorted((*PROFILES, "1205", "1213")))
-_ROVERS = {"1309", "1310", "1406", "1408", "1501", "1502", "1604", "1605"}
 
 
 def options_for(definition: str) -> tuple[dict, ...]:
@@ -45,7 +45,7 @@ def _profile(form, row):
         sources=f"{source} · role-scoring-wuwa-weights.md 及 role-scoring-wuwa-fit-{group}.md {form} {play}",
     )
     evidence = {"raw_detail_positions": True}
-    if form in _ROVERS:
+    if form in ROVER_ATTRIBUTES:
         evidence["display_aliases"] = ["漂泊者"]
     return dict(version=version, form=form, play=play, training=training,
                 equipment=equipment, evidence=evidence)

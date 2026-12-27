@@ -1,7 +1,7 @@
 """Adapt one scoped, retained local role-detail envelope. Never merge list readings."""
 from datetime import datetime
 
-from ...wuwa_role_detail import role_detail_data
+from ...wuwa_role_detail import matches_rover_attribute, role_detail_data
 from .rules import GAME, SKILLS, integer, obj, rows
 
 
@@ -54,6 +54,8 @@ def adapt_detail(payload, *, account_id, server_id, character_id, observed_at,
 
     facts = obj(evidence)
     role = data["role"]
+    if not matches_rover_attribute(character_id, role):
+        return {}
     values = [v for v in (role.get("level"), data.get("level")) if v is not None]
     level = values[0] if values and all(integer(v, 90) and v == values[0] for v in values) else None
     weapon = obj(data.get("weapon_data"))

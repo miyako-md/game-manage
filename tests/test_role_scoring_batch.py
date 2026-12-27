@@ -81,6 +81,43 @@ def test_approved_alias_requires_exact_definition(game, definition, alias):
     assert not web(lookup, **observation(game, "1052" if game == "nte" else "1205", alias))
 
 
+def test_rover_form_rejects_an_explicit_element_conflict_on_both_channels():
+    from pathlib import Path
+    import json
+
+    path = Path(__file__).resolve().parents[1] / "src/game_assistant/qq/role_guides.json"
+    guides = json.loads(path.read_text(encoding="utf8"))["guides"]["wuthering_waves"]
+    rovers = {r["id"]: r["attribute"] for r in guides if r["name"] == "漂泊者"}
+    assert len(rovers) == 8
+    lookup = build_lookup(batch_keys()["all"])
+    for key, element in rovers.items():
+        args = observation("wuthering_waves", key, "漂泊者")
+        role = args["data"]["data"]["role"]
+        role.update(attribute_name=element, attribute=element)
+        assert web(lookup, **args)["form_attribute"] == element and progress_for(lookup, **args).qq
+        for field in ("attribute_name", "attribute"):
+            role[field] = "热熔"
+            assert not web(lookup, **args)
+            assert progress_for(lookup, **args) is None
+            role[field] = element
+
+
+def test_qq_roster_cannot_label_a_different_rover_element():
+    from tests.test_role_scoring_routes import qq_case, samples
+
+    game = "wuthering_waves"
+    part, accounts, service, _ = qq_case(game, batch_keys()["all"])
+    data = observation(game, "1309", "漂泊者")["data"]
+    accounts.history = lambda scope, subject: {"items": [
+        {"subject": subject, "observed_at": STAMP, "payload": data}]}
+    for element, expected in (("导电", True), ("热熔", False)):
+        part["roles"][0].update(name="漂泊者", role_id="1309", attribute=element)
+        context = {}
+        answer = service.query(samples.GROUP, "roles", game, role_name="漂泊者", image_context=context)
+        assert ("role_progress" in context["render_snapshot"]["display_data"]) is expected
+        assert ("导电接力" in answer["text"]) is expected
+
+
 def test_web_shows_valid_alternatives_and_qq_follows_only_the_saved_choice(tmp_path):
     store = AssessmentStore(tmp_path / "local.db")
     try:

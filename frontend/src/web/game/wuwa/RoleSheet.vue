@@ -34,7 +34,8 @@ async function load() {
     // null: another request, a closed panel or a new account took its place.
     if (!answer || request.key !== progressKey) return
     if (String(answer.payload?.character_id) !== String(role_id)) throw new Error('返回的不是这个角色，请重试。')
-    detail.value = { ...answer, progressKey }; loading.value = false
+    detail.value = { ...answer, progressKey, progressAttribute: shown.value.attribute || shown.value.attribute_name }
+    loading.value = false
   } catch (failure) { error.value = failure.message; loading.value = false }
 }
 watch(() => props.role, role => { if (role) { shown.value = role; view.value = 'panel'; editing.value = false; load() } else { request.cancel(); reset() } })
