@@ -1,0 +1,19 @@
+{
+  "uid": "10000001",
+  "category": "normal",
+  "data": {
+    "list": [
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "芬", "rarity": 2, "gachaTs": "1770697079082", "pos": 0},
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "能天使", "rarity": 5, "gachaTs": "1770697079082", "pos": 1},
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "芬", "rarity": 2, "gachaTs": "1770697079082", "pos": 2},
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "桃金娘", "rarity": 3, "gachaTs": "1770697079082", "pos": 3},
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "白面鸮", "rarity": 4, "gachaTs": "1770697079082", "pos": 4},
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "银灰", "rarity": 5, "gachaTs": "1770697079082", "pos": 5},
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "玫兰莎", "rarity": 2, "gachaTs": "1770697079082", "pos": 6},
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "克洛丝", "rarity": 2, "gachaTs": "1770697079082", "pos": 7},
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "砾", "rarity": 3, "gachaTs": "1770697079082", "pos": 8},
+      {"poolId": "demo-a", "poolName": "标准寻访", "charName": "芬", "rarity": 2, "gachaTs": "1770697079082", "pos": 9}
+    ],
+    "hasMore": false
+  }
+}

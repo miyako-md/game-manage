@@ -197,6 +197,14 @@ WHERE u.disabled_at IS NULL AND c.code_id LIKE 'qq-login:%';
 
 合并 Caddy 片段到操作者审核的新配置后先运行 `caddy validate --config <reviewed-config>`。只有校验成功、域名解析/TLS 实测及明确切换授权后才 reload；模板不得替换整份服务器配置。`__Host-ga_session`/preauth 为 Secure、HTTPOnly、SameSite=Lax，无 Domain、Path=/，要求真实 HTTPS。HTTP 页面不能作为网站登录验收。
 
+## 方舟寻访与星铁跃迁
+
+网站账号功能启用时，可从侧栏或手机「档案」进入[两个独立的抽卡档案](arknights-star-rail.md)。不用在服务器上运行 Windows 客户端。云端只注册方舟授权和档案接口，星铁的本机浏览器与临时链接接口不在云端开放。前端使用 `scripts/cloud/build_frontend.py` 构建。
+
+- 方舟由用户主动扫码，或明确选择本人在本站已登录的终末地通行证。服务器需要直接通过 HTTPS 访问 `as.hypergryph.com`、`binding-api-account-prod.hypergryph.com` 及 `ak.hypergryph.com`。未完成的扫码使用单进程内存，重启后需重新发起。长查询最长 150 秒，同时最多 6 个网站账号刷新。请核对反代超时，转发 Cookie、`X-CSRF-Token` 与 `X-Archive-User`，避免记录请求体或缓存私人响应。
+- 如另设内容安全策略，二维码需要 `img-src data:`，官方图片涉及 `web.hycdn.cn`、`act-upload.mihoyo.com`、`upload-os-bbs.hoyolab.com`、`is1-ssl.mzstatic.com`。星铁内嵌视图需要 `frame-src https://act.mihoyo.com https://act.hoyolab.com`。保留本站原有策略中正常业务需要的来源，勿使用通配符放开任意网站。
+- 逐抽档案和规划随 `snapshots.db` 备份。独立扫码凭据或授权引用位于首次绑定时才创建的 `draw-credentials.db`。升级运行服务时一并升级备份及恢复工具，旧脚本可能拒绝识别新文件。恢复会核对该库的表结构、网站用户、用途和密文。外置授权密钥必须单独保管。没有普通游戏授权也可能存在方舟授权。
+
 ## 在线备份与新目录恢复（示例）
 
 已有 identity CLI 只读取 Settings 键，不能直接读取含 `[runtime]` 的运行配置。使用 `identity-admin.example.toml` 另建操作者配置，确保 cloud_db_path 与运行配置完全相同且为绝对路径，然后执行 `python -m game_assistant.identity.cli --config /etc/game-manage-cloud/identity-admin.toml bootstrap-admin`。管理员口令由终端 getpass 输入；不要交给代理或写入脚本。

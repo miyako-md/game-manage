@@ -57,6 +57,8 @@ Set-Location C:/Zcode/game-manage-cloud-qq
 .venv/Scripts/python.exe -m scripts.cloud.local_restore_drill
 ```
 
+如果网站开通过明日方舟寻访授权，请核对备份清单中的 `data/draw-credentials.db`。该库与普通游戏授权使用同一把外置密钥，按用户分开校验。旧站点从未绑定时没有这个文件也能恢复。逐抽数据和规划随 `snapshots.db` 恢复，个人导出文件不包含通行证。
+
 演练不读取 DPAPI 副本，也不连接服务器，成功时输出 `restored` 和 `credential_readability: verified`。只有用密码管理器里的密钥演练成功，才能说明换机后可以恢复授权。密钥只加密游戏账号授权。丢失密钥时其他数据仍在，但用户需要重新授权，现有恢复工具也会因密钥不匹配而拒绝执行。
 
 保存命令为 `--execute`，默认无参数只说明需显式操作；已有目标时在服务器读取之前拒绝。密钥更换和恢复需要另行处理，除上面的 `--copy` 外，本工具不提供明文导出。

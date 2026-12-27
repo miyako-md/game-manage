@@ -1,5 +1,9 @@
 # 游戏管家开发导航
 
+## 明日方舟与崩坏：星穹铁道
+
+[云端网页授权、插件设计与验证](arknights-star-rail.md) · [方舟国服寻访](arknights-import.md) · [星铁跃迁](star-rail-import.md) · [本机 UID 与云端用户映射](draw-archive-migration.md)
+
 ## 当前状态（2026-12-27）
 
 **角色评分已于 12 月 27 日 17:23 上线，前后端均为 `2439f65`。** [PR #98](https://github.com/miyako-md/game-manage/pull/98) 的[上线清单](role-scoring-release.md)覆盖[鸣潮 66 个形态](role-scoring-wuwa-screening.md)、[异环 28 个编号](role-scoring-nte-screening.md)及[终末地 37 个干员定义](role-scoring-endfield-screening.md)。共 162 套玩法，网页可选，QQ 沿用已保存的选择。可用内容取决于[服务选定的版本](role-scoring-release.md#版本与启用)与当次资料。[开发与验收](role-scoring-development.md)记录每一批的范围。
@@ -87,6 +91,8 @@
 - **鸣潮**（`wuthering_waves`）　[数据来源](wuwa-data.md) · [抽卡归档](wuwa-gacha-archive.md) · [攻略](wuwa-guides.md) · [扩展能力](wuwa-expansion.md)
 - **异环**（`nte`，适配器目录 `neverness`）　[数据来源](nte-data.md) · [社区抽卡](nte-community-gacha-ui.md) · [逐抽账本](nte-gacha.md) · [攻略](nte-guides.md)
 - **终末地**（`endfield`）　[数据来源](endfield-data.md) · [B 服关联](endfield-bilibili-server.md) · [森空岛与工具箱](endfield-toolbox.md)
+- **明日方舟**（`arknights`）　[鹰角授权、官网导出助手和寻访格式](arknights-import.md)
+- **崩坏：星穹铁道**（`star_rail`）　[官方统计与逐抽档案](star-rail-import.md)
 - **共用展示**　[个人评估](personal-assessment.md) · [练度评分讨论记录](role-scoring.md) · [鸣潮声骸评审稿](role-scoring-wuwa-echo-spec.md) · [鸣潮培养建议](role-scoring-wuwa-training.md) · [抽卡素材](gacha-artwork.md) · [前端动效](frontend-motion.md)
 
 ## 开发与验证
