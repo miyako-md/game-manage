@@ -91,9 +91,9 @@ class CachedQuery:
         return SimpleNamespace(state='queued')
 
 
-def service(query, *, queue=None):
+def service(query, *, queue=None, clock=None):
     return QqQueryService(SimpleNamespace(resolve_qq_identity=lambda i: Principal('u', False)),
-                          query, None, render_queue=queue)
+                          query, None, render_queue=queue, clock=clock)
 
 
 @pytest.fixture(autouse=True)

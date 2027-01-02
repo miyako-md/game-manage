@@ -59,7 +59,7 @@ def test_all_challenge_categories_are_shown_with_independent_times(tmp_path):
     values=synthetic_challenges();week=values['war']['records'][0]['weeks'][0]
     values['war']['records'][0]['weeks']=[{**deepcopy(week),'name':f'周次{i}'} for i in range(40)]
     query,scope,grant=setup(values=values)
-    context={};service(query).query(IDENTITY,'combat','endfield',image_context=context)
+    context={};service(query,clock=lambda:NOW).query(IDENTITY,'combat','endfield',image_context=context)
     snapshot=context['render_snapshot'];data=snapshot['display_data'];assert snapshot['kind']=='challenges'
     assert [week['name'] for week in data['war']['weeks']]==[f'周次{i}' for i in range(4)] and '另有 36 周没有列出' in ''.join(data['notes'])
     assert [data[kind]['text'] for kind in ('war','monument','crisis')]==['10月14日 的数据','10月14日 10:30 的数据','10月14日 的数据']
@@ -71,7 +71,7 @@ def test_gacha_keeps_all_seventeen_returned_pools_and_history_rows():
     query=CachedQuery();payload=synthetic_gacha();payload['schema_version']=1;sample=payload['pools'][0]
     payload['pools']=[{**deepcopy(sample),'key':f'pool-{i}','label':f'合成池{i}'} for i in range(17)]
     query.add('endfield','hypergryph','scope-account',{'gacha':payload})
-    context={};service(query).query(IDENTITY,'gacha','endfield',image_context=context)
+    context={};service(query,clock=lambda:NOW).query(IDENTITY,'gacha','endfield',image_context=context)
     snapshot=context['render_snapshot'];content=snapshot['display_data']
     assert snapshot['kind']=='pulls' and [pool['name'] for pool in content['pools']]==[f'合成池{i}' for i in range(17)]
     # Fifteen of the 51 are listed, newest first; the others are counted instead of vanishing.
@@ -106,7 +106,7 @@ async def test_real_internal_route_queue_and_browser_reuse_shared_complete_endfi
     query.accounts.describe=lambda checked:{**query.describe(checked),'game':'endfield','provider':'skland' if checked.account_id=='sk' else 'hypergryph','grant_id':grant['id'] if checked.account_id=='sk' else 'grant-hg'}
     query.data[('sk','combat')]=QueryResult(stored(),NOW.isoformat(),'ok',None)
     app=create_cloud_app(Settings(cloud_db_path=str(tmp_path/'cloud.db'),cloud_allowed_origins=['https://cloud.example'],qq_app_id='app',qq_service_token='fixture-service',qq_images_enabled=True,qq_image_font_path=font,qq_browser_render_executable_path=executable,qq_browser_render_dist_path=os.environ.get('QQ_RENDER_TEST_DIST', '')),start_scheduler=False)
-    svc=app.state.qq_query;svc.query_service=query;query.accounts._listeners.append(svc.invalidate)
+    svc=app.state.qq_query;svc.clock=lambda:NOW;svc.query_service=query;query.accounts._listeners.append(svc.invalidate)
     if command=='roles_icon':
         output=BytesIO();Image.new('RGB',(54,54),'#437b75').save(output,'PNG')
         svc.asset_cache._store(svc.asset_cache.register_url(skill_icon),output.getvalue())

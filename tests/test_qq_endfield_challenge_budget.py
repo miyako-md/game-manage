@@ -12,6 +12,7 @@ from tests.test_qq_endfield_challenges import setup, synthetic_challenges
 from tests.test_qq_unified_queries import IDENTITY, service, no_external_network
 
 NOW=datetime.fromisoformat('2026-10-14T20:00:00+08:00')
+QUERY_NOW=datetime.fromisoformat('2026-10-15T12:00:00+08:00')
 
 
 def stress_challenges(*, all_categories=False):
@@ -28,7 +29,7 @@ def stress_challenges(*, all_categories=False):
 
 def query_picture(tmp_path, values):
     query,scope,grant=setup(values=deepcopy(values))
-    context={};reply=service(query).query(IDENTITY,'combat','endfield',image_context=context)
+    context={};reply=service(query,clock=lambda:QUERY_NOW).query(IDENTITY,'combat','endfield',image_context=context)
     assert query.refreshes==[] and query.reads==[(scope,'combat')]
     assert validate_snapshot(context['render_snapshot'])==context['render_snapshot'] and len(reply['text'])<=1800
     return context['render_snapshot']['display_data'],reply['text']
