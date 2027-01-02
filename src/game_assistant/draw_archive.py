@@ -99,11 +99,15 @@ def _merge(game, current, rows):
         if row['id'].startswith('manual:'):
             return 'manual'
         if game == 'arknights':
-            return 'precise' if row['order'] >= 1000 or 'bannerId' in row else 'screen'
+            # A millisecond export without a banner ID can end in .000. The
+            # parser marks those IDs, since order alone looks like a screen row.
+            return 'precise' if row['order'] >= 1000 or 'bannerId' in row or row['id'].endswith(':ms') else 'screen'
         return 'export'
 
     def compatible(a, b):
-        return (source(a) == source(b) and
+        # Equal Arknights rows in the same slot are one draw at any precision,
+        # including .000 rows archived before they were marked.
+        return ((source(a) == 'manual') == (source(b) == 'manual') and
                 all(a[k] == b[k] for k in (a.keys() & b.keys()) - {'id'}))
 
     # Decide about an ID before labelling any of its copies as an addition.

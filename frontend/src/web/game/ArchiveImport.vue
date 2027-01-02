@@ -112,7 +112,7 @@ async function remove() {
                 <option value="normal">归入标准寻访</option><option value="classic">归入中坚寻访</option>
               </ArchiveSelect>
             </label>
-            <Button v-if="!vm.preview" :disabled="!vm.uid || !!vm.busy" class="w-fit bg-(--line) text-(--line-on) hover:bg-(--line)/85" @click="vm.previewFile">预览记录</Button>
+            <Button v-if="!vm.preview" :disabled="!vm.uid.trim() || !!vm.busy" class="w-fit bg-(--line) text-(--line-on) hover:bg-(--line)/85" @click="vm.previewFile">预览记录</Button>
           </div>
         </div>
         <ArchiveManual v-else :vm="vm" />

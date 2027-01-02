@@ -50,6 +50,15 @@ test('a local ledger uses the selected game artwork and reports pull counts with
   assert.doesNotMatch(content(hero()), /6★|特许寻访|登录/)
 })
 
+test('a cover that fails to load is not requested again', async t => {
+  const root = mount(t, Overview, { games: [archives[0]], now, snapshots: {} })
+  const covers = () => nodes(byClass(root, 'ov-hero')[0], 'img').filter(n => n.props.src === archiveCovers.arknights)
+  assert.equal(covers().length, 1)
+  covers()[0].props.onError()
+  await nextTick()
+  assert.equal(covers().length, 0)
+})
+
 test('an empty local archive points to import and never invents an update', t => {
   const root = mount(t, Overview, { games: [archives[0]], now,
     snapshots: { arknights: { gacha: { fetched_at: '2026-10-17T01:00:00Z',

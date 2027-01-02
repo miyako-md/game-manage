@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 import sqlite3
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
 import httpx
@@ -14,6 +15,7 @@ import pytest
 import respx
 
 from game_assistant import archive_passport as passport
+from game_assistant import draw_archive_routes as routes
 from game_assistant.adapters.endfield import endpoints
 from game_assistant.api import create_app
 from game_assistant.cloud_app import create_cloud_app
@@ -63,9 +65,12 @@ def hg(monkeypatch):
                 callback(*args)
 
     def schedule(delay, callback, *args):
-        timers.append((fake.now+delay, callback, args))
+        timer = (fake.now+delay, callback, args)
+        timers.append(timer)
+        return Mock(cancel=lambda: timer in timers and timers.remove(timer))
 
     fake.advance = advance
+    fake.timers = timers
     monkeypatch.setattr(passport, 'time', SimpleNamespace(monotonic=lambda: fake.now))
     monkeypatch.setattr(passport, 'asyncio', SimpleNamespace(
         get_running_loop=lambda: SimpleNamespace(call_later=schedule)))
@@ -398,8 +403,7 @@ def test_cloud_user_session_and_ciphertext_isolation_across_restart(tmp_path, hg
         login(c, admin)
         assert c.post(PATH, json={'action': 'start'}).status_code == 403
         assert request(c, 'status') == {'reuse': False, 'connection': None}
-        request(c, 'reuse', 409)
-        hg.advance(4)
+        request(c, 'reuse', 400)
         attempt = start(c)
         login(c, admin)
         for action in ('poll', 'cancel'):
@@ -466,3 +470,103 @@ def test_cloud_revocation_during_refresh_withholds_private_history_and_lost_key_
         monkeypatch.setattr(passport, 'arknights_history', revoke)
         request(c, 'refresh', 401, revision=grant['revision'])
         assert c.get(ROOT+'profiles').status_code == 401
+
+
+def test_a_session_ended_before_binding_cannot_write_a_grant(tmp_path, hg, monkeypatch):
+    app = create_cloud_app(cloud_settings(tmp_path), start_scheduler=False)
+    identity, service = app.state.identity, app.state.archive_passport
+    admin = identity.bootstrap_admin(OWNER['username'], OWNER['password'])
+    with TestClient(app, base_url=SITE) as c:
+        login(c, admin)
+        attempt = start(c)
+        request(c, 'poll', attempt=attempt)
+        session = identity.authenticate(c.cookies.get('__Host-ga_session'))
+        read = routes._body
+
+        async def revoked_while_reading(*args):
+            body = await read(*args)
+            identity.revoke(session.principal, session.session_id)
+            return body
+
+        monkeypatch.setattr(routes, '_body', revoked_while_reading)
+        request(c, 'bind', 401, attempt=attempt, uid=UID, channel='official')
+        assert service.vault.read(admin.user_id) is None
+        assert not service.pending
+
+
+def test_a_session_ended_during_identification_or_refresh_keeps_nothing_in_memory(tmp_path, hg, monkeypatch):
+    app = create_cloud_app(cloud_settings(tmp_path), start_scheduler=False)
+    identity, service = app.state.identity, app.state.archive_passport
+    admin = identity.bootstrap_admin(OWNER['username'], OWNER['password'])
+
+    def revoke():
+        session = identity.authenticate(c.cookies.get('__Host-ga_session'))
+        identity.revoke(session.principal, session.session_id)
+
+    async def roles(token):
+        revoke()
+        return [{'uid': UID, 'channel': 'official', 'display_name': '博士'}]
+
+    async def expired(*args, **kwargs):
+        revoke()
+        raise passport.ArknightsSyncError('鹰角登录已失效', expired=True)
+
+    with TestClient(app, base_url=SITE) as c:
+        login(c, admin)
+        grant = authorize(c)
+        hg.advance(4)
+        attempt = start(c)
+        with monkeypatch.context() as patch:
+            patch.setattr(passport, 'arknights_roles', roles)
+            request(c, 'poll', 401, attempt=attempt)
+        assert not service.pending
+        login(c, admin)
+        monkeypatch.setattr(passport, 'arknights_history', expired)
+        request(c, 'refresh', 401, revision=grant['revision'])
+        assert service.vault.read(admin.user_id)['revision'] == grant['revision']
+
+
+async def test_starts_waiting_for_the_publisher_count_towards_the_limit(settings, hg, monkeypatch):
+    service = passport.ArchivePassport(settings)
+    service.pending = {str(n): {} for n in range(127)}
+    release = asyncio.Event()
+
+    async def scan():
+        await release.wait()
+        return SCAN, 'hypergryph://scan_login?scanId=' + SCAN
+
+    monkeypatch.setattr(service.provider, 'scan_start', scan)
+    first = asyncio.create_task(service.handle('first', 's', {'action': 'start'}))
+    await asyncio.sleep(0)
+    with pytest.raises(passport.HTTPException) as exc:
+        await asyncio.wait_for(service.handle('second', 's', {'action': 'start'}), 5)
+    assert exc.value.status_code == 429
+    release.set()
+    assert (await first)['state'] == 'waiting'
+    assert len(service.pending) == 128 and not service.starting
+
+
+def test_shutdown_cancels_timers_and_forgets_unfinished_logins(tmp_path, settings, hg):
+    cloud = create_cloud_app(cloud_settings(tmp_path), start_scheduler=False)
+    admin = cloud.state.identity.bootstrap_admin(OWNER['username'], OWNER['password'])
+    with TestClient(cloud, base_url=SITE) as c:
+        login(c, admin)
+        start(c)
+        assert hg.timers
+    assert not hg.timers and not cloud.state.archive_passport.pending
+    with local(settings) as c:
+        start(c)
+        assert hg.timers
+    assert not hg.timers and not c.app.state.archive_passport.pending
+
+
+def test_cloud_paths_do_not_follow_a_later_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    service = passport.ArchivePassport(SimpleNamespace(cloud_data_root='data', cloud_credentials_key_path=''), cloud=True)
+    assert service.vault.path == tmp_path.resolve() / 'data' / 'draw-credentials.db'
+
+
+def test_manual_archives_never_become_a_bilibili_source(settings):
+    settings.bilibili_sources = {'arknights': '123456'}
+    with local(settings) as c:
+        assert c.app.state.bilibili is None

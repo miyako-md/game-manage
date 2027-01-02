@@ -78,7 +78,7 @@ def verify_arknights_helper(page, client, board, click):
         const colors={'桃金娘':'gfxsBX','能天使':'Mq8_OO','白面鸮':'ejfu82'}
         document.querySelector('.ejX_jI').innerHTML=items.map(name=>
           '<div class="gy1mID '+(colors[name]||'')+'"><span class="MDlr04">'+(classic?'中坚寻访':'标准寻访')+
-          '</span><span class="VxsT4w">'+name+'</span><span class="i5wQe6">2026/01/02 04:00:0'+category+
+          '</span><span class="VxsT4w"'+(colors[name]?'':' style="color:rgb(166,166,166)"')+'>'+name+'</span><span class="i5wQe6">2026/01/02 04:00:0'+category+
           '</span></div>').join('')
       }
       next.onclick=()=>render(0,2)

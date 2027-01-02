@@ -110,11 +110,17 @@ def install_draw_archive(app, path, *, cloud=False):
             if not cloud and not _on_device(request):
                 raise HTTPException(403, '请在本机打开游戏管家')
             session = request.state.identity_session if cloud else None
+            body = await _body(request, 2048)
+
+            def verify():
+                if session and request.app.state.identity.authenticate(session.token) != session:
+                    passport.abandon(user, session.session_id)
+                    raise HTTPException(401, 'archive_session_changed')
+
             result = await passport.handle(user, session.session_id if session else LOCAL,
-                                           await _body(request, 2048),
+                                           body, verify=verify,
                                            principal=session.principal if session else None)
-            if session and request.app.state.identity.authenticate(session.token) != session:
-                raise HTTPException(401, 'archive_session_changed')
+            verify()
             return result
 
     if cloud:

@@ -24,7 +24,7 @@ export function archiveStats(game, records) {
     if (!pool) {
       pool = { id:r.pool, label:meta.pools[r.pool] || r.banner, total:0, events:[], months:{}, counts:{}, pity:null, unknown:0 }
       grouped.set(r.pool,pool)
-    }
+    } else if (!meta.pools[r.pool] && r.banner !== '未知寻访') pool.label = r.banner
     pool.total++
     const month = r.time.slice(0,7)
     pool.months[month] = (pool.months[month] || 0) + 1
@@ -122,6 +122,7 @@ export function appendScreenshot(draft, text) {
 }
 
 export function previewManual(game, uid, pool, text, zone, banner='') {
+  uid = uid.trim()
   if (!/^\d{1,20}$/.test(uid)) throw Error('请填写游戏 UID')
   const meta = archives[game]
   const title = meta.pools[pool] || banner.trim()
@@ -148,7 +149,7 @@ export function previewManual(game, uid, pool, text, zone, banner='') {
 export function exampleProfile(game) {
   const ak = game === 'arknights', meta = archives[game]
   const items = ak ? ['克洛丝','桃金娘','芬','玫兰莎','砾','芙蓉'] : ['琥珀','物穰','轮契','丹恒','三月七','离弦']
-  const names = ak ? ['能天使','银灰','塞雷娅','夜莺','风笛','泥岩','山','棘刺','伊芙利特'] : ['希儿','景元','银狼','卡芙卡','姬子','镜流','阮·梅','黄泉','流萤']
+  const names = ak ? ['能天使','银灰','塞雷娅','夜莺','风笛','泥岩','山','棘刺','伊芙利特'] : ['希儿','景元','银狼','卡芙卡','姬子','镜流','阮•梅','黄泉','流萤']
   const records=[]
   for (const [pool,n,hits] of [
     ak ? ['normal',347,[19,73,105,164,201,265,316]] : ['11',407,[24,98,153,214,278,297,375]],

@@ -33,7 +33,7 @@ export function readProfile(game,data,uid,category='') {
     if (!validRow(game,row)) throw Error('记录不完整，请核对原始文件的流水号、名称、星级和时间')
     const manual=row.id.startsWith('manual:')
     const slot=game==='arknights' || manual ? row.time+':'+row.order : ''
-    const source=manual ? 'manual' : game==='arknights' && row.order<1000 && !row.bannerId ? 'screen' : 'export'
+    const source=manual ? 'manual' : game==='arknights' && row.order<1000 && !row.bannerId && !row.id.endsWith(':ms') ? 'screen' : 'export'
     if (ids.has(row.id) || slot && slots.has(slot) || sources.has(row.time) && sources.get(row.time)!==source)
       throw Error('文件里有重复或来源冲突的记录，请在游戏管家中预览和去重')
     ids.add(row.id)

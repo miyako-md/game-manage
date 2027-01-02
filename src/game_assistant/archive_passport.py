@@ -39,7 +39,7 @@ class _Vault:
     def __init__(self, settings, cloud):
         self.cloud = cloud
         if cloud:
-            self.path = Path(settings.cloud_data_root) / 'draw-credentials.db'
+            self.path = Path(settings.cloud_data_root).resolve() / 'draw-credentials.db'
             self.cipher = CredentialStore(self.path, key_path=settings.cloud_credentials_key_path or None)
         else:
             anchor = Path(settings.auth_store_path or settings.db_path)
@@ -114,10 +114,35 @@ class ArchivePassport:
         self.pending = {}
         self.in_flight = set()
         self.started = {}
+        self.starting = set()
+        self.timers = set()
         # The cloud account service is only available during ASGI lifespan.
         self.parent = parent
         self.history_cache = HistoryCache()
         self.reading = set()
+
+    def _later(self, delay, callback, *args):
+        def run():
+            self.timers.discard(handle)
+            callback(*args)
+
+        handle = asyncio.get_running_loop().call_later(delay, run)
+        self.timers.add(handle)
+
+    async def aclose(self):
+        """Drop unfinished logins and cached history. Saved grants stay in the vault."""
+        for handle in self.timers:
+            handle.cancel()
+        self.timers.clear()
+        self.pending.clear()
+        self.started.clear()
+        self.history_cache.clear()
+
+    def abandon(self, owner, session):
+        """Forget transient data read for a website session that has since ended."""
+        self.history_cache.discard(owner)
+        if self.pending.get(owner, {}).get('session') == session:
+            self.pending.pop(owner)
 
     def _reusable(self):
         # No second copy of another game's credential. A logout or replacement
@@ -159,12 +184,19 @@ class ArchivePassport:
         now = time.monotonic()
         if self.started.get(owner, 0) > now:
             raise HTTPException(429, '请稍等几秒再发起授权')
-        if len(self.pending) >= 128 and owner not in self.pending:
+        # Count starts still waiting for the publisher, not only finished ones.
+        if len((self.pending.keys() | self.starting) - {owner}) >= 128:
             raise HTTPException(429, '登录请求较多，请稍后再试')
         self.started[owner] = now + 3
-        loop = asyncio.get_running_loop()
-        loop.call_later(3, self.started.pop, owner, None)
+        self._later(3, self.started.pop, owner, None)
         self.pending.pop(owner, None)
+        self.starting.add(owner)
+        try:
+            return await self._begin(owner, session, action, source)
+        finally:
+            self.starting.discard(owner)
+
+    async def _begin(self, owner, session, action, source):
         attempt = secrets.token_urlsafe(24)
         entry = dict(session=session, attempt=attempt, source='scan' if action == 'start' else action)
         if action == 'endfield':
@@ -181,7 +213,7 @@ class ArchivePassport:
             answer = dict(state='waiting', attempt=attempt, qr=_qr(url))
         entry['expires'] = time.monotonic() + 180
         self.pending[owner] = entry
-        loop.call_later(180, self._drop, owner, attempt)
+        self._later(180, self._drop, owner, attempt)
         return answer
 
     async def _poll(self, owner, entry):
@@ -215,7 +247,7 @@ class ArchivePassport:
                 result['stale'] = True
         return result
 
-    async def _handle(self, owner, session, action, body, principal):
+    async def _handle(self, owner, session, action, body, principal, verify):
         if action == 'status':
             return self.status(owner)
         if action in ('sources', 'endfield'):
@@ -228,6 +260,8 @@ class ArchivePassport:
             except CredentialStoreError:
                 raise HTTPException(409, '所选终末地账号不可用，请重新选择或扫码') from None
             return await self._start(owner, session, action, source)
+        if action == 'reuse' and self.cloud:
+            raise HTTPException(400, _INVALID)
         if action in ('start', 'reuse'):
             return await self._start(owner, session, action)
         if action in ('poll', 'cancel', 'bind'):
@@ -272,6 +306,7 @@ class ArchivePassport:
                                           cache=self.history_cache, owner=owner, revision=grant['revision'])
         except ArknightsSyncError as exc:
             if exc.expired:
+                verify()
                 self.vault.revoke(owner, grant['revision'])
                 self.history_cache.discard(owner)
             raise
@@ -283,7 +318,7 @@ class ArchivePassport:
             raise HTTPException(409, _CHANGED)
         return {'history': doc}
 
-    async def handle(self, owner, session, body, *, principal=None):
+    async def handle(self, owner, session, body, *, principal=None, verify=lambda: None):
         action = body.get('action')
         if (not isinstance(action, str) or action not in _INPUTS
                 or set(body) != {'action', *_INPUTS[action]}
@@ -293,7 +328,9 @@ class ArchivePassport:
             raise HTTPException(429, '该账号已有授权或刷新请求，请稍后重试')
         self.in_flight.add(owner)
         try:
-            return await self._handle(owner, session, action, body, principal)
+            # The session may have ended while the request body was arriving.
+            verify()
+            return await self._handle(owner, session, action, body, principal, verify)
         except HTTPException:
             raise
         except ArknightsSyncError as exc:

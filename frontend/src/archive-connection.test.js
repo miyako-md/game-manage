@@ -164,6 +164,75 @@ test('expired QR and user cancellation drop the attempt without changing the sav
   assert.ok(calls.some(([,b])=>b.action==='cancel' && b.attempt==='attempt-1'))
 })
 
+async function scanning(t,options) {
+  t.mock.timers.enable({apis:['setTimeout']})
+  const ctx=app(t,options)
+  const {vm,calls}=ctx
+  await vm.reload()
+  vm.passport.open()
+  await vm.passport.begin()
+  assert.equal(vm.passport.state.stage,'waiting')
+  const flush=async()=>{ for (let i=0;i<20;i++) await new Promise(setImmediate) }
+  const next=async()=>{ t.mock.timers.tick(2500); await flush() }
+  const count=action=>calls.filter(([,b])=>b.action===action).length
+  return {...ctx,next,flush,count}
+}
+
+test('a draft typed while the QR is open closes it on the server without an error',async t=>{
+  const {vm,next,count}=await scanning(t)
+  vm.manual='2026-01-01 08:00:00 6 能天使'
+  await next()
+  assert.equal(vm.error,'')
+  assert.equal(vm.passport.state.open,false)
+  assert.deepEqual([count('poll'),count('cancel')],[0,1])
+  assert.match(vm.manual,/能天使/)
+})
+
+test('a draft typed while a poll is in flight is not interrupted by the role choice',async t=>{
+  const {vm,tools,next,flush,count}=await scanning(t)
+  let finish
+  tools.poll=()=>new Promise(resolve=>{finish=()=>resolve(tools.roles())})
+  await next()
+  vm.manual='2026-01-01 08:00:00 6 能天使'
+  finish()
+  await flush()
+  assert.equal(vm.passport.state.open,false)
+  assert.equal(vm.passport.state.roles.length,0)
+  assert.equal(count('cancel'),1)
+  assert.equal(vm.error,'')
+})
+
+test('polling waits for another operation, and a poll that fails during one is still reported',async t=>{
+  const {vm,tools,next,flush,count}=await scanning(t)
+  vm.busy='正在读取档案'
+  await next()
+  assert.equal(count('poll'),0)
+  assert.equal(vm.passport.state.open,true)
+  vm.busy=''
+  let finish
+  tools.poll=()=>new Promise(resolve=>{finish=()=>resolve(Response.json({detail:'本次登录已结束，请重新扫码'},{status:409}))})
+  await next()
+  vm.busy='正在读取档案'
+  finish()
+  await flush()
+  assert.match(vm.error,/重新扫码/)
+  assert.equal(vm.passport.state.stage,'choose')
+  assert.equal(vm.busy,'正在读取档案')
+  vm.busy=''
+})
+
+for (const action of ['choose','remove']) test(action+' closes an open QR before the profile changes',async t=>{
+  const {vm,tools,count}=await scanning(t)
+  const saved={uid:role.uid,revision:'r',timezone:8,records:[],plan:null}
+  tools.saved=saved
+  vm.profiles=[{uid:role.uid}]
+  vm.profile=saved
+  await vm[action](role.uid)
+  assert.equal(vm.error,'')
+  assert.equal(vm.passport.state.open,false)
+  assert.equal(count('cancel'),1)
+})
+
 test('conflicting rows stop direct refresh and keep a reviewable preview',async t=>{
   const {vm,calls,tools}=app(t,{connected:true})
   tools.preview=()=>({added:9,conflicts:1,duplicates:0,conflict_rows:[1],preview_id:'ticket'})

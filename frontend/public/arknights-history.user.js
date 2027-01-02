@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         游戏管家 · 明日方舟寻访导出
 // @namespace    https://github.com/miyako-md/game-manage
-// @version      1.0.0
+// @version      1.0.1
 // @description  按需翻阅并导出官网寻访列表，仅保存本地 JSON
 // @match        https://ak.hypergryph.com/user/headhunting*
 // @noframes
@@ -70,7 +70,8 @@
     if (row.matches('.Mq8_OO') || getComputedStyle(row).backgroundImage?.includes('record6star')) return 6
     if (row.matches('.ejfu82') || color === 'rgb(255,157,28)') return 5
     if (row.matches('.gfxsBX') || color === 'rgb(189,143,252)') return 4
-    if (row.classList.length === 1 || color === 'rgb(166,166,166)') return 3
+    // Never infer a rarity from a missing style. After a redesign it is unknown.
+    if (color === 'rgb(166,166,166)') return 3
     return null
   }
 
@@ -94,14 +95,16 @@
     if (label(table.querySelector(sel.header)) !== '寻访卡池获得干员获得时间')
       throw Error('官网寻访表头已变化，已停止导出。')
     const page = Number(label(table.querySelector(sel.page)))
-    const next = [...table.querySelectorAll(sel.buttons)].find(el => label(el) === '下一页')
+    const buttons = [...table.querySelectorAll(sel.buttons)]
+    const next = buttons.find(el => label(el) === '下一页')
+    const previous = buttons.find(el => label(el) === '上一页')
     const rows = [...table.querySelectorAll(sel.row)].map(row => readRow(row, category))
     if (!rows.length || !next || !Number.isInteger(page) || page < 1)
       throw Error('未识别到完整寻访页，请等待加载完成后重试。')
     // Compare only list data. React may update the category and page number
     // before replacing the old rows, especially on slower connections.
     const signature = JSON.stringify(rows.map(r => [r.gachaTs, r.charName, r.poolName]))
-    return {category, page, rows, signature, next:next.matches(sel.disabled) ? null : next}
+    return {category, page, rows, signature, previous, next:next.matches(sel.disabled) ? null : next}
   }
 
   async function turn(control, before, category, page) {
@@ -112,8 +115,9 @@
       check()
       if (!document.body.classList.contains('wait')) {
         const after = snapshot()
-        if (after.category !== category) throw Error('寻访分类已改变，请重新导出。')
-        if (after.page === page && (after.signature !== before.signature || (!after.rows.length && i >= 5)))
+        // The old tab can stay active while the site loads the new category.
+        if (![category, before.category].includes(after.category)) throw Error('寻访分类已改变，请重新导出。')
+        if (after.category === category && after.page === page && (after.signature !== before.signature || (!after.rows.length && i >= 5)))
           return after
       }
       await delay(150)
@@ -134,10 +138,16 @@
       }
       const records = []
       for (const category of categories) {
-        if (current.category !== category || current.page !== 1) {
+        if (current.category !== category) {
           const tab = controls().tabs.find(el => label(el) === category)
           if (!tab) throw Error('寻访分类已改变，请重新导出。')
           current = await turn(tab, current, category, 1)
+        }
+        // Clicking the active tab does nothing on the site, so page back.
+        while (current.page > 1) {
+          if (!current.previous) throw Error('请先在官网回到第 1 页，再重新导出。')
+          status.textContent = category + ' · 正在返回第 1 页'
+          current = await turn(current.previous, current, category, current.page - 1)
         }
         const newestFirst = []
         const seen = new Set()

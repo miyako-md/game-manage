@@ -46,6 +46,6 @@ function read(event) {
         :placeholder="vm.ak ? '2026-01-02 19:00:00 6 能天使' : '2026-01-02 19:00:00 5 希儿'" />
     </label>
     <p class="text-muted-foreground -mt-2 leading-relaxed">一行一抽，依次填写服务器时间、星级和名称。按从旧到新排列，同一十连请一次录完。每次最多 500 抽，识别为 ? 的星级需自行核对。</p>
-    <Button class="w-fit bg-(--line) text-(--line-on) hover:bg-(--line)/85" :disabled="!vm.uid || !vm.manual.trim() || !!vm.busy" @click="vm.previewRows">预览记录</Button>
+    <Button class="w-fit bg-(--line) text-(--line-on) hover:bg-(--line)/85" :disabled="!vm.uid.trim() || !vm.manual.trim() || !!vm.busy" @click="vm.previewRows">预览记录</Button>
   </div>
 </template>

@@ -152,7 +152,7 @@ onBeforeUnmount(() => { clearInterval(timer); clearInterval(clockTimer); stopFol
       <main id="main-content" ref="mainContent" tabindex="-1" class="workspace-main">
         <div v-if="state.loadError" class="service-error" role="alert"><div><strong>暂时无法读取游戏数据</strong></div><button class="ui-button" :disabled="state.loading" @click="dashboard.load">重试连接</button></div>
         <OverviewPage v-if="route.page === 'overview'" class="t-page" :games="state.games" :snapshots="state.snapshots" :accounts="state.accounts" :collection="state.collection" :read-errors="state.readErrors" :refresh-errors="state.refreshErrors" :refreshing="state.refreshing" :now="now" :loading="state.loading" @navigate="navigate" @refresh="refreshAll" />
-        <CalendarPage :initial-event-key="route.eventKey" v-else-if="route.page === 'calendar'" class="t-page" :games="calendarGames" :snapshots="state.snapshots" :loading="state.loading" :initial-game-id="route.game" :read-errors="calendarErrors" />
+        <CalendarPage :initial-event-key="route.eventKey" v-else-if="route.page === 'calendar'" class="t-page" :games="calendarGames" :snapshots="state.snapshots" :loading="state.loading" :initial-game-id="gameStyle(route.game).archive ? '' : route.game" :read-errors="calendarErrors" />
         <template v-else-if="route.page === 'game'">
           <GameCard v-if="selectedGame" class="t-page" :key="`${selectedGame.game_id}:${accountRevisions[selectedGame.game_id] || 0}:${route.tab || ''}:${jumps}`"
             :game="selectedGame" :auth-account="state.accounts[selectedGame.game_id]" :initial-section="route.tab || ''" :collection-status="state.collection"

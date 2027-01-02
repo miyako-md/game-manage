@@ -66,6 +66,10 @@ function timestamp(value) {
   return null
 }
 
+// Page exports and older tools only know the second. This tells them apart from
+// a millisecond timestamp that happens to end in .000.
+const hasMilliseconds = value => /^\d{13}$|:\d\d\.\d{3}/.test(value)
+
 function field(value, name) {
   if (!isArchiveText(value)) throw Error(name + '无效')
   return value.trim()
@@ -77,7 +81,8 @@ function normalize(row, character, position, format, fallback, warnings) {
   const fromPage = format === 'page'
   const banner = field(row.poolName ?? row.pool, '卡池名')
   const name = field(isLog ? row.item : character.charName ?? character.name, '干员名')
-  const ts = timestamp(isLog ? row.time : row.gachaTs ?? row.ts)
+  const instant = isLog ? row.time : row.gachaTs ?? row.ts
+  const ts = timestamp(instant)
   if (!Number.isSafeInteger(ts) || ts < Date.UTC(2019, 0, 1)) throw Error('寻访时间无效')
   if (!Number.isInteger(position) || position < 0 || position > 9) throw Error('十连位置应为 0 至 9')
   const raw = fromPage ? character.rank : character.rarity
@@ -93,10 +98,11 @@ function normalize(row, character, position, format, fallback, warnings) {
   const bannerId = rawPoolId == null ? null : field(rawPoolId, '卡池 ID')
   const itemId = character.charId ?? tuple?.[2]
   const pool = poolFor(row.category || row.poolKey || fallback, banner, bannerId, warnings)
+  const wholeSecond = !fromPage && !bannerId && ts % 1000 === 0 && hasMilliseconds(instant)
   const result = {
     // The site can replace “未知寻访” with the final name after a banner opens.
     // A legacy or screen export has only the timestamp and ten-pull position.
-    id: 'ak:' + ts + ':' + position + (bannerId ? ':' + bannerKey(bannerId) : ''),
+    id: 'ak:' + ts + ':' + position + (bannerId ? ':' + bannerKey(bannerId) : wholeSecond ? ':ms' : ''),
     pool, banner, name, rank,
     time: new Date(ts + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' '),
     order: ts % 1000 * 1000 + position,

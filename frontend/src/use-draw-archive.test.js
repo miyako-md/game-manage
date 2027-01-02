@@ -216,3 +216,47 @@ test('resolving a mixed preview excludes all draws at disputed seconds and previ
   assert.match(vm.preview.warning,/跳过.*2 抽/)
   assert.equal(vm.preview.preview_id,'id')
 })
+
+test('a rejected CSRF token is dropped, so the next write fetches a new one',async t=>{
+  const {vm,calls}=setup(t,true)
+  let token='old'
+  globalThis.fetch.mock.mockImplementation(async(path,opts)=>{
+    calls.push([path,opts])
+    if (path.endsWith('/csrf')) return Response.json({csrf_token:token})
+    if (opts.headers['X-CSRF-Token']!==token) return Response.json({detail:'csrf_required'},{status:403})
+    return Response.json({added:1,duplicates:0,conflicts:0,preview_id:'id'})
+  })
+  vm.uid='2000'; vm.manual='2026-01-25 12:00:00 5 希儿'
+  await vm.previewRows()
+  assert.equal(vm.error,'')
+  token='new'
+  await vm.previewRows()
+  assert.match(vm.error,/请重试/)
+  const posts=()=>calls.filter(([path])=>path.endsWith('/preview')).length
+  assert.equal(posts(),2,'a rejected write is never repeated on its own')
+  await vm.previewRows()
+  assert.equal(vm.error,'')
+  assert.equal(vm.preview.added,1)
+  assert.equal(calls.filter(([path])=>path.endsWith('/csrf')).length,2)
+})
+
+test('saving a plan with spaces around the target leaves no unsaved edits, and keeps later typing',async t=>{
+  const {vm,calls}=setup(t,true)
+  const reply=()=>Response.json({ok:true,revision:'two'})
+  const original=globalThis.fetch.mock.calls.length
+  vm.profile={uid:'2000',revision:'one',records:[],plan:null}
+  vm.plan.target='  黄泉 '
+  assert.equal(vm.planEdited,true)
+  await vm.savePlan()
+  assert.equal(vm.error,'')
+  assert.equal(JSON.parse(calls.at(-1)[1].body).plan.target,'黄泉')
+  assert.equal(vm.plan.target,'黄泉')
+  assert.equal(vm.planEdited,false)
+  assert.equal(original,0)
+  globalThis.fetch.mock.mockImplementationOnce(async()=>{ vm.plan.goal=120; return reply() })
+  vm.plan.target='流萤 '
+  await vm.savePlan()
+  assert.equal(vm.plan.target,'流萤')
+  assert.equal(vm.plan.goal,120)
+  assert.equal(vm.planEdited,true)
+})

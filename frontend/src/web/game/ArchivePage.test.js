@@ -177,7 +177,7 @@ test('empty archive opens isolated demo with browsable pools, filters and no wri
   button('查看演示', main()).click()
   await settle()
   assert.match(text(main()), /549/)
-  assert.match(text(main()), /流萤|山|阮·梅/)
+  assert.match(text(main()), /流萤|山|阮•梅/)
   assert.match(text(main()), /最近的五星/)
   assert.ok(main().querySelector('ol img'))
   assert.equal(main().querySelector('svg[width="192"] circle[stroke-dasharray]'), null)
@@ -322,6 +322,43 @@ test('canceling a UID change restores the displayed selection and refresh keeps 
   assert.equal(field('目标名称').value, '准备复刻')
   assert.ok(!cloud.requests.some(request => request.endsWith('profiles/789')))
   assert.equal(writes.length, 0)
+})
+
+test('changing tabs by address keeps drafts without asking, and leaving the game still asks', async t => {
+  await start(t, rail, 'plan', [profile])
+  await input('目标名称', '准备复刻')
+  for (const tab of ['records', 'plan']) {
+    location.hash = '#/game/' + rail + '?tab=' + tab
+    await settle()
+    await settle()
+    assert.equal(question.open, false)
+    assert.match(location.hash, new RegExp('tab=' + tab))
+  }
+  assert.equal(field('目标名称').value, '准备复刻')
+  for (const hash of ['#/game/' + ark, '#/']) {
+    location.hash = hash
+    await until(() => question.open)
+    settleQuestion(false)
+    await settle()
+    assert.match(location.hash, new RegExp(rail))
+  }
+  assert.equal(field('目标名称').value, '准备复刻')
+  const closing = new Event('beforeunload', { cancelable: true })
+  dispatchEvent(closing)
+  assert.equal(closing.defaultPrevented, true)
+})
+
+test('a pasted UID of spaces cannot be previewed, and surrounding spaces are removed', async t => {
+  const { writes } = await start(t, rail, 'import')
+  button('截图与补录', main()).click()
+  await settle()
+  await input('逐抽记录', '2026-12-01 11:25:00 5 希儿')
+  await input('补录 UID', '   ')
+  assert.equal(button('预览记录', main()).disabled, true)
+  await input('补录 UID', ' 123 ')
+  button('预览记录', main()).click()
+  await settle()
+  assert.equal(writes[0][1].uid, '123')
 })
 
 test('manual input for unrecognized limited pools requires a name and previews the correct timezone', async t => {

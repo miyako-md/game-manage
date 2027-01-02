@@ -1,9 +1,11 @@
 """Logged-out labels were checked on both public pages. All role data is synthetic."""
 import json
+from pathlib import Path
+import unicodedata
 
 import pytest
 
-from game_assistant.star_rail_summary import SummaryError, parse_summary
+from game_assistant.star_rail_summary import SummaryError, _name, parse_summary
 
 
 CN = """跃迁记录统计
@@ -176,3 +178,32 @@ def test_fail_closed_if_identity_labels_or_format_change(text, label):
         parse_summary(text, '100000001', label)
     assert exc.value.reason == 'unsupported'
     assert 'private' not in str(exc.value)
+
+
+def test_every_published_item_name_is_accepted():
+    art = json.loads((Path(__file__).parents[1] / 'frontend/src/archive-rail-art.json').read_text('utf-8'))
+    assert len(art['avatars']) > 200
+    assert [name for name in art['avatars'] if not _name(unicodedata.normalize('NFKC', name))] == []
+
+
+@pytest.mark.parametrize('name', [
+    'Dr. Ratio', 'Topaz & Numby', 'Dan Heng • Imbibitor Lunae', 'I Shall Be My Own Sword', 'A Grounded Ascent',
+    'Night on the Milky Way', 'Time Waits for No One', 'Worrisome, Blissful', 'Sailing Towards a Second Life',
+    'Ninjutsu Inscription: Dazzling Evilbreaker', 'Dance at Sunset', 'Silver Wolf LV.999', 'In the Name of the World',
+    "But the Battle Isn't Over", 'If Time Were a Flower', 'Life Should Be Cast to Flames', 'Brighter Than the Sun',
+])
+def test_global_five_star_names_keep_their_counts(name):
+    page = EN.replace('No 5-Star acquisition record', name, 1)
+    page = page.replace('No 5-Star acquisition record', f'Warps Made\n28\n{name}\n65 Warps') + '\nUID: 600000001'
+    result = parse_summary(page, '600000001', 'Character Event Warp')
+    assert result['recent'] == [{'name': name}]
+    assert result['pools'][0]['records'] == [{'name': name, 'count': 65}]
+
+
+@pytest.mark.parametrize('value', [
+    'https://private.invalid', 'private.invalid', 'Example.com', 'Password: Abc', 'Nickname: Abc', 'Token & Abc',
+    'owner@example.invalid', 'Abc123', 'LV.999', 'A', '预估48抽', '第3次', '昵称「某人」', '白厄77', '2026年', '•', '★', 'a name',
+    'Api Key: Abc', 'Abc=Def', 'Abc/Def', '白厄/黄泉', 'Name ' * 12,
+])
+def test_wider_punctuation_still_rejects_labels_counters_and_private_text(value):
+    assert not _name(value)

@@ -21,14 +21,19 @@ _MESSAGES = {
 }
 _LOGIN = re.compile(r'(?<!退出)登录|验证码|请先绑定角色|未绑定角色|\b(?:log ?in|sign in|verification code)\b', re.I)
 _UID = re.compile(r'UID\s*:?\s*([1-9][0-9]{8,9})', re.I)
+_CAPITALIZED = r"[A-Z][a-zA-Z'’\-]{0,17}"
+# Only the punctuation used by official item names. Digits are limited to a
+# "LV.999" suffix, so counters, dates, links and identifiers never qualify.
 _NAME = re.compile(
-    r'[\u3400-\u9fff][\u3400-\u9fff·、,!?]{0,27}|'
-    r"[A-Z][a-zA-Z'\-]{1,17}(?: (?:of|and|in|the|to|[A-Z][a-zA-Z'\-]{0,17})){0,6}"
+    r'[\u3400-\u9fff「][\u3400-\u9fff·•、,!?&★「」]{0,27}(?:LV\.[0-9]{1,4})?|'
+    rf'(?=[A-Z].){_CAPITALIZED}[.,:!?]?'
+    r'(?: (?:a|an|and|as|at|but|by|for|from|in|into|is|of|on|or|than|the|to|with|[&•]|LV\.[0-9]{1,4}|'
+    rf'{_CAPITALIZED}[.,:!?]?)){{0,8}}'
 )
 _PRIVATE = re.compile(
-    r'uid|auth|cookie|session|token|password|secret|private|credential|account|login|phone|email|'
+    r'uid|nickname|username|auth|cookie|session|token|password|secret|private|credential|account|login|phone|email|'
     r'key\b|warp|record|loading|https?|www|密码|手机|账户|账号|验证|授权|链接|密钥|私密|隐私|'
-    r'记录|跃迁|统计|获取|加载|失败|刷新|查看|点击|未知|重试|暂无|登录', re.I,
+    r'昵称|记录|跃迁|统计|获取|加载|失败|刷新|查看|点击|未知|重试|暂无|登录', re.I,
 )
 _COUNT = re.compile(r'(0|[1-9][0-9]?)\s*(?:次|抽|warps?)?', re.I)
 

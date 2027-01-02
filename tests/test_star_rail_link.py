@@ -202,6 +202,35 @@ async def test_short_and_empty_pages_cannot_hide_a_cursor_or_account_change(netw
     assert len(calls)==(1 if bad=='inside_page' else 2)
 
 
+@pytest.mark.parametrize('zone', [8, -5])
+@pytest.mark.parametrize('blank', [
+    {'region': '', 'region_time_zone': 0}, {'region_time_zone': 0}, {'uid': ''},
+    {'uid': '', 'region': '', 'region_time_zone': '0'},
+])
+async def test_zero_values_on_empty_pools_do_not_describe_another_account(network, zone, blank):
+    def respond(request):
+        pool = request.url.params['gacha_type']
+        if pool == '11':
+            return page([row(pool)], zone=zone)
+        return httpx.Response(200, json={'retcode': 0, 'data': {'list': [], **blank}})
+    calls, _ = network(respond)
+    data = (await rail.load_history(LINK))['data']
+    assert len(calls) == 6 and len(data['list']) == 1
+    assert (data['uid'], data['region_time_zone']) == ('100000001', zone)
+
+
+@pytest.mark.parametrize('data', [
+    {'list': [], 'region': 'prod_official_eur', 'region_time_zone': 0}, {'list': [], 'region_time_zone': 1},
+    {'list': [], 'uid': '222'}, {'list': [row('2')], 'region_time_zone': 0},
+    {'list': [row('2')], 'region_time_zone': 8, 'uid': ''},
+])
+async def test_only_blank_metadata_on_empty_pages_is_ignored(network, data):
+    network(lambda request: page([row('1')]) if request.url.params['gacha_type'] == '1'
+            else httpx.Response(200, json={'retcode': 0, 'data': data}))
+    with pytest.raises(ValueError, match='UID|时区'):
+        await rail.load_history(LINK)
+
+
 async def test_query_accepts_literal_base64_plus_but_never_replays_cookies(network):
     def respond(request):
         assert 'cookie' not in request.headers

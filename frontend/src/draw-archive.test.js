@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { archiveStats, budget, previewManual, parseArchive, archiveBackup, exampleProfile, ruleNote, verifiedCap, appendScreenshot } from './draw-archive.js'
+import { archivePortrait } from './archive-art.js'
 
 const pulls = (ranks,pool='11') => ranks.map((rank,i) => ({pool,rank,id:String(i+1),name:'记录'+i,banner:'活动',
   order:0,time:'2026-01-01 00:00:'+String(i).padStart(2,'0')}))
@@ -99,4 +100,21 @@ test('private text is rejected in manual fields and backup rows before presentat
     assert.throws(()=>previewManual('arknights','123','other','2026-01-02 15:04:05 4 砾',8,value))
     assert.throws(()=>previewManual('arknights','123','normal','2026-01-02 15:04:05 4 '+value,8))
   }
+})
+
+test('a temporary banner name is replaced once newer records carry the real one',()=>{
+  const row=(banner,i,pool='other:x')=>({id:String(i),pool,banner,name:'芬',rank:3,order:0,time:'2026-01-01 00:00:0'+i})
+  const label=rows=>archiveStats('arknights',rows).pools[0].label
+  assert.equal(label([row('未知寻访',1),row('雪落心湖',2)]),'雪落心湖')
+  assert.equal(label([row('雪落心湖',1),row('未知寻访',2)]),'雪落心湖')
+  assert.equal(label([row('未知寻访',1,'normal'),row('某期',2,'normal')]),'标准寻访')
+})
+test('manual rows accept a pasted UID with surrounding spaces',()=>{
+  const row='2026-01-01 00:00:00 5 希儿'
+  assert.equal(previewManual('star_rail',' 100000001\n','11',row,8).uid,'100000001')
+  assert.throws(()=>previewManual('star_rail','1000 0001','11',row,8),/UID/)
+})
+test('the demo uses official names, so its portraits resolve',()=>{
+  const names=new Set(exampleProfile('star_rail').records.map(r=>r.name))
+  assert.ok(names.has('阮•梅') && archivePortrait('star_rail',{name:'阮•梅'}))
 })

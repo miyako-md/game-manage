@@ -153,6 +153,65 @@ async def test_errors_are_redacted_and_unsuccessful_first_login_clears_profile(l
     assert not created[0].exists() and not portal.status()['regions']['cn']['saved']
 
 
+async def failed_login(portal, monkeypatch, reason='closed'):
+    async def fail(*args):
+        raise rail.PortalError(reason)
+
+    monkeypatch.setattr(rail, '_visit', fail)
+    with pytest.raises(rail.PortalError) as exc:
+        await portal.handle(request())
+    return exc.value.reason
+
+
+async def test_cleanup_waits_for_files_edge_still_holds(local, monkeypatch):
+    portal, root, _ = local
+    remove, attempts = rail.shutil.rmtree, []
+
+    def busy(directory, *args, **kwargs):
+        attempts.append(directory)
+        if len(attempts) < 3:
+            raise PermissionError('synthetic lock')
+        remove(directory, *args, **kwargs)
+
+    monkeypatch.setattr(rail, '_CLEANUP_DELAYS', (0, 0, 0))
+    monkeypatch.setattr(rail.shutil, 'rmtree', busy)
+    assert await failed_login(portal, monkeypatch) == 'closed'
+    assert len(attempts) == 3 and not attempts[0].exists()
+    assert not (root / 'cn.json').exists()
+
+
+@pytest.mark.parametrize('reason', ['closed', 'timeout'])
+async def test_failed_cleanup_keeps_the_login_error_and_leaves_no_empty_binding(local, monkeypatch, reason):
+    portal, root, calls = local
+
+    def locked(*args, **kwargs):
+        raise PermissionError('synthetic lock')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rail, '_CLEANUP_DELAYS', (0,))
+        patch.setattr(rail.shutil, 'rmtree', locked)
+        assert await failed_login(portal, patch, reason) == reason
+    assert not (root / 'cn.json').exists() and not portal.status()['regions']['cn']['saved']
+    assert (await portal.handle(request()))['summary'] == sample()
+
+
+async def test_an_explicit_disconnect_reports_a_lock_and_can_be_repeated(local, monkeypatch):
+    portal, _, calls = local
+    await portal.handle(request())
+
+    def locked(*args, **kwargs):
+        raise PermissionError('synthetic lock')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rail, '_CLEANUP_DELAYS', (0,))
+        patch.setattr(rail.shutil, 'rmtree', locked)
+        with pytest.raises(rail.PortalError) as exc:
+            await portal.handle(request('forget', uid=CN))
+    assert exc.value.reason == 'storage' and portal.status()['regions']['cn']['uid'] == CN
+    await portal.handle(request('forget', uid=CN))
+    assert not calls[0][0].exists()
+
+
 async def test_concurrent_calls_are_rejected_and_cancellation_closes_the_worker(local, monkeypatch):
     portal, root, _ = local
     started, stopped = threading.Event(), threading.Event()
@@ -451,3 +510,38 @@ async def test_driver_uses_only_owned_profile_and_fixed_pages_and_always_closes(
     else:
         result = await rail._visit(tmp_path, region, login, CN)
         assert result['uid'] == CN and len(result['pools']) == 6
+
+
+@pytest.mark.parametrize('close_error', ['driver', 'timeout'])
+async def test_closing_an_already_closed_window_does_not_change_the_reason(page, monkeypatch, tmp_path, close_error):
+    class FakeDriverError(Exception):
+        pass
+
+    class FakeBrowser:
+        chromium = property(lambda self: self)
+        pages = [page]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def launch_persistent_context(self, directory, **options):
+            return self
+
+        async def close(self):
+            raise FakeDriverError('context already closed') if close_error == 'driver' else TimeoutError()
+
+    async def goto(url, **kwargs):
+        page.closed = True
+        raise FakeDriverError('page closed')
+
+    page.goto = goto
+    api = ModuleType('playwright.async_api')
+    api.Error, api.TimeoutError = FakeDriverError, type('FakeTimeout', (FakeDriverError,), {})
+    api.async_playwright = FakeBrowser
+    monkeypatch.setitem(sys.modules, 'playwright.async_api', api)
+    with pytest.raises(rail.PortalError) as exc:
+        await rail._visit(tmp_path, 'cn', True, '')
+    assert exc.value.reason == 'closed'

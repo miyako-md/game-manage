@@ -137,17 +137,22 @@ async def _collect(client, base, params, uid):
             data, remaining = await _read_page(client, endpoint, query, remaining)
             # Some empty pages have no metadata. When provided, it must be
             # consistent with the other pools even on a terminal response.
-            if data.get('uid') is not None:
+            # Zero values on an empty page only mean the pool has no metadata.
+            empty = not data['list']
+            if data.get('uid') is not None and not (empty and data['uid'] == ''):
                 declared = str(data['uid'])
                 if not re.fullmatch(r'[0-9]{1,20}', declared) or uid is not None and declared != uid:
                     raise _HistoryError(_MISMATCH)
                 uid = declared
-            if data['list'] or data.get('region_time_zone') is not None:
-                zone = int(str(data.get('region_time_zone')))
+            declared_zone = data.get('region_time_zone')
+            if empty and not data.get('region') and str(declared_zone) == '0':
+                declared_zone = None
+            if not empty or declared_zone is not None:
+                zone = int(str(declared_zone))
                 if not -12 <= zone <= 14 or (timezone is not None and zone != timezone):
                     raise _HistoryError(_MISMATCH)
                 timezone = zone
-            if not data['list']:
+            if empty:
                 break
             previous = int(cursor) if page > 1 else None
             for raw in data['list']:

@@ -46,3 +46,9 @@ test('ambiguous or malformed files cannot replace an offline trial',async()=>{
   await assert.rejects(previewFileData('arknights',new File(['bad'],'broken.json')),/JSON/)
   await assert.rejects(previewFileData('star_rail',{size:8388609,name:'large.json'}),/8 MiB/)
 })
+
+test('offline reader accepts a millisecond export whose first draw falls on a whole second',async()=>{
+  const draw={poolName:'标准寻访',category:'normal',charName:'芬',rarity:2,pos:0}
+  const file={uid:'123',list:[{...draw,gachaTs:'1767225600345'},{...draw,gachaTs:'1767225600000'}]}
+  assert.deepEqual(readProfile('arknights',file,'123').records.map(r=>r.order),[0,345000])
+})

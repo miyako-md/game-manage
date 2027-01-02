@@ -294,7 +294,7 @@ function quickLinks(card) {
       <section v-if="featured && shown('hero')" v-parallax class="ov-hero" :style="gameVars(featured.game_id)" aria-labelledby="ov-hero-title">
         <div class="hero-inner">
           <img referrerpolicy="no-referrer" v-if="archiveCover" :key="archiveCover" class="hero-backdrop" :style="{objectPosition:featured.game_id==='arknights'?'64% 12%':'54% 45%'}" :src="archiveCover" alt="" decoding="async" @error="unavailableCovers.add(archiveCover)" />
-          <ArtworkImage v-else :key="`banner:${featured.game_id}`" class="hero-backdrop" :candidates="heroBanner" decorative loading="eager" />
+          <ArtworkImage v-else-if="!featured.style.archive" :key="`banner:${featured.game_id}`" class="hero-backdrop" :candidates="heroBanner" decorative loading="eager" />
           <div :key="featured.game_id" class="hero-copy t-panel">
             <p class="hero-eyebrow"><GameIcon class="hero-mark" :game-id="featured.game_id" :name="featured.display_name" />{{ featured.display_name }}<span>· {{ status(featured) }}</span></p>
             <h2 id="ov-hero-title" class="hero-title"><span>{{ metricLabel(featured) }}</span><b>{{ metricValue(featured) }}<small>{{ metricUnit(featured) }}</small></b></h2>

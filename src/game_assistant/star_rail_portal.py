@@ -17,6 +17,7 @@ import stat
 import sys
 import tempfile
 import threading
+import time
 from uuid import uuid4
 
 from .paths import through_link
@@ -33,6 +34,7 @@ _ROLE_MENU = '.header-bar-popover__trigger:visible'
 _VISIBLE_COUNT = re.compile(r'^(?:已跃迁|Warps Made)[\s:：]*[0-9]{1,2}(?:\s|次|抽|$)', re.M)
 _POLL = .45
 _SWITCH_TIMEOUT = 4
+_CLEANUP_DELAYS = (.1, .2, .4, .8)  # Edge can hold files briefly after it closes.
 _ACTIVE = threading.Lock()
 _OWNER = 'game-assistant-star-rail-v1'
 _ERRORS = {
@@ -171,12 +173,36 @@ def _forget(root, region, binding):
     if (not directory.is_absolute() or _read(root, region) != binding
             or directory.resolve(strict=True).parent != root.resolve(strict=True)):
         raise PortalError('storage')
-    _check_tree(directory)
-    if _file_id(directory) != binding['directory']:
-        raise PortalError('storage')
-    _check(directory)
-    shutil.rmtree(directory)
+    for delay in (*_CLEANUP_DELAYS, None):
+        try:
+            _check_tree(directory)
+            if _file_id(directory) != binding['directory']:
+                raise PortalError('storage')
+            _check(directory)
+            shutil.rmtree(directory)
+            break
+        except OSError:
+            if not os.path.lexists(directory):
+                break
+            if delay is None:
+                raise
+            time.sleep(delay)
     (root / (region + '.json')).unlink()
+
+
+def _discard_new(root, region, binding):
+    """Clean up a failed first login without replacing the reason it failed."""
+    try:
+        _forget(root, region, binding)
+    except (OSError, ValueError, RecursionError):
+        # Never leave an unconfirmed binding behind, nor remove another one.
+        marker = root / (region + '.json')
+        try:
+            _check(marker)
+            if json.loads(marker.read_bytes()) == binding:
+                marker.unlink()
+        except (OSError, ValueError, RecursionError):
+            pass
 
 
 @contextmanager
@@ -325,8 +351,13 @@ async def _visit(directory, region, login, uid):
                         raise PortalError('closed') from None
                     raise
             finally:
-                async with asyncio.timeout(8):
-                    await context.close()
+                # A window closed by the user must keep its own reason.
+                # Leaving the driver ends any browser that did not close.
+                try:
+                    async with asyncio.timeout(8):
+                        await context.close()
+                except (Error, TimeoutError):
+                    pass
     except PlaywrightTimeout:
         raise PortalError('timeout') from None
     except Error:
@@ -417,7 +448,7 @@ class Portal:
                 return result
             except BaseException:
                 if new:
-                    _forget(root, region, binding)
+                    _discard_new(root, region, binding)
                 raise
 
     def _worker(self, action, region, expected, cancel):

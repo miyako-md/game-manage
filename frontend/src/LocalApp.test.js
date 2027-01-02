@@ -57,6 +57,14 @@ test('archive-only games stay in navigation without becoming calendar sources', 
   assert.doesNotMatch(content(options), /明日方舟/)
 })
 
+test('a calendar address for an archive-only game shows every game, like the website', async t => {
+  const archive = { game_id: 'arknights', display_name: '明日方舟', capabilities: ['gacha'], credentials_configured: true }
+  const { root } = await open(t, '#/calendar?game=arknights', 1440, [...GAMES, archive])
+  await flushAsyncComponents()
+  assert.match(content(root), /nte活动/)
+  assert.match(content(root), /wuthering_waves活动/)
+})
+
 test('the local page shows its games, follows the address and reads local routes only', async t => {
   const { root, calls, browser } = await open(t, '')
   const go = async hash => { browser.location.hash = hash; browser.dispatchEvent(new browser.Event('hashchange')); await flushAsyncComponents(); await flushAsyncComponents() }

@@ -1,5 +1,5 @@
 import { computed, reactive, ref, shallowRef, watch, onScopeDispose } from 'vue'
-import { isCloudMode, requestJson, safeDetail, subscribeSessionInvalidation } from './http-client.js'
+import { clearCsrf, isCloudMode, requestJson, safeDetail, subscribeSessionInvalidation } from './http-client.js'
 import { linkedFile, readJsonFile, saveJson } from './gacha-file.js'
 import { useArchivePassport } from './use-archive-passport.js'
 import { appendScreenshot, archiveBackup, archiveStats, archives, archiveTabs, archiveUids, budget, exampleProfile, newPlan, parseArchive, previewManual, ruleNote } from './draw-archive.js'
@@ -86,31 +86,38 @@ export function useDrawArchive(game, {owner='',initial='',changed=()=>{},navigat
     uid.value=next?.uid || ''
     zone.value=next?.timezone ?? 8
   }
+  function fail(e) {
+    if (!stopped && e.name!=='AbortError') error.value=safeDetail(e.message,'操作未完成，请检查文件、网络和浏览器权限后重试')
+  }
   async function run(label, action) {
     if (busy.value || stopped) return
     error.value=''; note.value=''; busy.value=label
     operation=new AbortController()
     try { await action(operation.signal) }
-    catch(e) {
-      if (!stopped && e.name!=='AbortError') error.value=safeDetail(e.message,'操作未完成，请检查文件、网络和浏览器权限后重试')
-    } finally { operation=null; busy.value='' }
+    catch(e) { fail(e) }
+    finally { operation=null; busy.value='' }
   }
   const request = (part,body,signal=operation?.signal) => requestJson('/api/draw-archive/'+game+'/'+part, {
     signal, timeoutMs:part==='portal'?210000:part==='link'||part==='connection'?180000:30000,
     ...(cloud ? {headers:{'X-Archive-User':owner}} : {}),
     ...(body ? {method:'POST',body} : {}),
     async readResponse(response) {
+      // The token may have rotated in another tab. The next write fetches a new one.
+      const denied=cloud && response.status===403
+      if (denied) clearCsrf()
       const value=await response.json().catch(()=>null)
-      if (!response.ok) throw Error(safeDetail(value?.detail, response.status===413?'文件过大，请分批导入':'读取失败，请刷新后重试'))
+      if (!response.ok) throw Error(safeDetail(value?.detail, response.status===413?'文件过大，请分批导入':denied?'操作验证已更新，请重试':'读取失败，请刷新后重试'))
       if (!value) throw Error('服务未返回记录')
       return value
     },
   })
+  const hasPendingInput=()=>demo.value || !!(profile.value && planEdited.value) || !!preview.value || !!manual.value.trim() || !!filename.value
   const passport=useArchivePassport({
     enabled:ak && !sample, request, run, progress:message=>{busy.value=message},
+    hasDraft:hasPendingInput, isBusy:()=>!!busy.value, fail,
     canChange:()=>{
       if (busy.value || demo.value || stopped) return false
-      if ((profile.value && planEdited.value) || preview.value || manual.value.trim() || filename.value) {
+      if (hasPendingInput()) {
         error.value='请先保存规划或处理未完成的导入，再刷新寻访记录'
         return false
       }
@@ -204,7 +211,7 @@ export function useDrawArchive(game, {owner='',initial='',changed=()=>{},navigat
   }
   function choose(id) {
     if (!profiles.value.some(p=>p.uid===id)) return
-    return run('正在切换账号',async()=>{ const next=await request('profiles/'+id); demo.value=false; setProfile(next) })
+    return run('正在切换账号',async()=>{ if (passport.state.open) passport.close(); const next=await request('profiles/'+id); demo.value=false; setProfile(next) })
   }
   function showDemo() {
     if (busy.value) return
@@ -323,12 +330,15 @@ export function useDrawArchive(game, {owner='',initial='',changed=()=>{},navigat
       if (data.target && !isArchiveText(data.target,40)) throw Error('请填写有效的目标名称，勿包含链接或登录凭据')
       const result=await request('plan',{uid,revision,plan:data})
       profile.value={...profile.value,plan:data,revision:result.revision}
+      // Keep edits made while saving. Only the saved spelling replaces the draft.
+      if (plan.value.target.trim()===data.target) plan.value.target=data.target
       resetPreview();note.value='规划已保存'
     })
   }
   function remove() {
     if (!profile.value || demo.value) return
     return run('正在删除档案',async()=>{
+      if (passport.state.open) passport.close()
       const {uid,revision}=profile.value
       await request('delete',{uid,revision})
       setProfile(null);changed();await load();note.value='已删除这个 UID 的记录和规划'

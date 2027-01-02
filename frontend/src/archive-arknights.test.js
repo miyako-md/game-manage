@@ -221,7 +221,7 @@ function tableRow(name, style = '', second = 0) {
   const date = [d.getFullYear(), d.getMonth()+1, d.getDate()].map(pad).join('/') + ' ' +
     [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad).join(':')
   return '<div><div class="gy1mID ' + style + '">' + (style ? '<img class="CIDI9E">' : '') +
-    '<div class="MDlr04">某期寻访</div><div class="VxsT4w">' + name +
+    '<div class="MDlr04">某期寻访</div><div class="VxsT4w"' + (style ? '' : ' style="color:rgb(166, 166, 166)"') + '>' + name +
     '</div><div class="i5wQe6">' + date + '</div></div></div>'
 }
 
@@ -338,4 +338,82 @@ test('竖屏只从当前可见分类导出，未知样式不会误报星级', as
   const result = parseArknights(JSON.parse(await files[0].text()), '87')
   assert.equal(result.records[0].pool, 'classic')
   assert.equal(result.records[0].rank, null)
+})
+
+test('没有六星、五星、四星样式也没有三星颜色时标为未知，不当成三星', async t => {
+  const {query, files, expose, start} = await browser(t)
+  query('.ejX_jI').innerHTML = tableRow('测试').replace('rgb(166, 166, 166)', 'rgb(1, 2, 3)') + tableRow('芬')
+  query('.UEeNdi .sgiXi_:last-child').classList.add('PT8lcr')
+  expose()
+  await start('导出本类全部页')
+  const {records} = JSON.parse(await files[0].text())
+  assert.deepEqual(Object.fromEntries(records.map(r => [r.charName, r.rank])), {测试:null, 芬:3})
+})
+
+// The site ignores a click on the category that is already active.
+function threePages(site, shown) {
+  const {query} = site, names = ['翎羽', '白面鸮', '芬']
+  const [previous, next] = query('.UEeNdi').querySelectorAll('.sgiXi_')
+  const show = page => {
+    shown = page
+    query('.W3e0Xf').textContent = String(page)
+    query('.ejX_jI').innerHTML = tableRow(names[page - 1], '', 10 - page)
+    previous.classList.toggle('PT8lcr', page === 1)
+    next.classList.toggle('PT8lcr', page === 3)
+  }
+  previous.onclick = () => show(shown - 1)
+  next.onclick = () => show(shown + 1)
+  show(shown)
+  return previous
+}
+test('从第 3 页开始导出时先翻回第 1 页，记录完整且不重复', async t => {
+  const site = await browser(t)
+  threePages(site, 3)
+  site.expose()
+  await site.start('导出本类全部页')
+  assert.equal(site.files.length, 1, site.query('body').textContent)
+  const {records} = JSON.parse(await site.files[0].text())
+  assert.deepEqual(records.map(r => r.charName), ['芬', '白面鸮', '翎羽'])
+})
+test('找不到上一页时提示先回到第 1 页，不下载残缺文件', async t => {
+  const site = await browser(t)
+  threePages(site, 2).remove()
+  site.expose()
+  await site.start('导出本类全部页')
+  assert.equal(site.files.length, 0)
+  assert.match(site.query('#gm-ak-history').textContent, /第 1 页/)
+})
+
+for (const [name, target, exported] of [['分类切换较慢时继续等待', 1, 1], ['等待时切到第三个分类会中止', 2, 0]]) test(name, async t => {
+  const {query, files, expose, start, window} = await browser(t)
+  query('.XcmqFz').insertAdjacentHTML('beforeend', '<div class="sgiXi_">限定寻访</div>')
+  query('.ejX_jI').innerHTML = tableRow('翎羽', '', 60)
+  query('.UEeNdi .sgiXi_:last-child').classList.add('PT8lcr')
+  const tabs = window.document.querySelectorAll('.XcmqFz .sgiXi_')
+  const open = (index, row, wait) => setTimeout(() => {
+    tabs.forEach((tab, i) => tab.classList.toggle('u1Ype_', i === index))
+    query('.ejX_jI').innerHTML = tableRow(row, 'gfxsBX', 120 + index)
+  }, wait)
+  // The helper first looks after 12 ms in this fixture.
+  tabs[1].onclick = () => open(target, '桃金娘', 80)
+  tabs[2].onclick = () => open(2, '砾', 80)
+  expose()
+  await start('导出所有分类')
+  assert.equal(files.length, exported, query('#gm-ak-history').textContent)
+  if (exported) assert.deepEqual(JSON.parse(await files[0].text()).records.map(r => r.category), ['标准寻访', '中坚寻访', '限定寻访'])
+  else assert.match(query('#gm-ak-history').textContent, /分类已改变/)
+})
+
+test('毫秒导出恰好落在整秒时与只有秒的记录区分，缺少卡池编号也能识别', () => {
+  const id = row => parseArknights(page([{...draw, poolId:undefined, ...row}])).records[0].id
+  assert.equal(id({gachaTs:'1767225600000'}), 'ak:1767225600000:0:ms')
+  assert.equal(id({gachaTs:1767225600000}), 'ak:1767225600000:0:ms')
+  assert.equal(id({gachaTs:'1767225600'}), 'ak:1767225600000:0')
+  assert.equal(id({gachaTs:'1767225600345'}), 'ak:1767225600345:0')
+  assert.doesNotMatch(id({gachaTs:'1767225600000', poolId:'NORM_01'}), /:ms$/)
+  const log = time => parseArknights({records:[{pool:'标准寻访',item:'芬',rarity:3,pos:0,time}]}, uid).records[0].id
+  assert.equal(log('2026-01-01T00:00:00.000Z'), 'ak:1767225600000:0:ms')
+  assert.equal(log('2026-01-01 08:00:00'), 'ak:1767225600000:0')
+  const saved = {format:'arknights-page-history', version:1, uid, records:[{...draw, rank:3, poolId:undefined, gachaTs:'1767225600000'}]}
+  assert.equal(parseArknights(saved).records[0].id, 'ak:1767225600000:0')
 })

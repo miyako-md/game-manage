@@ -76,7 +76,8 @@ def create_app(registry=None, store=None, scheduler=None, notifier=None,
     from game_assistant.sources.bilibili_routes import install_bilibili_routes
     from game_assistant.sources.public_content import MOBILE_GAMES
     sources = {game: str(uid) for game, uid in settings.bilibili_sources.items()
-               if game in {a.game_id for a in app.state.registry.all()} and str(uid).isdigit()}
+               if game in {a.game_id for a in app.state.registry.all()
+                           if not getattr(a, 'manual_only', False)} and str(uid).isdigit()}
     bili = BilibiliService(settings, sources) if sources else None
     app.state.bilibili = bili
     from game_assistant.auth.bilibili_service import BilibiliLoginService
@@ -224,6 +225,9 @@ def create_app(registry=None, store=None, scheduler=None, notifier=None,
         finally:
             if app.state.scheduler:
                 await app.state.scheduler.shutdown()
+            passport = getattr(app.state, 'archive_passport', None)
+            if passport:
+                await passport.aclose()
             await bili_auth.aclose()
             if bili:
                 await bili.close()

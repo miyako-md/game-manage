@@ -45,7 +45,8 @@ watch(() => vm.error, message => {
   if (top < 56) scrollBy({ top: top - 68, behavior: 'instant' })
 }, { flush: 'post' })
 const dirty = computed(() => vm.planEdited || !!vm.manual.trim())
-onScopeDispose(guard(() => dirty.value))
+// Tabs of this game share one page and keep its drafts. Anything else, or closing the browser tab, loses them.
+onScopeDispose(guard(next => dirty.value && (next?.page !== 'game' || next.game !== game)))
 async function choose(uid) {
   if (!(dirty.value || vm.preview) || await confirm({ title: '切换游戏 UID？', text: '尚未保存的规划、补录内容和导入预览会被清空。', action: '切换 UID' }))
     await vm.choose(uid)

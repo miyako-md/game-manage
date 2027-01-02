@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 
 // Only an opaque, one-use attempt and the QR pixels reach this page. Do not
 // persist either across reloads, account switches, or authentication changes.
-export function useArchivePassport({ enabled, request, run, canChange, sync, progress }) {
+export function useArchivePassport({ enabled, request, run, canChange, hasDraft, isBusy, fail, sync, progress }) {
   const state = reactive({
     saved:null, reuse:false, unavailable:false, stale:false,
     open:false, stage:'', attempt:'', qr:'', roles:[], sources:[], polling:false,
@@ -43,6 +43,8 @@ export function useArchivePassport({ enabled, request, run, canChange, sync, pro
     if (version!==epoch || stopped) return
     if (response.attempt) state.attempt=response.attempt
     if (!state.attempt) throw Error('无法开始授权，请重试')
+    // A draft started while the request was in flight comes first.
+    if (hasDraft()) { close(); return }
     state.stage=response.state
     if (response.state==='roles' && response.roles?.length) {
       state.qr=''
@@ -53,11 +55,13 @@ export function useArchivePassport({ enabled, request, run, canChange, sync, pro
     if (response.qr) state.qr=response.qr
     if (!['waiting','scanned'].includes(state.stage) || !state.qr?.startsWith('data:image/png;base64,'))
       throw Error('二维码已失效，请重新扫码')
-    timer=setTimeout(()=>poll(version),2500)
+    schedule(version)
   }
+  function schedule(version) { timer=setTimeout(()=>poll(version),2500) }
   async function poll(version) {
     if (!enabled || stopped || version!==epoch) return
-    if (!canChange()) { reset(); return }
+    if (hasDraft()) { close(); return }
+    if (isBusy()) { schedule(version); return }
     // A poll should not disable unrelated controls or clear a draft.
     state.polling=true
     pollRequest=new AbortController()
@@ -66,8 +70,9 @@ export function useArchivePassport({ enabled, request, run, canChange, sync, pro
       step(result,version)
     } catch (error) {
       if (version===epoch && !stopped) {
-        reset(); state.open=true; state.stage='choose'
-        run('正在检查授权',async()=>{throw error})
+        reset()
+        if (!hasDraft()) { state.open=true; state.stage='choose' }
+        fail(error)
       }
     } finally {
       if (version===epoch) { state.polling=false; pollRequest=null }

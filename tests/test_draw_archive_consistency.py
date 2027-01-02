@@ -106,3 +106,42 @@ def test_reject_overlong_manual_batch_at_same_timestamp_even_from_backup(tmp_pat
     batch=[dict(FIRST,id='manual:normal:'+str(i),order=i) for i in range(11)]
     with pytest.raises(ArchiveError):
         archive.change('owner','arknights','preview',dict(DOC,records=batch))
+
+
+def ms_row(ms, pos, **extra):
+    """The row the parser makes from a millisecond export at 00:00:00 plus `ms`."""
+    exact = ms == 0 and 'bannerId' not in extra
+    return dict(FIRST, id=f'ak:{1767196800000 + ms}:{pos}' + (':ms' if exact else ':key' if extra else ''),
+                order=ms * 1000 + pos, **extra)
+
+
+def store_rows(archive, rows):
+    data = dict(DOC, records=rows)
+    preview = archive.change('owner', 'arknights', 'preview', data)
+    archive.change('owner', 'arknights', 'import', dict(data, preview_id=preview['preview_id']))
+    return preview
+
+
+def test_whole_second_millisecond_rows_are_not_mistaken_for_screen_rows(tmp_path):
+    archive = DrawArchive(tmp_path/'ledger.db')
+    result = store_rows(archive, [ms_row(0, 0), ms_row(0, 1), ms_row(345, 0)])
+    assert (result['added'], result['conflicts']) == (3, 0)
+    # A later sync knows the banner ID of the same draws.
+    synced = [ms_row(0, 0, bannerId='NORM_01'), ms_row(0, 1, bannerId='NORM_01'), ms_row(345, 0, bannerId='NORM_01')]
+    again = archive.change('owner', 'arknights', 'preview', dict(DOC, records=synced))
+    assert (again['added'], again['duplicates'], again['conflicts']) == (0, 3, 0)
+
+
+def test_rows_archived_before_the_marker_still_match_and_real_screen_rows_still_conflict(tmp_path):
+    archive = DrawArchive(tmp_path/'ledger.db')
+    old = dict(FIRST, id='ak:1767196800000:0')
+    store_rows(archive, [old])
+    for row in (ms_row(0, 0), ms_row(0, 0, bannerId='NORM_01')):
+        result = archive.change('owner', 'arknights', 'preview', dict(DOC, records=[row]))
+        assert (result['added'], result['duplicates'], result['conflicts']) == (0, 1, 0)
+    # The same second read from the screen cannot be lined up with milliseconds.
+    for row in (ms_row(345, 0), dict(ms_row(0, 0), name='能天使')):
+        result = archive.change('owner', 'arknights', 'preview', dict(DOC, records=[row]))
+        assert (result['added'], result['conflicts']) == (0, 1)
+    manual = dict(FIRST, id='manual:normal:20260101000000:0')
+    assert archive.change('owner', 'arknights', 'preview', dict(DOC, records=[manual]))['conflicts'] == 1

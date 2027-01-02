@@ -65,6 +65,10 @@ class HistoryCache:
         if entry:
             entry.expiry.cancel()
 
+    def clear(self):
+        for owner in list(self._entries):
+            self.discard(owner)
+
     def _set(self, owner, scope, started, remaining, payload=b''):
         # Keep request-local context variables out of the long-lived timer.
         expiry = get_running_loop().call_later(remaining, self.discard, owner, context=Context())
