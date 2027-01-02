@@ -14,6 +14,7 @@ from game_assistant.accounts.models import AccountScope
 from game_assistant.accounts.store import AccountStore
 from game_assistant.identity.models import Principal
 from game_assistant.private_data import validate_scope
+from . import archive_rows
 
 
 class MigrationError(ValueError):
@@ -23,6 +24,7 @@ class MigrationError(ValueError):
 
 
 TABLES = {
+    'draw_archive': {'draw_archive': (archive_rows.COLUMNS, archive_rows.KEY)},
     'wuwa_history': {'wuwa_history': (('id','account','server','kind','subject','season','content_hash','payload','source','source_at','observed_at','archived_at'), ('id',))},
     'wuwa_gacha': {
         'wuwa_gacha': (('account','server','pool','draw_id','payload','time','rarity'), ('account','server','pool','draw_id')),
@@ -148,12 +150,20 @@ def snapshot(path):
         db.close()
 
 
+def _mapping_object(pairs):
+    # json.loads normally lets the last occurrence silently replace a previously assigned owner.
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise MigrationError('duplicate_mapping_key')
+    return result
+
+
 def load_mapping(value):
     if isinstance(value, dict):
         mapping = json.loads(encode(value))
     else:
         path = Path(value).resolve()
-        mapping = json.loads(path.read_text(encoding='utf-8-sig'))
+        mapping = json.loads(path.read_text(encoding='utf-8-sig'), object_pairs_hook=_mapping_object)
         if isinstance(mapping, dict) and isinstance(mapping.get('identity_database'), str):
             mapping['identity_database'] = str((path.parent / mapping['identity_database']).resolve())
     if not isinstance(mapping, dict) or mapping.get('version') != 1 or not isinstance(mapping.get('datasets'),list):
@@ -161,6 +171,12 @@ def load_mapping(value):
     if not isinstance(mapping.get('identity_database'), str) or not mapping['identity_database']:
         raise MigrationError('provisioned_identity_required')
     return mapping
+
+
+def dataset_key(d):
+    if d['kind'] == archive_rows.ARCHIVE:
+        return d['database'], d['kind'], d['game'], d['uid']
+    return d['database'], d['kind'], d['scope']
 
 
 def build_plan(source, mapping):
@@ -203,6 +219,9 @@ def build_plan(source, mapping):
                 database = safe_relative(root,item['database'])
                 kind = item['kind']
                 if kind not in TABLES: raise MigrationError('unsupported_dataset_kind')
+                if kind == archive_rows.ARCHIVE:
+                    datasets.append(archive_rows.dataset(identity, database, item))
+                    continue
                 scope = AccountScope(item['user_id'],item['account_id'],item['role_id'])
                 validate_scope(scope)
                 AccountStore(identity).resolve(Principal(scope.user_id,False),scope.account_id,scope.role_id)
@@ -280,6 +299,10 @@ def build_plan(source, mapping):
                             issue('already_scoped_source_not_legacy',relative,name)
                             report['unassigned'] += len(rows)
                         continue
+                    if name == archive_rows.ARCHIVE and not archive_rows.valid_schema(db):
+                        issue('legacy_schema_mismatch', relative, name)
+                        report['unassigned'] += len(rows)
+                        continue
                     matches = [d for d in datasets if d['database']==relative and name in TABLES[d['kind']]]
                     valid = []
                     for d in matches:
@@ -292,7 +315,8 @@ def build_plan(source, mapping):
                             issue('legacy_schema_mismatch',relative,name)
                         else:
                             valid.append(d)
-                            seen_datasets.add((d['database'],d['kind'],d['scope']))
+                            if name != archive_rows.ARCHIVE:
+                                seen_datasets.add(dataset_key(d))
                     for row in rows:
                         record = dict(zip(columns,row))
                         if name in ('snapshots','poll_status') and record['capability'] in PUBLIC_CAPS:
@@ -304,6 +328,8 @@ def build_plan(source, mapping):
                             issue('ambiguous_owner' if owners else 'unmapped_owner',relative,name)
                             continue
                         d = owners[0]
+                        if name == archive_rows.ARCHIVE:
+                            seen_datasets.add(dataset_key(d))
                         summary['assigned'] += 1
                         try:
                             converted, target_table, target_columns, target_pk = convert(name,columns,pk,row,d)
@@ -326,8 +352,11 @@ def build_plan(source, mapping):
         except (MigrationError,sqlite3.Error):
             issue('sqlite_backup_or_integrity_failed',relative)
     for d in datasets:
-        if (d['database'],d['kind'],d['scope']) not in seen_datasets:
+        if dataset_key(d) not in seen_datasets:
             issue('dataset_file_or_tables_missing',d['database'])
+    for group in collections.values():
+        if group['table'] == archive_rows.ARCHIVE:
+            archive_rows.check_targets(group['rows'], issue)
     if seen_exclusions != set(exclusions): issue('excluded_table_missing')
     unchanged = identity_hash == file_digest(identity_path) and all(file_digest(root / p)==h for p,h in input_hashes.items())
     # Detect files created/deleted while scanning as well as byte changes.
@@ -343,6 +372,8 @@ def build_plan(source, mapping):
 
 def belongs(record, dataset):
     kind = dataset['kind']
+    if kind == archive_rows.ARCHIVE:
+        return (record['owner'], record['game'], record['uid']) == (archive_rows.LOCAL, dataset['game'], dataset['uid'])
     if kind == 'snapshots': return record['game_id'] == dataset['game']
     if kind == 'blueprints': return True
     if kind.startswith('wuwa_'):
@@ -351,6 +382,8 @@ def belongs(record, dataset):
 
 
 def convert(name,columns,pk,row,d):
+    if name == archive_rows.ARCHIVE:
+        return archive_rows.checked_row(row, d['user_id']), name, columns, pk
     record = dict(zip(columns,row))
     for column in ('payload','metadata','failed_pools'):
         if column in record and record[column] is not None: json.loads(record[column])

@@ -6,7 +6,7 @@ import { buildSearchIndex, groupResults, searchItems } from '../../search-index.
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import LineBadge from '@/components/LineBadge.vue'
 import { useWorkspace } from '@/app/workspace.js'
-import { gameOf, PUBLIC_CAPABILITIES } from '@/app/games.js'
+import { ARCHIVES, gameOf, PUBLIC_CAPABILITIES } from '@/app/games.js'
 import { tabLabel } from '@/game/tabs.js'
 
 // It only finds places in the app and opens them; it never asks a server for anything.
@@ -22,7 +22,7 @@ watch(open, () => { query.value = '' })
 // Both names of a tab find it: the one shown here and the shared one.
 const renamed = item => { const [kind, game, tab] = item.key.split(':'), label = kind === 'section' && tabLabel(game, tab, item.title); return label && label !== item.title ? [{ ...item, title: label }, { ...item, key: item.key + ':former' }] : [item] }
 const index = computed(() => open.value ? buildSearchIndex({ pages: PAGES, snapshots: overview.snapshots.value, now: now.value,
-  games: overview.games.value.map(game => ({ ...game, capabilities: [...game.capabilities, ...PUBLIC_CAPABILITIES] })) }).flatMap(renamed) : [])
+  games: overview.games.value.map(game => ({ ...game, capabilities: [...game.capabilities, ...PUBLIC_CAPABILITIES] })).concat(ARCHIVES) }).flatMap(renamed) : [])
 const groups = computed(() => { const seen = new Set(); return groupResults(searchItems(index.value, query.value).filter(item => !seen.has(item.href + item.kind + (item.kind === 'section' ? '' : item.key)) && seen.add(item.href + item.kind + (item.kind === 'section' ? '' : item.key)))) })
 function choose(item) { open.value = false; go(item.href) }
 </script>

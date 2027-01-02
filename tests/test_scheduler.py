@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from game_assistant.adapters.base import BaseGameAdapter
 from game_assistant.config import Settings
 from game_assistant.models import Capability, FetchResult, StaminaInfo
+from game_assistant.registry import build_default_registry
 from game_assistant.reminder import ReminderEngine
 from game_assistant.reminder_store import ReminderDedup
 from game_assistant.scheduler import interval_for, PollingScheduler
@@ -75,6 +76,28 @@ def test_build_jobs_uses_intervals(tmp_path):
     jobs = {cap: secs for _, cap, secs in sched.build_jobs()}
     assert Capability.STAMINA not in jobs      # 间隔<=0 不调度
     assert jobs[Capability.PROGRESS] == 60
+
+
+def test_automatic_jobs_keep_community_draws_and_skip_manual_archives(tmp_path):
+    settings = Settings(db_path=str(tmp_path / 'local.db'), news_seconds=60)
+    registry = build_default_registry(settings)
+    jobs = PollingScheduler(registry, None, settings).build_jobs()
+    assert ('nte', Capability.GACHA, 60) in jobs
+    assert not any(game in {'arknights', 'star_rail'} for game, _, _ in jobs)
+
+
+async def test_explicit_archive_reads_leave_snapshots_and_poll_status_unchanged(tmp_path):
+    settings = Settings(db_path=str(tmp_path / 'local.db'))
+    store = SnapshotStore(settings.db_path)
+    try:
+        scheduler = PollingScheduler(build_default_registry(settings), store, settings)
+        for game in ('arknights', 'star_rail'):
+            result = await scheduler.poll_once(game, Capability.GACHA)
+            assert result.ok and result.payload['profiles'] == 0
+            assert store.get(game, 'gacha') is None
+            assert store.get_poll_status(game, 'gacha') is None
+    finally:
+        store._conn.close()
 
 
 def test_every_capability_polls_on_its_interval_setting():

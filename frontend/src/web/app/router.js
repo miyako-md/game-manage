@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue'
 import { confirm } from './confirm.js'
-import { gameOf } from './games.js'
+import { gameOf, linkedGameOf } from './games.js'
 
 // The addresses, kept from the former interface so that bookmarks still open: #/, #/calendar?game=&event=, #/game/<id>?tab=, #/accounts, #/sessions.
 // #/qq-login/<ticket> is the link the bot sends: its own page, for anyone who has it.
@@ -11,7 +11,7 @@ export function parseRoute(hash) {
     const url = new URL((hash || '').replace(/^#/, '') || '/', 'http://local'), query = url.searchParams
     const [page, id] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
     if (page === 'game') return gameOf(id) ? { page, game: id, query } : HOME
-    if (page === 'calendar') return { page, game: gameOf(query.get('game')) ? query.get('game') : '', query }
+    if (page === 'calendar') return { page, game: linkedGameOf(query.get('game'))?.game_id || '', query }
     if (page === 'accounts') return { page, game: '', query }
     if (page === 'qq-login') return { page, game: '', ticket: /^[\w-]{1,256}$/.test(id || '') ? id : '', query }
     if (page === 'sessions') return { page: 'accounts', section: 'sessions', game: '', query }
@@ -30,14 +30,14 @@ export const calendarAddress = (game, event) => address('/calendar', { game: gam
 export function createRouter() {
   const route = shallowRef(parseRoute(location.hash)), unsaved = new Set()
   let shown = location.hash
-  const hasUnsaved = () => [...unsaved].some(check => check())
+  const hasUnsaved = next => [...unsaved].some(check => check(next, route.value))
   const read = () => { shown = location.hash; route.value = parseRoute(shown) }
   /** Asks before unsaved input is lost; true at once when there is none. */
   const mayLeave = async () => !hasUnsaved() || confirm({ title: '放弃未保存的修改？', text: '离开后，刚才填写的内容不会保留。', action: '放弃修改' })
   async function changed() {
     const wanted = location.hash
     if (wanted === shown) return
-    if (!hasUnsaved()) { read(); return }
+    if (!hasUnsaved(parseRoute(wanted))) { read(); return }
     // The browser has moved already: put the address back, and go again once the reader agrees.
     history.replaceState(history.state, '', shown || '#/')
     if (await mayLeave()) { unsaved.clear(); location.hash = wanted }
@@ -58,7 +58,8 @@ export function createRouter() {
       read()
     },
     mayLeave,
-    /** Registers a check for unsaved input; returns its removal. Closing or reloading the browser tab asks as well. */
+    /** Registers a check for unsaved input; returns its removal. Closing or reloading the browser tab asks as well.
+     * The check gets the next and current route, so a page that stays open can allow it. Without a next route the page is lost. */
     guard(check) { unsaved.add(check); return () => unsaved.delete(check) },
     dispose() { removeEventListener('hashchange', changed); removeEventListener('beforeunload', closing) },
   }

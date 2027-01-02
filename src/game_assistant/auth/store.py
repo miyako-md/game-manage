@@ -79,6 +79,21 @@ class CredentialStore:
         except Exception:
             raise CredentialStoreError('授权凭据保存失败') from None
 
+    def open_envelope(self, user_id, grant_id, version, raw):
+        """Authenticate a sealed payload. The caller selects an authorized row."""
+        try:
+            if not isinstance(raw, bytes) or not raw.startswith(b'GRANT1\n'):
+                raise ValueError('envelope')
+            from Crypto.Cipher import AES
+            cipher = AES.new(self._grant_key(), AES.MODE_GCM, nonce=raw[7:23])
+            cipher.update(self._binding(user_id, grant_id, version))
+            data = json.loads(cipher.decrypt_and_verify(raw[39:], raw[23:39]))
+            if not isinstance(data, dict):
+                raise ValueError('payload')
+            return data
+        except Exception:
+            raise CredentialStoreError('授权凭据不可用，请重新授权') from None
+
     def load_grant(self, user_id: str, grant_id: str) -> dict:
         try:
             row = self.connection.execute(
@@ -88,14 +103,7 @@ class CredentialStore:
             if row is None:
                 raise ValueError('grant unavailable')
             version, raw, provider = row
-            if not isinstance(raw, bytes) or not raw.startswith(b'GRANT1\n'):
-                raise ValueError('envelope')
-            from Crypto.Cipher import AES
-            cipher = AES.new(self._grant_key(), AES.MODE_GCM, nonce=raw[7:23])
-            cipher.update(self._binding(user_id, grant_id, version))
-            data = json.loads(cipher.decrypt_and_verify(raw[39:], raw[23:39]))
-            if not isinstance(data, dict):
-                raise ValueError('payload')
+            data = self.open_envelope(user_id, grant_id, version, raw)
             if data.get('_parent') is not None:
                 if provider != 'skland':
                     raise ValueError('invalid parent provider')
@@ -104,28 +112,47 @@ class CredentialStore:
         except Exception:
             raise CredentialStoreError('授权凭据不可用，请重新授权') from None
 
-    def validate_parent(self, user_id, parent):
-        """A derived grant is usable only while its exact owned authorization exists."""
-        if not isinstance(parent, dict):
-            raise CredentialStoreError('来源授权不可用')
+    def passport_source(self, user_id, account_id, role_id, *, expected=None):
+        """Resolve one owned Endfield passport. Only its reference may be persisted by a child."""
+        from game_assistant.accounts.identities import has_verified_role
+        from game_assistant.accounts.store import AccountNotFoundError
         row = self.connection.execute(
             "SELECT g.grant_id,g.provider_subject,r.game_uid,a.server,a.channel FROM accounts a "
+            "JOIN users u ON u.user_id=a.user_id AND u.disabled_at IS NULL "
             "JOIN roles r ON r.account_id=a.account_id AND r.user_id=a.user_id "
             "AND r.provider=a.provider AND r.game=a.game AND r.channel=a.channel AND r.server=a.server "
             "JOIN grants g ON g.grant_id=a.grant_id AND g.user_id=a.user_id "
             "WHERE a.user_id=? AND a.account_id=? AND r.role_id=? AND a.provider='hypergryph' "
+            "AND a.game='endfield' AND a.channel IN ('official','bilibili') "
             "AND g.provider='hypergryph' AND g.state='active'",
-            (user_id, parent.get('account_id'), parent.get('role_id'))).fetchone()
-        if row is None or tuple(row[:4]) != tuple(parent.get(k) for k in ('grant_id','subject','game_uid','server')) or row[4] != parent.get('channel', 'official'):
-            raise CredentialStoreError('来源授权已改变')
-        credentials = self.load_grant(user_id, row[0])
+            (user_id, account_id, role_id)).fetchone()
+        if not row:
+            raise AccountNotFoundError()
+        grant_id, subject, game_uid, server, channel = row
+        reference = dict(grant_id=grant_id, account_id=account_id, role_id=role_id,
+                         subject=subject, game_uid=game_uid, server=server, channel=channel)
+        if expected is not None and any(expected.get(k) != v for k, v in reference.items()):
+            raise AccountNotFoundError()
+        credentials = self.load_grant(user_id, grant_id)
         # Legacy cloud grants need no re-login or mutation. Reauthorization replaces this marker.
-        identity = credentials.get('_authorization_id') or 'legacy:' + row[0]
-        from game_assistant.accounts.identities import has_verified_role
-        if str(credentials.get('uid') or '') != row[1] or credentials.get('_parent') or identity != parent.get('authorization_id') or not has_verified_role(
-                credentials, row[2], row[3], row[4]):
-            raise CredentialStoreError('来源授权已改变')
-        return credentials
+        identity = credentials.get('_authorization_id') or 'legacy:' + grant_id
+        if (not subject or str(credentials.get('uid') or '') != subject or credentials.get('_parent')
+                or (expected is not None and identity != expected.get('authorization_id'))
+                or not has_verified_role(credentials, game_uid, server, channel)):
+            raise AccountNotFoundError()
+        return {**reference, 'authorization_id': identity}, credentials
+
+    def validate_parent(self, user_id, parent):
+        """A derived grant is usable only while its exact owned authorization exists."""
+        from game_assistant.accounts.store import AccountNotFoundError
+        if not isinstance(parent, dict):
+            raise CredentialStoreError('来源授权不可用')
+        # SKLand parents written before channel support were always official.
+        try:
+            return self.passport_source(user_id, parent.get('account_id'), parent.get('role_id'),
+                                        expected={'channel': 'official', **parent})[1]
+        except AccountNotFoundError:
+            raise CredentialStoreError('来源授权已改变') from None
 
     def save_grant(self, user_id: str, grant_id: str, credentials: dict, version: int) -> None:
         sealed = self.seal_grant(user_id, grant_id, credentials, version)

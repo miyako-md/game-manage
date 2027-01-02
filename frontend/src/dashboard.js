@@ -1,3 +1,4 @@
+import { archiveCovers, archives } from './archive-games.js'
 import { reactive } from 'vue'
 import { DAY_MS, collectCalendarEvents, eventGeometry, parseBeijingTime, safeUrl } from './calendar.js'
 import { capabilityLabel } from './cloud-display.js'
@@ -7,6 +8,14 @@ const GAME_STYLE = {
   wuthering_waves: { mark: '鸣', icon: '/game-icons/wuthering_waves-mark.svg', iconLight: '/game-icons/wuthering_waves-mark-light.svg', color: 'var(--game-wuwa)', vivid: 'var(--game-wuwa-vivid)', vivid2: 'var(--game-wuwa-2)', tone: 'var(--game-wuwa-tone)', english: 'WUTHERING WAVES', resource: '结晶波片' },
   nte: { mark: '异', icon: '/game-icons/nte-mark.svg', iconLight: '/game-icons/nte-mark-light.svg', color: 'var(--game-nte)', vivid: 'var(--game-nte-vivid)', vivid2: 'var(--game-nte-2)', tone: 'var(--game-nte-tone)', english: 'NEVERNESS TO EVERNESS', resource: '本性像素' },
   endfield: { mark: '终', icon: '/game-icons/endfield-mark.svg', iconLight: '/game-icons/endfield-mark-light.svg', color: 'var(--game-endfield)', vivid: 'var(--game-endfield-vivid)', vivid2: 'var(--game-endfield-2)', tone: 'var(--game-endfield-tone)', english: 'ARKNIGHTS: ENDFIELD', resource: '理智' },
+  ...Object.fromEntries(Object.entries(archives).map(([id, { mark, icon, resource, english, high, action }]) => {
+    const line = '--game-' + id.replace('_', '-')
+    return [id, {
+      mark, icon, resource, english,
+      color: 'var(' + line + ')', vivid: 'var(' + line + '-vivid)', vivid2: 'var(' + line + '-2)', tone: 'var(' + line + '-tone)',
+      archive: { rarity: high + '★', action, cover: archiveCovers[id] },
+    }]
+  })),
 }
 // Versioned private payloads: an old snapshot shape is shown as missing, never misread.
 const VERSIONED_GAMES = new Set(['nte', 'endfield'])
@@ -32,7 +41,22 @@ export function formatTime(value, options = {}) {
     timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...options,
   }).format(new Date(ts))
 }
+// The archive snapshot describes the most recently edited profile. A background
+// read may be newer than the actual import and must never change its timestamp.
+export function archiveSummary(snapshot) {
+  const data = snapshot?.payload?.schema_version === 1 ? snapshot.payload : null
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null
+  const total = count(data?.total), high = count(data?.high)
+  return {
+    metric: 'archive', value: total, profiles: count(data?.profiles),
+    high: total != null && high != null && high <= total ? high : null,
+    latest: typeof data?.latest === 'string' && parseBeijingTime(data.latest) != null ? data.latest.slice(0, 16).replace('T', ' ') : null,
+    fetchedAt: parseBeijingTime(data?.updated_at) != null ? data.updated_at : null,
+    stale: !!snapshot?.stale, hasStamina: false, pityStatus: null, percent: null, maximum: null,
+  }
+}
 export function summaryFor(game, snapshots = {}) {
+  if (gameStyle(game.game_id).archive) return archiveSummary(snapshots.gacha)
   const validPayload = (cap) => {
     const p = snapshots[cap]?.payload
     if (!p || typeof p !== 'object' || Array.isArray(p)) return null
@@ -228,6 +252,8 @@ export function createDashboard(api) {
     const epoch = epochs.get(id) || 0
     state.refreshing[id] = true
     try {
+      // Imported archives only need the snapshot read in finally.
+      if (gameStyle(id).archive) return
       const result = await api.refreshGame(id)
       if (disposed || epoch !== (epochs.get(id) || 0)) return
       refreshResults.set(id, { ...(result?.results || {}) })

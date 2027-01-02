@@ -25,7 +25,10 @@ from .qq.assets import MAX_ARTWORK_SOURCE_PIXELS, _download
 
 logger = logging.getLogger(__name__)
 MANIFEST = json.loads((Path(__file__).parent / 'web_art.json').read_text(encoding='utf-8'))
-HOSTS = frozenset(('wutheringwaves.kurogames.com', 'yh.wanmei.com', 'web.hycdn.cn'))
+HOSTS = frozenset(('wutheringwaves.kurogames.com', 'yh.wanmei.com', 'web.hycdn.cn',
+                   'upload-os-bbs.hoyolab.com', 'is1-ssl.mzstatic.com'))
+ON_DEMAND = frozenset('scene-' + key for key, row in MANIFEST['scenes'].items()
+                      if row.get('prewarm') is False)
 # Raise this when the drawing below changes, so that kept files are made again.
 DRAWING = 1
 RETRY_SECONDS = 600
@@ -187,7 +190,7 @@ class WebArt:
             newest = MANIFEST['wuwa']['roles'][MANIFEST['wuwa']['newest']]['id']
             order = ('scene-', 'wuwa-full-' + newest, 'nte-card-', 'wuwa-card-', 'wuwa-smoke-', 'nte-poster-', 'wuwa-scene-')
             for name in sorted(self.names, key=lambda item: next((index for index, start in enumerate(order) if item.startswith(start)), 9)):
-                if not self.file(name).is_file():
+                if name not in ON_DEMAND and not self.file(name).is_file():
                     await self.get(name)
                     await asyncio.sleep(pause)
         self._prewarm = asyncio.create_task(run())

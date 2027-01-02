@@ -7,6 +7,20 @@ const wuwa = { game_id: 'wuthering_waves', display_name: '鸣潮' }
 const nte = { game_id: 'nte', display_name: '异环' }
 const endfield = { game_id: 'endfield', display_name: '终末地', credentials_configured: true }
 
+test('archive digests use the latest profile, each game’s own rarity and only verified counts', () => {
+  const games = [{ game_id: 'arknights', display_name: '明日方舟' }, { game_id: 'star_rail', display_name: '崩坏：星穹铁道' }]
+  const data = extra => ({ gacha: { payload: { schema_version: 1, total: 125, high: 3, profiles: 2,
+    latest: '2026-10-16 08:01:02', updated_at: '2026-10-17T09:00:00Z', ...extra } } })
+  const digests = gachaDigests(games, { arknights: data(), star_rail: data({ total: 70, high: 0, profiles: 1 }) })
+  assert.deepEqual(digests.map(d => [d.gameId, d.total, d.stats[0].label, d.stats[0].value, d.stats[1].value]),
+    [['arknights', 125, '6★', 3, '2.40%'], ['star_rail', 70, '5★', 0, '0.00%']])
+  assert.match(digests[0].scope, /最近更新的账号/)
+  assert.match(digests[0].latest.detail, /2026-10-16 08:01/)
+  assert.deepEqual(gachaDigests(games, { arknights: data({ schema_version: 3 }), star_rail: data({ total: 0 }) }), [])
+  const [incomplete] = gachaDigests(games, { arknights: data({ high: 1000 }) })
+  assert.deepEqual(incomplete.stats.slice(0, 2).map(row => row.value), [null, null])
+})
+
 test('reset times read as today, tomorrow, a weekday, or days away, in Beijing time', () => {
   assert.equal(resetLabel(Date.parse('2026-10-17T20:00:00+08:00'), now), '今天 20:00 重置')
   assert.equal(resetLabel(Date.parse('2026-10-18T04:00:00+08:00'), now), '明天 04:00 重置')

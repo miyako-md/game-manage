@@ -9,6 +9,9 @@ from game_assistant import web_art
 from tests.test_identity import identity, register
 
 
+ARCHIVE_SCENES = ('scene-arknights', 'scene-star_rail', 'scene-face-arknights', 'scene-face-star_rail')
+
+
 def source(size=(1200, 1200), mode='RGBA', kind='PNG'):
     out = BytesIO()
     Image.new(mode, size, (200, 30, 30, 120) if mode == 'RGBA' else 'red').save(out, kind)
@@ -30,11 +33,51 @@ def test_the_list_is_complete_and_points_at_the_publishers():
     assert 'wuwa-full-' + newest['id'] in web_art.NAMES
 
 
-def test_the_qq_pictures_do_not_get_the_new_hosts():
+@pytest.mark.parametrize('address', [
+    'https://yh.wanmei.com/a.jpg',
+    web_art.NAMES['scene-star_rail'][0],
+    web_art.NAMES['scene-face-arknights'][0],
+    web_art.NAMES['scene-face-star_rail'][0],
+])
+def test_the_qq_pictures_do_not_get_the_new_hosts(address):
     from game_assistant.qq.assets import safe_public_url
-    address = 'https://yh.wanmei.com/a.jpg'
     assert safe_public_url(address) is None
     assert safe_public_url(address, hosts=web_art.HOSTS) == address
+    assert safe_public_url(address + '?extra=1', hosts=web_art.HOSTS) is None
+
+
+async def test_archive_scenes_are_only_fetched_on_request(tmp_path, monkeypatch):
+    from game_assistant.qq.assets import safe_public_url
+    assert web_art.ON_DEMAND == set(ARCHIVE_SCENES)
+    calls = []
+
+    async def download(address, **options):
+        assert safe_public_url(address, hosts=options['hosts']) == address
+        calls.append(address)
+        return source((64, 64))
+
+    monkeypatch.setattr(web_art, '_download', download)
+    names = {name: web_art.NAMES[name] for name in (*ARCHIVE_SCENES, 'scene-endfield')}
+    pictures = web_art.WebArt(tmp_path / 'art', names=names)
+    pictures.start_prewarm(delay=0, pause=0)
+    await pictures._prewarm
+    assert calls == [names['scene-endfield'][0]]
+    for name in ARCHIVE_SCENES:
+        assert not pictures.kept(name)
+        first, second = await asyncio.gather(pictures.get(name), pictures.get(name))
+        assert first == second == pictures.kept(name)
+        assert pictures.read(name)
+        assert calls.count(names[name][0]) == 1
+    assert len(calls) == 5
+    await pictures.aclose()
+
+    # A server restart retains previously viewed official artwork.
+    restarted = web_art.WebArt(tmp_path / 'art', names=names)
+    restarted.start_prewarm(delay=0, pause=0)
+    await restarted._prewarm
+    assert all(restarted.kept(name) for name in names)
+    assert len(calls) == 5
+    await restarted.aclose()
 
 
 @pytest.mark.parametrize('name', ['wuwa-card-anna', 'nte-card-xun', 'nte-poster-nanally', 'scene-endfield-figure'])

@@ -10,7 +10,7 @@ import { getMe, revokeSession } from '../../identity-api.js'
 import { expiredAccess, ordered } from '../../overview-planner.js'
 import { collectionState } from '../../snapshot-state.js'
 import { sourceForGame } from '../../source-status.js'
-import { GAMES, PUBLIC_CAPABILITIES, gameOf, gameOfAccount, sourceName } from './games.js'
+import { GAMES, PUBLIC_CAPABILITIES, gameOf, gameOfAccount, linkedGameOf, sourceName } from './games.js'
 import { createRouter } from './router.js'
 import { staminaOf } from './stamina.js'
 import { useMarks, usePlanner } from './stored.js'
@@ -28,6 +28,7 @@ const defaultRole = account => account?.roles?.find(role => role.is_default)?.ro
 export function createWorkspace() {
   const dashboard = createCloudDashboard(), { state } = dashboard
   const router = createRouter(), { route } = router
+  const linkedPage = computed(() => route.value.page === 'game' && !!linkedGameOf(route.value.game))
   const now = ref(Date.now()), signingOut = ref(false), refreshing = ref(false)
   const user = computed(() => state.user ? String(state.user.user_id) : '')
   const marks = useMarks(user), planner = usePlanner(user)
@@ -171,6 +172,8 @@ export function createWorkspace() {
   }))
 
   // --- Reading the open page -------------------------------------------------------------------
+  // Only an explicit refresh asks the archive page to reload. It keeps any edits or preview in progress.
+  const archiveRevision = ref(0)
   const readCharacter = async () => { if (state.user && state.selected?.state !== 'revoked') await dashboard.loadSelectedSnapshots() }
   function readPage(force = false) {
     const { page, game } = route.value
@@ -179,8 +182,9 @@ export function createWorkspace() {
     const reads = [dashboard.loadOverview()]
     if (page === 'calendar') reads.push(loadCalendar(force))
     else if (page === 'accounts') reads.push(dashboard.loadSessions())
-    else if (page === 'game') reads.push(readCharacter(), loadPublic(game, force))
-    else reads.push(readCharacter(), ...games.value.map(row => loadPublic(row.game_id, force)))
+    else if (linkedPage.value) reads.push(readCharacter(), loadPublic(game, force))
+    else if (page === 'game' && force) archiveRevision.value++
+    else if (page === 'today') reads.push(readCharacter(), ...games.value.map(row => loadPublic(row.game_id, force)))
     return Promise.all(reads)
   }
   /** “更新显示”: reads the caches again and never asks a game for new data. */
@@ -197,14 +201,14 @@ export function createWorkspace() {
   const dataKey = computed(() => `${user.value}:${state.selected?.account_id}:${state.role}:${state.revision}`)
   const ready = ref(false)
   watch(user, clearPublic, { flush: 'sync' })
-  watch(dataKey, () => { if (ready.value && route.value.page === 'today') readPage(); else if (ready.value && route.value.page === 'game') readCharacter() })
+  watch(dataKey, () => { if (ready.value && route.value.page === 'today') readPage(); else if (ready.value && linkedPage.value) readCharacter() })
   // The calendar's game is only a filter.
   watch(() => route.value.page === 'game' ? 'game:' + route.value.game : route.value.page, (page, before) => {
     // The page of a one-time link reads nothing of the site. Whoever goes on from it arrives like a new visitor.
     if (page === 'qq-login') return
     if (before === 'qq-login') { enter(); return }
     if (!ready.value || !state.user) return
-    if (route.value.page === 'game') enterGame(route.value.game)
+    if (linkedPage.value) enterGame(route.value.game)
     readPage()
   })
   watch(() => state.accounts, () => {
@@ -216,7 +220,7 @@ export function createWorkspace() {
     await dashboard.initialize()
     ready.value = true
     if (!state.user) return
-    if (route.value.page === 'game') enterGame(route.value.game)
+    if (linkedPage.value) enterGame(route.value.game)
     await readPage()
   }
   async function signOut() {
@@ -265,7 +269,7 @@ export function createWorkspace() {
     publicSnapshots, publicErrors, calendarLoading, loadCalendar, allEvents, openedKey, openedEvent, openEvent, closeEvent,
     games, cards, characters, entries, selected, choose, endfieldCandidates,
     overview: { games: overviewGames, snapshots: overviewSnapshots, accounts: overviewAccounts, errors: overviewErrors, publicIssues: overviewPublicIssues, collection: overviewCollection },
-    dataKey, refreshing, refreshPage, syncing, sync, enter, signOut, signingOut, endSession,
+    dataKey, archiveRevision, refreshing, refreshPage, syncing, sync, enter, signOut, signingOut, endSession,
   }
 }
 export const provideWorkspace = workspace => { provide(KEY, workspace); return workspace }

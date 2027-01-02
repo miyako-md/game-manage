@@ -66,6 +66,23 @@ function api(overrides = {}) {
     refreshGame: async () => ({ results: { account: { ok: true } } }), ...overrides }
 }
 
+test('refreshing every game only reads the two manual archives and still collects community data', async () => {
+  const reads = [], refreshes = []
+  const archives = ['arknights', 'star_rail'].map(game_id => ({ game_id, capabilities: ['gacha'] }))
+  const dashboard = createDashboard(api({
+    getGames: async () => [game, ...archives],
+    refreshGame: async id => { refreshes.push(id); return { results: {} } },
+    getSnapshot: async (id, capability) => { reads.push([id, capability]); return snapshot({}) },
+  }))
+  await dashboard.load()
+  reads.length = 0
+  await Promise.all(dashboard.state.games.map(row => dashboard.refresh(row.game_id)))
+  assert.deepEqual(refreshes, ['nte'])
+  assert.deepEqual(reads.filter(([id]) => id !== 'nte'), [['arknights', 'gacha'], ['star_rail', 'gacha']])
+  assert.ok(!Object.values(dashboard.state.refreshing).some(Boolean))
+  dashboard.dispose()
+})
+
 test('failed snapshot reads retain last data and expose affected capability', async () => {
   let fail = false
   const d = createDashboard(api({ getSnapshot: async () => { if (fail) throw Error('offline'); return snapshot({ nickname: '旧快照' }) } }))
@@ -173,6 +190,22 @@ test('Endfield summary shows special headhunting pity', () => {
   const legacy = summaryFor(endfield, { gacha: snapshot({ pools: gacha.payload.pools }) })
   assert.equal(legacy.value, null)
   assert.equal(summaryFor({ ...endfield, capabilities: ['account'] }, {}).metric, 'gacha')
+})
+
+test('a local archive reports its saved pull count, never a polling time or Endfield pity', () => {
+  for (const game_id of ['arknights', 'star_rail']) {
+    const game = { game_id, capabilities: ['gacha'], credentials_configured: true }
+    const payload = { schema_version: 1, total: 125, high: 3, profiles: 2, latest: '2026-09-11 21:30:00', updated_at: '2026-09-12T13:32:00Z' }
+    const read = update => summaryFor(game, { gacha: snapshot({ ...payload, ...update }) })
+    const current = read({})
+    assert.deepEqual([current.metric, current.value, current.fetchedAt, current.pityStatus, current.percent],
+      ['archive', 125, '2026-09-12T13:32:00Z', null, null])
+    const empty = read({ total: 0, profiles: 0, high: 0, latest: null, updated_at: null })
+    assert.equal(empty.value, 0)
+    assert.equal(empty.fetchedAt, null)
+    for (const update of [{ schema_version: 2 }, { total: -1 }, { total: 0.5 }]) assert.equal(read(update).value, null)
+    assert.equal(summaryFor(game).value, null)
+  }
 })
 
 test('NTE legacy raw data cannot silently become a valid account or stamina summary', () => {

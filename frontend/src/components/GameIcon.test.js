@@ -58,8 +58,9 @@ test('local artwork overrides official artwork and failures reach the bundled ic
 })
 test('each supported game records separate rights for official artwork and bundled fallback', () => {
   const sources = JSON.parse(readFileSync(new URL('../../public/game-icons/sources.json', import.meta.url)))
-  assert.deepEqual(sources.map(item => item.game_id).sort(), ['endfield', 'nte', 'wuthering_waves'])
-  for (const id of ['wuthering_waves', 'nte', 'endfield']) {
+  const games=['arknights','endfield','nte','star_rail','wuthering_waves']
+  assert.deepEqual(sources.map(item => item.game_id).sort(), games)
+  for (const id of games) {
     const official = sources.find(item => item.game_id === id).official_icon
     assert.equal(official.url, officialGameIcons[id])
     assert.deepEqual(official.fallback_urls, officialGameIconFallbacks[id] || [])
@@ -68,7 +69,7 @@ test('each supported game records separate rights for official artwork and bundl
     assert.match(banner.kind, /not a current-version/)
     assert.match(official.url, /^https:\/\//)
     assert.match(official.license, /not covered by the project GPL/)
-    assert.equal(official.verified_at, id === 'nte' ? '2026-10-18' : '2026-10-17')
+    assert.equal(official.verified_at, ['arknights','star_rail'].includes(id) ? '2026-12-27' : id === 'nte' ? '2026-10-18' : '2026-10-17')
     assert.ok(official.owner && official.website && official.evidence)
     const src = gameStyle(id).icon
     assert.match(src, /^\/game-icons\//)
@@ -76,6 +77,11 @@ test('each supported game records separate rights for official artwork and bundl
     assert.equal(sources.find(item => item.game_id === id).file, src.split('/').at(-1))
     assert.equal(sources.find(item => item.game_id === id).license, 'GPL-3.0-only')
     const light = gameStyle(id).iconLight
+    if (['arknights','star_rail'].includes(id)) {
+      assert.equal(light,undefined)
+      assert.match(official.store_listing,/apps\.apple\.com/)
+      continue
+    }
     assert.ok(readFileSync(new URL(`../../public${light}`, import.meta.url)).length > 500)
     assert.equal(sources.find(item => item.game_id === id).file_light, light.split('/').at(-1))
   }

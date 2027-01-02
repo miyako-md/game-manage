@@ -1,5 +1,5 @@
 import { DAY_MS, parseBeijingTime } from './calendar.js'
-import { ENDFIELD_SPECIAL_POOL } from './dashboard.js'
+import { archiveSummary, ENDFIELD_SPECIAL_POOL, gameStyle } from './dashboard.js'
 import { collectionState } from './snapshot-state.js'
 import { gachaPools, gachaView as endfieldGachaView, kindSummary, poolTotal, recentSixStars, sixPullsText } from './endfield-gacha-summary.js'
 
@@ -139,11 +139,28 @@ function nteDigest(game, snaps) {
   }
 }
 
-/** One headline per game that has pull records in its snapshots (Endfield's ledger, NTE's community card). */
+function archiveDigest(game, snapshot) {
+  const archive = gameStyle(game.game_id).archive
+  if (!archive) return null
+  const { value: total, high, profiles, latest } = archiveSummary(snapshot)
+  if (!total) return null
+  return {
+    gameId: game.game_id, gameName: game.display_name, total, tab: 'records',
+    scope: profiles > 1 ? '最近更新的账号' : `本机${archive.action}记录`,
+    stats: [
+      { label: archive.rarity, value: high },
+      { label: `${archive.rarity} 占比`, value: high == null ? null : `${(100 * high / total).toFixed(2)}%` },
+      { label: '本机账号', value: profiles },
+    ],
+    latest: { name: '查看逐抽明细', detail: latest ? `最近一抽 · ${latest}` : '最近一抽时间未知' },
+  }
+}
+
+/** One headline per game that has pull records in its snapshots. */
 export function gachaDigests(games, snapshots = {}, accounts = {}) {
   return games.flatMap(game => {
     const digest = game.game_id === 'endfield' ? endfieldDigest(game, snapshots.endfield || {}, accounts.endfield)
-      : game.game_id === 'nte' ? nteDigest(game, snapshots.nte || {}) : null
+      : game.game_id === 'nte' ? nteDigest(game, snapshots.nte || {}) : archiveDigest(game, snapshots[game.game_id]?.gacha)
     return digest ? [digest] : []
   })
 }

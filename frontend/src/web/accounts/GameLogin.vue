@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import OutLink from '@/components/OutLink.vue'
-import { GAMES, gameOf } from '@/app/games.js'
+import { GAMES, linkedGameOf } from '@/app/games.js'
 import { useWorkspace } from '@/app/workspace.js'
 import LoginFields from './LoginFields.vue'
 import { useGameLogin } from './login.js'
@@ -16,11 +16,11 @@ const emit = defineEmits(['done', 'close'])
 const { dashboard } = useWorkspace()
 const SOURCES = { wuthering_waves: '库街区', nte: '塔吉多', endfield: '鹰角通行证' }, CHANNELS = [['official', '官服'], ['bilibili', 'B 服']]
 const login = useGameLogin({ onDone({ game, channel }) {
-  toast.success(`${gameOf(game).display_name}授权成功`, { description: game === 'endfield' ? `${channel === 'official' ? '官服' : 'B 服'}已保存。可以在下面连接森空岛，查看理智和干员。` : '数据会在后台同步，稍后在游戏页查看。' })
+  toast.success(`${linkedGameOf(game).display_name}授权成功`, { description: game === 'endfield' ? `${channel === 'official' ? '官服' : 'B 服'}已保存。可以在下面连接森空岛，查看理智和干员。` : '数据会在后台同步，稍后在游戏页查看。' })
   dashboard.loadAccounts(); emit('done')
 } })
 const { game, channel, busy, submit } = login
-watch(() => props.wanted, value => { if (gameOf(value)) login.choose(value) }, { immediate: true })
+watch(() => props.wanted, value => { if (linkedGameOf(value)) login.choose(value) }, { immediate: true })
 </script>
 <template>
   <form aria-labelledby="login-title" @submit.prevent="submit">

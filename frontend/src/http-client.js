@@ -45,6 +45,9 @@ export async function obtainCsrf(force = false) {
   return csrfPending
 }
 function cloudPath(path, method) {
+  if (method === 'GET' && /^\/api\/draw-archive\/(?:arknights|star_rail)\/profiles(?:\/\d{1,20})?$/.test(path)) return path
+  if (method === 'POST' && path === '/api/draw-archive/arknights/connection') return path
+  if (method === 'POST' && /^\/api\/draw-archive\/(?:arknights|star_rail)\/(?:preview|import|delete|plan)$/.test(path)) return path
   if ((['GET','POST'].includes(method) && path === '/api/checkin/settings') ||
       (method === 'GET' && path === '/api/checkin/history?days=30') ||
       (method === 'POST' && path === '/api/checkin/run')) return path

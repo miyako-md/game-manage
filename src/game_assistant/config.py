@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     activity_remind_days: int = 3
     fail_notify_threshold: int = 3
     wuwa_enabled: bool = True
+    arknights_enabled: bool = True
+    star_rail_enabled: bool = True
     # Operator-only HTTPS resolvers; credentials/query/fragment and arbitrary hosts are rejected.
     wuwa_login_public_ip_url: WuwaPublicIpUrl = 'https://api.ipify.org'
     wuwa_token: str = ""

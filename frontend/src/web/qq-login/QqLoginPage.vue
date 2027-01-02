@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { openTicket } from '../../qq-api.js'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { gameOf } from '@/app/games.js'
+import { linkedGameOf } from '@/app/games.js'
 import { useWorkspace } from '@/app/workspace.js'
 import Logo from '@/shell/Logo.vue'
 import SignInArt from '@/shell/SignInArt.vue'
@@ -17,7 +17,7 @@ const props = defineProps({ ticket: { type: String, default: '' } })
 const { go, hideAddress } = useWorkspace()
 const stage = ref('loading'), game = ref(''), lasts = ref(0), result = ref(null), problem = ref(''), heading = ref(null)
 let disposed = false
-const name = computed(() => gameOf(game.value)?.display_name || '')
+const name = computed(() => linkedGameOf(game.value)?.display_name || '')
 const TITLES = { unknown: '链接无效', expired: '链接已过期', taken: '链接已在另一个浏览器打开', off: '这个网站没有开启 QQ 登录', failed: '链接没有打开' }
 const title = computed(() => stage.value === 'form' ? `登录${name.value}` : stage.value === 'done' ? `已登录${name.value}` : TITLES[stage.value])
 
@@ -31,7 +31,7 @@ async function open() {
   try {
     const data = await openTicket(props.ticket)
     if (disposed) return
-    if (!gameOf(data.game)) throw new Error('网站响应异常，请稍后重试。')
+    if (!linkedGameOf(data.game)) throw new Error('网站响应异常，请稍后重试。')
     game.value = data.game
     if (data.done) { done(data.done); return }
     lasts.value = Number(data.expires_in) || 0

@@ -14,6 +14,12 @@ test('resume keeps game sections per site user, and restricted storage is option
   assert.equal(readView('','nte'),null)
   saveView('a','calendar',{category:'限时活动',list:true})
   assert.equal(readView('a','last'),'endfield')
+  saveView('','arknights','records')
+  assert.equal(readView('','last'),'arknights')
+  saveView('','star_rail','plan')
+  assert.equal(readView('','last'),'star_rail')
+  assert.equal(readView('','arknights'),'records')
+  assert.equal(readView('a','last'),'endfield')
   data.forEach((_,k)=>data.set(k,'{'))
   assert.equal(readView('a','calendar'),null)
   delete globalThis.localStorage

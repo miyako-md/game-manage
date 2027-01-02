@@ -32,7 +32,7 @@ onBeforeUnmount(() => clearTimeout(recoveryTimer))
 
 <template>
   <span class="game-icon" :style="{ color: style.color }">
-    <img v-if="icons[failed]" :src="icons[failed]" :alt="`${name || gameId}图标`" decoding="async" referrerpolicy="no-referrer" @error="imageFailed" />
+    <img referrerpolicy="no-referrer" v-if="icons[failed]" :src="icons[failed]" :alt="`${name || gameId}图标`" decoding="async" @error="imageFailed" />
     <span v-else aria-hidden="true">{{ style.mark }}</span>
   </span>
 </template>

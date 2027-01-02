@@ -2,6 +2,7 @@
 import { readView, saveView, vSectionTrack } from '../workspace-view.js'
 import { computed, ref, onMounted } from 'vue'
 import { gameStyle, gameVars } from '../dashboard.js'
+import { sectionsFor } from '../search-index.js'
 import { vGlide, vParallax } from '../motion.js'
 import { lazyPage } from '../lazy-page.js'
 import AppIcon from './AppIcon.vue'
@@ -14,6 +15,7 @@ const NteAssetsPanel = lazyPage(() => import('./NteAssetsPanel.vue'))
 const NteRolesPanel = lazyPage(() => import('./NteRolesPanel.vue'))
 const NteGachaPanel = lazyPage(() => import('./NteGachaPanel.vue'))
 const EndfieldDashboard = lazyPage(() => import('./EndfieldDashboard.vue'))
+const ArchiveDashboard = lazyPage(() => import('./ArchiveDashboard.vue'))
 const WuwaDashboard = lazyPage(() => import('./WuwaDashboard.vue'))
 const NteModuleCard = lazyPage(() => import('./NteModuleCard.vue'))
 
@@ -32,23 +34,26 @@ const props = defineProps({
   initialSection: { type: String, default: 'all' },
   collectionStatus: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['refresh', 'calendar'])
+const emit = defineEmits(['refresh', 'calendar', 'changed'])
 const reauthorizationRequired = computed(() => props.cloudAccount?.state === 'expired' || props.collectionStatus.some(row => row.game_id === props.game.game_id && row.state === 'auth_expired'))
 const errorNotice = computed(() => reauthorizationRequired.value ? '社区授权已失效，请到社区账号重新登录。' : props.externalError ? '暂时无法更新数据，请稍后重试。' : '')
 const owner = props.cloudScope?.user_id || ''
 const saved = readView(owner, props.game.game_id)
-const startSection = props.initialSection || (typeof saved === 'string' && /^[a-z]+$/.test(saved) ? saved : 'overview')
+const style = computed(() => gameStyle(props.game.game_id))
+const startSection = style.value.archive
+  ? [props.initialSection, saved].find(section => sectionsFor(props.game).some(([id]) => id === section)) || 'gacha'
+  : props.initialSection || (typeof saved === 'string' && /^[a-z]+$/.test(saved) ? saved : 'overview')
 const activeSection = ref(startSection === 'guides' ? 'characters' : startSection)
 function remember(section) {
-  if ((!props.cloudAccount || owner) && ['nte','endfield','wuthering_waves'].includes(props.game.game_id))
+  if ((!props.cloudAccount || owner) && (style.value.archive || ['nte','endfield','wuthering_waves'].includes(props.game.game_id)))
     saveView(owner,props.game.game_id,section)
 }
 onMounted(() => {
+  if (style.value.archive) return remember(startSection)
   if (props.game.game_id !== 'nte') return
   if (!groups.value.some(group => group.id === activeSection.value)) activeSection.value = groups.value[0]?.id
   if (activeSection.value) remember(activeSection.value)
 })
-const style = computed(() => gameStyle(props.game.game_id))
 const banner = computed(() => gameBanner(props.game.game_id, props.externalSnapshots))
 // The hero names whose data this is: the game role's nickname and level. Endfield's account
 // snapshot is the Hypergryph passport, which stays apart from the Skland role, so it is not shown.
@@ -108,7 +113,9 @@ const DrawPlanner = lazyPage(() => import('./DrawPlanner.vue'))
 </script>
 
 <template>
-  <section class="game-card game-theme" :class="`game-${game.game_id}`" :style="gameVars(game.game_id)">
+  <ArchiveDashboard v-if="style.archive" class="game-theme" :style="gameVars(game.game_id)"
+    :game-id="game.game_id" :initial-section="startSection" @section="remember" @changed="emit('changed', game.game_id)" />
+  <section v-else class="game-card game-theme" :class="`game-${game.game_id}`" :style="gameVars(game.game_id)">
     <div v-if="errorNotice" class="error-bar" role="alert">
       {{ errorNotice }}
     </div>

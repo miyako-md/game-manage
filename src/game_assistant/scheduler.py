@@ -65,6 +65,8 @@ class PollingScheduler:
     def build_jobs(self) -> list[tuple[str, Capability, int]]:
         jobs = []
         for adapter in self.registry.all():
+            if getattr(adapter, 'manual_only', False):
+                continue
             for cap in adapter.capabilities:
                 secs = interval_for(cap, self.settings)
                 if secs > 0:
@@ -90,7 +92,8 @@ class PollingScheduler:
             return FetchResult(ok=False, error='账号已切换，请重新刷新', error_kind='account_changed')
         if auth and result.credential_version is not None and result.credential_version != auth.version(game_id):
             return FetchResult(ok=False, error='账号已切换，请重新刷新', error_kind='account_changed')
-        if result.error_kind == 'account_changed':
+        # The archive derives its summary on demand. Explicit reads leave polling tables untouched.
+        if result.error_kind == 'account_changed' or getattr(adapter, 'manual_only', False):
             return result
         if result.ok:
             if capability in (Capability.NEWS, Capability.ANNOUNCEMENT) and isinstance(result.payload, list):

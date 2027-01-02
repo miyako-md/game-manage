@@ -110,12 +110,18 @@
   --line-wuwa: #159982;
   --line-nte: #db2777;
   --line-endfield: #d9a400;
+  --line-arknights: #147e88;
+  --line-star_rail: #6255b6;
   --text-wuwa: #0b6e5c;
   --text-nte: #b8195e;
   --text-endfield: #7a5600;
+  --text-arknights: #0d6972;
+  --text-star_rail: #5547a0;
   --on-wuwa: #ffffff;
   --on-nte: #ffffff;
   --on-endfield: #1a1600;
+  --on-arknights: #ffffff;
+  --on-star_rail: #ffffff;
 }
 
 [data-theme="dark"] {
@@ -166,13 +172,26 @@
   --on-endfield: #1a1600;
 }
 
+[data-theme="dark"], .on-art {
+  --line-arknights: #72d6d9;
+  --line-star_rail: #bcafff;
+  --text-arknights: #96e3e6;
+  --text-star_rail: #cec5ff;
+  --on-arknights: #08282d;
+  --on-star_rail: #20183b;
+}
+
 /* Each game has its own ground, border and corner, so that its pages are told apart without reading. */
 [data-page="wuthering_waves"] { --button-radius: 999px; --background: #ecf4f2; --card: #fafdfd; --muted: #dceae6; --secondary: #dceae6; --accent: #dceae6; --border: #cfe0db; --input: #b3cbc5; }
 [data-page="nte"] { --radius: 0.5rem; --button-radius: 0.375rem; --background: #f6f1f4; --muted: #ece1e8; --secondary: #ece1e8; --accent: #ece1e8; --border: #e4d6de; --input: #ccb8c3; }
 [data-page="endfield"] { --radius: 0.125rem; --button-radius: 0.125rem; --background: #e9ecea; --card: #f9fafa; --muted: #dce1de; --secondary: #dce1de; --accent: #dce1de; --border: #cfd5d2; --input: #b4bcb8; }
+[data-page="arknights"] { --radius: 0.375rem; --button-radius: 0.25rem; --background: #edf3f4; --card: #fcfefe; --muted: #dde9eb; --secondary: #dde9eb; --accent: #dde9eb; --border: #cfdedf; --input: #afc6c9; }
+[data-page="star_rail"] { --radius: 1rem; --button-radius: 999px; --background: #f1f1f9; --card: #fefeff; --muted: #e5e5f4; --secondary: #e5e5f4; --accent: #e5e5f4; --border: #dad9ec; --input: #bdbbd7; }
 [data-theme="dark"][data-page="wuthering_waves"] { --background: #081215; --card: #0f1d21; --popover: #14262b; --muted: #172b30; --secondary: #172b30; --accent: #172b30; --border: #1b3237; --input: #2f4c52; --muted-foreground: #a3b5b5; --shade: 8 18 21; }
 [data-theme="dark"][data-page="nte"] { --background: #0e0b13; --card: #17131e; --popover: #1e1927; --muted: #241e2e; --secondary: #241e2e; --accent: #241e2e; --border: #2c2434; --input: #473a53; --muted-foreground: #afa6b8; --shade: 14 11 19; }
 [data-theme="dark"][data-page="endfield"] { --background: #101211; --card: #181b1a; --popover: #1e2220; --muted: #242826; --secondary: #242826; --accent: #242826; --border: #2a2f2d; --input: #434a47; --muted-foreground: #a6adaa; --shade: 16 18 17; }
+[data-theme="dark"][data-page="arknights"] { --background: #091316; --card: #112025; --popover: #16292f; --muted: #1c3037; --secondary: #1c3037; --accent: #1c3037; --border: #24393e; --input: #3a555b; --muted-foreground: #a1b9bc; --shade: 9 19 22; }
+[data-theme="dark"][data-page="star_rail"] { --background: #101221; --card: #191d30; --popover: #20243a; --muted: #282b45; --secondary: #282b45; --accent: #282b45; --border: #303350; --input: #4b4f71; --muted-foreground: #b1b3d0; --shade: 16 18 33; }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
@@ -187,6 +206,8 @@
 .line-wuthering_waves, .line-wuthering_waves .on-art { --line: var(--line-wuwa); --line-text: var(--text-wuwa); --line-on: var(--on-wuwa); }
 .line-nte, .line-nte .on-art { --line: var(--line-nte); --line-text: var(--text-nte); --line-on: var(--on-nte); }
 .line-endfield, .line-endfield .on-art { --line: var(--line-endfield); --line-text: var(--text-endfield); --line-on: var(--on-endfield); }
+.line-arknights, .line-arknights .on-art { --line: var(--line-arknights); --line-text: var(--text-arknights); --line-on: var(--on-arknights); }
+.line-star_rail, .line-star_rail .on-art { --line: var(--line-star_rail); --line-text: var(--text-star_rail); --line-on: var(--on-star_rail); }
 /* A question can come from a sheet, whose portal may be later in the page. */
 [data-slot="alert-dialog-overlay"], [data-slot="alert-dialog-content"] { z-index: 60; }
 /* Text over a picture stays light by day and by night. */
@@ -206,6 +227,8 @@
 [data-page="wuthering_waves"] .section-title::after { content: ""; width: clamp(2rem, 14vw, 11rem); height: 1px; background: linear-gradient(90deg, var(--line-wuwa), transparent); opacity: 0.6; }
 [data-page="nte"] .section-title::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 1px; background: var(--line-nte); }
 [data-page="endfield"] .section-title::before { content: ""; width: 0.3125rem; height: 1.125rem; background: var(--line-endfield); }
+[data-page="arknights"] .section-title::before { content: ""; width: 0.625rem; height: 1rem; transform: skew(-18deg); background: linear-gradient(90deg, var(--line-arknights) 45%, transparent 45% 70%, var(--line-arknights) 70%); }
+[data-page="star_rail"] .section-title::before { content: ""; width: 0.625rem; height: 0.625rem; transform: rotate(45deg); border: 2px solid var(--line-star_rail); }
 /* The lower edge of a game's picture, and the mark under its chosen tab. */
 [data-page="nte"] .page-head::after, [data-page="endfield"] .page-head::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, #ff4d8d, #22d3ee 48%, transparent 82%); }
 [data-page="endfield"] .page-head::after { background: linear-gradient(90deg, #ffd400 18%, rgb(255 212 0 / 0.16) 55%, transparent); }

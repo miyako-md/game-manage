@@ -6,6 +6,9 @@ db_path = "data/assistant.db"
 wuwa_enabled = true
 nte_enabled = true
 endfield_enabled = true
+# 本机逐抽档案。按需授权、刷新或导入，启动时不会查询游戏账号。
+arknights_enabled = true
+star_rail_enabled = true
 
 # 游戏社区轮询间隔（秒）。B站使用独立的轮询间隔。
 stamina_seconds = 300

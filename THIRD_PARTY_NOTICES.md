@@ -15,6 +15,17 @@ The community login and game adapters were implemented with reference to the fol
 
 Upstream contributors retain their rights to their work. See [community-login.md](docs/community-login.md) for the exact reference files and verification boundaries. Public SDK identifiers and request-signing constants are protocol parameters, not individual user credentials.
 
+## Arknights and Honkai: Star Rail archive pages
+
+The navigation fallbacks (`*-mark.svg`) use original lettering and geometry. The game icons, covers and portraits are publisher images loaded from fixed URLs. Rights remain with the respective owners. The catalogs contain links and identifiers. The cloud site uses its existing on-demand image cache for covers and icons. Portraits load directly from publisher URLs. The source distribution includes no collection of publisher image files. Example records are synthetic.
+
+- **Arknights**. The cover is “整装出发” from the [Hypergryph website gallery](https://ak.hypergryph.com/). Portraits use the [Hypergryph character CDN](https://web.hycdn.cn/arknights/game/assets/char/avatar/char_103_angel.png). [ArknightsGameData](https://github.com/Kengxxiao/ArknightsGameData/blob/master/zh_CN/gamedata/excel/character_table.json) supplied the name and ID correspondence. The icon comes from the [publisher’s App Store listing](https://apps.apple.com/cn/app/id1454663939).
+- **Honkai: Star Rail**. The cover comes from the [official launch post](https://www.hoyolab.com/article/17972159). Character and Light Cone images are listed in the [miHoYo Star Rail wiki catalog](https://api-static.mihoyo.com/common/blackboard/sr_wiki/v1/home/content/list?app_sn=sr_wiki&channel_id=17). The icon comes from the [publisher’s App Store listing](https://apps.apple.com/cn/app/id1523037824).
+
+The Arknights query adapter references the [official inquiry page](https://ak.hypergryph.com/user/headhunting), [AceDroidX field notes](https://github.com/AceDroidX/arknights-gacha-export/blob/main/API.md) and [arklog](https://github.com/Gordenghost/arklog). The Star Rail summary viewer uses the official Warp Records tool for [China](https://www.miyoushe.com/sr/article/77765524) and [other regions](https://www.hoyolab.com/article/46452547). All official services retain their own terms. No endorsement or API stability is assumed.
+
+The importers support [UIGF](https://uigf.org/zh/standards/uigf.html) and [SRGF](https://uigf.org/zh/standards/SRGF.html). [Arknights import notes](docs/arknights-import.md) and [Star Rail import notes](docs/star-rail-import.md) list the community export formats used for interoperability. The optional page helper is maintained by this project and runs in the user's browser.
+
 ## Bundled derived data
 
 `src/game_assistant/assessment-defaults-wuwa.json` (the unofficial default Wuthering Waves echo weights) contains weights from XutheringWavesUID (XWUID).

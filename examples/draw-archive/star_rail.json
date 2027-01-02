@@ -1,0 +1,16 @@
+{
+  "info": {"version":"v4.2","export_app":"Synthetic fixture","export_app_version":"1","export_timestamp":1770697079},
+  "hkrpg": [
+    {"uid":"100000002","timezone":8,"lang":"zh-cn","list":[
+      {"gacha_type":"11","gacha_id":"2001","item_id":"1102","time":"2026-02-09 10:11:00","name":"希儿","rank_type":"5","id":"9007199254740993001"},
+      {"gacha_type":"11","gacha_id":"2001","item_id":"1002","time":"2026-02-09 10:11:00","name":"丹恒","rank_type":"4","id":"9007199254740993002"},
+      {"gacha_type":"11","gacha_id":"2001","item_id":"1001","time":"2026-02-09 10:11:00","name":"三月七","rank_type":"4","id":"9007199254740993003"},
+      {"gacha_type":"11","gacha_id":"2002","item_id":"1204","time":"2026-02-09 12:20:00","name":"景元","rank_type":"5","id":"9007199254740993004"},
+      {"gacha_type":"11","gacha_id":"2002","item_id":"1002","time":"2026-02-09 12:20:00","name":"丹恒","rank_type":"4","id":"9007199254740993005"},
+      {"gacha_type":"12","gacha_id":"3001","item_id":"23001","time":"2026-02-09 13:21:00","name":"于夜色中","rank_type":"5","id":"9007199254740993006"}
+    ]},
+    {"uid":"100000003","timezone":8,"lang":"zh-cn","list":[
+      {"gacha_type":"1","gacha_id":"1001","item_id":"1002","time":"2026-02-09 10:10:00","name":"丹恒","rank_type":"4","id":"9007199254740993007"}
+    ]}
+  ]
+}

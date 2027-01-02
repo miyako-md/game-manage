@@ -1,3 +1,4 @@
+import { archiveTabs } from './archive-games.js'
 import { calendarEventKey } from './calendar-tools.js'
 import { upcomingEvents, calendarHash } from './dashboard.js'
 
@@ -5,10 +6,13 @@ import { upcomingEvents, calendarHash } from './dashboard.js'
 // They repeat the tab lists inside the game pages; search-index.test.js reads
 // those pages and fails when the two drift. NTE groups appear only when the
 // game has one of their capabilities, as on its page.
+const ARCHIVE_SECTIONS = Object.entries(archiveTabs)
 export const GAME_SECTIONS = {
   wuthering_waves: [['profile', '概览'], ['roles', '角色'], ['gacha', '抽卡历史'], ['exploration', '探索收集'], ['combat', '挑战'], ['activities', '玩法'], ['resources', '资源简报'], ['history', '成长记录'], ['news', '公告与资讯']],
   nte: [['overview', '概览', ['account', 'stamina', 'progress', 'record']], ['characters', '角色', ['roles', 'calabash']], ['gacha', '抽卡统计', ['gacha']], ['assets', '房产、载具与探索', ['realestate', 'vehicles', 'exploration']], ['teams', '官方配队', ['teams']], ['news', '公告与资讯', ['announcement', 'news']]],
   endfield: [['overview', '概览'], ['operators', '全员练度'], ['gacha', '抽卡统计'], ['regions', '地区建设'], ['ship', '帝江号'], ['honor', '光荣之路'], ['challenges', '挑战记录'], ['news', '公告与资讯'], ['map', '地图与图鉴'], ['blueprints', '蓝图收藏']],
+  arknights: ARCHIVE_SECTIONS,
+  star_rail: ARCHIVE_SECTIONS,
 }
 // Where a game lists its roles; a role result opens that tab.
 const ROLE_TABS = { wuthering_waves: 'roles', nte: 'characters' }
@@ -54,7 +58,7 @@ const fold = text => text.toLocaleLowerCase('zh-CN').replace(/\s+/g, '')
 /** Matches for a query, best first: a title that starts with it, then one that
     contains it, then the game name and title together (「鸣潮抽卡」, 「角色 异环」). */
 export function searchItems(items, query, limit = 40) {
-  const q = fold(query || '')
+  const q = fold(query || '').replace(/^星铁/, '星穹铁道')
   const rank = item => KIND_ORDER.indexOf(item.kind)
   if (!q) return items.filter(item => item.kind === 'page' || item.kind === 'game').sort((a, b) => rank(a) - rank(b))
   const scored = items.flatMap(item => {

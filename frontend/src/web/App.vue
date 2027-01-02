@@ -5,7 +5,7 @@ import { followSystem, themeMode } from '../theme.js'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { Spinner } from '@/components/ui/spinner'
-import { gameOf } from '@/app/games.js'
+import { archiveOf, gameOf } from '@/app/games.js'
 import { lazyPage } from '@/app/lazy-page.js'
 import { createWorkspace, provideWorkspace } from '@/app/workspace.js'
 import AppShell from '@/shell/AppShell.vue'
@@ -17,9 +17,11 @@ import EventSheet from '@/calendar/EventSheet.vue'
 const PAGES = {
   today: ['今日', lazyPage(() => import('@/today/TodayPage.vue'))], calendar: ['活动日历', lazyPage(() => import('@/calendar/CalendarPage.vue'))],
   accounts: ['账号', lazyPage(() => import('@/accounts/AccountsPage.vue'))], game: ['', lazyPage(() => import('@/game/GamePage.vue'))],
+  archive: ['', lazyPage(() => import('@/game/ArchivePage.vue'))],
 }
 const workspace = provideWorkspace(createWorkspace()), { state, route, user, signingOut } = workspace
-const page = computed(() => PAGES[route.value.page]), viaLink = computed(() => route.value.page === 'qq-login')
+const page = computed(() => route.value.page === 'game' && archiveOf(route.value.game) ? PAGES.archive : PAGES[route.value.page])
+const viaLink = computed(() => route.value.page === 'qq-login')
 // The same link opened again starts over.
 const visit = ref(0)
 watch(route, () => { visit.value++ })

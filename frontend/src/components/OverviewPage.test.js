@@ -1,3 +1,4 @@
+import { archiveCovers, archiveIcons } from '../archive-games.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nextTick, reactive } from 'vue'
@@ -21,6 +22,52 @@ function storage(t) {
   t.after(() => previous ? Object.defineProperty(globalThis, 'localStorage', previous) : delete globalThis.localStorage)
   return map
 }
+
+const archives = [
+  { game_id: 'arknights', display_name: '明日方舟', credentials_configured: true, capabilities: ['gacha'] },
+  { game_id: 'star_rail', display_name: '崩坏：星穹铁道', credentials_configured: true, capabilities: ['gacha'] },
+]
+
+test('a local ledger uses the selected game artwork and reports pull counts without login or pity claims', async t => {
+  const gacha = { fetched_at: '2026-10-17T01:00:00Z', payload: {
+    schema_version: 1, total: 240, high: 5, profiles: 2,
+    latest: '2026-10-13 08:50:00', updated_at: '2026-10-14T03:25:00Z',
+  } }
+  const root = mount(t, Overview, { games: archives, now, snapshots: { arknights: { gacha }, star_rail: { gacha } } })
+  const hero = () => byClass(root, 'ov-hero')[0]
+  const [ak, rail] = byClass(root, 'ov-game')
+  assert.match(content(ak), /240.*抽.*6★.*5/)
+  assert.match(content(rail), /240.*抽.*5★.*5/)
+  assert.match(content(rail), /最近更新的账号/)
+  assert.doesNotMatch(content(rail), /6★|特许寻访|回满|登录|社区数据/)
+  assert.equal(nodes(rail, 'img')[0].props.src, archiveIcons.star_rail)
+  assert.deepEqual(nodes(rail, 'a').map(n => n.props.href), ['#/game/star_rail?tab=gacha', '#/game/star_rail?tab=import'])
+  assert.ok(nodes(hero(), 'img').some(n => n.props.src === archiveCovers.arknights))
+  nodes(hero(), 'button').find(n => content(n) === '崩坏：星穹铁道').props.onClick()
+  await nextTick()
+  assert.ok(nodes(hero(), 'img').some(n => n.props.src === archiveCovers.star_rail))
+  assert.match(content(hero()), /本机账本.*240.*5★/)
+  assert.doesNotMatch(content(hero()), /6★|特许寻访|登录/)
+})
+
+test('a cover that fails to load is not requested again', async t => {
+  const root = mount(t, Overview, { games: [archives[0]], now, snapshots: {} })
+  const covers = () => nodes(byClass(root, 'ov-hero')[0], 'img').filter(n => n.props.src === archiveCovers.arknights)
+  assert.equal(covers().length, 1)
+  covers()[0].props.onError()
+  await nextTick()
+  assert.equal(covers().length, 0)
+})
+
+test('an empty local archive points to import and never invents an update', t => {
+  const root = mount(t, Overview, { games: [archives[0]], now,
+    snapshots: { arknights: { gacha: { fetched_at: '2026-10-17T01:00:00Z',
+      payload: { schema_version: 1, total: 0, high: 0, profiles: 0, latest: null, updated_at: null } } } } })
+  const card = byClass(root, 'ov-game')[0]
+  assert.match(content(card), /待导入/)
+  assert.doesNotMatch(content(card), /登录|更新于|特许寻访|距上次/)
+  assert.equal(nodes(byClass(root, 'ov-hero')[0], 'a').some(n => n.props.href === '#/game/arknights?tab=import'), true)
+})
 
 test('custom tasks are scoped, checkable, removable and reset across the weekly boundary', async t => {
   storage(t)
