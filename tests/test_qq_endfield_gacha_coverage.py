@@ -1,5 +1,6 @@
 """Six-star coverage and fair bounded cards from credential-free synthetic data."""
 from copy import deepcopy
+from datetime import datetime
 
 import pytest
 
@@ -11,6 +12,8 @@ from game_assistant.qq.endfield_presentation import operator_document
 from game_assistant.qq.presentation import long_document
 from tests.test_qq_endfield_reports import pulls, snapshot, synthetic_account
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service, no_external_network
+
+NOW=datetime.fromisoformat('2026-10-15T12:00:00+08:00')
 
 
 def stress_gacha(count=6, history_count=50):
@@ -84,7 +87,7 @@ def test_many_pools_are_all_listed_and_beyond_that_counted():
 def test_ledger_success_time_does_not_replace_latest_cached_source_status(state):
     query=CachedQuery();scope=query.add('endfield','hypergryph','hg',{'gacha':{'total':0}})
     query.data[('hg','gacha')]=QueryResult({'total':0},'2026-10-15T00:00:00Z',state,None)
-    api=service(query);data=stress_gacha(1)
+    api=service(query,clock=lambda:NOW);data=stress_gacha(1)
     api._ledger_snapshot=lambda *args:QueryResult(data,'2026-10-14T00:00:00Z','ok',False)
     context={};api.query(IDENTITY,'gacha','endfield',image_context=context)
     assert context['snapshots'][0].state==state and context['snapshots'][0].fetched_at=='2026-10-14T00:00:00Z'

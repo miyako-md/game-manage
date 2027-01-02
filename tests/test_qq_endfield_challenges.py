@@ -1,5 +1,6 @@
 """Challenge cards read only the scheduler's same-grant ``combat`` snapshot."""
 from copy import deepcopy
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -12,6 +13,8 @@ from game_assistant.qq.commands import parse_command
 from game_assistant.qq.presentation import long_document
 from tests.test_qq_endfield_cached_details import forbidden
 from tests.test_qq_unified_queries import CachedQuery, IDENTITY, service, no_external_network
+
+NOW=datetime.fromisoformat('2026-10-15T12:00:00+08:00')
 
 
 def synthetic_challenges():
@@ -57,7 +60,7 @@ def test_qq_challenge_keeps_zero_unknown_separate_times_and_only_default_provide
     query.add('endfield','hypergryph','hg',{'account':{}})
     other=query.add('endfield','skland','other',{'combat':stored({**synthetic_challenges(),
         'war':{**synthetic_challenges()['war'],'records':[{'id':'x','name':'其他授权赛季'}]}})},default=False)
-    context={};reply=service(query).query(IDENTITY,'combat','endfield',image_context=context)
+    context={};reply=service(query,clock=lambda:NOW).query(IDENTITY,'combat','endfield',image_context=context)
     text=reply['text']
     assert '合成赛季' in text and '合成丰碑' in text and '历史最高：0' in text and '其他授权赛季' not in text
     assert '挑战次数：未知' in text and '名称未知：0，未通关' in text and '名称未知：未知，状态未知' in text
@@ -82,7 +85,7 @@ def test_unpolled_snapshot_says_nothing_was_read_yet_not_empty():
 
 def test_failed_latest_poll_keeps_old_observation_and_its_time():
     query,scope,grant=setup(state='error')
-    context={};text=service(query).query(IDENTITY,'combat','endfield',image_context=context)['text']
+    context={};text=service(query,clock=lambda:NOW).query(IDENTITY,'combat','endfield',image_context=context)['text']
     assert '战争回响、影拓丰碑、危机合约最近一次读取失败，显示的是旧数据' in text and '合成赛季' in text
     for moment in ('09:30','10:30','11:30'):assert '10月14日 '+moment+' 的数据' in text
     assert [s.fetched_at for s in context['snapshots']]==['2026-10-14T01:30:00Z','2026-10-14T02:30:00Z','2026-10-14T03:30:00Z']
